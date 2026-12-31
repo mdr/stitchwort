@@ -19484,7 +19484,7 @@
     {
       "id": 3841,
       "title": "[Sonnet] check --counterexamples: reported none in 10,000 for a statement whose open-goal note printed a counterexample; counterexamples are cut with … even with --full-goals and check --index (SW-3825 findings 4, 5)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29438,7 +29438,7 @@
     {
       "id": 5129,
       "title": "A stack overflow while keys mode is on exits at once (exit 4) and leaves the terminal in keys mode; restore it from the signal handler with an async-signal-safe tcsetattr",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -36343,7 +36343,7 @@
     {
       "id": 5495,
       "title": "check --expand-facts --stdout printed an unrelated cases instead of the term byFacts found (2018 day 3 addCount's level-0 contradiction)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101314,7 +101314,7 @@
     {
       "id": 9269,
       "title": "A match on records with or-patterns is very slow to check: five arms take 91 s, and the time grows with the size of the arms' bodies",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101332,7 +101332,7 @@
     {
       "id": 9270,
       "title": "A well-typed program is refused: State.modify (g => ((x: Nat) => g n)) inside Fail.orElse 1 (() => …) gives E-TYPE-MISMATCH, and is accepted without the ': Nat'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101350,7 +101350,7 @@
     {
       "id": 9271,
       "title": "task fuzz:runners doesn't say which case is running, and one slow program holds the whole run: a time limit for each case that prints its number",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101384,7 +101384,7 @@
     {
       "id": 9273,
       "title": "A one-line date proof takes 387 s: rewrite Date.civilFirstOfMonth for (Date.of y m d).firstOfMonth.day = 1, where a plain date takes 11 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
