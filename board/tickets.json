@@ -100824,7 +100824,9 @@
       "body": "Seen in the short check of 31 Dec 2026, and the same with a compiler without that set (4972cb9221), so older: the HTTP client's loop is of 26 Dec (13c14327f3, SW-8625; 63d1a1ef53, SW-8643). stitchwort dev js-tailrec shows it. A program for JavaScript can't use Net today, if that is so the test should leave out what no JavaScript program can call; else mend the loop. See whether arrived and sendAndReceive have it too, as the command stops at the first.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "d63fce96b2"
+      ]
     },
     {
       "id": 9245,
@@ -100840,7 +100842,9 @@
       "body": "From SW-3656's lane, 30 Dec 2026: Session::check_declaration_at_text and _at_project leave out the theorems a declaration doesn't use. Most of the 1.4 s left is loading the project.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "a1c70ac35d"
+      ]
     },
     {
       "id": 9246,
@@ -100853,10 +100857,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9239, measured 31 Dec 2026: 1 copy, no warning (it is charged inside the analysis, and a definition that performs State has no .time). The fuzzer (fuzz_copies, state.rs) does not write this shape yet.\n\n    let old := State.get ()\n    match x with\n      | Some n => State.modify (g => { g | cells = g.cells.set 1 (old.turn + n) })\n      | None => ()\n\nAlso not followed: a named function given to State.modify, and a helper that performs State and is passed the old state.\n\nLane lane/SW-9246 (on lane/SW-9239) with SW-9244, SW-9247, SW-9248 and SW-9245, Opus, started 00:44 on 31 Dec 2026, est. 110 min.",
+      "body": "From SW-9239, measured 31 Dec 2026: 1 copy, no warning (it is charged inside the analysis, and a definition that performs State has no .time). The fuzzer (fuzz_copies, state.rs) does not write this shape yet.\n\n    let old := State.get ()\n    match x with\n      | Some n => State.modify (g => { g | cells = g.cells.set 1 (old.turn + n) })\n      | None => ()\n\nAlso not followed: a named function given to State.modify, and a helper that performs State and is passed the old state.\n\nLane lane/SW-9246 (on lane/SW-9239) with SW-9244, SW-9247, SW-9248 and SW-9245, Opus, started 00:44 on 31 Dec 2026, est. 110 min.\n\nModel result (five tickets): Opus, worked, 130 min (est. 110).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "7ae2559cbd"
+      ]
     },
     {
       "id": 9247,
@@ -100872,7 +100878,9 @@
       "body": "From SW-9239's fuzzer (FUZZ_STATES), 31 Dec 2026.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "7ae2559cbd"
+      ]
     },
     {
       "id": 9248,
@@ -100888,7 +100896,9 @@
       "body": "From SW-9239's lane, 31 Dec 2026: a run whose wrapper was stopped went on, and the next shared its folder. A folder per process in work_dir.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "f06dde124b"
+      ]
     },
     {
       "id": 9249,
