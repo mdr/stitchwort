@@ -263,6 +263,27 @@ fn prints_each_kernel_refusal_under_kernel_debug() {
     assert!(line.contains("E-TERMINATION"), "{line}");
     assert!(line.contains("file"), "{line}");
 
+    // One refused as it is declared is named too, with its type: here the
+    // equation of the catch-all arm, which can't be stated without what the
+    // arm knows of `n` (SW-7363).
+    let equation = dir.join("equation.sw");
+    std::fs::write(
+        &equation,
+        "def apart (n: Nat) [auto ok: n ≠ 3]: Nat := n\n\n\
+         def plain (n: Nat): Nat := match n with\n  | 3 => 0\n  | _ => apart n\n",
+    )
+    .expect("write source");
+    let refused = run(&equation, Some("1"));
+    let mut lines = (refused.lines()).skip_while(|line| !line.starts_with("kernel refused "));
+    let line = lines.next().unwrap_or_default();
+    assert!(
+        line.contains("Main.plain.eq2: E-TYPE-MISMATCH"),
+        "{refused}"
+    );
+    let ty = lines.next().unwrap_or_default();
+    assert!(ty.starts_with("  its type: "), "{refused}");
+    assert!(ty.contains("plain n = apart n"), "{refused}");
+
     assert!(!run(&bad, None).contains("kernel refused"));
     assert!(!run(&bad, Some("0")).contains("kernel refused"));
     assert!(!run(&good, Some("1")).contains("kernel refused"));

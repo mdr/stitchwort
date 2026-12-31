@@ -1002,3 +1002,30 @@ fn a_panic_after_checking_has_stopped_is_not_told_again() {
     assert_eq!(stopped, 1, "{pop_ups:?}");
     s.stop();
 }
+
+/// SW-5600: a notification that leaves nothing to check (a file saved as it
+/// is open) doesn't refuse the rename asked for next. It stops the checker's
+/// work as an edit does, and with no step after it the rename met that stop.
+#[test]
+fn a_rename_after_a_save_is_not_stopped_by_it() {
+    let mut s = Server::bare(Options::new(STACK));
+    s.open(OTHER, OTHER_TEXT);
+    s.diagnostics(OTHER, |_| true);
+    let reply = loop {
+        s.notify(
+            "workspace/didChangeWatchedFiles",
+            json!({"changes": [{"uri": OTHER, "type": 2}]}),
+        );
+        let reply = s.request(
+            "textDocument/rename",
+            json!({"textDocument": {"uri": OTHER},
+                   "position": {"line": 2, "character": 4}, "newName": "renamed"}),
+        );
+        let message = reply["error"]["message"].as_str().unwrap_or_default();
+        if !message.contains("still being checked") {
+            break reply;
+        }
+    };
+    assert!(reply["result"]["changes"].is_object(), "{reply}");
+    s.stop();
+}

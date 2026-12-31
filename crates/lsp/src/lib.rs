@@ -70,13 +70,16 @@ mod arms;
 pub mod complete;
 mod costly;
 mod held;
+mod interrupt;
 mod lens;
+mod library_text;
 mod lint_fix;
 mod rename;
 mod source;
 mod split;
 mod type_search;
 use costly::Costly;
+use interrupt::Interrupt;
 use source::sources_hold;
 pub use source::{Disk, Memory, MemoryProject, ProjectFiles, Source};
 
@@ -900,7 +903,7 @@ pub fn serve_from(
     }
 
     let nav = Arc::new(RwLock::new(Nav::default()));
-    let cancel = Arc::new(AtomicBool::new(false));
+    let cancel = Arc::new(Interrupt::default());
     let (to_checker, edits) = crossbeam_channel::unbounded();
     let notices = Arc::new(Notices::new(
         connection.sender.clone(),
@@ -963,7 +966,7 @@ pub fn serve_from(
     };
     let result = main.run();
     // Stops the check in progress; the checker then sees the channel closed.
-    main.cancel.store(true, Ordering::Relaxed);
+    main.cancel.for_good();
     options.stop.store(true, Ordering::Relaxed);
     // Searches running or queued stop, so the workers joined below aren't
     // waited for until a search's time limit, or a cold library load, ends.
@@ -991,6 +994,26 @@ struct Nav {
     /// The open goals last published for each file (kept ones included):
     /// what `stitchwort/goalAt` answers from.
     goals: HashMap<Url, Vec<pos::Goal>>,
+}
+
+/// What a request is answered from ([`Main::nav_for`]).
+enum NavFor<'a> {
+    /// What the checker published.
+    Checked(std::sync::RwLockReadGuard<'a, Nav>),
+    /// What holds for the open text of a library file that isn't this
+    /// server's.
+    OpenText(Box<Nav>),
+}
+
+impl std::ops::Deref for NavFor<'_> {
+    type Target = Nav;
+
+    fn deref(&self) -> &Nav {
+        match self {
+            NavFor::Checked(nav) => nav,
+            NavFor::OpenText(nav) => nav,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -1129,6 +1152,15 @@ enum Edit {
 }
 
 impl Edit {
+    /// Whether the main thread stops the checker's work for it
+    /// ([`Main::edit`]).
+    fn interrupts(&self) -> bool {
+        !matches!(
+            self,
+            Edit::Saved { .. } | Edit::Rename(_) | Edit::Library(_)
+        )
+    }
+
     /// The file the edit is about.
     fn path(&self) -> Option<&Path> {
         match self {
@@ -2019,7 +2051,8 @@ struct Main {
     connection: Connection,
     source: Arc<dyn Source>,
     nav: Arc<RwLock<Nav>>,
-    cancel: Arc<AtomicBool>,
+    /// Stops the checker's work for each edit sent.
+    cancel: Arc<Interrupt>,
     to_checker: Sender<Edit>,
     /// The text of each open document, to trim a selection against.
     texts: std::cell::RefCell<HashMap<Url, String>>,
@@ -3012,9 +3045,11 @@ impl Main {
     }
 
     fn edit(&self, edit: Edit) {
-        let _ = self.to_checker.send(edit);
+        debug_assert!(edit.interrupts());
         // Stops the check running, if any: it's for older text.
-        self.cancel.store(true, Ordering::Relaxed);
+        self.cancel.with_edit(|| {
+            let _ = self.to_checker.send(edit);
+        });
     }
 
     fn notified(&self, n: Notification) {
@@ -3324,6 +3359,59 @@ impl Main {
         self.source.read(&uri.to_file_path().ok()?)
     }
 
+    /// The answers to read for a request about the document `uri`, by
+    /// position in it. For a library file open with another text than this
+    /// server's ([`library_text::changed`]) they are that file's alone, as
+    /// far as they hold for the open text ([`library_text::of_open_text`]).
+    fn nav_for(&self, uri: &Url) -> NavFor<'_> {
+        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+        let texts = self.texts.borrow();
+        let (Some(std), Some(now)) = (std_path(uri), texts.get(uri)) else {
+            return NavFor::Checked(nav);
+        };
+        if !library_text::changed(&std, now) {
+            return NavFor::Checked(nav);
+        }
+        let mut open = Nav::default();
+        if let Some((root, ws, place)) = locate(&nav, uri)
+            && let Some(known) = ws.files.get(&place)
+        {
+            let file = library_text::of_open_text(&std, known, now);
+            open.workspaces.insert(
+                root.to_path_buf(),
+                WorkspaceNav {
+                    project: ws.project,
+                    files: [(place, file)].into(),
+                    ..Default::default()
+                },
+            );
+        }
+        NavFor::OpenText(Box::new(open))
+    }
+
+    /// `found` as the editor's files are: a place in a library file whose
+    /// text, open or on disk, isn't this server's is where that text has it,
+    /// and left out if it is in a part that changed. Places in the document
+    /// `placed` are its open text's already ([`Main::nav_for`]).
+    fn moved(&self, placed: Option<&Url>, found: Vec<Location>) -> Vec<Location> {
+        let placed = placed.and_then(std_path);
+        let mut files: HashMap<Url, Option<library_text::Moves>> = HashMap::default();
+        (found.into_iter())
+            .filter_map(|mut location| {
+                let std = std_path(&location.uri).filter(|std| placed.as_ref() != Some(std));
+                let Some(std) = std else {
+                    return Some(location);
+                };
+                let moves = (files.entry(location.uri.clone()))
+                    .or_insert_with(|| library_text::Moves::of(&std, &self.text(&location.uri)?));
+                if let Some(moves) = moves {
+                    location.range = range(moves.range(ranged(location.range))?);
+                }
+                Some(location)
+            })
+            .collect()
+    }
+
     fn answer(&self, request: Request) -> Response {
         if self.faults.request_panics_now(&request.method) {
             panic!("injected request fault");
@@ -3335,13 +3423,14 @@ impl Main {
                     let at = p.text_document_position_params;
                     let uri = &at.text_document.uri;
                     let text = self.text(uri);
-                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                    let nav = self.nav_for(uri);
                     let include = text.and_then(|text| {
                         include_definition(&*self.source, &nav, uri, &text, at.position)
                     });
                     let found = lookup(&nav, uri, at.position);
                     let response = include.map(GotoDefinitionResponse::Scalar).or_else(|| {
                         let (root, ws, r) = found?;
+                        let one = |found: Location| self.moved(Some(uri), vec![found]).pop();
                         // A name an or-pattern binds in each alternative has
                         // a definition in each: all of them, the first
                         // alternative's first.
@@ -3350,6 +3439,7 @@ impl Main {
                             return Some(GotoDefinitionResponse::Array(bindings));
                         }
                         ws.location(root, &r.target)
+                            .and_then(one)
                             .map(GotoDefinitionResponse::Scalar)
                     });
                     serde_json::to_value(response)
@@ -3378,7 +3468,7 @@ impl Main {
                     .map(|r| [r.start.line, r.start.character, r.end.line, r.end.character]);
                 let (line, character) = (at.position.line, at.position.character);
                 let found = {
-                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                    let nav = self.nav_for(uri);
                     match std_path(uri) {
                         // Any workspace that has a reference there.
                         Some(std) => {
@@ -3404,7 +3494,7 @@ impl Main {
                         .as_ref()
                         .and_then(|c| c.trigger_character.as_deref());
                     let items = {
-                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        let nav = self.nav_for(&at.text_document.uri);
                         self.completions(&nav, &at.text_document.uri, at.position, trigger)
                     };
                     // Incomplete: the names an import would bring are
@@ -3420,7 +3510,7 @@ impl Main {
             request::InlayHintRequest::METHOD => {
                 parse::<lsp_types::InlayHintParams>(&request).map(|p| {
                     let hints = {
-                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        let nav = self.nav_for(&p.text_document.uri);
                         self.inlay_hints(&nav, &p)
                     };
                     serde_json::to_value(hints)
@@ -3429,7 +3519,7 @@ impl Main {
             request::SemanticTokensFullRequest::METHOD => {
                 parse::<lsp_types::SemanticTokensParams>(&request).map(|p| {
                     let tokens = {
-                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        let nav = self.nav_for(&p.text_document.uri);
                         self.semantic_tokens(&nav, &p.text_document.uri)
                     };
                     serde_json::to_value(tokens)
@@ -3439,7 +3529,7 @@ impl Main {
                 parse::<lsp_types::SignatureHelpParams>(&request).map(|p| {
                     let at = p.text_document_position_params;
                     let help = {
-                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        let nav = self.nav_for(&at.text_document.uri);
                         self.signature_help(&nav, &at.text_document.uri, at.position)
                     };
                     serde_json::to_value(help)
@@ -3449,7 +3539,7 @@ impl Main {
                 parse::<lsp_types::SelectionRangeParams>(&request).map(|p| {
                     let texts = self.texts.borrow();
                     let text = texts.get(&p.text_document.uri).map(String::as_str);
-                    let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                    let nav = self.nav_for(&p.text_document.uri);
                     let found = locate(&nav, &p.text_document.uri)
                         .and_then(|(_, ws, place)| ws.files.get(&place));
                     let chains: Vec<lsp_types::SelectionRange> = p
@@ -3463,10 +3553,22 @@ impl Main {
             request::References::METHOD => parse::<lsp_types::ReferenceParams>(&request).map(|p| {
                 let at = p.text_document_position;
                 let locations = {
+                    let uri = &at.text_document.uri;
+                    // Asked and answered in this server's texts, whose
+                    // references are in every file.
                     let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
-                    let found = lookup(&nav, &at.text_document.uri, at.position);
+                    let position = match (std_path(uri), self.texts.borrow().get(uri)) {
+                        (Some(std), Some(now)) => {
+                            library_text::position_before(&std, now, at.position)
+                        }
+                        _ => Some(at.position),
+                    };
+                    let found = position.and_then(|position| lookup(&nav, uri, position));
                     found.map(|(root, ws, r)| {
-                        references(root, ws, &r, p.context.include_declaration)
+                        self.moved(
+                            None,
+                            references(root, ws, &r, p.context.include_declaration),
+                        )
                     })
                 };
                 serde_json::to_value(locations)
@@ -3478,7 +3580,7 @@ impl Main {
                     // comes from its text alone: the client asks once, as
                     // the file opens, and keeps the answer.
                     let located = {
-                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        let nav = self.nav_for(uri);
                         locate(&nav, uri)
                             .and_then(|(_, ws, p)| ws.files.get(&p))
                             .map(|f| document_symbols(&f.outline))
@@ -3498,7 +3600,7 @@ impl Main {
                     let uri = &p.text_document.uri;
                     let text = self.text(uri);
                     let ranges = {
-                        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+                        let nav = self.nav_for(uri);
                         match locate(&nav, uri).and_then(|(_, ws, p)| ws.files.get(&p)) {
                             Some(f) => folding_ranges(&f.outline, text.as_deref()),
                             None => text.as_deref().map_or_else(Vec::new, |text| {
@@ -4741,7 +4843,7 @@ struct Checker {
     source: Arc<dyn Source>,
     sender: Sender<Message>,
     nav: Arc<RwLock<Nav>>,
-    cancel: Arc<AtomicBool>,
+    cancel: Arc<Interrupt>,
     /// By project folder, or a file's path.
     work: BTreeMap<PathBuf, Work>,
     /// The version of each open document's text.
@@ -4868,7 +4970,7 @@ fn keep_checker(
     source: Arc<dyn Source>,
     sender: Sender<Message>,
     nav: Arc<RwLock<Nav>>,
-    cancel: Arc<AtomicBool>,
+    cancel: Arc<Interrupt>,
     edits: Receiver<Edit>,
     notices: Arc<Notices>,
 ) {
@@ -5009,7 +5111,7 @@ impl Checker {
         source: Arc<dyn Source>,
         sender: Sender<Message>,
         nav: Arc<RwLock<Nav>>,
-        cancel: Arc<AtomicBool>,
+        cancel: Arc<Interrupt>,
     ) -> Self {
         Checker {
             options,
@@ -5052,7 +5154,7 @@ impl Checker {
         source: Arc<dyn Source>,
         sender: Sender<Message>,
         nav: Arc<RwLock<Nav>>,
-        cancel: Arc<AtomicBool>,
+        cancel: Arc<Interrupt>,
         keeper: Keeper,
         notices: Arc<Notices>,
     ) -> Self {
@@ -5378,7 +5480,7 @@ impl Checker {
                 }
                 if let Err(RecvTimeoutError::Timeout) = waiting {
                     // Cleared before the last look, as for a step below.
-                    self.cancel.store(false, Ordering::Relaxed);
+                    self.cancel.clear();
                     waiting = edits.recv_timeout(Duration::ZERO);
                 }
                 match waiting {
@@ -5459,11 +5561,10 @@ impl Checker {
                     }
                     continue;
                 }
-                // The server sets the flag after it sends each edit, so it
-                // is cleared here, as the edits are taken in, and not as the
+                // Cleared here, as the edits are taken in, and not as the
                 // step begins: then an edit sent from now on stops the step
                 // even while it plans, before it elaborates anything.
-                self.cancel.store(false, Ordering::Relaxed);
+                self.cancel.clear();
                 match edits.try_recv() {
                     Ok(edit) => {
                         self.apply_caught(edit)?;
@@ -5624,11 +5725,11 @@ impl Checker {
         if self.waiting.is_none() {
             self.waiting = Some(edits.clone());
         }
-        // Cleared as the edits are taken in, as `run` does.
-        self.cancel.store(false, Ordering::Relaxed);
         while let Ok(edit) = edits.try_recv() {
             self.apply(edit);
         }
+        // Cleared once the edits are taken in, as `run` does.
+        self.cancel.clear();
         self.publish_deferred();
         self.caches.restore_pending(&self.options);
         self.complete_libraries();
@@ -6077,6 +6178,9 @@ impl Checker {
     }
 
     fn apply_edit(&mut self, mut edit: Edit) {
+        if edit.interrupts() {
+            self.cancel.taken();
+        }
         // Its project's searches wait until this returns, or unwinds.
         let _opening = match &mut edit {
             Edit::Open { opening, .. } => opening.take(),
@@ -6406,7 +6510,7 @@ impl Checker {
                 return;
             }
         };
-        session.share_cancel_flag(self.cancel.clone());
+        session.share_cancel_flag(self.cancel.flag());
         if let Some(bundle) = self.options.library.get() {
             session
                 .elab
@@ -6449,7 +6553,7 @@ impl Checker {
         // A broken standard library fails the same way for the file's own
         // session, which tells the user (`open_workspace`).
         let mut session = try_session_for(&self.options).ok()?;
-        session.share_cancel_flag(self.cancel.clone());
+        session.share_cancel_flag(self.cancel.flag());
         session.elab.set_stop_flag(self.options.stop.clone());
         let writable = Rc::new(Cell::new(true));
         let mut skip = BTreeSet::new();
@@ -6574,7 +6678,7 @@ impl Inline {
         stitchwort_elab::load_std_text()?;
         let (server, client) = Connection::memory();
         let nav = Arc::new(RwLock::new(Nav::default()));
-        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel = Arc::new(Interrupt::default());
         let (to_checker, edits) = crossbeam_channel::unbounded();
         let (to_searches, jobs) = crossbeam_channel::unbounded::<SearchJob>();
         let checker = Checker::new(
