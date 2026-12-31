@@ -1885,7 +1885,7 @@
     {
       "id": 1252,
       "title": "Kernel: set_shortcuts_disabled (crates/core/src/value.rs:3248) doesn't turn off the folded-by-name shortcut, so shortcuts-off differential tests only half-cover the shortcuts",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -1896,7 +1896,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-1250, 4 Nov 2026.\n\nBacklog review, 4 Nov 2026: the function moved (value.rs:3248 on 4 Nov); re-read it to see whether it still misses the folded-by-name shortcut.\n\nAudit note (22 Nov): Audit 22 Nov: set_shortcuts_disabled is now at crates/core/src/value.rs:5486; still to read whether it covers the folded-by-name shortcut.\n\nTriage (D3799, 2026-11-29): Confirmed by reading: shortcuts-off differential tests half-cover the shortcuts Size S. Evidence: value.rs:5952-5956 folded-by-name dictionary shortcut is not guarded by shortcuts_disabled() (guards at 5935 cover only the call memo)",
       "created": "2026-11-04",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -2007,7 +2007,7 @@
     {
       "id": 1270,
       "title": "rewrite … at h misses Text.take/Text.drop terms visible in the hypothesis (search sees only the computed form)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -2018,9 +2018,9 @@
         "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From SW-1260 (day 4 rewrite onto std lemmas): rewrite h at split failed on Text.take/Text.drop terms plainly written in the hypothesis, because the rewrite search looks at the computed form; worked around with Eq.cong. At least the error could say the term was there before computing.\n\nAudit note (22 Nov): Audit 22 Nov: still true as filed; the rewrite search still reads the computed form (no commit names it); as-written search (SW-1627, goal-as-written) covers goals, not 'at h'.\n\nTriage (D3799, 2026-11-29): Probe of rewrite h at hp with Text.take s 2 in the hypothesis passes; the day-4 case is not reproduced. Needs the original shape or closing. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1270.sw: checked, no error\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t1270.sw (rewrite h at hp, Text.take in hp)` Saw: checks Expected: rewrite at h finds the written term Note: Overmind, at 10e6df74a. Day-4 shape unknown",
+      "body": "From SW-1260 (day 4 rewrite onto std lemmas): rewrite h at split failed on Text.take/Text.drop terms plainly written in the hypothesis, because the rewrite search looks at the computed form; worked around with Eq.cong. At least the error could say the term was there before computing.\n\nAudit note (22 Nov): Audit 22 Nov: still true as filed; the rewrite search still reads the computed form (no commit names it); as-written search (SW-1627, goal-as-written) covers goals, not 'at h'.\n\nTriage (D3799, 2026-11-29): Probe of rewrite h at hp with Text.take s 2 in the hypothesis passes; the day-4 case is not reproduced. Needs the original shape or closing. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1270.sw: checked, no error\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t1270.sw (rewrite h at hp, Text.take in hp)` Saw: checks Expected: rewrite at h finds the written term Note: Overmind, at 10e6df74a. Day-4 shape unknown\n\nClosed 31 Dec 2026: not reproduced by the probes of 29 Nov 2026 (two), and the day 4 shape isn't known.",
       "created": "2026-11-04",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -78452,7 +78452,7 @@
     {
       "id": 8013,
       "title": "A decreasing function with default parameters that needs a total row: untested, and it has no retype path",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -78462,7 +78462,7 @@
       "epic": "elaborator-kernel",
       "body": "crates/elab/src/decreasing.rs, decreasing_group. Found by SW-7969.\n\nAnd its own calls can't leave a default out ('still waiting for start'), found by the SW-7969 review.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -80031,7 +80031,7 @@
     {
       "id": 8104,
       "title": "The plain way of checking a literal misses an expression the run then finds, so each later attempt wastes a pass",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -80039,7 +80039,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-8035. Inferred, not confirmed: early-admitted helpers are inferred from the run's context, one extra variable, and drafted afresh in the plain way. Confirm first.",
+      "body": "SW-8035. Inferred, not confirmed: early-admitted helpers are inferred from the run's context, one extra variable, and drafted afresh in the plain way. Confirm first.\n\nConfirmed 31 Dec 2026 (SW-9252's lane): on record-literal-match-fields-found.sw, STITCHWORT_RETRY_METRICS=trace shows pure_first failing the same way in both attempts; the whole check takes 8 ms, so only speed is to be gained, and it isn't a small change. Low.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
       "commits": []
@@ -80208,7 +80208,7 @@
     {
       "id": 8114,
       "title": "Large goals stuck on a failed declaration (a rewrite, a type mismatch) still report fallout: the printer's stand-in check gives up past 10,000 nodes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -81342,7 +81342,7 @@
     {
       "id": 8178,
       "title": "cases closes an equation of two constants while a hypothesis about a computation is in scope",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85537,7 +85537,7 @@
     {
       "id": 8416,
       "title": "Other messages' searches set aside inside a caught error still move known_arms::steps, which sets the allowance of rewrite's second try and of further.rs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -87635,7 +87635,7 @@
     {
       "id": 8530,
       "title": "reject/refl-false-on-huge-let-chain.sw runs out of resources instead of giving its error when certain library files are loaded",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -87645,7 +87645,7 @@
       "epic": "elaborator-kernel",
       "body": "Split from SW-8527. std_library::lazy_loading_changes_nothing_for_the_rejected_examples (all tier): E-REFL ('computing the left side gives 1048576') in a lazy session, E-RESOURCE ('a value was too large to write out') in an eager one. Overmind's experiment: it comes with any one of Bag/Bag, Bag/Size, Bag/Time, FieldOf/FieldOf or Net/Net loaded, also with the BiMap or Http folders; not with Parse. What they share isn't known. One idea, not tried: value::quote_as_written_or, whose two ways take turns by steps spent.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -88347,7 +88347,7 @@
     {
       "id": 8568,
       "title": "A value whose only variables are the hash's own arguments can't be split beside that hash; and a too-large goal with an or hypothesis may end the declaration in the first try (read, not tried)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88357,7 +88357,7 @@
       "epic": "proof-automation",
       "body": "From SW-8535.\n\nFirst half done. Left: (pick (n == 1) (grow 20 Leaf), n ≤ 2) = (grow 20 Leaf, True) with h: n = 1 ∨ n = 2 runs out of 20 million steps.",
       "created": "2026-12-26",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": [
         "348932fb2f"
       ]
@@ -95850,7 +95850,7 @@
     {
       "id": 8966,
       "title": "The self-hosted formatter: 31 of 6,000 random programs with comments are laid out differently from Rust, 4 of them don't parse; it lacks SW-5472's rule (a let in a declaration's type)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -95860,7 +95860,7 @@
       "epic": "syntax-language",
       "body": "Left by SW-8958, 28 Dec (r03610, r03865, r03979, r05031 don't parse).",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -98982,7 +98982,7 @@
     {
       "id": 9140,
       "title": "Deep walks with no cap in the kernel crate: size, go and list_pieces in pretty.rs (printing), prop_mark in check.rs (needs a kernel review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -98992,7 +98992,7 @@
       "epic": "elaborator-kernel",
       "body": "Left by SW-5161, 29 Dec 2026.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -99122,7 +99122,7 @@
     {
       "id": 9148,
       "title": "The stack guard is off while a value is forced with no operation started, the likely cause of SW-3132's old overflow in a 2 MiB test thread",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99130,9 +99130,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From reading, by SW-9141's lane (SW-3143), 29 Dec 2026. In crates/core: a kernel review.",
+      "body": "From reading, by SW-9141's lane (SW-3143), 29 Dec 2026. In crates/core: a kernel review.\n\nLane lane/SW-9148 (on lane/SW-9252) with SW-9140, SW-1252, SW-8530, SW-8013, SW-8568 and SW-8966, Opus, started 03:10 on 31 Dec 2026, est. 110 min. crates/core: a review after it.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -100797,7 +100797,7 @@
     {
       "id": 9243,
       "title": "fail_admitted, two gaps nothing reaches: an older definition that was pending when the failed one was admitted keeps its hash, and a stated theorem that is failed keeps its own",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100956,7 +100956,7 @@
     {
       "id": 9252,
       "title": "run::node_ends_when_a_js_run_is_killed fails now and then: Node still runs a minute after stitchwort was killed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100972,7 +100972,7 @@
     {
       "id": 9253,
       "title": "A counterexample is looked for at one type only where an interface has instances for several and none for Nat",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
