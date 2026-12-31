@@ -1,5 +1,5 @@
 {
-  "next": 9316,
+  "next": 9319,
   "tickets": [
     {
       "id": 47,
@@ -101766,7 +101766,7 @@
     {
       "id": 9293,
       "title": "The counterexample search finds nothing once a type holds a proof about its text: the ledger's wrong sign lost its example when Currency came in",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101976,11 +101976,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.\n\nLane lane/SW-9305 (on lane/SW-9292): the table first, Opus, started 16:19 on 31 Dec 2026, est. 75 min. The design note follows from what it finds.\n\nThe table is built (0acbabd76d on lane/SW-9305): 233 ways in 82 places, 19,082 cells, 2,053 faults (467 silent, 1,586 refusals of what the plain call is accepted for) in twelve groups: SW-9303, SW-9309 to SW-9312. Quick tier 12 s, broad 55-90 s. Model result: Opus, worked, 25 min (est. 75). The design note comes next, on Fable.\n\nDesign note: docs/proposals/calls-run-by-type.md (Fable, 11 min, est. 60; its programs were run again by the orchestrator). A call runs once where it is written, decided from its type, with an internal check first. Waits for D4240 (now asks run or warn), D4214, D4266 and D4267.\n\nSW-9309's new ticket for the fuzzer's refusals may add cases: a guard and a lambda in place said to perform.",
+      "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.\n\nLane lane/SW-9305 (on lane/SW-9292): the table first, Opus, started 16:19 on 31 Dec 2026, est. 75 min. The design note follows from what it finds.\n\nThe table is built (0acbabd76d on lane/SW-9305): 233 ways in 82 places, 19,082 cells, 2,053 faults (467 silent, 1,586 refusals of what the plain call is accepted for) in twelve groups: SW-9303, SW-9309 to SW-9312. Quick tier 12 s, broad 55-90 s. Model result: Opus, worked, 25 min (est. 75). The design note comes next, on Fable.\n\nDesign note: docs/proposals/calls-run-by-type.md (Fable, 11 min, est. 60; its programs were run again by the orchestrator). A call runs once where it is written, decided from its type, with an internal check first. Waits for D4240 (now asks run or warn), D4214, D4266 and D4267.\n\nSW-9309's new ticket for the fuzzer's refusals may add cases: a guard and a lambda in place said to perform.\n\nThe table with both mends in: 1,907 cells differ (2,281 at first), none got worse. Also seen: in a Bool function, a let of a worked-out call that performs IO is never run and nothing says so: that is D4214.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": [
-        "0acbabd76d"
+        "0acbabd76d",
+        "829bc8c773"
       ]
     },
     {
@@ -102018,7 +102019,7 @@
     {
       "id": 9308,
       "title": "The elaborator's fuzzer calls 12 programs hangs that take 1 to 8 s: its 60 s limit covers checking up to 145 library files from cold; and a declaration mistyped as def Owners.table= … is refused with E-PARSE only after 3 min",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102026,15 +102027,17 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: fuzz_elab, 2,000 cases, seed 1798731676: 15 over the watchdog, no other find among the 10 whose reason is logged. Give the library its time before the clock starts (warm it, or count a case's own time), and log every case's reason, not the first 10. Case 1970: accept/cases-beside-too-large.sw with line 14 mistyped, 195 and 221 s against 32 s for the example: see what is still checked after the parse error, and why it is dearer. Two others are slow as their examples are: SW-9191 (reject/sql-only-reads-writes.sw, now 192 s on Overmind) and accept/law-for-a-moved-loop.sw (76 s).\n\nThe program: accept/cases-beside-too-large.sw with line 14 as def Owners.table= Sql.table .owners (key := .id); scratchpad keep-9308/case1970.sw (without the case's extra blank line). Overmind times both alone.\n\nOvermind, alone, b3b2d941c0: mistyped 132.5 s with the library saved, 262.9 s with --no-cache; the example 21.6 and 149.4 s. The three theorems that need Owners.table are tried in full (25 s and more each), then listed as waiting for it.",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: fuzz_elab, 2,000 cases, seed 1798731676: 15 over the watchdog, no other find among the 10 whose reason is logged. Give the library its time before the clock starts (warm it, or count a case's own time), and log every case's reason, not the first 10. Case 1970: accept/cases-beside-too-large.sw with line 14 mistyped, 195 and 221 s against 32 s for the example: see what is still checked after the parse error, and why it is dearer. Two others are slow as their examples are: SW-9191 (reject/sql-only-reads-writes.sw, now 192 s on Overmind) and accept/law-for-a-moved-loop.sw (76 s).\n\nThe program: accept/cases-beside-too-large.sw with line 14 as def Owners.table= Sql.table .owners (key := .id); scratchpad keep-9308/case1970.sw (without the case's extra blank line). Overmind times both alone.\n\nOvermind, alone, b3b2d941c0: mistyped 132.5 s with the library saved, 262.9 s with --no-cache; the example 21.6 and 149.4 s. The three theorems that need Owners.table are tried in full (25 s and more each), then listed as waiting for it.\n\nWhat waits for a declaration with an error and no stand-in is checked once: 91 s to 37 s with the library cached. The fuzzer's clock starts again at each library file and every failure is printed. The rest is SW-9318.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "a4105a9af2"
+      ]
     },
     {
       "id": 9309,
       "title": "A test passes without running a call in it: let n := (if c then f else g) 4 in a test's body whose value isn't used, or as a dropped line, though the call fails",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102042,10 +102045,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9305's table, 31 Dec 2026: 189 cells, 50 ways, the 6 test places; confirmed by hand on a55f382b93 (scratchpad keep-9305/13-test-passes.sw). Elaborator::test in crates/elab/src/lib.rs checks the body as a pure Bool and tries again as one that may Fail only after an E-ABILITY; a dropped computation raises nothing, a let of a written type raises another error, and tests have no second or last check.",
+      "body": "Found by SW-9305's table, 31 Dec 2026: 189 cells, 50 ways, the 6 test places; confirmed by hand on a55f382b93 (scratchpad keep-9305/13-test-passes.sw). Elaborator::test in crates/elab/src/lib.rs checks the body as a pure Bool and tries again as one that may Fail only after an E-ABILITY; a dropped computation raises nothing, a let of a written type raises another error, and tests have no second or last check.\n\nA test accepted as a Bool is looked over for computations that nothing runs and then checked as one that may fail; a refused one is tried the other way whatever its error's code; tests have the last check too (test_body.rs). 143 example files' tests end as before. Tests of aoc, rogue and tools: Overmind's rolling check. Model result (both tickets, and the table settled): Opus, worked, 80 min (est. 80, 20 added).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "8354dab4f2"
+      ]
     },
     {
       "id": 9310,
@@ -102090,7 +102095,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-9305's table: 330 cells, all 233 ways in 19 places. WaitingMatch::resume (matching.rs) goes on as a plain check against a value type, so the enclosing row is lost. scratchpad keep-9305/09. Smaller refusals of the table, causes not confirmed: a guarded list item (26 cells, 10), a performing condition of an if matched with patterns (3, 12), a section with a performing argument last in a thunk (1, 11).\n\nAnother of the kind: a let over match Some 3 with … whose arm calls a function worked out by an if is refused; with (Some 3: Option Nat) it is accepted. scratchpad keep-9300/match-on-a-literal-runs-no-computed-call.sw.",
+      "body": "SW-9305's table: 330 cells, all 233 ways in 19 places. WaitingMatch::resume (matching.rs) goes on as a plain check against a value type, so the enclosing row is lost. scratchpad keep-9305/09. Smaller refusals of the table, causes not confirmed: a guarded list item (26 cells, 10), a performing condition of an if matched with patterns (3, 12), a section with a performing argument last in a thunk (1, 11).\n\nAnother of the kind: a let over match Some 3 with … whose arm calls a function worked out by an if is refused; with (Some 3: Option Nat) it is accepted. scratchpad keep-9300/match-on-a-literal-runs-no-computed-call.sw.\n\nAnother: [1].map (x => (match loud with | True => 14 | False => whole 3 4)) == [14] is refused where loud is a let and accepted where it is a parameter.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -102139,6 +102144,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Left by SW-9303, 31 Dec 2026: scratchpad keep-9300/typed-helper-local-def-and-ascription.sw, localDef and bracketed.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9316,
+      "title": "(compose double) parse t is refused where compose double parse t is accepted: brackets round the pure first argument settle the row as empty, so a performing second one doesn't fit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by fuzz:rewrites, kind curry, 31 Dec 2026, in examples/accept/pure-function-in-open-row.sw; the same on a55f382b93. scratchpad keep-curry/1-15.sw. compose (g: b → {e} c) (f: a → {e} b): the row e is left open in one call (the example says why) but not in a bracketed part of it. The fuzzer now draws its examples so that a new one doesn't change every case.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9317,
+      "title": "stitchwort eval and the REPL don't run a call in a let whose function is worked out: (let n := (if True then whole 3 else whole 2) 4; True) gives True",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "The kind of SW-9309 (mended for tests in crates/elab/src/test_body.rs), found by its lane, 31 Dec 2026. With a type on the let it is refused.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9318,
+      "title": "A theorem that needs a declaration with an error still runs its first cases in full (11.5 s each in the mistyped cases-beside-too-large): stop at the first failure that shows it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9308, 31 Dec 2026: the mistyped program takes 37 s against 11 s for the right one (was 91). The tries are spread over five functions in cases.rs. Also: bodies that use a definition with a type error, which has a stand-in, are still checked twice or more, since the second check can succeed. scratchpad keep-9308/case1970.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
