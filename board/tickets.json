@@ -17867,7 +17867,9 @@
       "body": "Triage (D3799, 2026-11-29): Tool/code action turning Eq.trans nest into calc Size M. Evidence: SW-3611 filed, no W-PROOF-CHAIN code action seen\n\nDone as a quick fix of L-PROOF-CHAIN in the editor and lint --fix=proof-chain (0890f66aff). The two pinned digests of the check cache had been stale since 30 Dec 2026, when SW-9221 raised the format's number; recorded again.",
       "created": "2026-11-16",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "0890f66aff"
+      ]
     },
     {
       "id": 3625,
@@ -78473,7 +78475,8 @@
       "created": "2026-12-24",
       "updated": "2026-12-31",
       "commits": [
-        "9b914b384d"
+        "9b914b384d",
+        "de7045fbca"
       ]
     },
     {
@@ -90126,7 +90129,9 @@
       "body": "docs/proposals/json-read-back.md, 'The proofs with a time as text are touchy', has the workaround. Also there: .read gives a half-unfolded and for a Bool function whose arm is word not in a list (List.notMemOfNotIn works).\n\nDiagnosed 31 Dec 2026 (c85f98f684, docs/proposals/json-read-back.md): the goal shows Reason.%json%from (Reason.%json%to payment.reason), the rule says Json.valueOf (Json.dataOf payment.reason); rewrite doesn't find the rule in what is shown and computes the whole goal, too large while the time's text is in it. The mend is SW-9266. The union with moment.back wasn't looked at. Programs: scratchpad keep-8659.",
       "created": "2026-12-26",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "c85f98f684"
+      ]
     },
     {
       "id": 8660,
@@ -101086,7 +101091,9 @@
       "body": "From the Fable review of SW-9243, 31 Dec 2026, by reading: hash.rs doesn't call it and the type doesn't change, so nothing accepted or hashed depends on it. Clear it beside forget_proof_positions. Also there: stuck_on_goal may now take 1,000,000 steps for each term shown, ten times as many; not measured on a file with many failing declarations.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "b3797acbf8"
+      ]
     },
     {
       "id": 9258,
@@ -101117,10 +101124,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8568's lane, 31 Dec 2026; both older than it. examples/accept/cases-same-large-value.sw is the program with grow 20.\n\nLane lane/SW-9259 (on lane/SW-9148) with SW-8013's second half, SW-9257, SW-9260, SW-9261, SW-3623 and SW-8659, Opus, started 05:14 on 31 Dec 2026, est. 110 min.\n\n31 Dec 2026: h: n = 1 alone closes the goal now (1bc1a67c48). grow 18 stays refused: its 1,048,593 nodes are just under the limit for writing a value out, so it is written out about 11 times and runs out of steps, while from 19 on the calls stay folded. A mend moves a threshold or changes how the goal is built: left (orchestrator's call).",
+      "body": "From SW-8568's lane, 31 Dec 2026; both older than it. examples/accept/cases-same-large-value.sw is the program with grow 20.\n\nLane lane/SW-9259 (on lane/SW-9148) with SW-8013's second half, SW-9257, SW-9260, SW-9261, SW-3623 and SW-8659, Opus, started 05:14 on 31 Dec 2026, est. 110 min.\n\n31 Dec 2026: h: n = 1 alone closes the goal now (1bc1a67c48). grow 18 stays refused: its 1,048,593 nodes are just under the limit for writing a value out, so it is written out about 11 times and runs out of steps, while from 19 on the calls stay folded. A mend moves a threshold or changes how the goal is built: left (orchestrator's call).\n\nModel result (seven tickets): Opus, worked, 92 min (est. 110).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "1bc1a67c48"
+      ]
     },
     {
       "id": 9260,
@@ -101133,10 +101142,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9148's lane, 31 Dec 2026, whose first version took it to 324. Find which frames it stands on (task stack:peak) and make room, or say why 320 is the right number.",
+      "body": "From SW-9148's lane, 31 Dec 2026, whose first version took it to 324. Find which frames it stands on (task stack:peak) and make room, or say why 320 is the right number.\n\n31 Dec 2026: main already had a mend of the same stack use (SW-9236, 77bf925174), on a commit this lane branch lacked; both are kept: nested calls no longer reach unify_shapes, and its other arms are smaller.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "d6c62904d5"
+      ]
     },
     {
       "id": 9261,
@@ -101152,7 +101163,9 @@
       "body": "From SW-9148's lane, 31 Dec 2026.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "115792c5ba"
+      ]
     },
     {
       "id": 9262,
