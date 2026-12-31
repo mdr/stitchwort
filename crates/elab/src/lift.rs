@@ -1767,10 +1767,12 @@ pub(crate) fn is_match(path: &str) -> bool {
         .is_some_and(|last| last.starts_with("%match"))
 }
 
-/// How a draft is named in a message: "this `match`", or "`go`".
+/// How a draft is named in a message: "this `match`", "this proof", or
+/// "`go`".
 fn described(draft: &Draft) -> String {
     match &draft.local {
         Some(local) => format!("`{}`", local.name),
+        None if draft.proof => "this proof".into(),
         None => "this `match`".into(),
     }
 }
@@ -1820,6 +1822,9 @@ fn mutual_signature(draft: &Draft, what: &str, reason: &str) -> Diagnostic {
         "a local definition is made into a top-level one, whose type can only \
          mention finished definitions: not the definition it's in, nor a local \
          definition that calls that"
+    } else if draft.proof {
+        "a proof inside a program is made into a theorem, whose statement can \
+         only mention finished definitions"
     } else {
         "the `match` is made into a definition whose type must only mention \
          finished definitions; annotate it with a type that doesn't, or use a \
@@ -2880,6 +2885,18 @@ impl Elaborator {
             self.decl.last_check.note_refused(draft.span);
             if let Some(split) = crate::cases::refused_split(self, draft, &d) {
                 return split;
+            }
+            if draft.proof {
+                return Diagnostic::match_motive(
+                    "this proof can't be made a theorem of its own: the statement it would \
+                     have there is ill-formed",
+                )
+                .with_label(draft.span, "this proof")
+                .with_note(format!("the kernel's reason: {}", d.message))
+                .with_note(
+                    "a proof inside a program is checked as a theorem that takes the \
+                     variables in scope as parameters",
+                );
             }
             Diagnostic::match_motive(
                 "this `match` can't be given a type: generalising its scrutinee makes the types \
