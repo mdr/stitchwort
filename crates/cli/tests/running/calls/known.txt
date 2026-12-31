@@ -1,0 +1,709 @@
+# The cells that do something else than their place means: first those that
+# docs/syntax.md says do, then the faults, by their cause. Each paragraph has
+# a title, with the ticket of a fault, and lists places and ways: every way
+# there differs in every place there. A name of a way may be a whole group's,
+# or `every`.
+# The test fails when a cell listed here does what its place means, so take a
+# cell out when its fault is mended, and add none.
+
+## documented: a function worked out by an expression, where nothing says the type, is passed as the computation (docs/syntax.md, "Blocks"; whether it should run instead is D4240)
+--- places
+let _
+argument, of any type
+scrutinee, named
+argument, of any type, unused
+--- ways
+worked out
+(wholeOr 3) 4
+(stagedOr 3) 4
+((stagedOr 3) 4)
+(stagedOr 3 (plus := 2)) 4
+(box.stagedOr 3) 4
+((box.stagedOr 3) 4)
+(Box.stagedOr box 3) 4
+(box |> .stagedOr 3) 4
+def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
+(withAnyOr (whole 3)) 4
+(stagedAnyOr (whole 3)) 4
+(box.stagedAnyOr (whole 3)) 4
+let b := boxes.getOr 0 box; (b.stagedOr 3) 4
+(stepperOr 3) 4
+(b => b.whole 3) box 4
+((b => b.whole 3) box) 4
+(.whole 3) box 4
+((.whole 3) box) 4
+((.stagedOr 3) box) 4
+(.act) held 4
+(whole 3, 1).fst 4
+
+## documented: a function worked out by an expression, where nothing says the type, is passed as the computation (docs/syntax.md, "Blocks"; whether it should run instead is D4240)
+--- places
+constructor, of any type
+tuple
+list, only item
+clause lambda, match some
+--- ways
+worked out
+(wholeOr 3) 4
+(stagedOr 3) 4
+((stagedOr 3) 4)
+(stagedOr 3 (plus := 2)) 4
+(box.stagedOr 3) 4
+((box.stagedOr 3) 4)
+(Box.stagedOr box 3) 4
+(box |> .stagedOr 3) 4
+def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
+(withAnyOr (whole 3)) 4
+(stagedAnyOr (whole 3)) 4
+(box.stagedAnyOr (whole 3)) 4
+let b := boxes.getOr 0 box; (b.stagedOr 3) 4
+(stepperOr 3) 4
+((.stagedOr 3) box) 4
+(whole 3, 1).fst 4
+
+## SW-9310: a method or field of a receiver whose type comes from its arguments
+--- places
+let, unused
+let, used once
+let, used twice
+let of a block
+line
+sequence, first
+sequence, last
+end of a branch, let
+end of a branch, line
+end of an arm, let
+end of an arm, line
+callback of lines
+callback, let in it
+thunk under a handler
+test, let
+test, line
+--- ways
+(same box).now
+(None.getOr box).now
+(box, 1).fst.now
+same box |> .now
+(same box).nowOr
+
+## SW-9310: a method or field of a receiver whose type comes from its arguments
+--- places
+let of a type, unused
+let of a type, used once
+let of a type, used twice
+last line
+end of then
+end of else
+end of a branch, let of a type
+end of an arm
+return clause
+end of a clause
+local definition
+test, let of a type
+--- ways
+(same box).now
+(None.getOr box).now
+same box |> .now
+(same box).nowOr
+
+## SW-9310: a method or field of a receiver whose type comes from its arguments
+--- places
+let _
+argument, of any type
+constructor, of any type
+tuple
+list, only item
+scrutinee, named
+guarded item
+argument, of any type, unused
+clause lambda, match some
+--- ways
+(same box).now
+(same box).whole 3 4
+((same box).whole 3) 4
+(None.getOr box).now
+(box, 1).fst.now
+same box |> .now
+(same box).nowOr
+
+## SW-9310: a method or field of a receiver whose type comes from its arguments
+--- places
+argument, first
+argument, last
+argument, in a let
+argument, by name
+argument, beside a default
+argument, of a function that performs
+constructor
+record
+record update
+tuple of a type
+list, first item
+list, last item
+list of a type
+operand, left
+operand, right
+operand, both, last line
+operand of ==
+text
+text, in a let
+receiver
+piped
+scrutinee
+scrutinee, second
+let else
+let arrow
+clause
+annotated
+--- ways
+(same box).now
+(same box).whole 3 4
+((same box).whole 3) 4
+(None.getOr box).now
+same box |> .now
+(same box).nowOr
+
+## SW-9310: a method or field of a receiver whose type comes from its arguments
+--- places
+operand of &&
+condition
+condition, in a let
+if line, condition
+test, last line
+test, end of a branch
+--- ways
+(same box).now
+(same box).whole 3 4
+((same box).whole 3) 4
+(None.getOr box).now
+(box, 1).fst.now
+same box |> .now
+(same box).nowOr
+(whole 3, 1).fst 4
+
+## SW-9310: a method or field of a record literal
+--- places
+let, unused
+let, used once
+let, used twice
+let of a type, unused
+let of a type, used once
+let of a type, used twice
+let of a block
+let _
+line
+last line
+sequence, first
+sequence, last
+argument, first
+argument, last
+argument, in a let
+argument, by name
+argument, beside a default
+argument, of a function that performs
+argument, of any type
+constructor
+constructor, of any type
+record
+record update
+tuple
+tuple of a type
+list, first item
+list, last item
+list, only item
+list of a type
+comprehension
+operand, left
+operand, right
+operand, both, last line
+operand of ==
+operand of &&
+text
+text, in a let
+receiver
+piped
+condition
+condition, in a let
+scrutinee
+scrutinee, named
+scrutinee, second
+end of then
+end of else
+end of a branch, let
+end of a branch, let of a type
+end of a branch, line
+if line
+if line, condition
+let else
+let arrow
+guarded item
+body of a generic function
+argument, of any type, unused
+end of an arm
+end of an arm, let
+end of an arm, line
+callback
+callback of lines
+callback, let in it
+thunk
+thunk under a handler
+handled
+return clause
+clause
+end of a clause
+local definition
+lambda called in place
+annotated
+clause lambda
+clause lambda, match some
+test, let
+test, let of a type
+test, line
+test, last line
+test, end of a branch
+test, callback
+--- ways
+{ note = 1 }.now
+{ inside = box }.inside.now
+{ inside = whole 3 }.inside 4
+
+## SW-9310: a field of a record that was given no type
+--- places
+let, unused
+let _
+line
+sequence, first
+argument, first
+argument, last
+argument, by name
+argument, of a function that performs
+argument, of any type
+constructor
+record
+record update
+tuple
+tuple of a type
+list, first item
+list, last item
+comprehension
+operand, left
+operand, right
+operand of ==
+operand of &&
+text
+text, in a let
+receiver
+piped
+condition, in a let
+scrutinee, named
+scrutinee, second
+end of a branch, let
+end of a branch, let of a type
+end of a branch, line
+let arrow
+guarded item
+body of a generic function
+argument, of any type, unused
+end of an arm, line
+callback
+thunk
+thunk under a handler
+handled
+clause
+lambda called in place
+clause lambda
+clause lambda, match some
+test, let
+test, line
+test, callback
+--- ways
+let some := { inside = whole }; some.inside 3 4
+
+## SW-9311: a lambda or section called in place, its value dropped
+--- places
+let, unused
+line
+sequence, first
+test, let
+test, line
+--- ways
+(b => b.whole 3 4) box
+(f => f 4) (whole 3)
+(.whole 3) box 4
+((.whole 3) box) 4
+((.stagedOr 3) box) 4
+(.now) box
+(.act) held 4
+
+## SW-9311: a lambda or section called in place, its value dropped
+--- places
+let _
+--- ways
+(b => b.whole 3 4) box
+(f => f 4) (whole 3)
+(.now) box
+
+## SW-9311: a lambda or section called in place, its value dropped
+--- places
+argument, of any type, unused
+--- ways
+(b => b.whole 3 4) box
+(.now) box
+
+## SW-9312: the arm of a `match` that finishes, in brackets, a call that leaves a default out
+--- places
+let, unused
+let, used once
+let, used twice
+let of a type, unused
+let of a type, used once
+let of a type, used twice
+let _
+line
+sequence, first
+argument, first
+argument, last
+argument, in a let
+argument, by name
+argument, beside a default
+argument, of a function that performs
+argument, of any type
+constructor
+constructor, of any type
+record
+record update
+tuple
+tuple of a type
+list, first item
+list, last item
+list, only item
+list of a type
+comprehension
+operand, left
+operand, right
+operand, both, last line
+operand of ==
+operand of &&
+text
+text, in a let
+receiver
+piped
+condition
+condition, in a let
+scrutinee
+scrutinee, named
+scrutinee, second
+end of a branch, let
+end of a branch, let of a type
+end of a branch, line
+if line
+if line, condition
+let else
+let arrow
+guarded item
+body of a generic function
+argument, of any type, unused
+end of an arm, line
+callback
+callback, let in it
+thunk
+thunk under a handler
+clause
+lambda called in place
+annotated
+clause lambda
+clause lambda, match some
+test, let
+test, let of a type
+test, line
+test, last line
+test, end of a branch
+test, callback
+--- ways
+(match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
+
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
+--- places
+comprehension
+let arrow
+callback
+thunk under a handler
+test, callback
+--- ways
+(match Some given with | Some f => f 4 | None => 14)
+(match Some 3 with | Some by => whole by 4 | None => 14)
+(match box with | { note } => whole 3 (note * 4))
+
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
+--- places
+receiver
+scrutinee
+scrutinee, second
+let else
+body of a generic function
+thunk
+clause lambda
+clause lambda, match some
+--- ways
+(match Some 3 with | Some by => whole by 4 | None => 14)
+
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
+--- places
+end of a branch, let
+end of a branch, line
+guarded item
+callback, let in it
+lambda called in place
+--- ways
+(match Some given with | Some f => f 4 | None => 14)
+
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
+--- places
+end of an arm with a name
+--- ways
+(wholeOr 3) 4
+(stagedOr 3) 4
+((stagedOr 3) 4)
+(stagedOr 3 (plus := 2)) 4
+(box.stagedOr 3) 4
+((box.stagedOr 3) 4)
+(Box.stagedOr box 3) 4
+(box |> .stagedOr 3) 4
+worked out
+def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
+((.stagedOr 3) box) 4
+composed
+generic
+thunked (() => (stagedOr 3) 4)
+(same box).now
+(same box).whole 3 4
+((same box).whole 3) 4
+(None.getOr box).now
+{ note = 1 }.now
+(box, 1).fst.now
+{ inside = box }.inside.now
+same box |> .now
+let b := boxes.getOr 0 box; (b.stagedOr 3) 4
+(stepperOr 3) 4
+(same box).nowOr
+held in data
+section in a let
+(match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
+
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
+--- places
+callback, end of an arm with a name
+--- ways
+every
+
+## SW-9312: the arms of a `match` on a `let` may not perform in a callback whose type nothing says
+--- places
+test, callback
+--- ways
+(match quiet with | True => whole 3 | False => staged 3) 4
+(match quiet with | True => 14 | False => whole 3 4)
+(match quiet with | _ => box).now
+(match quiet with | False => whole 3 4 | True => 14)
+
+## SW-9311: a `let` of a section that performs
+--- places
+let, unused
+let, used once
+let, used twice
+let of a type, unused
+let of a type, used once
+let of a type, used twice
+let of a block
+let _
+line
+last line
+sequence, first
+sequence, last
+argument, first
+argument, last
+argument, in a let
+argument, by name
+argument, beside a default
+argument, of a function that performs
+argument, of any type
+constructor
+constructor, of any type
+record
+record update
+tuple
+tuple of a type
+list, first item
+list, last item
+list, only item
+list of a type
+comprehension
+operand, left
+operand, right
+operand, both, last line
+operand of ==
+operand of &&
+text
+text, in a let
+receiver
+piped
+condition
+condition, in a let
+scrutinee
+scrutinee, named
+scrutinee, second
+end of then
+end of else
+end of a branch, let
+end of a branch, let of a type
+end of a branch, line
+if line
+if line, condition
+let else
+let arrow
+guarded item
+body of a generic function
+argument, of any type, unused
+end of an arm
+end of an arm, let
+end of an arm, line
+callback
+callback of lines
+callback, let in it
+thunk
+thunk under a handler
+handled
+return clause
+clause
+end of a clause
+local definition
+lambda called in place
+annotated
+clause lambda
+clause lambda, match some
+test, let
+test, let of a type
+test, line
+test, last line
+test, end of a branch
+test, callback
+--- ways
+section in a let
+
+## SW-9311: a generic function composed after one that performs
+--- places
+let, unused
+let, used once
+let, used twice
+let of a type, unused
+let of a type, used once
+let of a type, used twice
+let of a block
+let _
+line
+last line
+sequence, first
+sequence, last
+argument, first
+argument, last
+argument, in a let
+argument, by name
+argument, beside a default
+argument, of a function that performs
+argument, of any type
+constructor
+constructor, of any type
+record
+record update
+tuple
+tuple of a type
+list, first item
+list, last item
+list, only item
+list of a type
+comprehension
+operand, left
+operand, right
+operand, both, last line
+operand of ==
+operand of &&
+text
+text, in a let
+receiver
+piped
+condition
+condition, in a let
+scrutinee
+scrutinee, named
+scrutinee, second
+end of then
+end of else
+end of a branch, let
+end of a branch, let of a type
+end of a branch, line
+if line
+if line, condition
+let else
+let arrow
+guarded item
+body of a generic function
+argument, of any type, unused
+end of an arm
+end of an arm, let
+end of an arm, line
+callback
+callback of lines
+callback, let in it
+thunk
+thunk under a handler
+handled
+return clause
+clause
+end of a clause
+local definition
+lambda called in place
+annotated
+clause lambda
+clause lambda, match some
+test, let
+test, line
+test, last line
+test, end of a branch
+test, callback
+--- ways
+(same ∘ whole 3) 4
+
+## SW-9312: a section given an argument that performs, last in a thunk
+--- places
+thunk
+--- ways
+(.whole 3) box (four ())
+
+## SW-9312: an item of a list with a guard
+--- places
+guarded item
+--- ways
+worked out
+(wholeOr 3) 4
+(stagedOr 3) 4
+((stagedOr 3) 4)
+(stagedOr 3 (plus := 2)) 4
+(box.stagedOr 3) 4
+((box.stagedOr 3) 4)
+(Box.stagedOr box 3) 4
+(box |> .stagedOr 3) 4
+def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
+(withAnyOr (whole 3)) 4
+(stagedAnyOr (whole 3)) 4
+(box.stagedAnyOr (whole 3)) 4
+let b := boxes.getOr 0 box; (b.stagedOr 3) 4
+(stepperOr 3) 4
+((.stagedOr 3) box) 4
+(whole 3, 1).fst 4
+
+## SW-9312: an `if` with a condition that performs, matched with patterns
+--- places
+scrutinee
+scrutinee, second
+let else
+--- ways
+(if whole 3 4 == 14 then 14 else 0)

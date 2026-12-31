@@ -52,6 +52,7 @@ mod row_order;
 mod signature_defaults;
 mod signature_types;
 mod syntax_recovery;
+mod test_bodies;
 mod text_interpolation;
 mod update_lemmas;
 

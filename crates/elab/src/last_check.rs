@@ -477,6 +477,7 @@ impl Elaborator {
         (noted.notes_for_last(first) || noted.shared.get() || noted.explains_compared(first))
             && !undo::fatal(first)
             && !first.is_certain()
+            && !self.only_waits(first)
             // [`Elaborator::cases_followed`]'s.
             && first.kind != Kind::CasesBudget
             && self.goals.borrow().pending.is_empty()

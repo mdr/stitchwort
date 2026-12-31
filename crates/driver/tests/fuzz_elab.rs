@@ -30,7 +30,9 @@
 //!    refusal into a better diagnostic, as `E-MUTUAL-SIGNATURE`.);
 //! 4. the case finishes: the session's work limit is `WORK` (a hit is
 //!    `E-RESOURCE`, an acceptable outcome), and a wall-clock watchdog of
-//!    `WATCHDOG` reports a hang, naming the case;
+//!    `WATCHDOG` reports a hang, naming the case. Its clock starts again at each
+//!    file of the library ([`Clock`]), so checking a library that isn't in the
+//!    cache yet, which takes minutes, isn't counted (SW-9308);
 //!    (The main check shares one cache of the library's files across the
 //!    run, so the standard library is checked once, not in every case:
 //!    SW-3707.)
@@ -92,7 +94,8 @@ const WORK: u64 = 300_000_000;
 /// several of the runaway cases reached it, for a verdict, `E-RESOURCE`,
 /// that comes the same at half).
 const SIZE: u64 = 1_000_000;
-/// A case still running after this long is a hang. The work limit bounds a
+/// A case still running this long after it last loaded a file of the library is
+/// a hang. The work limit bounds a
 /// genuine runaway well inside this.
 const WATCHDOG: Duration = Duration::from_secs(60);
 /// A check of a case running this long is named as it runs. Short, because
@@ -607,23 +610,77 @@ enum CacheUse {
     Own(PathBuf),
 }
 
-/// A check cache that keeps only library files' entries (unit names
-/// `std.…`), not the case's own namespaces.
-struct LibraryOnly(CheckCache);
+/// How long a check has been at a case's own work: since it began, or last
+/// asked the cache for a file of the library or gave it one.
+struct Clock(Mutex<Instant>);
 
-impl Store for LibraryOnly {
+impl Clock {
+    fn new() -> Arc<Clock> {
+        Arc::new(Clock(Mutex::new(Instant::now())))
+    }
+
+    fn start_again(&self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).elapsed()
+    }
+}
+
+/// The check cache of a case, which starts its clock again at each file of the
+/// library (unit names `std.…`).
+struct CaseCache {
+    cache: CheckCache,
+    /// Whether it keeps the case's own namespaces too, not only the library's
+    /// files.
+    whole: bool,
+    clock: Arc<Clock>,
+}
+
+impl CaseCache {
+    /// Whether `unit`'s entries are kept.
+    fn holds(&self, unit: &str) -> bool {
+        self.whole || unit.starts_with("std.")
+    }
+
+    /// `act`, on an entry of `unit`.
+    fn timed<T>(&self, unit: &str, act: impl FnOnce() -> T) -> T {
+        let done = act();
+        if unit.starts_with("std.") {
+            self.clock.start_again();
+        }
+        done
+    }
+}
+
+impl Store for CaseCache {
     fn compiler(&self) -> &str {
-        self.0.compiler()
+        self.cache.compiler()
+    }
+    fn kernel(&self) -> &str {
+        self.cache.kernel()
     }
     fn salt(&self, unit: &str) -> [u8; 16] {
-        self.0.salt(unit)
+        self.cache.salt(unit)
     }
     fn read(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
-        unit.starts_with("std.").then(|| self.0.read(unit, key))?
+        self.holds(unit)
+            .then(|| self.timed(unit, || self.cache.read(unit, key)))?
+    }
+    fn peek(&self, unit: &str, key: &Key) -> Option<Vec<u8>> {
+        self.holds(unit)
+            .then(|| self.timed(unit, || self.cache.peek(unit, key)))?
+    }
+    fn read_others(&self, unit: &str, key: &Key) -> Vec<Vec<u8>> {
+        match self.whole {
+            true => self.cache.read_others(unit, key),
+            false => Vec::new(),
+        }
     }
     fn write(&self, unit: &str, key: &Key, entry: &[u8]) {
-        if unit.starts_with("std.") {
-            self.0.write(unit, key, entry);
+        if self.holds(unit) {
+            self.timed(unit, || self.cache.write(unit, key, entry));
         }
     }
 }
@@ -645,7 +702,7 @@ fn shared_library() -> Arc<TempFolder> {
 }
 
 /// `None` if the check held more heap than the cap and was cancelled.
-fn check(text: &str, cache: &CacheUse) -> Option<Report> {
+fn check(text: &str, cache: &CacheUse, clock: Arc<Clock>) -> Option<Report> {
     Budget::set_cancel_hook(heap_cap::over_cap);
     let before = heap_cap::start(mem_cap(), None);
     let mut sources = SourceMap::new();
@@ -660,12 +717,15 @@ fn check(text: &str, cache: &CacheUse) -> Option<Report> {
         size: SIZE,
         ..Limits::for_stack(STACK)
     };
-    match cache {
-        CacheUse::SharedLibrary => session
-            .elab
-            .set_check_cache(Rc::new(LibraryOnly(CheckCache::at(&shared_library())))),
-        CacheUse::Own(dir) => session.use_check_cache(dir),
-    }
+    let (cache, whole) = match cache {
+        CacheUse::SharedLibrary => (CheckCache::at(&shared_library()), false),
+        CacheUse::Own(dir) => (CheckCache::at(dir), true),
+    };
+    session.elab.set_check_cache(Rc::new(CaseCache {
+        cache,
+        whole,
+        clock,
+    }));
     stitchwort_elab::record_kernel_rejections(true);
     stitchwort_elab::take_kernel_rejections();
     let budget = &session.elab.kernel.machine.budget;
@@ -757,18 +817,19 @@ enum Ran {
 /// Runs `check` on a thread of its own, with the watchdog. The thread is
 /// named for `label`, so a stack overflow, which aborts the process, names
 /// its case.
-fn run_watched(label: &str, text: &str, cache: &CacheUse) -> Ran {
+fn run_watched(label: &str, text: &str, cache: &CacheUse, clock: &Arc<Clock>) -> Ran {
     // Held here and not by the check, whose thread may be left running with
     // the folder still to be removed.
     let _library = shared_library();
     let (tx, rx) = mpsc::channel();
     let text = text.to_string();
     let cache = cache.clone();
+    let checks_clock = Arc::clone(clock);
     let spawned = std::thread::Builder::new()
         .name(format!("fuzz check of {label}"))
         .stack_size(STACK)
         .spawn(move || {
-            let outcome = catch_unwind(AssertUnwindSafe(|| check(&text, &cache)));
+            let outcome = catch_unwind(AssertUnwindSafe(|| check(&text, &cache, checks_clock)));
             let _ = tx.send(match outcome {
                 Ok(Some(report)) => Ran::Done(Box::new(report)),
                 Ok(None) => Ran::OverMemory,
@@ -782,13 +843,16 @@ fn run_watched(label: &str, text: &str, cache: &CacheUse) -> Ran {
             });
         })
         .expect("spawn a case thread");
-    match rx.recv_timeout(WATCHDOG) {
-        Ok(ran) => {
-            let _ = spawned.join();
-            ran
+    loop {
+        match rx.recv_timeout(WATCHDOG.saturating_sub(clock.elapsed())) {
+            Ok(ran) => {
+                let _ = spawned.join();
+                return ran;
+            }
+            Err(_) if clock.elapsed() < WATCHDOG => {}
+            // The thread is left running; the test fails and the process ends.
+            Err(_) => return Ran::Hung,
         }
-        // The thread is left running; the test fails and the process ends.
-        Err(_) => Ran::Hung,
     }
 }
 
@@ -820,13 +884,29 @@ fn note_heavy(case: &Case, run: &str, report: &Report) {
     }
 }
 
-/// Checks `case`, calling `starting` before each check of it (the slow-case
-/// report times each one).
-fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting: &dyn Fn()) {
+/// Checks `case`, giving `starting` the clock of each check of it before that
+/// begins (the slow-case report reads it).
+fn run_case(
+    case: &Case,
+    seed: u64,
+    out_dir: &Path,
+    tally: &mut Tally,
+    starting: &dyn Fn(&Arc<Clock>),
+) {
+    let watched = |label: &str, cache: &CacheUse| {
+        let clock = Clock::new();
+        starting(&clock);
+        run_watched(label, &case.text, cache, &clock)
+    };
     let fail = |tally: &mut Tally, oracle: &str, detail: String| {
         let path = out_dir.join(format!("{seed:x}-{}.sw", case.number));
         let _ = std::fs::create_dir_all(out_dir);
         let _ = std::fs::write(&path, &case.text);
+        // Now, as a run that is stopped never comes to its report.
+        eprintln!(
+            "fuzz_elab: case {} failed oracle {oracle}: {detail}",
+            case.number
+        );
         tally.failures.push((
             case.number,
             format!(
@@ -848,12 +928,8 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
             ),
         )
     };
-    starting();
-    let report = match run_watched(
-        &format!("case {}", case.number),
-        &case.text,
-        &CacheUse::SharedLibrary,
-    ) {
+    let label = format!("case {}", case.number);
+    let report = match watched(&label, &CacheUse::SharedLibrary) {
         Ran::Done(report) => *report,
         Ran::Panicked(message) => {
             return fail(tally, "1 (no panic)", format!("panicked: {message}"));
@@ -863,7 +939,10 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
             return fail(
                 tally,
                 "4 (budget)",
-                format!("still running after {}s", WATCHDOG.as_secs()),
+                format!(
+                    "still running {}s after it last loaded a file of the library",
+                    WATCHDOG.as_secs()
+                ),
             );
         }
     };
@@ -885,18 +964,9 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
     if case.number.is_multiple_of(CACHE_EVERY) && report.reached {
         tally.cache_checked += 1;
         let dir = TempFolder::new(&format!("stitchwort-fuzz-elab-{}", case.number));
-        starting();
-        let cold = run_watched(
-            &format!("case {} (cache)", case.number),
-            &case.text,
-            &CacheUse::Own(dir.clone()),
-        );
-        starting();
-        let warm = run_watched(
-            &format!("case {} (cache)", case.number),
-            &case.text,
-            &CacheUse::Own(dir.clone()),
-        );
+        let label = format!("case {} (cache)", case.number);
+        let cold = watched(&label, &CacheUse::Own(dir.clone()));
+        let warm = watched(&label, &CacheUse::Own(dir.clone()));
         match (cold, warm) {
             (Ran::Done(cold), Ran::Done(warm)) => {
                 note_heavy(case, "cold cache", &cold);
@@ -928,8 +998,8 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
     }
 }
 
-/// A case being checked: its number, and when it started.
-type Started = (usize, Instant);
+/// A case being checked: its number, and the clock of the check.
+type Started = (usize, Arc<Clock>);
 
 fn env_number(name: &str) -> Option<u64> {
     let value = std::env::var(name).ok()?;
@@ -1015,7 +1085,7 @@ fn mutated_examples_check_without_internal_errors() {
 
     let next = Arc::new(Mutex::new(0usize));
     let all = Arc::new(all);
-    // What each worker is checking, and since when, for the slow-case report.
+    // What each worker is checking, for the slow-case report.
     let running: Arc<Mutex<Vec<Option<Started>>>> =
         Arc::new(Mutex::new(vec![None; test_threads().min(4)]));
     let finished = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1027,8 +1097,8 @@ fn mutated_examples_check_without_internal_errors() {
                 let mut reported = std::collections::BTreeSet::new();
                 while !finished.load(std::sync::atomic::Ordering::Relaxed) {
                     std::thread::sleep(Duration::from_millis(500));
-                    for (number, since) in running.lock().unwrap().iter().flatten() {
-                        if since.elapsed() >= SLOW && reported.insert(*number) {
+                    for (number, clock) in running.lock().unwrap().iter().flatten() {
+                        if clock.elapsed() >= SLOW && reported.insert(*number) {
                             eprintln!(
                                 "fuzz_elab: case {number} (seed {seed:#x}) still running after {}s",
                                 SLOW.as_secs()
@@ -1060,9 +1130,9 @@ fn mutated_examples_check_without_internal_errors() {
                                 i
                             };
                             let Some(case) = all.get(i) else { break };
-                            let starting = || {
+                            let starting = |clock: &Arc<Clock>| {
                                 running.lock().unwrap()[worker] =
-                                    Some((case.number, Instant::now()))
+                                    Some((case.number, Arc::clone(clock)))
                             };
                             run_case(case, seed, &out_dir, &mut tally, &starting);
                             running.lock().unwrap()[worker] = None;
@@ -1099,11 +1169,10 @@ fn mutated_examples_check_without_internal_errors() {
     let mut failures: Vec<(usize, String)> = tallies.into_iter().flat_map(|t| t.failures).collect();
     failures.sort();
     if !failures.is_empty() {
-        let shown: Vec<&str> = failures.iter().take(10).map(|(_, m)| m.as_str()).collect();
+        let shown: Vec<&str> = failures.iter().map(|(_, m)| m.as_str()).collect();
         panic!(
-            "{} failure(s) in {total} cases; the first {}:\n\n{}",
+            "{} failure(s) in {total} cases:\n\n{}",
             failures.len(),
-            shown.len(),
             shown.join("\n\n")
         );
     }
@@ -1153,7 +1222,7 @@ def isRed: Colour → Bool
   | Green => False
 def three: Vec Nat 2 := VCons 1 (VCons 2 True)
 "#;
-    let report = match run_watched("oracle test", text, &CacheUse::SharedLibrary) {
+    let report = match run_watched("oracle test", text, &CacheUse::SharedLibrary, &Clock::new()) {
         Ran::Done(report) => report,
         Ran::Panicked(message) => panic!("check panicked: {message}"),
         Ran::OverMemory => panic!("check held too much memory"),
@@ -1249,7 +1318,7 @@ fn oracle_3_pairs_a_rejection_with_its_own_diagnostic() {
 #[test]
 fn oracle_3_let_bound_value_in_match_arms() {
     let text = include_str!("../../../docs/reviews/repros/fuzz-elab-26112611-1834.sw");
-    let report = match run_watched("oracle test", text, &CacheUse::SharedLibrary) {
+    let report = match run_watched("oracle test", text, &CacheUse::SharedLibrary, &Clock::new()) {
         Ran::Done(report) => report,
         Ran::Panicked(message) => panic!("check panicked: {message}"),
         Ran::OverMemory => panic!("check held too much memory"),
@@ -1271,9 +1340,27 @@ fn oracle_3_let_bound_value_in_match_arms() {
     );
 }
 
+/// The clock starts again at a file of the library, and at nothing else.
+#[test]
+fn a_file_of_the_library_starts_the_clock_again() {
+    let dir = TempFolder::new("stitchwort-fuzz-elab-clock");
+    let clock = Clock::new();
+    let cache = CaseCache {
+        cache: CheckCache::at(&dir),
+        whole: true,
+        clock: Arc::clone(&clock),
+    };
+    std::thread::sleep(Duration::from_millis(20));
+    cache.write("ns.Main", &Key::default(), b"");
+    assert!(clock.elapsed() >= Duration::from_millis(20));
+    let before = clock.elapsed();
+    cache.write("std.List.List", &Key::default(), b"");
+    assert!(clock.elapsed() < before);
+}
+
 /// The report of checking `text`, which must finish.
 fn report_of(text: &str) -> Report {
-    match run_watched("oracle test", text, &CacheUse::SharedLibrary) {
+    match run_watched("oracle test", text, &CacheUse::SharedLibrary, &Clock::new()) {
         Ran::Done(report) => *report,
         Ran::Panicked(message) => panic!("check panicked: {message}"),
         Ran::OverMemory => panic!("check held too much memory"),

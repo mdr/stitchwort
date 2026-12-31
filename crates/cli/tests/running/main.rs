@@ -17,6 +17,7 @@ mod pty;
 mod aoc_answers;
 mod build;
 mod bytes;
+mod calls;
 mod copied_binary;
 mod copy_model;
 mod crypto;
