@@ -1,5 +1,5 @@
 {
-  "next": 9285,
+  "next": 9286,
   "tickets": [
     {
       "id": 47,
@@ -491,7 +491,7 @@
     {
       "id": 686,
       "title": "Elaborator fuzzing stage 2: meaning-preserving rewrites over every accepted example (prefix/dot/pipe, positional/named, local renames, reformat, unused definitions, declaration order); oracle: still accepted with the same hashes. Generalises pipe_forms, named_arguments and fmt_hashes (27 Oct discussion)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -499,9 +499,9 @@
         "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n\nTriage (D3799, 2026-11-29): Elaborator fuzz stage 2; not built Size L. Evidence: no meaning-preserving-rewrite fuzzer in crates/driver/tests (only fuzz_elab, soundness_fuzz, named_arguments/pipe_forms sweeps)",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n\nTriage (D3799, 2026-11-29): Elaborator fuzz stage 2; not built Size L. Evidence: no meaning-preserving-rewrite fuzzer in crates/driver/tests (only fuzz_elab, soundness_fuzz, named_arguments/pipe_forms sweeps)\n\nLane lane/SW-686 (on lane/SW-9280), after SW-9285, Opus, started 13:16 on 31 Dec 2026, est. 110 min.",
       "created": "2026-10-27",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -16258,7 +16258,7 @@
     {
       "id": 3375,
       "title": "[Sonnet] Equations for a guarded arm with a hole body (size.eq1 in goals/text-patterns-prefix.sw) carry no guard hypothesis; check whether they should; and a small test for SW-3288's Walk::guard variable-count fix on a non-prefix guarded arm (SW-3288 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -16268,7 +16268,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a holed arm's equations can't be inspected while the goal is open",
+      "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a holed arm's equations can't be inspected while the goal is open\n\nThe equation carries the condition, which is right; two examples guard it (c0fa0c8080).",
       "created": "2026-11-15",
       "updated": "2026-12-31",
       "commits": []
@@ -100245,7 +100245,7 @@
     {
       "id": 9208,
       "title": "A list isn't widened where the clash is in another argument's type: [onlyZed, after ambText onlyZed] is refused",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100253,7 +100253,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-8890's lane, 30 Dec 2026. No search is involved.",
+      "body": "Found by SW-8890's lane, 30 Dec 2026. No search is involved.\n\nMended (2f8b504716) by one more attempt once every other has failed, kept only if it checks; no change to how rows settle. Refused bodies with such a clash cost up to three times as many steps where small. Model result (three tickets): Opus, worked, 66 min (est. 90).",
       "created": "2026-12-30",
       "updated": "2026-12-31",
       "commits": []
@@ -101527,7 +101527,7 @@
     {
       "id": 9280,
       "title": "An arm ruled out by an order fact isn't left out: with corner.x ≤ point.x, the True arm of match point.x < corner.x must still be written",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101535,7 +101535,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-5246's lane, 31 Dec 2026: this is what that ticket's file hits (programs arm3.sw and arm2.sw in scratchpad keep-5244). A mend adds an order check to every case not covered, so measure its cost first.\n\nLane lane/SW-9280 (on batch-156) with SW-9208 and SW-3375, Opus, started 12:09 on 31 Dec 2026, est. 90 min.",
+      "body": "From SW-5246's lane, 31 Dec 2026: this is what that ticket's file hits (programs arm3.sw and arm2.sw in scratchpad keep-5244). A mend adds an order check to every case not covered, so measure its cost first.\n\nLane lane/SW-9280 (on batch-156) with SW-9208 and SW-3375, Opus, started 12:09 on 31 Dec 2026, est. 90 min.\n\nNot built: D3534 (Matt, 12 Nov 2026, on SW-2984) lets an arm be left out only where computing gives an equation of different constructors, and an order fact needs a search. The arm is one word, | True => arithmetic, or the fact is put in the test's form first. At most 115 such arms in aoc, games, tools and std. A note on the error instead: a ticket of its own.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101600,6 +101600,22 @@
       ],
       "epic": "editor-playground",
       "body": "Left by SW-9277, 31 Dec 2026.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9285,
+      "title": "The error for a missing case that a fact about an order rules out says to write | True => arithmetic, where arithmetic closes the case",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9280, 31 Dec 2026. The rule stays Matt's D3534: an arm may be left out only where computing gives an equation of different constructors, not by a search. Tried only once the error is certain; measure what an error costs more.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
