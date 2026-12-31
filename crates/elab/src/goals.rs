@@ -676,6 +676,66 @@ fn only_leaves_out(computed: &str, written: &str) -> bool {
     rest.ends_with(last)
 }
 
+/// Whether `computed` differs from `written` only in functions named in one
+/// and spelt out in the other, `ran (x => c x)` for `ran c`. A function given
+/// where a wider row is expected is a lambda round a move between rows, which
+/// is shown as the function; where the wider row adds nothing, the move
+/// computes away and leaves the bare lambda.
+pub(crate) fn only_spells_out(computed: &str, written: &str) -> bool {
+    computed != written && functions_named(computed) == functions_named(written)
+}
+
+/// `text` with each `(x => f x)`, `f` a name, written `f`.
+fn functions_named(text: &str) -> String {
+    let named = |inside: &str| {
+        let (x, call) = inside.split_once(" => ")?;
+        let f = call.strip_suffix(x)?.strip_suffix(' ')?;
+        let is_name = |s: &str| !s.is_empty() && !s.contains(|c: char| " ()[]{},`".contains(c));
+        (is_name(x) && is_name(f) && f != x).then(|| f.to_string())
+    };
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(open) = rest.find('(') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let lambda = (after.find([')', '(']))
+            .filter(|end| after[*end..].starts_with(')'))
+            .and_then(|end| Some((named(&after[..end])?, end)));
+        match lambda {
+            Some((f, end)) => {
+                out.push_str(&f);
+                rest = &after[end + 1..];
+            }
+            None => {
+                out.push('(');
+                rest = after;
+            }
+        }
+    }
+    out + rest
+}
+
+#[cfg(test)]
+mod spelt_out {
+    use super::only_spells_out;
+
+    #[test]
+    fn only_a_function_named_or_spelt_out_is_no_difference() {
+        assert!(only_spells_out("ran 1 (x => c x) = 5", "ran 1 c = 5"));
+        assert!(only_spells_out("f (g (n => A.b n))", "f (g A.b)"));
+        for (computed, written) in [
+            ("ran 1 c = 5", "ran 1 c = 5"),
+            ("ran 2 (x => c x) = 5", "ran 1 c = 5"),
+            ("ran (x => c y) = 5", "ran c = 5"),
+            ("ran (x => c x x) = 5", "ran c = 5"),
+            ("ran (x => x x) = 5", "ran x = 5"),
+            ("ran (x => c (x)) = 5", "ran c = 5"),
+        ] {
+            assert!(!only_spells_out(computed, written), "{computed}");
+        }
+    }
+}
+
 /// Whether `text` names a compiler-made helper (`Fail.%elim`, `%match1`):
 /// written out, a goal is longer and no clearer than what it computes to,
 /// so it is only shown computed.
@@ -2512,6 +2572,7 @@ impl Elaborator {
             });
             if let Some(computed) = h.computed.as_deref().and_then(computes_to_shown)
                 && !only_leaves_out(computed, &h.ty)
+                && !only_spells_out(computed, &h.ty)
             {
                 lines.push(format!("  computes to {computed}"));
             }
@@ -2574,6 +2635,7 @@ impl Elaborator {
         if let Some(written) = &written
             && let Some(computed) = computes_to_shown(&target)
             && !only_leaves_out(computed, written)
+            && !only_spells_out(computed, written)
         {
             lines.push(format!("  computes to {computed}"));
         }

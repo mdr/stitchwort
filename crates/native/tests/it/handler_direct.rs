@@ -1677,6 +1677,58 @@ def main(): {IO} () :=
     });
 }
 
+/// Where the allowance is spent, continuations refused a twin are inlined, but
+/// not without end (SW-9255). `drain 8` is inlined eight turns deep, and the
+/// two branches of each turn go on with the same continuation, so inlining it
+/// in each would make the site 2^8 turns long. A handler around such code of a
+/// thousand turns never finished compiling.
+#[test]
+fn continuations_refused_a_twin_do_not_double_the_code() {
+    use stitchwort_rt::direct::handlers::with_allowance;
+    use stitchwort_rt::ir::{Expr, GlobalKind};
+    let source = r#"
+import Std (IO, Nat, Option, State)
+
+def drain (limit: Nat): (fuel: Nat) → {State Nat} Nat
+  | Zero => 0
+  | Succ fuel =>
+    let now := State.get ()
+    if limit ≤ now then limit
+    else
+      match (if now == 7 then None else Some now) with
+        | Some n =>
+          State.put (n + 1)
+          drain limit fuel
+        | None =>
+          State.put 9
+          drain limit fuel
+
+def main(): {IO} () :=
+  let (after, n) := State.run 0 (() => drain 8 8)
+  IO.print "${after} ${n}"
+"#
+    .to_string();
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let mut site = |allowance: usize| {
+            let (program, limits) = with_allowance(allowance, || lowered(&mut session, true, true));
+            assert_eq!(machine(&program, limits), "9 0\n", "machine, {allowance}");
+            assert_eq!(native(&program, limits), "9 0\n", "native, {allowance}");
+            let written = |e: &Expr| format!("{e:?}").len();
+            let bodies = program.globals.iter().filter_map(|g| match &g.kind {
+                GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => {
+                    Some(written(&body.expr))
+                }
+                GlobalKind::Native(_) => None,
+            });
+            bodies.sum::<usize>() + written(&program.entry.expr)
+        };
+        let twins = site(usize::MAX / 2);
+        let refused = site(0);
+        assert!(refused < 2 * twins, "{refused} against {twins}");
+    });
+}
+
 /// Every operation of std's `State` in one loop, under `State.run`: a
 /// handler written for any row, used where nothing else is performed.
 #[test]

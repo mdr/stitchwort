@@ -51,8 +51,9 @@ None is a wrong answer.
 
    This is the edge `docs/proposals/handler-removal.md` announces (Q1): with
    the handler removed, the recursion uses the plain call stack and meets its
-   limit. The paper gives the limit as 16 million calls; the machine stopped
-   at 2 million here, and native code went through at 3 million. So the same
+   limit: 16 million calls natively and 2 million on the machine, which Matt
+   accepted (D4112). The machine stopped at 2 million here, and native code
+   went through at 3 million. So the same
    program has an answer on five runners and a refusal on one. Not a wrong
    answer: a refusal, with a clear message.
 

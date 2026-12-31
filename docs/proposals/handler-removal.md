@@ -54,7 +54,8 @@ The probes for this note are in §11.
   bridge, disk and matcher are measured (§9).
 - **What changes for users.** Results never. Programs get faster. One
   edge moves the wrong way (Q1): a handled recursion that isn't a tail
-  call, more than 16 million calls deep (2 million in the playground),
+  call, more than 16 million calls deep natively (2 million on the
+  machine and in the playground),
   finishes today and would stop with "recursed more deeply than allowed"
   afterwards, as the same recursion without effects already does
   **[measured, §11]**.
@@ -963,6 +964,7 @@ instructions **[measured, SW-7241; the last column from its §3]**:
 
 **Q1: May a handled recursion that isn't a tail call have the ordinary
 depth limit?** [rec: yes]
+Answered yes by Matt on 18 Dec 2026 (D4112).
 
 - The problem: today such a recursion keeps its pending calls on the
   heap and has no depth limit short of memory: 20 million deep finishes
