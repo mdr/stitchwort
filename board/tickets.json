@@ -1,5 +1,5 @@
 {
-  "next": 9259,
+  "next": 9262,
   "tickets": [
     {
       "id": 47,
@@ -1885,7 +1885,7 @@
     {
       "id": 1252,
       "title": "Kernel: set_shortcuts_disabled (crates/core/src/value.rs:3248) doesn't turn off the folded-by-name shortcut, so shortcuts-off differential tests only half-cover the shortcuts",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -17851,7 +17851,7 @@
     {
       "id": 3623,
       "title": "[Sonnet] A code action / tool turning an Eq.trans nest into a calc (start from scratchpad sw3611/conv.py, which reads intermediate terms from the checker's messages); also the fix for W-PROOF-CHAIN in check --index",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -17861,7 +17861,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): Tool/code action turning Eq.trans nest into calc Size M. Evidence: SW-3611 filed, no W-PROOF-CHAIN code action seen",
       "created": "2026-11-16",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -78464,7 +78464,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "crates/elab/src/decreasing.rs, decreasing_group. Found by SW-7969.\n\nAnd its own calls can't leave a default out ('still waiting for start'), found by the SW-7969 review.",
+      "body": "crates/elab/src/decreasing.rs, decreasing_group. Found by SW-7969.\n\nAnd its own calls can't leave a default out ('still waiting for start'), found by the SW-7969 review.\n\nFirst half done (9b914b384d: a body that needs its row total is accepted). Own calls: a decreasing function's own calls ignore defaults (down (n - 5) step is accepted, down (n - 5) is still waiting for step), while those of a function that recurses by its patterns follow the rule of every call (E-DEFAULT-POSITIONAL). A plain bug, so the orchestrator's (D4261), 31 Dec 2026: the same rule for both, though the positional form is then refused; no .sw file in the repo has one. Programs and a working change: scratchpad x8013.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
       "commits": []
@@ -87645,7 +87645,7 @@
     {
       "id": 8530,
       "title": "reject/refl-false-on-huge-let-chain.sw runs out of resources instead of giving its error when certain library files are loaded",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -88357,7 +88357,7 @@
     {
       "id": 8568,
       "title": "A value whose only variables are the hash's own arguments can't be split beside that hash; and a too-large goal with an or hypothesis may end the declaration in the first try (read, not tried)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90105,7 +90105,7 @@
     {
       "id": 8659,
       "title": "rewrite with Instant's text law: E-RESOURCE for some orders of the rules in a record's read-back proof, and in a union when given moment.back itself",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90115,7 +90115,7 @@
       "epic": "proof-automation",
       "body": "docs/proposals/json-read-back.md, 'The proofs with a time as text are touchy', has the workaround. Also there: .read gives a half-unfolded and for a Bool function whose arm is word not in a list (List.notMemOfNotIn works).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -95860,7 +95860,7 @@
     {
       "id": 8966,
       "title": "The self-hosted formatter: 31 of 6,000 random programs with comments are laid out differently from Rust, 4 of them don't parse; it lacks SW-5472's rule (a let in a declaration's type)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -95868,7 +95868,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Left by SW-8958, 28 Dec (r03610, r03865, r03979, r05031 don't parse).",
+      "body": "Left by SW-8958, 28 Dec (r03610, r03865, r03979, r05031 don't parse).\n\nClosed 31 Dec 2026: mended by SW-8971. The fuzzer's 6,000 cases with comment rates 0 and 0.3 (4,470 programs compared) show no layout difference, only refusals; four commented lets in headers match too.",
       "created": "2026-12-28",
       "updated": "2026-12-31",
       "commits": []
@@ -98992,7 +98992,7 @@
     {
       "id": 9140,
       "title": "Deep walks with no cap in the kernel crate: size, go and list_pieces in pretty.rs (printing), prop_mark in check.rs (needs a kernel review)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -99132,7 +99132,7 @@
     {
       "id": 9148,
       "title": "The stack guard is off while a value is forced with no operation started, the likely cause of SW-3132's old overflow in a 2 MiB test thread",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101059,7 +101059,7 @@
     {
       "id": 9257,
       "title": "fail_admitted leaves the failed definition's entry in erasure_defs (erase.rs, of_def): an answer that depends on whether it was asked before; harmless",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101084,6 +101084,54 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9254's lane, 31 Dec 2026: scratchpad keep-9246/pure.sw, and the first set in held-by-other-arm-1.sw. A parameter given beside the value that holds it is owned now, and a let that nothing reads holds nothing; crates/elab/src/consume.rs doesn't know either.\n\nLane lane/SW-9258 (on lane/SW-9254) with SW-9256 and SW-688, Opus, started 04:33 on 31 Dec 2026, est. 110 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9259,
+      "title": "cases refuses a goal with a large value that it accepts one size larger: (pick (n == 1) (grow 18 Leaf), …) is E-CASES, grow 19 passes; from h: n = 1 alone it isn't closed even with a small tree",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-8568's lane, 31 Dec 2026; both older than it. examples/accept/cases-same-large-value.sw is the program with grow 20.\n\nLane lane/SW-9259 (on lane/SW-9148) with SW-8013's second half, SW-9257, SW-9260, SW-9261, SW-3623 and SW-8659, Opus, started 05:14 on 31 Dec 2026, est. 110 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9260,
+      "title": "nesting::nested_calls_of_one_definition_unify_under_the_playground_guard needs 312 to 316 KiB of its 320: an unrelated change of a frame can fail it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9148's lane, 31 Dec 2026, whose first version took it to 324. Find which frames it stands on (task stack:peak) and make room, or say why 320 is the right number.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9261,
+      "title": "dev/stack-peak ends with a TypeError where two functions of unknown size tie in its sort; task fmt:twin passes its 1,500 MB while building the formatter (1,900 is enough)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-9148's lane, 31 Dec 2026.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
