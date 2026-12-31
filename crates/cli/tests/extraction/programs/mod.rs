@@ -53,28 +53,8 @@ enum Fault {
 
 /// Refusals of well-typed programs that are known, as a part of the message:
 /// they are counted, and don't fail the test. Each row's comment is a small
-/// program with the fault; a row goes when that is accepted.
-const KNOWN: [&str; 2] = [
-    // def f (n: Nat): {State (List Nat)} Nat :=
-    //   State.modify (v => (v.map (x => x + 1)).reverse)
-    //   n
-    // def g (xs: List Nat): {State (List Nat)} (List Nat) := xs.map (i =>
-    //   State.modify (v => (v.map (x => x + 1)).reverse)
-    //   i)
-    // `f` is accepted and `g` isn't.
-    "the value is a computation that hasn't been run, so it has no",
-    // def f (n: Nat) (k: Nat) (p: (Nat, Nat)): Nat := match n with
-    //   | 0 => 0
-    //   | Succ (Succ m) => 0
-    //   | Succ m =>
-    //     let z := 0
-    //     match k, p with
-    //       | 1, (Succ _, _) => 0
-    //       | _, _ => f m 0 p
-    // The generator's functions call themselves on parts of their first
-    // argument alone, so each of them ends.
-    "can't show that `p",
-];
+/// program with the fault; a row goes when that is accepted. None now.
+const KNOWN: &[&str] = &[];
 
 enum Outcome {
     Agreed,

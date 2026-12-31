@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Make a program that the checker refuses smaller, keeping its error.
+
+    dev/shrink-program [--code CODE] [--seconds N] COMPILER[=STD] FILE OUT
+
+Takes lines out of FILE, half of it at a time down to single lines, and puts
+something shorter in place of what is in brackets, as long as `check` gives
+errors with CODE and no others. CODE is the code of FILE's errors, if they have
+just one. OUT has the smallest program so far at any time, so it can be read, or
+the run stopped, before the --seconds (300) are over.
+
+The program is only text to it: what is left can be ill typed in a way that has
+the same code. Read it before you take it for the fault. For the faults that
+`task fuzz:runners` finds the test makes the program smaller itself, but by
+whole statements; this goes on from there.
+
+COMPILER's library is STD, or the folder `std` beside it. Each check has a limit
+of 2 GB and 30 seconds (dev/cap); one that passes it counts as another error.
+"""
+
+import argparse
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = pathlib.Path(__file__).resolve().parent
+SHORT = ["0", "1", "(1: Int)", '""', "True", "()", "x"]
+
+
+def codes(output):
+    """The codes of the errors in what `check` printed."""
+    return set(re.findall(r"^\[(E-[A-Z0-9-]+)\] Error", output, re.M))
+
+
+def brackets(text):
+    """Where each pair of round brackets begins and ends, the longest first."""
+    opened, pairs = [], []
+    for i, c in enumerate(text):
+        if c == "(":
+            opened.append(i)
+        elif c == ")" and opened:
+            pairs.append((opened.pop(), i + 1))
+    return sorted(pairs, key=lambda p: p[0] - p[1])
+
+
+def without_lines(text, fails):
+    """`text` with the lines taken out that `fails` can do without."""
+    size = max(1, len(text.splitlines()) // 2)
+    while size:
+        i = 0
+        while i < len(text.splitlines()):
+            lines = text.splitlines(True)
+            shorter = "".join(lines[:i] + lines[i + size :])
+            if shorter.strip() and fails(shorter):
+                text = shorter
+            else:
+                i += size
+        size //= 2
+    return text
+
+
+def with_short_brackets(text, fails):
+    """`text` with something shorter in place of each pair of brackets."""
+    k = 0
+    while k < len(pairs := brackets(text)):
+        a, b = pairs[k]
+        inside = [text[x:y] for x, y in pairs if a < x and y < b][:6]
+        for short in SHORT + inside + [text[a + 1 : b - 1]]:
+            shorter = text[:a] + short + text[b:]
+            if len(short) < b - a and fails(shorter):
+                text = shorter
+                break
+        else:
+            k += 1
+    return text
+
+
+def shrink(text, fails):
+    """The smallest text found for which `fails` holds, as it does for `text`."""
+    while True:
+        shorter = with_short_brackets(without_lines(text, fails), fails)
+        if shorter == text:
+            return text
+        text = shorter
+
+
+class OutOfTime(Exception):
+    pass
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--code", help="the errors' code (default: that of FILE's)")
+    parser.add_argument("--seconds", type=float, default=300)
+    parser.add_argument("compiler", metavar="COMPILER[=STD]")
+    parser.add_argument("file", type=pathlib.Path)
+    parser.add_argument("out", type=pathlib.Path)
+    args = parser.parse_args()
+    name, _, std = args.compiler.partition("=")
+    compiler = pathlib.Path(name).resolve()
+    std = pathlib.Path(std).resolve() if std else compiler.parent / "std"
+    env = dict(os.environ, STITCHWORT_STD_DIR=str(std), STITCHWORT_JOBS="2")
+
+    with tempfile.TemporaryDirectory() as folder:
+        probe = pathlib.Path(folder) / args.file.name
+
+        def check(text, limits=("2000", "30")):
+            probe.write_text(text)
+            done = subprocess.run(
+                [HERE / "cap", *limits, compiler, "check", probe],
+                cwd=folder,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            stopped = done.returncode in (124, 137)
+            return set() if stopped else codes(done.stdout + done.stderr)
+
+        text = args.file.read_text()
+        # The first check of a new compiler checks the library too.
+        found = check(text, ("8000", "900"))
+        code = args.code or (min(found) if len(found) == 1 else None)
+        if code is None or found != {code}:
+            sys.exit(f"shrink-program: {args.file} has errors {sorted(found)}: not one code to keep")
+        args.out.write_text(text)
+        end = time.monotonic() + args.seconds
+
+        def fails(shorter):
+            if time.monotonic() > end:
+                raise OutOfTime
+            if check(shorter) != {code}:
+                return False
+            args.out.write_text(shorter)
+            return True
+
+        try:
+            shrink(text, fails)
+        except OutOfTime:
+            print("shrink-program: out of time; it may get smaller still", file=sys.stderr)
+    print(args.out.read_text(), end="")
+
+
+if __name__ == "__main__":
+    main()
