@@ -520,7 +520,9 @@
       "updated": "2026-12-31",
       "commits": [
         "aa87ad72cd",
-        "a3c16d0a49"
+        "a3c16d0a49",
+        "14de0edb1f",
+        "c59640f918"
       ]
     },
     {
@@ -101203,7 +101205,9 @@
       "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/termination.sw. The function calls itself on m alone. Counted as known in crates/cli/tests/extraction/programs/mod.rs (KNOWN), whose entry goes with this; it matches any termination refusal of a generated function.\n\nLane lane/SW-9263 (on lane/SW-9258) with SW-9264, SW-9265 and SW-8865, then more random programs, Opus, started 06:08 on 31 Dec 2026, est. 110 min.\n\nModel result (four tickets and a crash found by fuzzing): Opus, worked, 107 min (est. 110). Its two commits in crates/core are being reviewed by Fable.\n\nReviewed by Fable, merge as it is: docs/reviews/SW-9263-termination.md. 28,000 random functions, 394 of them newly accepted, none loops.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "7131b171a0"
+      ]
     },
     {
       "id": 9264,
@@ -101219,7 +101223,9 @@
       "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/unknown-field.sw, where a is accepted and b and c aren't. Counted as known in programs/mod.rs (KNOWN).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "0ea76cd904"
+      ]
     },
     {
       "id": 9265,
@@ -101235,7 +101241,9 @@
       "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/resource.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "52d990bd42"
+      ]
     },
     {
       "id": 9266,
