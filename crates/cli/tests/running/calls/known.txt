@@ -55,7 +55,6 @@ callback, let in it
 thunk under a handler
 clause lambda, match some
 test, let
-test, let of a type
 test, line
 --- ways
 (wholeOr 3) 4
@@ -121,6 +120,7 @@ clause lambda
 test, last line
 test, end of a branch
 test, callback
+test, let of a type
 --- ways
 (match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
 
@@ -146,7 +146,7 @@ def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + 
 let b := boxes.getOr 0 box; (b.stagedOr 3) 4
 (stepperOr 3) 4
 
-## new: a method or field of a receiver whose type comes from its arguments
+## SW-9310: a method or field of a receiver whose type comes from its arguments
 --- places
 let, unused
 let, used once
@@ -162,6 +162,8 @@ end of an arm, line
 callback of lines
 callback, let in it
 thunk under a handler
+test, let
+test, line
 --- ways
 (same box).now
 (None.getOr box).now
@@ -169,7 +171,7 @@ thunk under a handler
 same box |> .now
 (same box).nowOr
 
-## new: a method or field of a receiver whose type comes from its arguments
+## SW-9310: a method or field of a receiver whose type comes from its arguments
 --- places
 let of a type, unused
 let of a type, used once
@@ -182,13 +184,14 @@ end of an arm
 return clause
 end of a clause
 local definition
+test, let of a type
 --- ways
 (same box).now
 (None.getOr box).now
 same box |> .now
 (same box).nowOr
 
-## new: a method or field of a receiver whose type comes from its arguments
+## SW-9310: a method or field of a receiver whose type comes from its arguments
 --- places
 let _
 argument, of any type
@@ -208,7 +211,7 @@ clause lambda, match some
 same box |> .now
 (same box).nowOr
 
-## new: a method or field of a receiver whose type comes from its arguments
+## SW-9310: a method or field of a receiver whose type comes from its arguments
 --- places
 argument, first
 argument, last
@@ -245,12 +248,14 @@ annotated
 same box |> .now
 (same box).nowOr
 
-## new: a method or field of a receiver whose type comes from its arguments
+## SW-9310: a method or field of a receiver whose type comes from its arguments
 --- places
 operand of &&
 condition
 condition, in a let
 if line, condition
+test, last line
+test, end of a branch
 --- ways
 (same box).now
 (same box).whole 3 4
@@ -261,7 +266,7 @@ same box |> .now
 (same box).nowOr
 (whole 3, 1).fst 4
 
-## new: a method or field of a record literal
+## SW-9310: a method or field of a record literal
 --- places
 let, unused
 let, used once
@@ -347,7 +352,7 @@ test, callback
 { inside = box }.inside.now
 { inside = whole 3 }.inside 4
 
-## new: a field of a record that was given no type
+## SW-9310: a field of a record that was given no type
 --- places
 let, unused
 let _
@@ -393,14 +398,19 @@ clause
 lambda called in place
 clause lambda
 clause lambda, match some
+test, let
+test, line
+test, callback
 --- ways
 let some := { inside = whole }; some.inside 3 4
 
-## new: a lambda or section called in place, its value dropped
+## SW-9311: a lambda or section called in place, its value dropped
 --- places
 let, unused
 line
 sequence, first
+test, let
+test, line
 --- ways
 (b => b.whole 3 4) box
 (f => f 4) (whole 3)
@@ -410,7 +420,7 @@ sequence, first
 (.now) box
 (.act) held 4
 
-## new: a lambda or section called in place, its value dropped
+## SW-9311: a lambda or section called in place, its value dropped
 --- places
 let _
 --- ways
@@ -418,86 +428,26 @@ let _
 (f => f 4) (whole 3)
 (.now) box
 
-## new: a lambda or section called in place, its value dropped
+## SW-9311: a lambda or section called in place, its value dropped
 --- places
 argument, of any type, unused
 --- ways
 (b => b.whole 3 4) box
 (.now) box
 
-## new: a `test` is checked again as one that may fail only after an E-ABILITY, and has no second or third check
---- places
-test, let
-test, let of a type
-test, line
---- ways
-worked out
-(b => b.whole 3 4) box
-(b => b.whole 3) box 4
-((b => b.whole 3) box) 4
-(f => f 4) (whole 3)
-section
-(same box).now
-(same box).whole 3 4
-((same box).whole 3) 4
-(None.getOr box).now
-(box, 1).fst.now
-same box |> .now
-(.whole 3) box (four ())
-(same box).nowOr
-(whole 3, 1).fst 4
-let some := { inside = whole }; some.inside 3 4
-
-## new: a `test` is checked again as one that may fail only after an E-ABILITY, and has no second or third check
---- places
-test, last line
-test, end of a branch
---- ways
-(b => b.stagedOr 3) box 4
-(b => b.whole 3 4) box
-(b => b.whole 3) box 4
-(f => f 4) (whole 3)
-section
-(same box).now
-(same box).whole 3 4
-((same box).whole 3) 4
-(None.getOr box).now
-(box, 1).fst.now
-same box |> .now
-(.whole 3) box (four ())
-(same box).nowOr
-(whole 3, 1).fst 4
-let some := { inside = whole }; some.inside 3 4
-
-## new: a `test` is checked again as one that may fail only after an E-ABILITY, and has no second or third check
---- places
-test, callback
---- ways
-(match quiet with | True => whole 3 | False => staged 3) 4
-(b => b.whole 3 4) box
-(f => f 4) (whole 3)
-section
-(match quiet with | True => 14 | False => whole 3 4)
-(match quiet with | _ => box).now
-(.whole 3) box (four ())
-let some := { inside = whole }; some.inside 3 4
-(match Some given with | Some f => f 4 | None => 14)
-(match quiet with | False => whole 3 4 | True => 14)
-(match Some 3 with | Some by => whole by 4 | None => 14)
-(match box with | { note } => whole 3 (note * 4))
-
-## new: the arms of a `match` whose type or scrutinee is worked out later may not perform
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
 --- places
 comprehension
 let arrow
 callback
 thunk under a handler
+test, callback
 --- ways
 (match Some given with | Some f => f 4 | None => 14)
 (match Some 3 with | Some by => whole by 4 | None => 14)
 (match box with | { note } => whole 3 (note * 4))
 
-## new: the arms of a `match` whose type or scrutinee is worked out later may not perform
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
 --- places
 receiver
 scrutinee
@@ -510,7 +460,7 @@ clause lambda, match some
 --- ways
 (match Some 3 with | Some by => whole by 4 | None => 14)
 
-## new: the arms of a `match` whose type or scrutinee is worked out later may not perform
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
 --- places
 end of a branch, let
 end of a branch, line
@@ -520,7 +470,7 @@ lambda called in place
 --- ways
 (match Some given with | Some f => f 4 | None => 14)
 
-## new: the arms of a `match` whose type or scrutinee is worked out later may not perform
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
 --- places
 end of an arm with a name
 --- ways
@@ -553,13 +503,22 @@ held in data
 section in a let
 (match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
 
-## new: the arms of a `match` whose type or scrutinee is worked out later may not perform
+## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
 --- places
 callback, end of an arm with a name
 --- ways
 every
 
-## new: a `let` of a section that performs
+## SW-9312: the arms of a `match` on a `let` may not perform in a callback whose type nothing says
+--- places
+test, callback
+--- ways
+(match quiet with | True => whole 3 | False => staged 3) 4
+(match quiet with | True => 14 | False => whole 3 4)
+(match quiet with | _ => box).now
+(match quiet with | False => whole 3 4 | True => 14)
+
+## SW-9311: a `let` of a section that performs
 --- places
 let, unused
 let, used once
@@ -643,7 +602,7 @@ test, callback
 --- ways
 section in a let
 
-## new: a generic function composed after one that performs
+## SW-9311: a generic function composed after one that performs
 --- places
 let, unused
 let, used once
@@ -719,7 +678,6 @@ annotated
 clause lambda
 clause lambda, match some
 test, let
-test, let of a type
 test, line
 test, last line
 test, end of a branch
@@ -727,13 +685,13 @@ test, callback
 --- ways
 (same ∘ whole 3) 4
 
-## new: a section given an argument that performs, last in a thunk
+## SW-9312: a section given an argument that performs, last in a thunk
 --- places
 thunk
 --- ways
 (.whole 3) box (four ())
 
-## new: an item of a list with a guard
+## SW-9312: an item of a list with a guard
 --- places
 guarded item
 --- ways
@@ -741,7 +699,7 @@ worked out
 ((.stagedOr 3) box) 4
 (whole 3, 1).fst 4
 
-## new: an `if` with a condition that performs, matched with patterns
+## SW-9312: an `if` with a condition that performs, matched with patterns
 --- places
 scrutinee
 scrutinee, second

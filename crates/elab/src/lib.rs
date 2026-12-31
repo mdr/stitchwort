@@ -220,6 +220,7 @@ mod state;
 mod statement_again;
 mod subset;
 mod term_util;
+mod test_body;
 pub mod timings;
 pub mod trace;
 pub use kernel::{
@@ -2860,135 +2861,22 @@ impl Elaborator {
                 None,
             ));
         }
-        let Some(bool_data) = self.kernel.env.registry().data(Builtin::Bool) else {
+        if self.kernel.env.registry().data(Builtin::Bool).is_none() {
             return Err(
                 error("E-UNKNOWN-NAME", span, "tests need the prelude's `Bool`")
                     .with_kind(Kind::UnknownName),
             );
-        };
+        }
         let label: Name = if self.unit.loading_prelude {
             format!("test \"{name}\"")
         } else {
             format!("{}test \"{name}\"", self.root())
         }
         .into();
-        self.decl.local_helpers.clear();
-        self.decl.preadmitted.borrow_mut().clear();
-        let shown = ast::Name {
-            text: label.to_string(),
-            span,
-        };
-        // A test is checked as a `Bool` first, so a test that performs
-        // nothing keeps its term and hash. One that runs partial code
-        // (D1183) is checked again as a partial computation of a `Bool`, a
-        // `Delay`: a runtime check, which only `stitchwort test` runs,
-        // stepping it as `stitchwort run` steps a partial `main`. One that
-        // may fail or give up (D4044, D4045) is checked again as
-        // `Std.Fail.testOutcome (u => body)`, a `Result Bool Text` whose
-        // `Err` is why it stopped: data every runner computes as it
-        // computes a `Bool`.
-        let mut partial = false;
-        let mut fallible = false;
-        let wrapped = (
-            test_outcome_call(expr, false, None),
-            test_outcome_call(expr, true, None),
-        );
-        let (body, probe, ty) = loop {
-            self.decl.local_helpers.clear();
-            self.decl.preadmitted.borrow_mut().clear();
-            let start = self.kernel.mark();
-            let result = self.with_local_retries(&label, &shown, |e| {
-                *e.decl.sides_capture.borrow_mut() = SidesCapture {
-                    wanted: probe::wanted(expr),
-                    arm_bodies: probe::arm_bodies(expr),
-                    ..SidesCapture::default()
-                };
-                let (term, ty) = {
-                    let mut cx = Ctx::new(e, span);
-                    if fallible {
-                        let call = if partial { &wrapped.1 } else { &wrapped.0 };
-                        let bool_ty = Value::Data(bool_data, Vec::new().into());
-                        let result = check::builtin_data(&cx, Builtin::ResultData)?;
-                        let text = check::builtin_data(&cx, Builtin::Text)?;
-                        let text_ty = Value::Data(text, Vec::new().into());
-                        let result_ty = Value::Data(result, vec![bool_ty, text_ty].into());
-                        let ty = if partial {
-                            let row = effects::Row {
-                                labels: Vec::new(),
-                                tail: None,
-                                partial: true,
-                                div: None,
-                            };
-                            effects::comp_type(&cx, &row, result_ty)?
-                        } else {
-                            result_ty
-                        };
-                        let term = check::check(&mut cx, call, &ty)?;
-                        (term, cx.quote_folded(&ty)?)
-                    } else if partial {
-                        let row = effects::Row {
-                            labels: Vec::new(),
-                            tail: None,
-                            partial: true,
-                            div: None,
-                        };
-                        let bool_ty = Value::Data(bool_data, Vec::new().into());
-                        let ty = effects::comp_type(&cx, &row, bool_ty)?;
-                        let term = check::check(&mut cx, expr, &ty)?;
-                        (term, cx.quote_folded(&ty)?)
-                    } else {
-                        // A condition, as `if` takes: a `Bool`, or a decided
-                        // proposition.
-                        let term = logic::bool_operand(&mut cx, expr, "test")?;
-                        (term, Term::Data(bool_data, Vec::new()))
-                    }
-                };
-                // A test that may fail has its sides computed on their own,
-                // since the ones noted while checking it are variables its
-                // computations' results were bound to.
-                if fallible || partial {
-                    // Checking a side again must not note the test's `?`s
-                    // again, at another type.
-                    let goals = e.pending_goals();
-                    probe::fallible_sides(e, expr, span, partial);
-                    e.drop_goals_since(goals);
-                }
-                // Nothing refers to the test, so its helpers are admitted first.
-                e.lift(&label, false)?;
-                let body = e.finish(&term, 0)?;
-                // The probe is only for showing a failure: what can't be
-                // finished is left out.
-                let probe = probe::build(e, &e.decl.sides_capture.borrow(), expr);
-                Ok((body, Some(probe), ty))
-            });
-            if result.is_err() {
-                self.keep_nothing_since(start);
-            }
-            match result {
-                Err(d) if !partial && d.kind == Kind::Partial => {
-                    self.forget_failed_run();
-                    // A failure's explanation computes each side through
-                    // `testOutcome`.
-                    if !self.unit.loading_prelude {
-                        self.load_test_outcome()?;
-                    }
-                    partial = true;
-                }
-                Err(d) if !fallible && d.kind == Kind::Ability => {
-                    self.forget_failed_run();
-                    self.load_test_outcome()?;
-                    fallible = true;
-                }
-                Err(d) if fallible && d.kind == Kind::Ability => {
-                    let d = retries::told_alone(d);
-                    return Err(match d.kind {
-                        Kind::Ability => effects::not_allowed_in_test(d),
-                        _ => d,
-                    });
-                }
-                result => break result.map_err(retries::told_alone)?,
-            }
-        };
+        let checked = self.test_body(&label, expr, span)?;
+        let test_body::Checked {
+            body, probe, ty, ..
+        } = checked;
         *self.decl.sides_capture.borrow_mut() = SidesCapture::default();
         self.decl.local_helpers.clear();
         let id = kernel::declare_def(
@@ -3039,7 +2927,7 @@ impl Elaborator {
             namespace: self.unit.module.namespace.clone().unwrap_or_default(),
             def: id,
             span,
-            probe,
+            probe: Some(probe),
             unfinished,
             hidden_imports,
         };
