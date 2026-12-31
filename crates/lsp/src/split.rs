@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lsp_types::{Position, TextEdit};
-use stitchwort_driver::at::{FileCheck, Local};
+use stitchwort_driver::at::{FileCheck, Local, in_theorem};
 use stitchwort_driver::fixes::declaration_lines;
 use stitchwort_syntax::{Severity, SourceMap, Tok, Token, lex_recovering};
 
@@ -224,8 +224,9 @@ pub(super) fn split_arm(
     let first = split.line as usize;
     let tokens = tokens_of(text);
     let code = arm_code(text, split, &tokens).ok_or(Refused::Unclear)?;
-    let before = super::check_file(server, source, target, None, Some(split.body), cancel)
-        .ok_or(Refused::Unreached)?;
+    let at = Some(split.body);
+    let before =
+        check_edited(server, source, target, text, first, at, cancel).ok_or(Refused::Unreached)?;
     let patterns = patterns_of(&before, &split.name)?;
     let trial = Trial {
         server,
@@ -256,8 +257,10 @@ pub(super) fn split_body(
     cancel: &Arc<AtomicBool>,
 ) -> Result<Vec<TextEdit>, Refused> {
     let text = target.text.as_str();
-    let before = super::check_file(server, source, target, None, Some(body.start), cancel)
-        .ok_or(Refused::Unreached)?;
+    let line = position_at(text, body.code.start).line as usize;
+    let at = Some(body.start);
+    let before =
+        check_edited(server, source, target, text, line, at, cancel).ok_or(Refused::Unreached)?;
     let patterns = patterns_of(&before, &body.name)?;
     let tokens = tokens_of(text);
     let trial = Trial {
@@ -265,7 +268,7 @@ pub(super) fn split_body(
         source,
         target,
         before: &before,
-        line: position_at(text, body.code.start).line as usize,
+        line,
         cancel,
     };
     trial.run(&patterns, &|patterns| {
@@ -350,7 +353,9 @@ fn without_ruled_out(
     let text = arms::applied(&target.text, &every);
     let checked = u32::try_from(line)
         .ok()
-        .and_then(|line| super::check_declaration(server, source, target, &text, line, cancel))
+        .and_then(|line| {
+            super::check_declaration(server, source, target, &text, line, None, cancel)
+        })
         .filter(|_| !cancel.load(Ordering::Relaxed));
     let Some(checked) = checked else {
         return Some(every);
@@ -367,6 +372,27 @@ fn without_ruled_out(
         return Some(every);
     }
     Some(make(&kept).map_or(every, |(edits, _)| edits))
+}
+
+/// What the check of `text`, the file before or after an edit of the
+/// declaration on line `line`, finds that the edit may change: of a theorem,
+/// what is in it alone, else in the whole file, where a declaration may compute
+/// with the edited one.
+fn check_edited(
+    server: &Options,
+    source: &dyn Source,
+    target: &SearchTarget,
+    text: &str,
+    line: usize,
+    at: Option<(u32, u32)>,
+    cancel: &Arc<AtomicBool>,
+) -> Option<FileCheck> {
+    match u32::try_from(line) {
+        Ok(line) if in_theorem(text, line) => {
+            super::check_declaration(server, source, target, text, line, at, cancel)
+        }
+        _ => super::check_file(server, source, target, Some(text), at, cancel),
+    }
 }
 
 struct Trial<'a> {
@@ -401,11 +427,12 @@ impl Trial<'_> {
             if self.cancel.load(Ordering::Relaxed) {
                 return Err(Refused::Stopped);
             }
-            let after = super::check_file(
+            let after = check_edited(
                 self.server,
                 self.source,
                 self.target,
-                Some(&attempt.text),
+                &attempt.text,
+                self.line,
                 None,
                 self.cancel,
             )

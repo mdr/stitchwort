@@ -874,3 +874,47 @@ def agree (left right: List Nat): Nat :=
     assert_eq!(declared("(a, a)", 1), Some(("variable", true)));
     assert_eq!(declared("(a, a)", 4), Some(("variable", false)));
 }
+
+/// The check of one theorem leaves out the others, whose errors an edit of its
+/// proof can't change, and has the context asked for; a definition may be
+/// computed with, so what is found in one alone isn't enough (SW-9245).
+#[test]
+fn the_check_of_a_theorem_leaves_out_the_others() {
+    let text = "namespace Demo
+
+def flip (b: Bool): Bool := not b
+
+theorem wrong ∀ (b: Bool): flip b = b := byComputing
+
+theorem twice ∀ (b: Bool): flip (flip b) = b := byComputing
+";
+    let line = |needle: &str| at_text(text, needle, 0).0;
+    for (needle, proof) in [("theorem wrong", true), ("def flip", false)] {
+        assert_eq!(at::in_theorem(text, line(needle)), proof, "{needle}");
+    }
+    let (line, at) = (
+        line("theorem twice"),
+        at_text(text, "flip (flip b) = b := ", 21),
+    );
+    with_stack(STACK, || {
+        let mut session = Session::navigable_for_stack(STACK);
+        let lines = |found: &at::FileCheck| -> Vec<_> {
+            (found.found.iter())
+                .filter(|f| f.severity == Severity::Error)
+                .map(|f| f.line)
+                .collect()
+        };
+        let whole = session.check_file_at_text("demo.sw", text, Some(at));
+        assert_eq!(lines(&whole), [Some(4), Some(6)]);
+        let mut session = Session::navigable_for_stack(STACK);
+        let one = session.check_declaration_at_text("demo.sw", text, line, Some(at));
+        assert_eq!(lines(&one), [Some(6)]);
+        let names = |found: &at::FileCheck| -> Vec<String> {
+            (found.context.iter().flat_map(|c| &c.locals))
+                .map(|l| l.name.clone())
+                .collect()
+        };
+        assert_eq!(names(&one), ["b"]);
+        assert_eq!(names(&one), names(&whole));
+    });
+}

@@ -12,6 +12,7 @@
 
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::same_term;
 use stitchwort_core::{DataId, DefId, ResourceError, Term};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -54,10 +55,10 @@ impl Elaborator {
             }
             // A call that is the whole body is keyed by the definition's place
             // (`Elaborator::analyse_body`): the warning is at the call.
-            let place = self.kernel.def(owner).span();
-            let whole = self.body_span(owner);
             let at_call = |mut v: Verdict| {
-                v.site = whole.filter(|_| v.site == place).unwrap_or(v.site);
+                if v.site == self.kernel.def(v.owner).span() {
+                    v.site = self.body_span(v.owner).unwrap_or(v.site);
+                }
                 v
             };
             for v in self.consume_verdicts_of(owner)?.into_iter().map(at_call) {
@@ -69,6 +70,11 @@ impl Elaborator {
                     continue;
                 }
                 out.push(self.array_copy_warning(&v, false));
+            }
+            for v in self.copies_inside(owner)?.into_iter().map(at_call) {
+                if seen.insert((v.site, v.callee)) {
+                    out.push(self.array_copy_warning(&v, false));
+                }
             }
             for v in self.copies_told(owner)?.into_iter().map(at_call) {
                 if seen.insert((v.site, v.callee)) {
@@ -148,7 +154,7 @@ impl Elaborator {
 
     /// Whether `id` takes an array, or its body names a definition taking one,
     /// or a value that holds one (a record with an array field, `List (Array
-    /// a)`): the only way it can change one, or have one changed by a
+    /// a)`), or performs an ability over one (`State (Array a)`): the only way it can change one, or have one changed by a
     /// computation it runs (`State.exec cells mark`). The analysis is skipped
     /// for every other.
     /// A record passed to a function that changes its array field copies at
@@ -171,8 +177,18 @@ impl Elaborator {
             let def = self.kernel.def(d);
             def.arity() == 0 && !def.proof() && self.holds_array(def.ty())
         };
+        let abilities = &self.tables.abilities;
+        let mut performed: Vec<&Term> = Vec::new();
         self.takes_array(id)
             || body.subterms().any(|(t, _)| match t {
+                Term::Data(d, of)
+                    if !of.is_empty()
+                        && abilities.iter().any(|a| a.op_data == *d)
+                        && !performed.iter().any(|p| same_term(p, t)) =>
+                {
+                    performed.push(t);
+                    self.holds_array(t)
+                }
                 Term::Def(d) => asked.insert(*d) && (self.takes_array(*d) || constant(*d)),
                 _ => false,
             })

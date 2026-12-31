@@ -10,9 +10,8 @@
 //!
 //! A program is a list of statements: values read from the state, functions
 //! that have captured them, functions of those, records of functions, calls,
-//! and changes of the state that use any of them. A function that performs
-//! operations and is given one of these isn't made: what it does to the state
-//! isn't seen, as docs/codes/W-ARRAY-COPY.md says.
+//! changes of the state that use any of them, functions that make such a change,
+//! and a `match` or an `if` with statements in its arms.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -25,7 +24,7 @@ use super::{SIZE, STACK, asked, out_dir, session};
 
 const PRELUDE: &str = "namespace States
 
-import Std (Array, IO, List, Nat, State)
+import Std (Array, IO, List, Nat, Option, State)
 
 type Game = { cells: Array Nat, more: Array Nat, turn: Nat }
 type Tools = { plus: Nat → Nat, tag: Nat }
@@ -35,13 +34,24 @@ def readCell (game: Game) (i: Nat): Nat := i + game.cells.getOr i 0
 def applyTo (f: Nat → Nat) (n: Nat): Nat := match n with
   | Zero => f 0
   | Succ k => applyTo f k
+def some (n: Nat): Option Nat := if n > 2 then Some n else None
+def setTo (n: Nat) (g: Game): Game := { g | cells = g.cells.set 1 n }
+def setFrom (game: Game) (g: Game): Game := { g | cells = g.cells.set 1 game.turn }
+def mark (n: Nat): {State Game} () := State.modify (g => { g | cells = g.cells.set 1 n })
+def markFrom (game: Game) (n: Nat): {State Game} () :=
+  State.modify (g => { g | cells = g.cells.set 1 (game.turn + n) })
+def markBy (f: Nat → Nat) (n: Nat): {State Game} () := match n with
+  | Zero => ()
+  | Succ k => State.modify (g => { g | cells = g.cells.set 1 (f k) })
+def Game.swap (game: Game): Game := { game | cells = game.more, more = game.cells }
+def swap (): {State Game} () := State.modify Game.swap
 def start (n: Nat): Game := { cells = Array.replicate n 0, more = Array.replicate n 1, turn = 3 }
 ";
 
 const CASES: usize = 96;
 
 /// A program: its statements, each a line or a block of them, and the number
-/// it answers with.
+/// it answers with. It takes a number `k`, 0 when it runs.
 #[derive(Clone, Debug)]
 struct Steps {
     lines: Vec<String>,
@@ -50,11 +60,13 @@ struct Steps {
 
 impl Steps {
     fn source(&self, name: &str) -> String {
-        let mut out = format!("def {name} (): {{State Game}} Nat :=\n");
+        let mut out = format!("def {name} (k: Nat): {{State Game}} Nat :=\n");
         for line in &self.lines {
-            out.push_str("  ");
-            out.push_str(line);
-            out.push('\n');
+            for line in line.lines() {
+                out.push_str("  ");
+                out.push_str(line);
+                out.push('\n');
+            }
         }
         out.push_str(&format!("  {}\n", self.answer));
         out
@@ -64,7 +76,7 @@ impl Steps {
     fn with_main(&self, name: &str, main: &str) -> String {
         format!(
             "\n{}\ndef {main} (): {{IO}} () :=\n  let args := IO.args ()\n  \
-             let (after, n) := State.run (start ({SIZE} + args.length)) (() => {name} ())\n  \
+             let (after, n) := State.run (start ({SIZE} + args.length)) (() => {name} args.length)\n  \
              IO.print \"${{after.cells.getOr 1 0 + after.more.getOr 1 0 + n}}\"\n",
             self.source(name)
         )
@@ -81,7 +93,7 @@ impl Steps {
 }
 
 /// The names in scope, by what they are.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Names {
     games: Vec<String>,
     arrays: Vec<String>,
@@ -91,12 +103,23 @@ struct Names {
     made: usize,
 }
 
+/// Each line of `lines` on a line of its own, indented by `by`.
+fn indented<'l>(lines: impl Iterator<Item = &'l String>, by: &str) -> String {
+    (lines.flat_map(|line| line.lines()))
+        .map(|line| format!("\n{by}{line}"))
+        .collect()
+}
+
 struct Maker {
     rng: Rng,
     names: Names,
     /// Whether it may loop, and whether it may read arrays or games whole.
     loops: bool,
     whole: bool,
+    /// Whether it may have statements in arms, and call functions that change
+    /// the state.
+    arms: bool,
+    calls: bool,
 }
 
 impl Maker {
@@ -144,20 +167,116 @@ impl Maker {
     /// A change of the state by a function.
     fn change(&mut self) -> String {
         let n = self.number();
-        let change = match self.rng.below(10) {
+        if self.calls && self.rng.chance(25) {
+            let games = self.names.games.clone();
+            let functions = self.names.functions.clone();
+            let call = match self.rng.below(7) {
+                0 => (self.one_of(&games)).map(|g| format!("markFrom {g} {n}")),
+                1 => (self.one_of(&functions)).map(|f| format!("markBy {f} {n}")),
+                2 => (self.one_of(&games)).map(|g| format!("State.modify (setFrom {g})")),
+                3 => Some(format!("State.modify (setTo {n})")),
+                4 => Some("swap ()".to_string()),
+                5 => Some("State.modify Game.swap".to_string()),
+                _ => None,
+            };
+            return call.unwrap_or_else(|| format!("mark {n}"));
+        }
+        let change = match self.rng.below(11) {
             0..=3 => format!("{{ g | cells = g.cells.set 1 {n} }}"),
             4 => format!("{{ g | cells = g.cells.push {n} }}"),
             5 => format!("{{ g | more = g.more.set 1 {n} }}"),
             6 => format!("{{ g | cells = g.cells.set 1 {n}, more = g.more.set 0 2 }}"),
             7 => format!("{{ g | turn = {n} }}"),
+            10 => "{ g | cells = g.more, more = g.cells }".to_string(),
             8 => format!("if g.turn == 3 then {{ g | cells = g.cells.set 0 {n} }} else g"),
             _ => format!("{{ g | cells = Array.replicate 5 {n} }}"),
         };
         format!("State.modify (g => {change})")
     }
 
-    fn statement(&mut self) -> String {
+    /// A number that reads what has been named since `names`, if anything.
+    fn named_since(&self, names: &Names) -> Option<String> {
+        let last = |now: &[String], then: &[String]| now.get(then.len()).cloned();
+        last(&self.names.games, &names.games)
+            .map(|g| format!("{g}.turn"))
+            .or_else(|| last(&self.names.arrays, &names.arrays).map(|a| format!("({a}.getOr 1 0)")))
+            .or_else(|| last(&self.names.functions, &names.functions).map(|f| format!("({f} 2)")))
+            .or_else(|| last(&self.names.tools, &names.tools).map(|t| format!("({t}.plus 2)")))
+            .or_else(|| last(&self.names.numbers, &names.numbers))
+    }
+
+    /// A block of one or two statements, each line indented by `by`, that ends
+    /// with `end`; what it names is in scope only there. It uses what it names:
+    /// a state read in an arm and never used is held after the `match`, and
+    /// nothing says so.
+    fn block(&mut self, depth: usize, by: &str, end: Option<&str>) -> String {
+        let names = self.names.clone();
+        let mut lines = Vec::new();
+        if self.rng.chance(40) {
+            let statement = self.statement(depth);
+            // A `match` or an `if` that isn't an arm's last line may be refused
+            // (E-UNSOLVED).
+            let last = statement.contains('\n') && !statement.starts_with("let");
+            if last && end.is_none() {
+                return indented([statement].iter(), by);
+            }
+            if !last {
+                lines.push(statement);
+            }
+        }
+        lines.push(match (self.named_since(&names), self.rng.below(5)) {
+            (Some(n), _) => format!("State.modify (g => {{ g | cells = g.cells.set 1 {n} }})"),
+            (None, 0) if end.is_none() => "()".to_string(),
+            _ => self.change(),
+        });
+        lines.extend(end.map(str::to_string));
+        let made = self.names.made;
+        self.names = Names { made, ..names };
+        indented(lines.iter(), by)
+    }
+
+    /// A number that the optimiser can't work out: a `match` on a constant
+    /// leaves one of its arms, and what the others use is then never used.
+    fn unknown(&mut self) -> String {
+        format!("(k + {})", self.number())
+    }
+
+    /// A `match` whose arms change the state and answer with `end`, if given.
+    fn matching(&mut self, depth: usize, end: Option<&str>) -> String {
+        let of = self.unknown();
+        let one = self.fresh("m");
+        let (of, first, second) = if self.rng.chance(50) {
+            (format!("(some {of})"), format!("Some {one}"), "None".into())
+        } else {
+            (of, "Zero".into(), format!("Succ {one}"))
+        };
+        let (a, b) = (
+            self.block(depth, "    ", end),
+            self.block(depth, "    ", end),
+        );
+        format!("match {of} with\n  | {first} =>{a}\n  | {second} =>{b}")
+    }
+
+    /// A statement, with others in its arms at most `depth` deep.
+    fn statement(&mut self, depth: usize) -> String {
         let games = self.names.games.clone();
+        if self.arms && depth > 0 && self.rng.chance(30) {
+            return match self.rng.below(4) {
+                0 => {
+                    let made = self.matching(depth - 1, Some("1"));
+                    let name = self.fresh("n");
+                    self.names.numbers.push(name.clone());
+                    format!("let {name}: Nat := {made}")
+                }
+                1 => {
+                    let of = self.unknown();
+                    let then = self.block(depth - 1, "  ", None);
+                    let other = self.block(depth - 1, "  ", None);
+                    format!("if {of} > 2 then{then}\nelse{other}")
+                }
+                _ => self.matching(depth - 1, None),
+            };
+        }
         match self.rng.below(20) {
             0..=1 => {
                 let name = self.fresh("old");
@@ -211,16 +330,19 @@ fn steps(seed: u64, case: usize) -> Steps {
     let mut rng = Rng::for_case(seed ^ 0x9239, case as u64);
     let loops = rng.chance(20);
     let whole = rng.chance(40);
+    let (arms, calls) = (rng.chance(50), rng.chance(40));
     let count = 2 + rng.below(6);
     let mut maker = Maker {
         rng,
         names: Names::default(),
         loops,
         whole,
+        arms,
+        calls,
     };
     maker.names.games.push("old".into());
     let mut lines = vec!["let old := State.get ()".to_string()];
-    lines.extend((0..count).map(|_| maker.statement()));
+    lines.extend((0..count).map(|_| maker.statement(2)));
     lines.push(maker.change());
     let answer = maker.number();
     Steps { lines, answer }
@@ -378,6 +500,7 @@ fn no_copy_of_a_state_goes_unwarned() {
 }
 
 const SET: &str = "State.modify (g => { g | cells = g.cells.set 1 2 })";
+const SWAP: &str = "State.modify (g => { g | cells = g.more, more = g.cells })";
 const SET_OLD_TURN: &str = "State.modify (g => { g | cells = g.cells.set 1 old.turn })";
 
 /// The first change that copies is the one warned of: what it leaves in the
@@ -397,6 +520,90 @@ fn of_changes_in_a_row_the_first_is_warned_of() {
         ),
         (&[SET, "State.put old", SET_OLD_TURN], 2, 2),
         (&[maybe, SET_OLD_TURN], 1, 2),
+    ];
+    check_rows(&rows);
+}
+
+/// A change in the arm of a `match`, or made by a function called, is warned of
+/// like one written beside the read, once each (SW-9246).
+#[test]
+fn changes_in_arms_and_by_calls_are_warned_of() {
+    let arm =
+        |change: &str| format!("match some old.turn with\n  | Some n => {change}\n  | None => ()");
+    let (set, reads) = (arm(SET), arm(SET_OLD_TURN));
+    let nested = arm(
+        "match n with\n    | Zero => ()\n    | Succ m => State.modify (g => { g | cells = g.cells.set m old.turn })",
+    );
+    let read_first = arm(
+        "\n    let turn := old.turn\n    State.modify (g => { g | cells = g.cells.set 1 turn })",
+    );
+    let bound = "let m: Nat := match some old.turn with\n  | Some n =>\n    State.modify (g => { g | cells = g.cells.set 1 (old.turn + n) })\n    n\n  | None => 1";
+    let taken = "match old with\n  | { cells, more, turn } => State.modify (g => { g | cells = g.cells.set 1 (cells.getOr 0 turn) })";
+    let rows: [(&[&str], u64, usize); 16] = [
+        (&[&reads], 1, 1),
+        (&[&nested], 1, 1),
+        (&[bound], 1, 1),
+        (&[taken], 1, 1),
+        (&[&read_first], 0, 0),
+        (&[&set], 0, 0),
+        (&[&set, SET_OLD_TURN], 1, 2),
+        (&["mark 1", SET_OLD_TURN], 1, 1),
+        (&["markFrom old 1"], 1, 1),
+        (&["markBy (addTurn old) 1"], 1, 1),
+        (&["State.modify (setTo 1)", "mark 1", SET_OLD_TURN], 1, 1),
+        // A state read and never used, and changed by a call only.
+        (
+            &["State.put old", "let more := State.get ()", "mark 1"],
+            1,
+            1,
+        ),
+        // Two calls in one body are two places.
+        (
+            &["mark 1", "let more := State.get ()", "mark 2", SET_OLD_TURN],
+            2,
+            2,
+        ),
+        // The next two change what `old` still holds, moved from `cells`.
+        (&[SET, SWAP, SET_OLD_TURN], 2, 2),
+        (&[SET, "swap ()", SET_OLD_TURN], 2, 2),
+        (&[SET, "State.modify Game.swap", SET_OLD_TURN], 2, 2),
+    ];
+    check_rows(&rows);
+}
+
+/// A function that has captured what was read, and gives nobody an array, puts
+/// nothing back into the state (SW-9247).
+#[test]
+fn a_function_of_numbers_puts_no_state_back() {
+    let rows: [(&[&str], u64, usize); 3] = [
+        (
+            &[
+                SET,
+                "let f: Nat → Nat := addTurn old",
+                "State.modify (g => { g | cells = g.cells.set 1 (f 2) })",
+            ],
+            1,
+            1,
+        ),
+        (
+            &[
+                SET,
+                "let tools: Tools := { plus = readCell old, tag = 1 }",
+                "State.modify (g => { g | cells = g.cells.set 1 (tools.plus 2) })",
+            ],
+            1,
+            1,
+        ),
+        (
+            &[
+                SET,
+                "let f: Nat → Game := (i: Nat) => old",
+                "State.put (f 1)",
+                SET_OLD_TURN,
+            ],
+            2,
+            2,
+        ),
     ];
     check_rows(&rows);
 }
