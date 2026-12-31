@@ -486,8 +486,9 @@ fn pure_found(
     match found {
         // A call that can't be judged, left as written where it won't do.
         Ok(_)
-            if effects::unsure_at(cx, expr, expected)?
-                && effects::computation_refused_later(cx, queued)? =>
+            if crate::queue::waits_for_row(cx, queued)
+                || (effects::unsure_at(cx, expr, expected)?
+                    && effects::computation_refused_later(cx, queued)?) =>
         {
             snapshot.restore(cx);
             Ok(PureFirst::Run(None))

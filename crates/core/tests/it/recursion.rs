@@ -57,7 +57,7 @@ const ALLOWED: &[&str] = &[
     "crates/core/src/reference.rs:unfold_uncounted",
     "crates/core/src/reference.rs:unfold_folded",
     "crates/core/src/reference.rs:validate_pi_marks",
-    "crates/core/src/termination.rs:rebuilt",
+    "crates/core/src/termination.rs:rebuilt_as",
     "crates/core/src/value.rs:bound_fields",
     "crates/core/src/value.rs:drop",
     "crates/core/src/value.rs:field_type",

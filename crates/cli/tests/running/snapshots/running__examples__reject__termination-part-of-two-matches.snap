@@ -1,0 +1,42 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: can't show that `same` terminates
+    ╭─[ reject/termination-part-of-two-matches.sw:11:22 ]
+    │
+ 11 │       | (Zero, _) => same Zero p
+    │                      ─────┬─────  
+    │                           ╰─────── this recursive call might not terminate: the 1st argument is smaller than the 2nd argument was, the 2nd argument stays the same
+    │ 
+    │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+    │ 
+    │ Note 2: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+────╯
+[E-TERMINATION] Error: can't show that `rebuilt` terminates
+    ╭─[ reject/termination-part-of-two-matches.sw:20:22 ]
+    │
+ 20 │       | (Zero, _) => rebuilt (Succ Zero) p
+    │                      ──────────┬──────────  
+    │                                ╰──────────── this recursive call might not terminate: the 1st argument, `1`, isn't seen as smaller than `n`; the 2nd argument, `p`, stays the same
+    │ 
+    │ Note 1: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 2: (see the note above: "non-terminating definitions are rejected.…")
+────╯
+[E-TERMINATION] Error: can't show that `turn` terminates
+    ╭─[ reject/termination-part-of-two-matches.sw:25:24 ]
+    │
+ 25 │   | Succ Zero, Zero => turn Zero (Succ Zero)
+    │                        ──────────┬──────────  
+    │                                  ╰──────────── this recursive call might not terminate: the 1st argument, `0`, is what the 2nd argument was; the 2nd argument, `1`, isn't seen as smaller than `p`
+ 26 │   | Zero, Succ Zero => turn (Succ Zero) Zero
+    │                        ──────────┬──────────  
+    │                                  ╰──────────── then this call: the 1st argument is what the 2nd argument was, the 2nd argument gets smaller
+    │ 
+    │ Note 1: making these calls one after the other, over and over, no argument is known to get smaller
+    │ 
+    │ Note 2: (see the note above: "however the recursive calls…")
+    │ 
+    │ Note 3: (see the note above: "non-terminating definitions are rejected.…")
+────╯

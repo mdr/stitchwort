@@ -225,6 +225,12 @@ pub(crate) trait Check {
     fn looks_up(&self) -> bool {
         false
     }
+
+    /// Whether it waits for what a computation performs, of whose result it
+    /// needs a field: a dot call.
+    fn waits_for_row(&self) -> bool {
+        false
+    }
 }
 
 /// Whether `term` is the placeholder of a check whose term is a literal
@@ -263,8 +269,8 @@ pub(crate) enum Priority {
     FieldNames,
     Decimal,
     Nat,
-    /// The row of a call that a `match` is on: a literal's type may yet say
-    /// what the call is.
+    /// The row of a call that a `match` is on, or whose result a dot call
+    /// needs a field of: a literal's type may yet say what the call is.
     EmptyRow,
 }
 
@@ -1018,6 +1024,13 @@ pub(crate) fn dot_call_waits_for(
     is: impl Fn(&Value) -> Result<bool>,
 ) -> Result<bool> {
     waits_for(cx, before, |check| check.looks_up(), is)
+}
+
+/// Whether a check queued since the queue had `before` items waits for the row
+/// of a computation ([`Check::waits_for_row`]).
+pub(crate) fn waits_for_row(cx: &Ctx, before: usize) -> bool {
+    let q = &cx.e.attempt.queue;
+    (before..q.len()).any(|i| q.waiting(i).is_some() && q.check(i).waits_for_row())
 }
 
 /// Whether one of the checks that are `wanted`, queued since the queue had
