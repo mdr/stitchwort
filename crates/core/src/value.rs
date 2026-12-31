@@ -2407,8 +2407,22 @@ fn run(g: &Ev, control: Control) -> Result<Value> {
     run_on(g, control, Stack::default())
 }
 
+/// [`run_on`] outside an operation, in one of its own: a native forces its
+/// argument in a machine of its own, so forcing recurses on the Rust stack
+/// wherever it is called from. Out of line, since every such level stands on
+/// [`run_on`]'s frame, which the operation's state would enlarge.
+#[cold]
+#[inline(never)]
+fn run_between_operations(g: &Ev, control: Control, stack: Stack) -> Result<Value> {
+    let _operation = g.machine.budget.if_idle();
+    run_on(g, control, stack)
+}
+
 /// [`run`], with `stack`'s frames waiting for the result.
 fn run_on(g: &Ev, mut control: Control, mut stack: Stack) -> Result<Value> {
+    if g.machine.budget.is_idle() {
+        return run_between_operations(g, control, stack);
+    }
     #[cfg(any(test, feature = "reference"))]
     RUNS.with(|r| r.set(r.get() + 1));
     loop {
