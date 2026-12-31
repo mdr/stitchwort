@@ -22227,7 +22227,7 @@
     {
       "id": 4517,
       "title": "[Opus] rewrite through the as-written matcher doesn't solve a rule's unknowns: rewrite etaTwo _ fails on a lambda the goal's unfolding computes away (def apply (g) := g 1 2; goal apply (x y => p x y) = apply p), and E-REWRITE-NOTHING renders the lambda left side as x y => _y instead of x y => _f x y (SW-4506)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -22334,7 +22334,7 @@
     {
       "id": 4532,
       "title": "[Opus] --expand-walk output for givesListItemsFrom doesn't check (E-TYPE-MISMATCH on Parse.givesDone's holds): the outermost nested bind's implicits aren't written, only inner ones (nest_implicits; SW-4512); also check whether a walk continuation lambda is elaborated twice (checked again once its expected type is known)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -35820,7 +35820,7 @@
     {
       "id": 5467,
       "title": "Self-hosted formatter lexer has no LeftArrow token while the Rust lexer and parser do: check whether a file using it is refused by tools/fmt the same way as other out-of-slice tokens, or lexed wrongly (formatters in sync, D3688)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101425,7 +101425,7 @@
     {
       "id": 9274,
       "title": "Checking one 40-line definition takes over 2 GB: each half of its match checks fine alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101443,7 +101443,7 @@
     {
       "id": 9275,
       "title": "The runner fuzzer writes programs that use memory without bound (a list to its fourth power at each recursive call), doesn't name the case when a run is killed for memory, and puts a call that performs in a guard",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101509,7 +101509,7 @@
     {
       "id": 9279,
       "title": "A local definition lifted twice leaves its first copy in the environment under the same name, so lowering every definition of examples/accept/local-def-beside-hole.sw fails: two globals are named Main.unnamed.upBy",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
