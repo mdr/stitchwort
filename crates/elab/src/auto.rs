@@ -3955,7 +3955,7 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     };
     let written = cx.quote_folded(prop);
     let drafts_before = cx.e.attempt.drafts.borrow().len();
-    let mut found = decide_from(cx, written, depth);
+    let mut found = decide_computed(cx, prop, written, depth);
     if matches!(&found, Err(e) if e.code == "E-AUTO-NONE")
         && let Some(term) = decision_as_written(cx, prop, depth)?
     {
@@ -3992,6 +3992,32 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     found
 }
 
+/// [`decide_from`], unless that computes too large numbers: evaluated unglued,
+/// `past 40 3 n = 4` heads for 3^(2^40) before anything asks for it. Then with
+/// gluing on, where the sides stay calls, so that the decision found is run or
+/// is stuck without computing them; and only if that finds none as at first,
+/// however long it takes (SW-9203). Both are decisions of `prop`.
+fn decide_computed(
+    cx: &mut Ctx,
+    prop: &Value,
+    written: Result<Term>,
+    depth: usize,
+) -> Result<Term> {
+    let written = written?;
+    let before = crate::undo::Snapshot::take(cx);
+    let allowance = (cx.g().machine.budget).start_words(stitchwort_core::budget::read_words());
+    let found = decide_from(cx, Ok(written.clone()), depth);
+    if !cx.g().machine.budget.end_words(allowance) {
+        return found;
+    }
+    before.restore(cx);
+    match attempt(cx, |cx| decide_unglued(cx, prop, depth).map(Some)) {
+        Ok(Some(found)) => Ok(found),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        _ => decide_from(cx, Ok(written), depth),
+    }
+}
+
 /// [`decide`] from the proposition read back as `written`, evaluated
 /// unglued.
 fn decide_from(cx: &mut Ctx, written: Result<Term>, depth: usize) -> Result<Term> {
@@ -4014,7 +4040,7 @@ fn decided(cx: &Ctx, found: &Result<Term>) -> String {
     }
 }
 
-/// [`decide`], with gluing off.
+/// [`decide`], with gluing off, or on for [`decide_computed`].
 fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     let decidable = decidable(cx)?;
     // A relation from a dictionary: its paired decider, from the same one

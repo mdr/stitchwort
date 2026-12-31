@@ -2866,14 +2866,24 @@ pub(crate) fn ord(e: &Elaborator) -> Option<DataId> {
 /// it's `DecEq.decide x y` with that dictionary, found later if it can't be
 /// yet.
 pub(crate) fn decide_eq(cx: &mut Ctx, ty: &Value, x: &Value, y: &Value) -> Result<Term> {
-    let (xt, yt) = (cx.quote_folded(x)?, cx.quote_folded(y)?);
-    decide_eq_of(cx, ty, xt, yt)
+    // The sides are read back only once there is an instance: that can compute
+    // a huge number (`auto::decide_computed`).
+    decide_eq_by(cx, ty, |cx| Ok((cx.quote_folded(x)?, cx.quote_folded(y)?)))
 }
 
 /// [`decide_eq`] for operands given as terms, as written: reading them back
 /// from their values would write out what a `let`-bound variable stands for
 /// (SW-345).
 pub(crate) fn decide_eq_of(cx: &mut Ctx, ty: &Value, xt: Term, yt: Term) -> Result<Term> {
+    decide_eq_by(cx, ty, |_| Ok((xt, yt)))
+}
+
+/// [`decide_eq`] for the operands that `sides` gives.
+fn decide_eq_by(
+    cx: &mut Ctx,
+    ty: &Value,
+    sides: impl FnOnce(&mut Ctx) -> Result<(Term, Term)>,
+) -> Result<Term> {
     let Some(dec) = dec_eq(cx.e) else {
         return Err(cx
             .error(
@@ -2894,6 +2904,7 @@ pub(crate) fn decide_eq_of(cx: &mut Ctx, ty: &Value, xt: Term, yt: Term) -> Resu
         && matches!(decide, Value::Neutral(Head::Def(_), _))
     {
         let decide = cx.quote_folded(decide)?;
+        let (xt, yt) = sides(cx)?;
         return Ok(Term::app(Term::app(decide, xt), yt));
     }
     let Some((Global::Def(method), _)) = cx.e.scope.get("Std.DecEq.decide") else {
@@ -2906,6 +2917,7 @@ pub(crate) fn decide_eq_of(cx: &mut Ctx, ty: &Value, xt: Term, yt: Term) -> Resu
         meta,
         Icit::Auto,
     );
+    let (xt, yt) = sides(cx)?;
     Ok(Term::app(Term::app(call, xt), yt))
 }
 
