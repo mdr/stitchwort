@@ -285,6 +285,10 @@ enum Last {
     /// resort's splits included ([`Finder::chain`], SW-7731). Not the only
     /// last try: a long text pattern inside takes more cases than the call.
     Inside,
+    /// A hypothesis as the proof has it, `h: n = 1`, eliminates its variable,
+    /// as one that a split added does ([`substitute`], SW-9259). The usual
+    /// tries leave it to the closers that read it.
+    Written,
 }
 
 /// How a try splits what a running program waits for (SW-8396): the value a
@@ -417,6 +421,8 @@ pub(crate) struct Wants {
     closing: Cell<bool>,
     /// [`Last::Inside`]: a stuck call of computation type was split.
     inside: Cell<bool>,
+    /// [`Last::Written`]: a case had a hypothesis that eliminates a variable.
+    written: Cell<bool>,
     /// [`Reads::Whole`]: a split was made inside a value that a running
     /// program tests.
     whole: Cell<bool>,
@@ -442,6 +448,7 @@ impl Wants {
         for (mine, others) in [
             (&self.closing, &other.closing),
             (&self.inside, &other.inside),
+            (&self.written, &other.written),
             (&self.whole, &other.whole),
             (&self.early, &other.early),
             (&self.ranges, &other.ranges),
@@ -1397,14 +1404,17 @@ fn no_last_try(did: &str, does: &str) -> String {
 /// stuck call of computation type apart as data, the other goes into such a
 /// call before taking it apart (SW-7731): what a helper threw or returned
 /// is decided by what it tests inside (a header's text, a path), and taken
-/// apart from outside it is any operation of its row. Last, so that what
+/// apart from outside it is any operation of its row. Where a hypothesis says
+/// what a variable is, the last puts that in its place. Last, so that what
 /// the others prove they prove as before; a `cases` that fails pays for
 /// those it makes, of at most [`CASES`] cases each. If they fail too, the
 /// last one's error is reported: the usual tries' can be about a case that
 /// can't happen, or about running out of cases by splitting inside one. Not
 /// one that ran out of its budget, which says less than the error before it:
 /// that is reported, but still as [`Kind::CasesBudget`], since the caller
-/// goes by the kind, and only the words are to be the earlier ones. An error
+/// goes by the kind, and only the words are to be the earlier ones. Nor that of
+/// [`Last::Written`], which shows the goal without a variable that the proof
+/// has. An error
 /// that names a part nothing can prove goes before all of these
 /// ([`crate::cases_says`]).
 ///
@@ -1493,13 +1503,14 @@ fn tries(
     }
     // An outer `cases` whose `t` this one is: this one goes as far as that
     // one does, and tells it what more is worth trying.
-    let furthest = cx.cases.as_ref().map_or(Last::Inside, |outer| outer.last);
+    let furthest = (cx.cases.as_ref()).map_or(Last::Written, |outer| outer.last);
     if let Some(outer) = &cx.cases {
         outer.wants.add(&wants);
     }
     let tries = [
         (wants.closing.get(), Last::Closing),
         (wants.inside.get(), Last::Inside),
+        (wants.written.get(), Last::Written),
     ];
     let tries = tries
         .into_iter()
@@ -1512,6 +1523,11 @@ fn tries(
     for last in tries {
         let unused = Cell::new(false);
         let met = Wants::default();
+        let unsaid = Failures::default();
+        let said = match last {
+            Last::Written => &unsaid,
+            _ => said,
+        };
         let result = attempt(
             cx,
             targets,
@@ -1535,7 +1551,11 @@ fn tries(
         }
         match result {
             Err(e) if e.kind == Kind::CasesBudget => error = error.with_kind(e.kind),
-            Err(e) if !crate::undo::fatal(&e) => error = e,
+            Err(e) if !crate::undo::fatal(&e) => {
+                if last != Last::Written {
+                    error = e;
+                }
+            }
             result => return result,
         }
     }
@@ -2142,6 +2162,7 @@ fn way_name(way: Way) -> std::borrow::Cow<'static, str> {
         (_, _, Last::No) => "the goal first",
         (_, _, Last::Closing) => "last, closing",
         (_, _, Last::Inside) => "last, inside computations",
+        (_, _, Last::Written) => "last, with the hypotheses' equations",
     };
     let under = match manner.binders {
         true => "under binders first: ",
@@ -3171,6 +3192,9 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
         }
     } else if !run.wants.closing.get() && empty_variable(cx)?.is_some() {
         run.wants.closing.set(true);
+    }
+    if run.last != Last::Written && run.targets.is_empty() && !run.wants.written.get() {
+        run.wants.written.set(says_what_a_variable_is(cx)?);
     }
     if !run.targets.is_empty() {
         return Ok(Closers::Rest(failed_body));
@@ -6380,7 +6404,8 @@ pub(crate) fn field_equations(
 /// proof is `J (z q => (d…: D… [z/x]) → G [z/x]) (d… => cases) e d…`,
 /// where `e: t = x` is the fact, or the fact turned round by `J`. `None`
 /// if no fact fits: `t` mentions `x`, or a hypothesis `t` mentions would
-/// have to be copied, or nothing but the fact mentions `x`.
+/// have to be copied, or nothing but the fact mentions `x`, or the goal or a
+/// copy mentions the fact.
 fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> {
     let g = cx.g();
     let n = cx.level();
@@ -6388,8 +6413,10 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     // In `cases x then t` (SW-4474), a hypothesis as written, `kind =
     // Minus`, is used too: with a constructor on one side and a variable on
     // the other, it says what the split isn't allowed to learn by splitting
-    // the variable. Plain `cases` doesn't, so its proofs keep their terms.
-    let written = !run.targets.is_empty();
+    // the variable. Plain `cases` uses one only in the try after all others,
+    // so its proofs keep their terms, and there whatever the other side is.
+    let any = run.last == Last::Written;
+    let written = any || !run.targets.is_empty();
     if injected.is_empty() && !written {
         return Ok(None);
     }
@@ -6405,7 +6432,7 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
         if substituted.contains(&cx.names[l]) {
             continue;
         }
-        if injected.contains(&cx.names[l]) || written && written_fact(cx, l)? {
+        if injected.contains(&cx.names[l]) || written && written_fact(cx, l, any)? {
             facts.push(l);
         }
     }
@@ -6514,6 +6541,11 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
         }
         let needed = ordered;
         if needed.is_empty() && !goal_free.contains(&x) {
+            continue;
+        }
+        // What mentions the fact itself, which only one the proof wrote can be
+        // named in, would need the fact at the new variable.
+        if goal_free.contains(&fact) || needed.iter().any(|&l| free_of(l).contains(&fact)) {
             continue;
         }
         found = Some((fact, x, var_on_right, a, other, needed));
@@ -6684,8 +6716,9 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
 
 /// Whether the hypothesis at `level`, one the proof has (not a fact `cases`
 /// added, nor a split's equation), is an equation between a variable and a
-/// constructor form: what [`substitute`] may use as written.
-fn written_fact(cx: &Ctx, level: usize) -> Result<bool> {
+/// constructor form, or with `any` between a variable and anything: what
+/// [`substitute`] may use as written.
+fn written_fact(cx: &Ctx, level: usize, any: bool) -> Result<bool> {
     if is_equation(cx, level) {
         return Ok(false);
     }
@@ -6695,7 +6728,17 @@ fn written_fact(cx: &Ctx, level: usize) -> Result<bool> {
     };
     let (l, r) = (force(&g, (*l).clone())?, force(&g, (*r).clone())?);
     let var = |v: &Value| matches!(v, Value::Neutral(Head::Var(..), spine) if spine.is_empty());
-    Ok(var(&l) && is_ctor_form(&r) || var(&r) && is_ctor_form(&l))
+    Ok(var(&l) && (any || is_ctor_form(&r)) || var(&r) && (any || is_ctor_form(&l)))
+}
+
+/// Whether some hypothesis is one that [`Last::Written`]'s try may use.
+fn says_what_a_variable_is(cx: &Ctx) -> Result<bool> {
+    for level in visible(cx) {
+        if written_fact(cx, level, true)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// A hypothesis `h: P → Q` (`Q` not mentioning the proof of `P`, `P` an
