@@ -49,6 +49,7 @@ type Tok =
   | ColonEq
   | Equals
   | Arrow
+  | LeftArrow
   | Pipe
   | OrOr
   | PipeGt
@@ -141,6 +142,7 @@ def Tok.name: Tok → Text
   | ColonEq => "ColonEq"
   | Equals => "Equals"
   | Arrow => "Arrow"
+  | LeftArrow => "LeftArrow"
   | Pipe => "Pipe"
   | OrOr => "OrOr"
   | PipeGt => "PipeGt"
@@ -241,6 +243,7 @@ def Tok.unicodeAlias: Char → Option Tok := match some
   | '∈' => KwIn
   | '∉' => NotIn
   | '→' => Arrow
+  | '←' => LeftArrow
   | '↔' => IffArrow
   | '∧' => AndAnd
   | '∨' => OrOr

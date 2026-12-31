@@ -6,6 +6,7 @@
 
 namespace Fmt.Tests
 import Fmt (..)
+import Fmt.Later (formatWithin)
 
 test "rewrite on one line: `<-`, `at`, `then` chains, `repeatedly` and facts" :=
   formats
@@ -186,3 +187,6 @@ test "a `calc`'s steps are right of the line it starts on (SW-8971)" :=
 test "a comment before the comma doesn't displace a row's next ability (SW-8971)" :=
   formats "def f: {A b, -- c\n  longNamelongNamelongNamelongName a b c} Nat := 1\n"
       "def f: {A b, -- c\n        longNamelongNamelongNamelongName a b c} Nat :=\n  1\n"
+
+test "a `let` that binds with `←` is outside the slices, as a token none of them has" :=
+  formatWithin "def a: Option Nat :=\n  let x ← b\n  Some x\n" == Err "outside slice 6a: `←`"
