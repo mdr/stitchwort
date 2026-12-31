@@ -4780,6 +4780,13 @@ impl<'g> Printer<'g> {
         if !scope.reported() {
             return None;
         }
+        if let Some((prop, inner)) = self.decision_passed_on(decision) {
+            let Term::Eq(Some(ty), a, b) = prop.strip_loc() else {
+                return None;
+            };
+            let f = scope.eq_decision(ty)?;
+            return (self.decides(level, f, a, b, inner)).then_some((&**a, &**b));
+        }
         let (head, args) = full_spine(decision);
         let (Term::Def(id), [.., (a, Icit::Explicit), (b, Icit::Explicit)]) = (head, &args[..])
         else {
@@ -4807,6 +4814,44 @@ impl<'g> Printer<'g> {
         let ty = crate::value::quote_at_most(self.g, level, &ty, SIDE_TYPE_NODES).ok()??;
         let f = scope.eq_decision(&ty)?;
         self.decides(level, f, a, b, decision).then_some((*a, *b))
+    }
+
+    /// `p` and its decision `d`, where `decision` is `if h: p then yes … else
+    /// no …`: a decision of something else by `p`, whose test is `d`'s.
+    /// Vectors are decided by their lists so.
+    fn decision_passed_on<'t>(&self, decision: &'t Term) -> Option<(&'t Term, &'t Term)> {
+        let (Term::Def(id), args) = full_spine(decision) else {
+            return None;
+        };
+        if !self.is_whole_elim(*id, args.len()) {
+            return None;
+        }
+        let answers = |arm: &Term, is: Builtin| {
+            let Term::Lam(_, _, answer, _) = arm.strip_loc() else {
+                return false;
+            };
+            match answer.strip_loc() {
+                Term::Ctor(d, 0, fields) => {
+                    self.g.env.registry().data(Builtin::Decidable) == Some(*d)
+                        && fields.first().is_some_and(|test| self.is_ctor(test, is))
+                }
+                _ => false,
+            }
+        };
+        (answers(args[3].0, Builtin::True) && answers(args[4].0, Builtin::False))
+            .then_some((args[0].0, args[2].0))
+    }
+
+    /// Whether a call of `id` with `args` arguments is a whole
+    /// `Decidable.elim`, or one of the helper it computes to.
+    fn is_whole_elim(&self, id: DefId, args: usize) -> bool {
+        self.g
+            .env
+            .registry()
+            .def(Builtin::ElimDec)
+            .is_some_and(|elim| {
+                (id == elim && args == 5) || (args == 7 && Some(id) == elim_helper(self.g, elim))
+            })
     }
 
     /// Whether `decision` is `f a b`, or something that computes to.
@@ -5773,12 +5818,8 @@ impl<'g> Printer<'g> {
     /// the call of its helper it computes to (`Decidable.elim.%match1 p r d
     /// (h => a) (h => b) t e`), whose test the decision `d` holds.
     fn decided_if(&self, names: &mut Vec<Name>, term: &Term, id: DefId) -> Option<(String, Prec)> {
-        let reg = self.g.env.registry();
-        let elim = reg.def(Builtin::ElimDec)?;
         let (_, args) = full_spine(term);
-        let whole = (id == elim && args.len() == 5)
-            || (args.len() == 7 && Some(id) == elim_helper(self.g, elim));
-        if !whole {
+        if !self.is_whole_elim(id, args.len()) {
             return None;
         }
         let (prop, then, otherwise) = (args[0].0, args[3].0, args[4].0);
