@@ -80,7 +80,8 @@
 //! patterns.
 //!
 //! **What it costs** a declaration that fails so: at most the steps it took to
-//! fail, or [`LEAST`] if that is more. Nothing elsewhere.
+//! fail, or [`LEAST`] if that is more, and never over [`MOST`]. Nothing
+//! elsewhere.
 //!
 //! **Where.** The bodies of definitions and theorems, as
 //! [`crate::said_where`]. Not one with a `?`: its goals are those of the first
@@ -107,6 +108,11 @@ use crate::{effects, lift, retries};
 /// The steps the last check may take however few the first did: about a
 /// quarter of a second.
 const LEAST: u64 = 5_000_000;
+
+/// The most steps it may take however many the first did: some ten seconds. The
+/// error that is known waits for it, and what it would find is told once that
+/// one is mended.
+const MOST: u64 = 100_000_000;
 
 /// An `if` whose first branch failed, or whose test did.
 #[derive(PartialEq)]
@@ -1112,7 +1118,7 @@ impl Elaborator {
             &first,
             at_start,
             start,
-            (took.max(LEAST), retries::Site::BothBranches),
+            (took.clamp(LEAST, MOST), retries::Site::BothBranches),
             attempt,
             |e, second| {
                 let Err(second) = second else {

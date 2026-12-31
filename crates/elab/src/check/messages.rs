@@ -2026,7 +2026,7 @@ impl<'e> Ctx<'e> {
         expected: &Value,
         found: &Value,
     ) -> Diagnostic {
-        if self.scrutinees.is_empty() {
+        if self.scrutinees.is_empty() || self.e.decl.known_arms.failure_undone() {
             return d;
         }
         let g = self.g();
