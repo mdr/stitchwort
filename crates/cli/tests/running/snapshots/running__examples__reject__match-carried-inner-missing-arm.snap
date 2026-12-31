@@ -10,5 +10,7 @@ expression: output
  22 │ ├─▶         | B => byComputing
     │ │                                
     │ ╰──────────────────────────────── an arm is missing here
+    │     
+    │     Note: `arithmetic` proves this case from what is in scope, but the arm has to be written: one may be left out only where computing alone rules it out
 ────╯
-try: add `| C => ?`
+try: add `| C => arithmetic`

@@ -692,6 +692,9 @@ pub(crate) struct Decl {
     /// The `if`s whose first branch failed, and whether the body is being
     /// checked again for the other ([`crate::both_branches`]).
     pub(crate) both_branches: crate::both_branches::BothBranches,
+    /// The cases missing from its `match`es, while they are tried for the
+    /// message ([`crate::closed_arms`]).
+    pub(crate) closed_arms: crate::closed_arms::ClosedArms,
     /// The messages that say the way to a case, with the cases, for the
     /// declaration's errors (`case_path.rs`). Kept across the attempts at one
     /// body, less those that mention a definition since forgotten.
@@ -927,6 +930,7 @@ impl Decl {
             last_check,
             said_where,
             both_branches,
+            closed_arms,
             case_lines,
             failed_part,
             known_arms,
@@ -1059,6 +1063,7 @@ impl Decl {
             ("last_check", last_check.is_empty()),
             ("said_where", said_where.is_empty()),
             ("both_branches", both_branches.is_empty()),
+            ("closed_arms", closed_arms.is_empty()),
             ("case_lines", case_lines.borrow().is_empty()),
             ("failed_part", failed_part.is_empty()),
             ("known_arms", known_arms.is_empty()),

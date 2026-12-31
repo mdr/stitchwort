@@ -13,7 +13,7 @@
 use stitchwort_core::ev::Ev;
 use stitchwort_core::pretty::{self, Difference, NameScope};
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::force;
+use stitchwort_core::value::{Elim, Head, conv, force};
 use stitchwort_core::{Icit, Name, Term, Value};
 
 use crate::check::{Ctx, Result};
@@ -114,6 +114,74 @@ fn captured_apart(
         ty = cod.apply(&g, cx.eval(x)?)?;
     }
     Ok(apart)
+}
+
+/// The most layers of two values that [`first_apart`] goes into.
+const LAYERS: usize = 1_000;
+
+/// Where `a` and `b`, two sides that aren't equal, first differ, found without
+/// reading either back whole: `["${date.text} x", ..texts ++ [""]] ++ rest`
+/// computes to a list whose first item is too large to read, and the two sides
+/// differ in what follows it (SW-9291). `None` where that is their outermost
+/// layer, or where it takes too long to find.
+pub(crate) fn first_apart(cx: &Ctx, a: &Value, b: &Value) -> Option<Difference> {
+    crate::check::within_read_work(&cx.g(), || apart_within(cx, a, b))
+        .ok()
+        .flatten()
+        .flatten()
+}
+
+fn apart_within(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<Difference>> {
+    let g = cx.g();
+    // The two parts looked at, as written, and the nearest call around them.
+    let mut parts = (a.clone(), b.clone());
+    let mut within: Option<Value> = None;
+    for layer in 0..LAYERS {
+        let (x, y) = (force(&g, parts.0.clone())?, force(&g, parts.1.clone())?);
+        let mut further = None;
+        for (x, y) in inside(&x, &y) {
+            if !conv(&g, cx.level(), x, y)? {
+                further = Some((x.clone(), y.clone()));
+                break;
+            }
+        }
+        let Some(further) = further else {
+            return Ok((layer > 0).then(|| Difference {
+                left: cx.show(&parts.0),
+                right: cx.show(&parts.1),
+                within: within.map(|call| cx.show(&call)),
+            }));
+        };
+        if matches!(x, Value::Neutral(..)) {
+            within = Some(x);
+        }
+        parts = further;
+    }
+    Ok(None)
+}
+
+/// What `a` and `b`, computed, hold at the same places, if they are the same
+/// constructor or calls of the same definition: not the arguments the compiler
+/// fills in.
+fn inside<'v>(a: &'v Value, b: &'v Value) -> Vec<(&'v Value, &'v Value)> {
+    match (a, b) {
+        (Value::Ctor(d, c, xs), Value::Ctor(e, k, ys))
+            if d == e && c == k && xs.len() == ys.len() =>
+        {
+            xs.iter().zip(ys.iter()).collect()
+        }
+        (Value::Neutral(Head::Def(f), xs), Value::Neutral(Head::Def(h), ys))
+            if f == h && xs.len() == ys.len() =>
+        {
+            (xs.iter().zip(ys.iter()))
+                .filter_map(|pair| match pair {
+                    (Elim::App(x, Icit::Explicit), Elim::App(y, Icit::Explicit)) => Some((x, y)),
+                    _ => None,
+                })
+                .collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// A proposition a goal shows: whose it is, for a message, and its terms, as

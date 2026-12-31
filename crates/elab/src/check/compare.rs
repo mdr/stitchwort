@@ -1196,10 +1196,20 @@ pub(super) fn compare_as_is(
     if crate::lift::await_helpers(cx, found, expected, crate::lift::Failure::Mismatch)? {
         return Ok(term);
     }
+    let with_hole = holds_written_hole(cx, found, expected);
+    if with_hole
+        && (cx.e.decl.last_check).by_arguments()
+        && crate::undo::unify_solving_arguments(cx, found, named.unwrap_or(expected))?
+    {
+        return Ok(term);
+    }
     // A comparison stuck only on what the postponement queue still has to
     // settle (a placeholder not filled yet, an unknown a queued check waits
     // on): it waits for it (docs/proposals/postponement.md, stage 6).
     if crate::queue::compare_waiting(cx, found, expected, crate::queue::Failure::Mismatch)? {
+        if with_hole {
+            cx.e.decl.last_check.note_compared(cx.span);
+        }
         return Ok(term);
     }
     if let Some(term) = cx.along_match_equation(&term, found, expected)? {
@@ -1240,7 +1250,22 @@ pub(super) fn compare_as_is(
     if waits_for_repeated(cx, found, expected)? {
         return Ok(term);
     }
+    if with_hole {
+        cx.e.decl.last_check.note_compared(cx.span);
+    }
     compare_failed(cx, term, found, expected)
+}
+
+/// Whether `found` or `expected` holds an argument written `_` with no solution
+/// yet, for [`LastCheck::note_compared`](crate::last_check::LastCheck::note_compared).
+fn holds_written_hole(cx: &Ctx, found: &Value, expected: &Value) -> bool {
+    let written = cx.e.attempt.written_holes.borrow();
+    !written.is_empty()
+        && [found, expected].into_iter().any(|side| {
+            super::unknowns_in(cx, side).is_some_and(|unknowns| {
+                (unknowns.iter()).any(|(m, solution)| solution.is_none() && written.contains(m))
+            })
+        })
 }
 
 /// Whether `found` and `expected` differ only in what an unknown is applied
@@ -2345,6 +2370,26 @@ pub(super) fn propagation_plan<'a>(
             by_variables = found.is_some();
             let plans = &cx.e.decl.variable_plans;
             plans.set(plans.get() + usize::from(by_variables));
+        }
+        // In the check made for it, what the goal says of the `_`s with every
+        // other argument unknown too.
+        if found.is_none()
+            && !mentioned.is_empty()
+            && cx.e.decl.last_check.by_arguments()
+            && (mentioned.iter()).all(|&i| matches!(args[i], Arg::Explicit(_)))
+        {
+            snapshot.restore(cx);
+            snapshot = crate::undo::Snapshot::take(cx);
+            let unknown = Expr::Hole(expr.span());
+            let mut unknowns = args.clone();
+            for &i in &mentioned {
+                unknowns[i] = Arg::Explicit(&unknown);
+            }
+            found = written_result(cx, &head.1, &unknowns, true)?;
+            if let Some((.., checked)) = &mut found {
+                // Those are checked as written, in their places.
+                checked.retain(|(i, _)| !mentioned.contains(i));
+            }
         }
     }
     let Some((written, supply, doms, checked)) = found else {

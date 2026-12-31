@@ -35,7 +35,7 @@
 //! | `lambdas_held` | an application with nested lambdas, each held for its own application's expected type, after it failed with the inner ones waiting for the outermost (`check::waiting_for_the_outermost`, SW-8584) |
 //! | `holes_by_arguments` | a call with an argument written `_`, each later argument compared with its parameter's type by the arguments of the two calls (`check::holes_by_arguments`, SW-8621) |
 //! | `cases_followed` | the whole body, once it has failed for good because a `cases` ran out, with each that did following the program from the start (`cases_followed.rs`, SW-8771) |
-//! | `last_check` | the whole body, once it has failed for good, with what the checks before only noted: a type that had to be left unchecked was refused (SW-8922), or a scrutinee is where only its equation reaches, with fields taken (SW-8921); or a `match` waited to the end for what its own alternatives say (SW-929); or a lambda failed with its type not known yet, which then waits for what says it (SW-3437, SW-3901, SW-3309, SW-3673); and once more after it, for two types that differ only in what an unknown is applied to (SW-9270) (`last_check.rs`) |
+//! | `last_check` | the whole body, once it has failed for good, with what the checks before only noted: a type that had to be left unchecked was refused (SW-8922), or a scrutinee is where only its equation reaches, with fields taken (SW-8921); or a `match` waited to the end for what its own alternatives say (SW-929); or a lambda failed with its type not known yet, which then waits for what says it (SW-3437, SW-3901, SW-3309, SW-3673); and once more after it, for two types that differ only in what an unknown is applied to (SW-9270), and for a comparison with an argument written `_` in it that failed, made by the arguments of the two calls (SW-9289, SW-9290) (`last_check.rs`) |
 //! | `no_early_looks` | a theorem from its body, once it has failed after an early look inside calls proved a `cases`, without such looks (`cases_followed.rs`, SW-8870) |
 //! | `no_fields_taken` | a theorem from its body, once it has failed after a `match` found its scrutinee by taking the fields of written-out records, without that search (`cases_followed.rs`, `matching/fields.rs`, SW-8915) |
 //! | `test_partial` | a test, checked as a `Bool`, as a partial computation of one, if its error is that it isn't total (`Kind::Partial`; `lib.rs`, D1183; not counted) |
@@ -44,6 +44,7 @@
 //! | `tactic_afresh` | a tactic on its goal computed again, after it failed on one made before an unknown in it was solved (`queue::again_afresh`, SW-1844) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
 //! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, or in a line with others below it, for the mistakes in what it didn't come to (`both_branches.rs`, SW-8899, SW-8920, SW-8932), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
+//! | `closed_arms` | the body as far as a `match` that leaves cases out, once it has failed for good, to say which of them `arithmetic` proves; it always "fails" (`closed_arms.rs`, SW-9285) |
 //! | `dot_notation` | a method call by dot notation, after its prefix form failed (`dot.rs`, `as_dot_notation`); a call that then waits for an unknown has no outcome |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
@@ -80,7 +81,9 @@
 //!    was any. Never both;
 //! 5. for what a goal asks, for the message (`SaidWhere`): a quarter too;
 //! 6. for the other branches of `if`s, for the message (`BothBranches`): as
-//!    many as it took.
+//!    many as it took;
+//! 7. for the cases a `match` leaves out, for the message (`ClosedArms`): as
+//!    many too.
 //!
 //! Any other body has one check in place of 1 to 3. The retries inside a body
 //! are inside each of these.
@@ -134,10 +137,11 @@ pub(crate) enum Site {
     TacticAfresh,
     SaidWhere,
     BothBranches,
+    ClosedArms,
     DotNotation,
 }
 
-const N: usize = 38;
+const N: usize = 39;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -177,6 +181,7 @@ const NAMES: [&str; N] = [
     "tactic_afresh",
     "said_where",
     "both_branches",
+    "closed_arms",
     "dot_notation",
 ];
 
@@ -283,7 +288,8 @@ impl Site {
             | Site::LoopMoved
             | Site::TacticAfresh
             | Site::SaidWhere
-            | Site::BothBranches => true,
+            | Site::BothBranches
+            | Site::ClosedArms => true,
         }
     }
 }

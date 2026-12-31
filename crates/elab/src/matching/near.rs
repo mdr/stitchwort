@@ -1008,7 +1008,10 @@ pub(super) fn known_levels(term: &Term, level: usize) -> Vec<usize> {
 /// do, or where it fails. The error it is for may be caught and the
 /// declaration accepted some other way, so it takes nothing from the
 /// declaration's limits.
-fn aside<T>(cx: &mut Ctx, search: impl FnOnce(&mut Ctx) -> Result<Option<T>>) -> Option<T> {
+pub(crate) fn aside<T>(
+    cx: &mut Ctx,
+    search: impl FnOnce(&mut Ctx) -> Result<Option<T>>,
+) -> Option<T> {
     let g = cx.g();
     let budget = &g.machine.budget;
     let limits = stitchwort_core::Limits {
@@ -1214,7 +1217,7 @@ enum InPlace {
 
 /// Runs `search`, which is only for a message, and leaves no trace of it in
 /// the check.
-fn unnoticed<'e, T>(cx: &mut Ctx<'e>, search: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+pub(crate) fn unnoticed<'e, T>(cx: &mut Ctx<'e>, search: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
     let before = Snapshot::take(cx);
     let left = crate::undo::LeftForRetries::note(cx);
     let found = crate::known_arms::uncounted(cx, |cx| {

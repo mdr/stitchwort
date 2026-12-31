@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+     ╭─[ reject/refl-differs-beside-a-date.sw:9:3 ]
+     │
+   9 │   byComputing
+     │   ─────┬─────  
+     │        ╰─────── `[Show.toText date.text ++ " x", ..texts, ""] ++ rest` and `[Show.toText date.text ++ " x", ..texts, "", ..rest]` aren't equal
+     │
+     ├─[ std/Date/Date.sw:_:_ ]
+     │
+   _ │ ╭─▶   let years := match year with
+     ┆ ┆   
+   _ │ ├─▶     | NegSucc before => ['-', ..Date.yearDigits (Succ before)]
+     │ │                                                                    
+     │ ╰──────────────────────────────────────────────────────────────────── this `match`
+     │     
+     │     Note 1: computing both sides gives `[MkText (((match (if … ≤ 9 then (…, …, …) else (…, …, …)).fst with …) ++ ['-', (….fst / 10).digitChar, (….fst - … * 10).digitChar, '-', (….snd / 10).digitChar, (….snd - … * 10).digitChar]) ++ [' ', 'x']), ..texts, "", ..rest]` and `[MkText (((match (if … ≤ 9 then (…, …, …) else (…, …, …)).fst with …) ++ ['-', (….fst / 10).digitChar, (….fst - … * 10).digitChar, '-', (….snd / 10).digitChar, (….snd - … * 10).digitChar]) ++ [' ', 'x']), ..texts, "", ..rest]`
+     │     
+     │     Note 2: they first differ at `texts ++ [""]` against `texts`, in `(texts ++ [""]) ++ rest`
+     │     
+     │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+     │     
+     │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `Date.civilText`, a library definition: source has no name for it. Prove this from the library's theorems about it (`stitchwort search Date.civilText` finds some), rather than by computing into the definition
+─────╯

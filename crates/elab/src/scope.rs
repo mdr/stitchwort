@@ -3097,13 +3097,16 @@ impl Elaborator {
                 .collect();
             return Some(format!("did you mean {}?", or_list(&alike)));
         }
-        let written = |function: bool| -> Vec<String> {
+        // One more than is listed: asking it of every name of a large namespace
+        // takes milliseconds.
+        let written = |function: bool, listed: usize| -> Vec<String> {
             (members.iter())
                 .filter(|m| self.is_written(key, m, function))
+                .take(listed + 1)
                 .map(|m| format!("`{m}`"))
                 .collect()
         };
-        let functions = written(true);
+        let functions = written(true, FUNCTIONS_LISTED);
         let note = match &functions[..] {
             [] => None,
             [one] => Some(format!("the one function in `{shown}` is {one}")),
@@ -3113,7 +3116,7 @@ impl Elaborator {
             )),
             _ => None,
         }?;
-        Some(match &written(false)[..] {
+        Some(match &written(false, CONSTANTS_LISTED)[..] {
             [one] => format!("{note}, and its one constant is {one}"),
             [init @ .., last] if init.len() < CONSTANTS_LISTED => format!(
                 "{note}, and its constants are {} and {last}",
@@ -3316,9 +3319,30 @@ impl Elaborator {
     /// writes when every one is positional ([`Self::unknown`]).
     fn not_found_in_call(&self, name: &ast::Name, call: CallSite) -> Diagnostic {
         match self.resolve_exact_in_call(name, call) {
+            Err(d) if self.lacks_for_good(name) => d.with_certain(),
             Err(d) => d,
             Ok(_) => self.unknown_in_call(name, call),
         }
+    }
+
+    /// Whether `name`, which isn't found, is written `T.member` where nothing
+    /// binds `T`, and is so of a type or a namespace that has no such member.
+    /// As with a name that means nothing ([`Self::means_nothing_anywhere`]), no
+    /// other way of checking the declaration gives it a meaning: tried under
+    /// nested calls, `List.nosuch` was looked for five times more often a level,
+    /// each time with what it may be a misspelling of (SW-9288).
+    fn lacks_for_good(&self, name: &ast::Name) -> bool {
+        self.unit.module.unbound.contains(&name.span)
+            && match self.resolve(&name.text) {
+                Resolved::Found {
+                    global, key, rest, ..
+                } => {
+                    !rest.is_empty()
+                        && (self.is_type_former(global)
+                            || self.namespace_prefix(key, &rest).is_some())
+                }
+                _ => false,
+            }
     }
 
     /// [`Elaborator::not_found`] for an expression's name, with a "did you
