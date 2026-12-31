@@ -277,14 +277,20 @@ impl Session {
     }
 }
 
+/// The steps that each instruction of a compiled checker counts for: making it
+/// takes about a microsecond, and a search that shrinks a counterexample
+/// compiles its checker again and again.
+const INSTRUCTION_STEPS: u64 = 5;
+
 /// Runs `checker` on each of `inputs` on the fast runtime, telling `each`
-/// the results, until it says to stop. `false` if it can't run there.
+/// the results and the steps each took, until it says to stop. `false` if it
+/// can't run there.
 pub fn run_fast(
     g: &Ev,
     limits: Limits,
     checker: &Term,
     inputs: &[Vec<Term>],
-    each: &mut dyn FnMut(usize, Option<u64>) -> bool,
+    each: &mut dyn FnMut(usize, Option<u64>, u64) -> bool,
 ) -> bool {
     let Some((pair, _)) = g.env.registry().ctor(Builtin::MkPair) else {
         return false;
@@ -371,13 +377,16 @@ pub fn run_fast(
         args.push(rest);
         calls.push(args);
     }
+    // Compiling the program and making the inputs count with the first of them.
+    let instructions: usize = machine.image().codes.iter().map(|c| c.instrs.len()).sum();
+    let mut making = machine.steps() + INSTRUCTION_STEPS * instructions as u64;
     for (i, args) in calls.into_iter().enumerate() {
         machine.reset_steps();
         let result = match machine.call(function.clone(), args) {
             Ok(Value::Nat(code)) => Some(code),
             _ => None,
         };
-        if !each(i, result) {
+        if !each(i, result, machine.steps() + std::mem::take(&mut making)) {
             break;
         }
     }

@@ -10,9 +10,9 @@
 `ask` refuses (exit 75) while another lane's window is booked or open. `run`
 needs the lane's own booking; it waits until no cargo, rustc, nextest,
 stitchwort or build-output process of this user has used much processor for
-20 seconds (giving up after 5 minutes, listing them), runs COMMAND with
-QUIET_WINDOW=1, and closes the window whatever happens. It passes the exit
-code on. It never signals a process: told to stop (Ctrl-C, kill), it waits for
+20 seconds (giving up if they still do after 5 minutes, listing them), runs
+COMMAND with QUIET_WINDOW=1, and closes the window whatever happens. It passes
+the exit code on. It never signals a process: told to stop (Ctrl-C, kill), it waits for
 COMMAND to end, so the window stays closed to others while COMMAND runs.
 
 A window is also closed once its processes are dead, or MINUTES + 5 after it
@@ -174,13 +174,14 @@ def watched(table):
 
 
 def wait_for_quiet():
-    """None once quiet for long enough, else the processes still busy."""
+    """None once quiet for long enough, else the processes still busy. It gives
+    up only on a machine that is busy: one that has gone quiet just before then,
+    or whose `ps` was slow to say so, gets the time to stay quiet for."""
     needed = setting("QUIET_SECONDS", 20.0)
     give_up = setting("QUIET_GIVE_UP", 300.0)
     poll = setting("QUIET_POLL", 2.0)
     start = time.monotonic()
     calm_since = None
-    last_busy = []
     while True:
         running = watched(processes())
         now = time.monotonic()
@@ -190,9 +191,8 @@ def wait_for_quiet():
                 return None
         else:
             calm_since = None
-            last_busy = running
-        if now - start >= give_up:
-            return last_busy
+        if calm_since is None and now - start >= give_up:
+            return running
         time.sleep(poll)
 
 

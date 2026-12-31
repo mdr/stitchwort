@@ -70,7 +70,7 @@ use stitchwort_driver::counterexample::Verdict;
 use stitchwort_driver::driver::{Session, Tier, test_threads, tier, tier_sample_by};
 use stitchwort_driver::project::{DiskFiles, Target, project_sources};
 use stitchwort_driver::search_at::CLOSERS as SEARCH_CLOSERS;
-use stitchwort_elab::counterexample::Budget;
+use stitchwort_elab::counterexample::{Budget, ON_AUDIT};
 use stitchwort_syntax::SourceMap;
 
 #[path = "support/heap_cap.rs"]
@@ -93,11 +93,10 @@ const VOIDS: usize = 30;
 const STACK: usize = 64 * 1024 * 1024;
 /// Evaluation steps a check may spend.
 const WORK: u64 = 300_000_000;
-/// The search on an accepted mutant: inputs, untimed (a fixed count, so a
-/// run is reproducible).
+/// The search on an accepted mutant.
 const SEARCH: Budget = Budget {
     inputs: 2000,
-    millis: 2000,
+    ..ON_AUDIT
 };
 /// The most heap one mutant's check may hold (`SOUND_MEM_CAP_MB` sets
 /// another). Mutants take 0.2 to 1.5 GB; the one that prompted the cap held
@@ -776,7 +775,6 @@ fn configure(session: &mut Session) {
         work: WORK,
         ..Limits::for_stack(STACK)
     };
-    session.elab.options.untimed_counterexamples = true;
     // No search on a failing proof: most mutants fail.
     session.elab.options.no_counterexamples = true;
     // The caps (`heap_cap`) stop a check through the budget's cancel hook.

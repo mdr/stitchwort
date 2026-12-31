@@ -173,7 +173,6 @@ class Compiler:
         # changes what is printed.
         kept = {k: v for k, v in os.environ.items() if not k.startswith("STITCHWORT_")}
         self.env = kept | {
-            "STITCHWORT_UNTIMED_COUNTEREXAMPLES": "1",
             "STITCHWORT_JOBS": "1",
             "STITCHWORT_LIBRARY_NOTE": "0",
             "STITCHWORT_STD_DIR": str(std_dir),

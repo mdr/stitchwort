@@ -125,6 +125,14 @@ class T(unittest.TestCase):
         self.assertIn("pid 14", text)
         self.assertEqual(self.quiet("check")[0], 0)
 
+    def test_a_calm_machine_whose_ps_is_slow_is_not_given_up_on(self):
+        self.processes("")
+        with open(self.env["QUIET_PS"], "a") as f:
+            f.write("sleep 1.1\n")
+        self.quiet("ask", "SW-1", "1")
+        code, text = self.quiet("run", "SW-1", "--", "true")
+        self.assertEqual(code, 0, text)
+
     def test_editor_servers_and_other_programs_do_not_count(self):
         self.processes("11 1 99.0 /x/target/release/stitchwort lsp\n12 1 99.0 /x/bin/firefox")
         self.quiet("ask", "SW-1", "1")

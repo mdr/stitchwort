@@ -22,6 +22,7 @@ mod check_early;
 mod check_fix;
 mod codes;
 mod dead_branch_big_number;
+mod decide_trace;
 mod dev_cache;
 mod dev_doc;
 mod dev_hashes;

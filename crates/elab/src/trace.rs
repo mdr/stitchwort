@@ -1,7 +1,8 @@
 //! `STITCHWORT_TRACE_UNIFY`, `STITCHWORT_TRACE_ROWS`,
 //! `STITCHWORT_TRACE_MATCH`, `STITCHWORT_TRACE_REWRITE`,
 //! `STITCHWORT_TRACE_CASES`, `STITCHWORT_TRACE_MISMATCH`,
-//! `STITCHWORT_TRACE_NEAR` and `STITCHWORT_TRACE_ERRORS`: a stderr trace of what the unifier compares,
+//! `STITCHWORT_TRACE_NEAR`, `STITCHWORT_TRACE_DECIDE` and
+//! `STITCHWORT_TRACE_ERRORS`: a stderr trace of what the unifier compares,
 //! what the effect rows decide, what a proof `match` generalises (the
 //! scrutinees, the proofs taken out, the motive and whether it is
 //! well-formed) and what each case of a `cases` costs, for finding out why
@@ -313,6 +314,187 @@ pub(crate) fn near(cx: &Ctx, line: impl FnOnce() -> String) {
     }
 }
 
+static DECIDE: OnceLock<Switch> = OnceLock::new();
+
+fn decide_switch() -> &'static Switch {
+    DECIDE.get_or_init(|| Switch::read("STITCHWORT_TRACE_DECIDE"))
+}
+
+/// Whether the trace of the search for a decision procedure
+/// ([`crate::auto::decide`]) is on, for the declaration being checked.
+#[inline]
+fn decide_on() -> bool {
+    let s = decide_switch();
+    s.on && s.active()
+}
+
+/// The steps from which a procedure that found nothing has a line of its own;
+/// the others are counted together ([`Others`]).
+const DECIDE_LINE: u64 = 1_000;
+
+/// The same, in milliseconds: numbers are worked out in time, not in steps.
+const DECIDE_LINE_MS: u128 = 10;
+
+thread_local! {
+    /// How many searches and ways the one traced is inside.
+    static DECIDING: Cell<usize> = const { Cell::new(0) };
+}
+
+/// The procedures of one search that found nothing at little cost.
+#[derive(Default)]
+pub(crate) struct Others {
+    count: usize,
+    steps: u64,
+}
+
+/// How a way of deciding ended, for the trace.
+pub(crate) trait Ended {
+    /// What it ended with, and whether it found something.
+    fn ended(&self) -> (String, bool);
+}
+
+impl Ended for crate::check::Result<stitchwort_core::Term> {
+    fn ended(&self) -> (String, bool) {
+        match self {
+            Ok(_) => ("found a decision".to_string(), true),
+            Err(e) => (described(e), false),
+        }
+    }
+}
+
+impl<T> Ended for crate::check::Result<Option<T>> {
+    fn ended(&self) -> (String, bool) {
+        match self {
+            Ok(Some(_)) => ("found a decision".to_string(), true),
+            Ok(None) => ("no".to_string(), false),
+            Err(e) => (described(e), false),
+        }
+    }
+}
+
+fn decide_line(line: &str) {
+    let indent = "  ".repeat(DECIDING.get());
+    eprintln!("[decide] {indent}{line}");
+}
+
+/// Runs `f`, one level further in: what it came to, its steps and its time.
+fn deciding<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> (T, u64, u128) {
+    let began = (steps(&cx.g()), std::time::Instant::now());
+    DECIDING.set(DECIDING.get() + 1);
+    let result = f(cx);
+    DECIDING.set(DECIDING.get() - 1);
+    let took = steps(&cx.g()).saturating_sub(began.0);
+    (result, took, began.1.elapsed().as_millis())
+}
+
+fn figures(steps: u64, ms: u128) -> String {
+    let steps = stitchwort_core::budget::with_commas(steps);
+    format!("({steps} steps, {ms} ms)")
+}
+
+/// Runs `f`, which looks for a decision of what `what` shows, or one way of
+/// doing that: a line before, those of what it tries, and one with how it
+/// ended.
+#[inline(always)]
+pub(crate) fn decide_way<'e, T: Ended>(
+    cx: &mut Ctx<'e>,
+    what: impl FnOnce(&Ctx<'e>) -> String,
+    f: impl FnOnce(&mut Ctx<'e>) -> T,
+) -> T {
+    match decide_on() {
+        true => decide_way_traced(cx, what, f),
+        false => f(cx),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn decide_way_traced<'e, T: Ended>(
+    cx: &mut Ctx<'e>,
+    what: impl FnOnce(&Ctx<'e>) -> String,
+    f: impl FnOnce(&mut Ctx<'e>) -> T,
+) -> T {
+    decide_line(&text_aside(cx, || what(cx)));
+    let (result, steps, ms) = deciding(cx, f);
+    decide_line(&format!("=> {} {}", result.ended().0, figures(steps, ms)));
+    result
+}
+
+/// Runs `f`, which tries the decision procedure `id`: a line with how that
+/// ended, or a count in `others`.
+#[inline(always)]
+pub(crate) fn decide_procedure<'e, T>(
+    cx: &mut Ctx<'e>,
+    id: stitchwort_core::DefId,
+    others: &mut Others,
+    f: impl FnOnce(&mut Ctx<'e>) -> crate::check::Result<Option<T>>,
+) -> crate::check::Result<Option<T>> {
+    match decide_on() {
+        true => decide_procedure_traced(cx, id, others, f),
+        false => f(cx),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn decide_procedure_traced<'e, T>(
+    cx: &mut Ctx<'e>,
+    id: stitchwort_core::DefId,
+    others: &mut Others,
+    f: impl FnOnce(&mut Ctx<'e>) -> crate::check::Result<Option<T>>,
+) -> crate::check::Result<Option<T>> {
+    let (result, steps, ms) = deciding(cx, f);
+    let (ended, found) = result.ended();
+    if found || result.is_err() || steps >= DECIDE_LINE || ms >= DECIDE_LINE_MS {
+        let g = cx.g();
+        let name = g.def(id).name();
+        decide_line(&format!("by `{name}`: {ended} {}", figures(steps, ms)));
+    } else {
+        others.count += 1;
+        others.steps += steps;
+    }
+    result
+}
+
+/// Tells how many procedures the search tried that have no line.
+#[inline]
+pub(crate) fn decide_others(others: &Others) {
+    if others.count > 0 {
+        let steps = stitchwort_core::budget::with_commas(others.steps);
+        decide_line(&format!("{} others: no ({steps} steps)", others.count));
+    }
+}
+
+/// Runs `f`, which runs a decision found: a line with what it says.
+#[inline(always)]
+pub(crate) fn decide_verdict<'e>(
+    cx: &mut Ctx<'e>,
+    f: impl FnOnce(&mut Ctx<'e>) -> crate::check::Result<Option<bool>>,
+) -> crate::check::Result<Option<bool>> {
+    match decide_on() {
+        true => decide_verdict_traced(cx, f),
+        false => f(cx),
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn decide_verdict_traced<'e>(
+    cx: &mut Ctx<'e>,
+    f: impl FnOnce(&mut Ctx<'e>) -> crate::check::Result<Option<bool>>,
+) -> crate::check::Result<Option<bool>> {
+    decide_line("runs the decision");
+    let (result, steps, ms) = deciding(cx, f);
+    let says = match &result {
+        Ok(Some(true)) => "true".to_string(),
+        Ok(Some(false)) => "false".to_string(),
+        Ok(None) => "stuck".to_string(),
+        Err(e) => described(e),
+    };
+    decide_line(&format!("=> {says} {}", figures(steps, ms)));
+    result
+}
+
 /// Prints both types of a mismatch as the kernel has them, as
 /// `stitchwort dev term --core --full` would: folded, and computed where that
 /// is another text.
@@ -358,6 +540,7 @@ pub fn wanted() -> bool {
         || cases_switch().on
         || mismatch_switch().on
         || near_switch().on
+        || decide_switch().on
         || errors_switch().on
         || crate::rest_count::counting()
 }

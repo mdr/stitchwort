@@ -412,16 +412,8 @@ fn rendered(session: &Session, diagnostics: &[Diagnostic]) -> String {
         .collect()
 }
 
-/// `session`, its counterexample searches stopping at their count of inputs
-/// and never at their time limit, which would make the counts depend on
-/// the machine's speed.
-fn untimed(mut session: Session) -> Session {
-    session.elab.options.untimed_counterexamples = true;
-    session
-}
-
 fn loaded(program: &str) -> Result<Session, String> {
-    let mut session = untimed(Session::for_stack(STACK));
+    let mut session = Session::for_stack(STACK);
     match session.load("bench.sw", program) {
         Ok(_) => Ok(session),
         Err(ds) => Err(rendered(&session, &ds)),
@@ -450,7 +442,7 @@ fn eval(
 
 /// Checks `program`, which must check.
 fn check(program: String) -> Result<Prepared, String> {
-    let mut session = untimed(Session::for_stack(STACK));
+    let mut session = Session::for_stack(STACK);
     Ok(Prepared::new(move || {
         let before = work(&session);
         match session.load("bench.sw", &program) {
@@ -565,7 +557,7 @@ fn aoc_day(
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../aoc");
     let input_text =
         std::fs::read_to_string(root.join(input)).map_err(|e| format!("{input}: {e}"))?;
-    let mut session = untimed(Session::for_stack(STACK));
+    let mut session = Session::for_stack(STACK);
     let files = DiskFiles { root };
     session.include_from(std::rc::Rc::new(DiskFiles {
         root: files.root.clone(),
@@ -805,11 +797,10 @@ impl LibraryCaches {
             rejected: root.join("rejected"),
             root,
         };
-        for (session, dir) in [
+        for (mut session, dir) in [
             (Session::for_stack(ACCEPTED_STACK), &caches.accepted),
             (Session::new(), &caches.rejected),
         ] {
-            let mut session = untimed(session);
             session.use_library_check_cache(dir);
             session
                 .elab
@@ -835,7 +826,7 @@ fn std_library() -> Result<Prepared, String> {
     // The library's index is built once per process; not measured.
     drop(Session::new());
     Ok(Prepared::new(|| {
-        let mut session = untimed(Session::for_stack(STACK));
+        let mut session = Session::for_stack(STACK);
         match session.elab.load_all_libraries() {
             Ok(()) => Ok(work(&session)),
             Err(ds) => Err(rendered(&session, &ds)),
@@ -853,7 +844,7 @@ fn run_example(example: &Example, caches: &LibraryCaches) -> Done {
     } = example;
     let mark = alloc::part_start();
     let done = if *accepted {
-        let mut session = untimed(Session::for_stack(ACCEPTED_STACK));
+        let mut session = Session::for_stack(ACCEPTED_STACK);
         session.use_library_check_cache(&caches.accepted);
         if let Err(ds) = session.load(name, text) {
             return Err(format!("{name}:\n{}", rendered(&session, &ds)));
@@ -865,7 +856,7 @@ fn run_example(example: &Example, caches: &LibraryCaches) -> Done {
         }
         work(&session)
     } else {
-        let mut session = untimed(Session::new());
+        let mut session = Session::new();
         session.use_library_check_cache(&caches.rejected);
         if let Err(ds) = session.load(name, text) {
             std::hint::black_box(rendered(&session, &ds));
@@ -891,7 +882,7 @@ fn extract_js() -> Result<Prepared, String> {
     let sessions = files
         .iter()
         .map(|(name, text)| {
-            let mut session = untimed(Session::for_stack(STACK));
+            let mut session = Session::for_stack(STACK);
             match session.load(name, text) {
                 Ok(_) => Ok(session),
                 Err(ds) => Err(format!("{name}:\n{}", rendered(&session, &ds))),

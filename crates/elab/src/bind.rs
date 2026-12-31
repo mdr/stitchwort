@@ -353,7 +353,10 @@ fn decide_written(cx: &mut Ctx, prop: &Term, value: &Value) -> Result<Term> {
         let ty = cx.eval(ty)?;
         // The operands as written, not read back from their values: a
         // `let`-bound variable would be written out as its value (SW-345).
-        return crate::interfaces::decide_eq_of(cx, &ty, (**a).clone(), (**b).clone());
+        let what = |cx: &Ctx| format!("`{}`, an equation as written", cx.show(value));
+        return crate::trace::decide_way(cx, what, |cx| {
+            crate::interfaces::decide_eq_of(cx, &ty, (**a).clone(), (**b).clone())
+        });
     }
     crate::auto::decide(cx, value, 0)
 }

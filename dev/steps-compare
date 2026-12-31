@@ -16,7 +16,9 @@ The first run with a compiler therefore checks the library, in minutes.
 
 "aside" is how many of NEW's steps the timings say were taken aside
 (`Budget::aside`), as by a search for a message: they take nothing from what the
-declaration may take. It is there when NEW is a compiler that tells them.
+declaration may take. It is there when NEW is a compiler that tells them. A
+declaration whose other steps are the same under both has "aside only" for its
+change: its proof is no nearer its limit, and it isn't one that moved.
 """
 
 import argparse
@@ -83,10 +85,10 @@ def main():
     args = parser.parse_args()
     compilers = [(ready.compiler(text), args.out.resolve() / side) for text, side in ((args.base, "base"), (args.new, "new"))]
 
-    moved, too_far, failed = [], 0, False
+    moved, only_aside, too_far, failed = [], 0, 0, False
     totals, same = [0, 0], 0
     for file in args.files:
-        (code, old, _, said), (new_code, new, aside, new_said) = (measure(c, cache, file) for c, cache in compilers)
+        (code, old, old_aside, said), (new_code, new, aside, new_said) = (measure(c, cache, file) for c, cache in compilers)
         for which, exit_code, found, output in (("BASE", code, old, said), ("NEW", new_code, new, new_said)):
             if exit_code:
                 print(f"{file}: {which}'s check failed (exit {exit_code})", file=sys.stderr)
@@ -103,12 +105,15 @@ def main():
                 same += 1
                 continue
             one_only = before is None or after is None
-            too_far += one_only or abs(after - before) > args.over / 100 * before
+            messages = not one_only and before - old_aside.get(name, 0) == after - aside.get(name, 0)
+            only_aside += messages
+            too_far += one_only or not messages and abs(after - before) > args.over / 100 * before
             moved.append((
                 f"{Path(file).stem}: {name}",
                 "-" if before is None else before,
                 "-" if after is None else after,
-                ("new" if before is None else "gone") if one_only else change(before, after),
+                ("new" if before is None else "gone") if one_only
+                else "aside only" if messages else change(before, after),
                 aside.get(name, ""),
             ))
     rows = [("declaration", "base", "new", "change", "aside"), *moved]
@@ -117,7 +122,8 @@ def main():
         width = min(70, max(len(r[0]) for r in rows))
         for name, *numbers in rows:
             print(f"{name:{width}}" + "".join(f"  {n:>12}" for n in numbers).rstrip())
-    print(f"{len(moved)} moved, {same} the same, {totals[0]} steps before and {totals[1]} after")
+    beside = f" {only_aside} aside only," if only_aside else ""
+    print(f"{len(moved) - only_aside} moved,{beside} {same} the same, {totals[0]} steps before and {totals[1]} after")
     sys.exit(2 if failed else 1 if too_far else 0)
 
 
