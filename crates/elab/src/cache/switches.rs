@@ -103,9 +103,6 @@ pub const CHANGE_NOTHING: &[&str] = &[
     "STITCHWORT_CARRY_OVER",
     "STITCHWORT_LIBRARY_CACHE",
     "STITCHWORT_SKIP_UNNEEDED",
-    // Counterexamples are looked for when a theorem fails, and a failure has
-    // no entry.
-    "STITCHWORT_UNTIMED_COUNTEREXAMPLES",
     // Read by the build; the compiler has them as constants.
     "STITCHWORT_BUILT",
     "STITCHWORT_EVAL_FINGERPRINT",

@@ -33,8 +33,9 @@
 //! - The checker runs on the fast runtime when the host gives one
 //!   ([`FastRunner`], the driver's), else on the reference evaluator, as
 //!   tests do; a counterexample is run again on the reference evaluator
-//!   before it's shown (§6.2). A [`Budget`] limits the inputs and, where
-//!   there's a clock, the time (D1154).
+//!   before it's shown (§6.2). A [`Budget`] limits the inputs and the steps
+//!   (D1154), so that a search comes out the same on every run; where there's a
+//!   clock, time is a backstop.
 //! - It's advisory: nothing here makes a declaration check, and finding no
 //!   counterexample is never shown on a failing proof (§8).
 
@@ -56,41 +57,68 @@ use functions::Instance;
 use inputs::{Inputs, Rng, Size};
 
 /// How much one search may do (§6.3): inputs tried (half enumerated, half
-/// random), and wall time where there's a clock.
+/// random), evaluation steps, and wall time where there's a clock.
 #[derive(Clone, Copy, Debug)]
 pub struct Budget {
     pub inputs: usize,
+    /// The reference evaluator's steps; one of the fast runtime's counts for
+    /// more ([`FAST_STEP`]).
+    pub steps: u64,
     pub millis: u64,
 }
 
 /// The search on a failing proof (D1154).
 pub const ON_FAILURE: Budget = Budget {
     inputs: MAX_INPUTS,
-    millis: TIME_LIMIT_MS,
+    steps: STEPS,
+    millis: BACKSTOP_MS,
 };
 
 /// The search `check --counterexamples` runs on each theorem by default
-/// (§6.3; `--counterexample-budget` changes the time).
+/// (§6.3).
 pub const ON_REQUEST: Budget = Budget {
     inputs: 10_000,
-    millis: 500,
+    ..ON_FAILURE
 };
 
-/// The search `stitchwort audit` runs on each theorem. Its inputs, not its
-/// time, normally end it, so that the vacuity warnings don't vary from run
-/// to run with the machine's load; the time is a backstop for a statement
-/// that is slow to run.
+/// The search `stitchwort audit` runs on each theorem. Its inputs normally end
+/// it; the steps are for a statement that is slow to run.
 pub const ON_AUDIT: Budget = Budget {
     inputs: 1500,
-    millis: 2000,
+    steps: 4 * STEPS,
+    millis: BACKSTOP_MS,
 };
+
+impl Budget {
+    /// This budget; or, with `millis` (`--counterexample-budget`), the same
+    /// inputs for at most that time, however many steps they take.
+    pub fn for_time(self, millis: Option<u64>) -> Budget {
+        match millis {
+            Some(millis) => Budget {
+                steps: u64::MAX,
+                millis,
+                ..self
+            },
+            None => self,
+        }
+    }
+}
 
 /// The most inputs a search on a failing proof tries (§6.3).
 pub const MAX_INPUTS: usize = 2000;
 
-/// The wall-time backstop of a search on a failing proof (§6.3): long enough
-/// that inputs normally end it, short enough to bound a slow statement.
-pub const TIME_LIMIT_MS: u64 = 500;
+/// The steps a search on a failing proof may take (§6.3): about half a second
+/// of the reference evaluator, at 40 to 60 ns a step on an M-series Mac.
+/// Counted in steps, the search finds the same on a busy machine.
+const STEPS: u64 = 10_000_000;
+
+/// How many of [`Budget::steps`] one step of the fast runtime counts for: they
+/// take about as long.
+const FAST_STEP: u64 = 2;
+
+/// The wall-time backstop of a search: far more than its steps take on a busy
+/// machine, for what takes time without taking steps.
+const BACKSTOP_MS: u64 = 10_000;
 
 /// Evaluation steps one input may take on the fast runtime.
 pub const FAST_STEPS: u64 = 1_000_000;
@@ -113,15 +141,8 @@ const RESULT_STEPS: u64 = 5_000_000;
 const OUT_OF_STEPS_IN_A_ROW: usize = 20;
 const OUT_OF_STEPS: usize = 50;
 
-/// The same limit for an untimed search (tests, benchmarks). An input that
-/// runs out of steps costs a million of them, about 0.15 s, and without the
-/// wall-time limit that stops a timed search after one or two, fifty would
-/// cost seconds on every failing theorem. Counting steps, it doesn't vary
-/// with the machine's load.
-const UNTIMED_OUT_OF_STEPS: usize = 5;
-
 /// How many random inputs are drawn and run at a time, so that a search
-/// that stops early (on its time) has drawn no more than it ran.
+/// that stops early (on its steps) has drawn no more than it ran.
 const RANDOM_CHUNK: usize = 250;
 
 /// The size the random inputs grow to (§5.1): a random list is up to this
@@ -205,20 +226,62 @@ impl<'e> Making<'e> {
     }
 }
 
+/// What a search has taken of its [`Budget`].
+struct Taken<'e> {
+    e: &'e Elaborator,
+    budget: Budget,
+    started: Option<clock::Instant>,
+    /// All the steps the session had taken when it began.
+    before: u64,
+    /// Steps on the fast runtime.
+    fast: Cell<u64>,
+    /// Whether the clock was what said that a share of it was used up.
+    by_clock: Cell<bool>,
+}
+
+impl<'e> Taken<'e> {
+    fn new(e: &'e Elaborator, budget: Budget) -> Self {
+        Taken {
+            e,
+            budget,
+            started: clock::now(),
+            before: e.kernel.machine.budget.steps_so_far(),
+            fast: Cell::new(0),
+            by_clock: Cell::new(false),
+        }
+    }
+
+    fn steps(&self) -> u64 {
+        let reference = self.e.kernel.machine.budget.steps_so_far();
+        (reference.saturating_sub(self.before))
+            .saturating_add(self.fast.get().saturating_mul(FAST_STEP))
+    }
+
+    /// Whether more than this many fifths of the budget are used up.
+    fn past(&self, fifths: u64) -> bool {
+        if self.steps() > (self.budget.steps / 5).saturating_mul(fifths) {
+            return true;
+        }
+        let late = clock::past(self.started, self.budget.millis * fifths / 5);
+        self.by_clock.set(self.by_clock.get() || late);
+        late
+    }
+}
+
 /// The most rounds of shrinking (§5.5).
 const SHRINK_ROUNDS: usize = 200;
 
 /// Runs a checker on the fast runtime: `checker` applied to each of
 /// `inputs` in turn (closed terms, one per data parameter), telling `each`
-/// the input's index and its result (`None` if it didn't finish); stops
-/// when `each` says to. Returns `false`, having run nothing, if the
+/// the input's index, its result (`None` if it didn't finish) and the steps
+/// it took; stops when `each` says to. Returns `false`, having run nothing, if the
 /// checker can't run there (the reference evaluator runs it instead).
 pub type FastRunner = fn(
     g: &stitchwort_core::Ev,
     limits: Limits,
     checker: &Term,
     inputs: &[Vec<Term>],
-    each: &mut dyn FnMut(usize, Option<u64>) -> bool,
+    each: &mut dyn FnMut(usize, Option<u64>, u64) -> bool,
 ) -> bool;
 
 /// Which evaluator ran a search.
@@ -291,8 +354,11 @@ pub struct SearchLog {
     /// Whether the fast runtime's counterexample was not confirmed by the
     /// reference evaluator (an internal error).
     pub disagreed: bool,
-    /// Whether the time limit stopped it.
-    pub timed_out: bool,
+    /// Whether its steps or its time ran out before its inputs did.
+    pub cut_short: bool,
+    /// Whether the clock had a say in that: another run could come out
+    /// differently.
+    pub by_clock: bool,
     /// Microseconds the search took, where there's a clock.
     pub micros: Option<u64>,
 }
@@ -607,7 +673,6 @@ pub(crate) struct MemoKey {
     theorem: String,
     names: Vec<String>,
     fast: bool,
-    untimed: bool,
 }
 
 /// What one of a statement's binders stands for in the checker.
@@ -641,9 +706,7 @@ impl Elaborator {
             Some(answer) => answer,
             None => {
                 let (log, note) = self.search_counterexample(def, ON_FAILURE);
-                // A search the backstop cut short could come out differently
-                // on another run.
-                if let Some(key) = key.filter(|_| !log.timed_out) {
+                if let Some(key) = key.filter(|_| !log.by_clock) {
                     let mut memo = self.present.counterexample_memo.borrow_mut();
                     if memo.len() >= MEMO_LIMIT {
                         memo.clear();
@@ -679,7 +742,6 @@ impl Elaborator {
             theorem: g.def(def).name().to_string(),
             names,
             fast: self.options.counterexample_runner.is_some(),
-            untimed: self.options.untimed_counterexamples,
         })
     }
 
@@ -845,12 +907,11 @@ impl Elaborator {
             log.out_of_scope = Some("building the checker declared something".to_string());
             return (log, None);
         }
-        // The time limit counts from here, not from before the build, which
-        // has its own step limit; untimed searches have none.
-        let timed = clock::now().filter(|_| !self.options.untimed_counterexamples);
+        // From here, not from before the build, which has its own step limit.
+        let spent = Taken::new(self, budget);
         // A panic in the runtime says nothing of what it was searching.
         let searched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let note = self.run_search(&checker, budget, timed, &mut log);
+            let note = self.run_search(&checker, &spent, &mut log);
             if note.is_some() || !checker.takes_by_choice() || log.out_of_steps == 0 {
                 return note;
             }
@@ -862,7 +923,7 @@ impl Elaborator {
                 theorem: std::mem::take(&mut log.theorem),
                 ..SearchLog::default()
             };
-            self.run_search(&checker, budget, timed, &mut log)
+            self.run_search(&checker, &spent, &mut log)
         }));
         let note = match searched {
             Ok(note) => note,
@@ -876,6 +937,7 @@ impl Elaborator {
                 )
             }
         };
+        log.by_clock = spent.by_clock.get();
         log.micros = clock::elapsed_micros(started);
         (log, note)
     }
@@ -1360,18 +1422,13 @@ impl Elaborator {
         })
     }
 
-    /// Runs the search for `checker` within `budget`, and makes the note if
+    /// Runs the search for `checker` within `spent`'s budget, and makes the note if
     /// it finds a counterexample: every input up to a size first, then
     /// random ones of a growing size, a random counterexample shrunk
     /// (§5.1, §5.5).
-    fn run_search(
-        &self,
-        checker: &Checker,
-        budget: Budget,
-        started: Option<clock::Instant>,
-        log: &mut SearchLog,
-    ) -> Option<String> {
+    fn run_search(&self, checker: &Checker, spent: &Taken, log: &mut SearchLog) -> Option<String> {
         let g = &self.ev();
+        let budget = spent.budget;
         log.hypotheses = checker.shown_hypotheses.clone();
         log.rejected_by = vec![0; checker.hypotheses];
         let mut inputs =
@@ -1412,7 +1469,7 @@ impl Elaborator {
         let inputs = inputs;
         let links = inputs.links(&plans, &checker.generated_together());
         // Phase 1: every input up to a size, in at most two fifths of the
-        // time.
+        // budget.
         let (enumerated, largest, exhaustive) =
             making.run(|| inputs.enumerate(&plans, budget.inputs.div_ceil(2)));
         log.inputs = enumerated.len();
@@ -1422,8 +1479,7 @@ impl Elaborator {
             checker,
             &enumerated,
             &|i| inputs.size_tuple(&plans, &enumerated[i]),
-            started,
-            budget.millis * 2 / 5,
+            (spent, 2),
             true,
             log,
         )?;
@@ -1443,14 +1499,14 @@ impl Elaborator {
                         total.saturating_add(its.total)
                     })
                 };
-                let past = || clock::past(started, budget.millis * 2 / 5);
+                let past = || spent.past(2);
                 self.smallest_whole(checker, &enumerated, i, &size, &whole, &past)
             };
             (enumerated[i].clone(), first.fast, Phase::Enumerated)
         });
         // Phase 2: random inputs, in chunks drawn as they are needed, the
         // sizes sweeping from 1 to `RANDOM_SIZE` again and again, until
-        // four fifths of the time.
+        // four fifths of the budget.
         let more = budget.inputs.saturating_sub(log.tried);
         if found.is_none() && !first.stopped && !exhaustive && !plans.is_empty() && more > 0 {
             let mut rng = Rng::new(Rng::seed_of(&format!(
@@ -1465,17 +1521,14 @@ impl Elaborator {
             )));
             let before = log.tried;
             let mut drawn_so_far = 0;
-            while drawn_so_far < more
-                && !making.used_up()
-                && !clock::past(started, budget.millis * 4 / 5)
-            {
-                // Drawing them counts toward the same time as running them:
+            while drawn_so_far < more && !making.used_up() && !spent.past(4) {
+                // Drawing them counts toward the same budget as running them:
                 // past it, the batch would run none of them anyway (SW-900).
                 // Each with the size it was drawn at.
                 let chunk = RANDOM_CHUNK.min(more - drawn_so_far);
                 let (random, drawn): (Vec<Vec<Term>>, Vec<usize>) = making.run(|| {
                     (drawn_so_far..drawn_so_far + chunk)
-                        .take_while(|_| !clock::past(started, budget.millis * 4 / 5))
+                        .take_while(|_| !spent.past(4))
                         .filter_map(|i| {
                             // Mostly small: a larger input costs more to run, and
                             // the hypotheses hold for fewer.
@@ -1502,8 +1555,7 @@ impl Elaborator {
                             ..size
                         }
                     },
-                    started,
-                    budget.millis * 4 / 5,
+                    (spent, 4),
                     true,
                     log,
                 )?;
@@ -1518,7 +1570,7 @@ impl Elaborator {
         }
         // Nothing discarded: the hypotheses held for every input tried, so
         // for as large ones as were made (SW-903), if they were all run.
-        if log.discarded == 0 && !log.timed_out && !checker.spent_all() {
+        if log.discarded == 0 && !log.cut_short && !checker.spent_all() {
             log.held_size = log.enumerated_size.max(log.random_size);
             log.held_shape = log.tried_shape;
         }
@@ -1531,11 +1583,11 @@ impl Elaborator {
             return None;
         }
         // Shrinking (§5.5): the first smaller input that is still a
-        // counterexample, again and again, in the time left.
+        // counterexample, again and again, in what is left.
         if phase == Phase::Random {
             for _ in 0..SHRINK_ROUNDS {
-                if clock::past(started, budget.millis) {
-                    log.timed_out = true;
+                if spent.past(5) {
+                    log.cut_short = true;
                     break;
                 }
                 let candidates: Vec<Vec<Term>> = making.run(|| {
@@ -1551,8 +1603,7 @@ impl Elaborator {
                     checker,
                     &candidates,
                     &|_| Size::default(),
-                    started,
-                    budget.millis,
+                    (spent, 5),
                     false,
                     log,
                 )?;
@@ -1597,19 +1648,16 @@ impl Elaborator {
     }
 
     /// Runs `checker` on each of `inputs`, on the fast runtime if it can,
-    /// until one is a counterexample or `until_ms` milliseconds have passed
-    /// since `started`; if `counted`, each is counted in `log`, the
+    /// until one is a counterexample or `fifths` of the budget are used up; if `counted`, each is counted in `log`, the
     /// largest `size` of those the hypotheses held for is kept, and too
     /// many running out of steps stops it. `None` if the check was
     /// cancelled.
-    #[allow(clippy::too_many_arguments)]
     fn run_batch(
         &self,
         checker: &Checker,
         inputs: &[Vec<Term>],
         size: &dyn Fn(usize) -> Size,
-        started: Option<clock::Instant>,
-        until_ms: u64,
+        (spent, fifths): (&Taken, u64),
         counted: bool,
         log: &mut SearchLog,
     ) -> Option<Batch> {
@@ -1619,16 +1667,15 @@ impl Elaborator {
             // One is enough to make the inputs the other way, and to leave
             // it open whether there is a result.
             1
-        } else if self.options.untimed_counterexamples {
-            UNTIMED_OUT_OF_STEPS
         } else {
             OUT_OF_STEPS
         };
         let mut found = None;
         let mut stopped = false;
-        let mut timed_out = false;
+        let mut cut_short = false;
         let mut in_a_row = 0;
-        let mut each = |i: usize, result: Option<u64>| -> bool {
+        let mut each = |i: usize, result: Option<u64>, fast: u64| -> bool {
+            spent.fast.set(spent.fast.get().saturating_add(fast));
             if counted {
                 log.tried += 1;
                 let size = size(i);
@@ -1662,8 +1709,8 @@ impl Elaborator {
                 stopped = true;
                 return false;
             }
-            if clock::past(started, until_ms) {
-                timed_out = true;
+            if spent.past(fifths) {
+                cut_short = true;
                 return false;
             }
             true
@@ -1691,13 +1738,13 @@ impl Elaborator {
                     Completed::Rejected(index) => Some(index as u64),
                     Completed::NoAnswer => None,
                 };
-                if !each(i, result) {
+                if !each(i, result, 0) {
                     break;
                 }
             }
         }
-        if timed_out {
-            log.timed_out = true;
+        if cut_short {
+            log.cut_short = true;
         }
         Some(Batch {
             found,
@@ -2832,18 +2879,6 @@ mod clock {
             let _ = start;
             None
         };
-    }
-}
-
-#[cfg(test)]
-mod untimed_tests {
-    /// `.cargo/config.toml` sets `STITCHWORT_UNTIMED_COUNTEREXAMPLES` for every
-    /// test run, so no test's rendered diagnostics lose a counterexample note
-    /// to the wall-time limit under machine load. If this fails, the variable
-    /// no longer reaches the tests (a runner that ignores cargo's `[env]`).
-    #[test]
-    fn tests_run_with_untimed_searches() {
-        assert!(crate::Elaborator::new().options.untimed_counterexamples);
     }
 }
 

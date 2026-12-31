@@ -285,23 +285,18 @@ fn examples(dir: &str) -> Vec<Example> {
         .collect()
 }
 
-/// `session`, its counterexample searches stopping at their count of inputs
-/// and never at their 200 ms time limit. Snapshots include a failing proof's
-/// counterexample note, and a timed search under machine load finds nothing
-/// in time, so the rendering differed (the flaky
-/// `rejected_examples_fail_for_the_expected_reason`, 26 Oct 2026).
+/// `session`, with the library in the tests' cache.
 ///
 /// The library loads through the test std cache (in every tier but the full
 /// one): it's the examples that are checked here.
-fn untimed(mut session: Session) -> Session {
+fn library_cached(mut session: Session) -> Session {
     session.use_test_std_cache();
-    session.elab.options.untimed_counterexamples = true;
     session
 }
 
-/// A session for checking examples in: [`untimed`], with `stack`.
+/// A session for checking examples in: [`library_cached`], with `stack`.
 fn example_session(stack: usize) -> Session {
-    untimed(Session::for_stack(stack))
+    library_cached(Session::for_stack(stack))
 }
 
 /// Checks one example in `session`, rewound as new ([`par_map_sessions`]):
@@ -840,7 +835,7 @@ fn goal_projects_report_their_goals() {
         &all,
         |(name, _)| format!("projects/goals/{name}"),
         |(name, path)| {
-            let mut session = untimed(Session::for_stack(STACK));
+            let mut session = library_cached(Session::for_stack(STACK));
             let loaded = load_project(name, path, &mut session);
             let output = assert_goals(
                 &format!("projects/goals/{name}"),
@@ -931,7 +926,7 @@ fn load_project(name: &str, path: &Path, session: &mut Session) -> Result<(), Ve
 /// What's wrong with accepted project `name`: errors, open goals or failed
 /// tests.
 fn accepted_project_failures(name: &str, path: &Path) -> Vec<String> {
-    let mut session = untimed(Session::for_stack(STACK));
+    let mut session = library_cached(Session::for_stack(STACK));
     project_failures_in(name, path, &mut session)
 }
 
@@ -1090,7 +1085,7 @@ fn the_review_services_and_programs_still_check() {
         &[reviews],
         |_| "docs/reviews".to_string(),
         |reviews| {
-            let mut session = untimed(Session::for_stack(STACK));
+            let mut session = library_cached(Session::for_stack(STACK));
             let empty = session.mark();
             if session.load("warm-up.sw", REVIEW_WARM_UP).is_err() {
                 session.rewind(&empty);
@@ -1148,7 +1143,7 @@ fn rejected_projects_fail_for_the_expected_reason() {
                     "projects/reject/{name} must declare the error it expects, e.g. `# expect-error: E-NAMESPACE-CYCLE`"
                 );
             };
-            let mut session = untimed(Session::for_stack(STACK));
+            let mut session = library_cached(Session::for_stack(STACK));
             match load_project(name, path, &mut session) {
                 Ok(()) => panic!("projects/reject/{name} should be rejected but checks"),
                 Err(diagnostics) => {
@@ -1267,7 +1262,7 @@ fn paste_listed_arms(example: &Example) -> Vec<usize> {
         .collect();
     let mut rounds = Vec::new();
     for _ in 0..4 {
-        let mut session = untimed(Session::for_stack(STACK));
+        let mut session = library_cached(Session::for_stack(STACK));
         let diagnostics = match session.load(&example.name, &text) {
             Ok(_) => {
                 let goals = (session.warnings.iter())

@@ -9,7 +9,9 @@ use std::path::Path;
 
 use stitchwort_driver::counterexample::Verdict;
 use stitchwort_driver::driver::{Session, with_stack};
-use stitchwort_elab::counterexample::{Budget, MAX_INPUTS, Phase, RANDOM_SIZE, Runner, SearchLog};
+use stitchwort_elab::counterexample::{
+    Budget, MAX_INPUTS, ON_AUDIT, ON_REQUEST, Phase, RANDOM_SIZE, Runner, SearchLog,
+};
 
 const STACK: usize = 16 * 1024 * 1024;
 
@@ -224,6 +226,19 @@ fn running_out_of_steps_on_every_input_says_nothing() {
     );
 }
 
+/// What ends a long search is its steps, so it tries as many inputs on a busy
+/// machine as on an idle one (SW-8191).
+#[test]
+fn a_long_search_ends_at_its_steps() {
+    for fast in [true, false] {
+        let name = "goals/counterexample-out-of-steps.sw";
+        let [once, again] = [(); 2].map(|()| search(name, fast).1);
+        assert!(once[0].cut_short && !once[0].by_clock, "{once:?}");
+        assert_eq!(once[0].tried, again[0].tried, "{once:?} {again:?}");
+        assert!(once[0].tried < 20, "{once:?}");
+    }
+}
+
 // Stage 2 (§10): random inputs, shrinking, more types.
 
 /// A counterexample needing a list of 12 elements is found by a random
@@ -327,7 +342,7 @@ fn verdicts(name: &str) -> Vec<(String, bool, Verdict, String)> {
         let _ = session.load(&name, &text);
         let budget = Budget {
             inputs: 2000,
-            millis: 2000,
+            ..ON_AUDIT
         };
         session
             .search_theorems(budget, &|_| true)
@@ -389,7 +404,7 @@ theorem written (n: Nat): n = n := byComputing
         let _ = session.load("unfold.sw", source);
         let budget = Budget {
             inputs: 200,
-            millis: 1000,
+            ..ON_REQUEST
         };
         let names: Vec<String> = session
             .search_theorems(budget, &|_| true)
