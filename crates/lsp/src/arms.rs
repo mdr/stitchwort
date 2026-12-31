@@ -547,6 +547,18 @@ fn extend_match(
     Some(edits)
 }
 
+/// `text` with `edits`, which don't overlap, applied.
+pub(crate) fn applied(text: &str, edits: &[TextEdit]) -> String {
+    let mut edits: Vec<&TextEdit> = edits.iter().collect();
+    edits.sort_by_key(|e| std::cmp::Reverse((e.range.start.line, e.range.start.character)));
+    let mut out = text.to_string();
+    for edit in edits {
+        let at = |p| super::offset_at(text, p);
+        out.replace_range(at(edit.range.start)..at(edit.range.end), &edit.new_text);
+    }
+    out
+}
+
 /// The edit that makes `text` into `edited`, which differs from it in the
 /// declaration that has line `line` only, with that declaration as the
 /// formatter prints it. It replaces only the lines that differ.

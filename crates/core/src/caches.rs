@@ -15,7 +15,8 @@ use crate::term::DefId;
 #[derive(Default)]
 pub struct EvalCaches {
     /// Content hashes computed so far. Declarations never change once
-    /// checked, so these never go stale.
+    /// checked, but for one that is failed after it was admitted
+    /// (`check::fail_admitted`), which forgets those that may depend on it.
     pub hashes: RefCell<HashMap<HashKey, ContentHash>>,
     /// Theorems' interface hashes (`hash::interface_hash`), computed so far.
     pub(crate) interfaces: RefCell<HashMap<DefId, ContentHash>>,
@@ -35,6 +36,20 @@ pub struct EvalCaches {
 }
 
 impl EvalCaches {
+    /// Forgets the hashes of the definitions from `first` on, and those of
+    /// every data type, whose ids don't say which definitions are older. The
+    /// full hash of a `stated` theorem stays: it was recorded where the
+    /// theorem was proved, and can't be computed here.
+    pub(crate) fn forget_hashes_from(&self, first: DefId, stated: impl Fn(DefId) -> bool) {
+        let older = |k: &HashKey| matches!(k, HashKey::Def(id) if id.0 < first.0);
+        let recorded = |k: &HashKey| matches!(k, HashKey::Def(id) if stated(*id));
+        self.hashes
+            .borrow_mut()
+            .retain(|k, _| older(k) || recorded(k));
+        self.proofless.borrow_mut().retain(|k, _| older(k));
+        self.interfaces.borrow_mut().retain(|id, _| id.0 < first.0);
+    }
+
     /// Forgets what was derived for the definitions from `defs` on and the
     /// data types from `datas` on, when they are removed again.
     pub fn forget_from(&self, defs: usize, datas: usize) {

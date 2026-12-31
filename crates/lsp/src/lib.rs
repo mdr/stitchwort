@@ -2420,7 +2420,9 @@ impl Main {
     }
 
     /// The "Split on `x`" actions for the published `goal` of `uri`: for each
-    /// variable in its context, or just `only`.
+    /// variable in its context, or just `only`. Where a hypothesis may rule
+    /// out some of its cases, the split is worked out when it is picked, if
+    /// the client applies edits; else every case is written.
     fn goal_splits(
         &self,
         uri: &Url,
@@ -2438,6 +2440,17 @@ impl Main {
             .filter(|(name, _)| only.is_none_or(|o| o == name))
             .filter_map(|(name, patterns)| {
                 let edits = arms::split_hole(text, hole, &name, &patterns)?;
+                if self.apply_edit
+                    && patterns.len() > 1
+                    && split::is_mentioned(&name, &goal.context, &goal.facts)
+                {
+                    let at = split::Hole {
+                        at: hole,
+                        name,
+                        patterns,
+                    };
+                    return self.offer(uri, hole, Costly::SplitHole(at));
+                }
                 let title = format!("Split on `{name}`");
                 let action = split_action(&title, uri, versioned, &edits);
                 Some(with_cursor(action, uri, text, &edits))
@@ -7044,12 +7057,67 @@ fn check_file(
     cancel: &Arc<AtomicBool>,
 ) -> Option<pos::FileCheck> {
     let text = text.unwrap_or(&target.text);
+    checked_by(
+        server,
+        source,
+        target,
+        text,
+        cancel,
+        |session, name| session.check_file_at_text(name, text, at),
+        |session, name, files, relative, cache| {
+            session.check_file_at_project(name, files, relative, cache, at)
+        },
+    )
+}
+
+/// What the check of `text`, in place of the file's own, finds in the
+/// declaration on line `line`, leaving out the theorems it doesn't use
+/// ([`Session::check_declaration_at_text`]).
+fn check_declaration(
+    server: &Options,
+    source: &dyn Source,
+    target: &SearchTarget,
+    text: &str,
+    line: u32,
+    cancel: &Arc<AtomicBool>,
+) -> Option<pos::FileCheck> {
+    checked_by(
+        server,
+        source,
+        target,
+        text,
+        cancel,
+        |session, name| session.check_declaration_at_text(name, text, line),
+        |session, name, files, relative, cache| {
+            session.check_declaration_at_project(name, files, relative, cache, line)
+        },
+    )
+}
+
+/// What `alone`, for a file on its own, or `in_project` finds with `text` in
+/// place of the file's own: given the session and the name of the file or
+/// the project, and of a project its files, the file's path and the cache.
+fn checked_by(
+    server: &Options,
+    source: &dyn Source,
+    target: &SearchTarget,
+    text: &str,
+    cancel: &Arc<AtomicBool>,
+    alone: impl FnOnce(&mut Session, &str) -> pos::FileCheck,
+    in_project: impl FnOnce(
+        &mut Session,
+        &str,
+        &dyn stitchwort_driver::project::Files,
+        &str,
+        Option<&Path>,
+    ) -> Option<pos::FileCheck>,
+) -> Option<pos::FileCheck> {
     let Some((root, relative, open)) = &target.project else {
         let mut session = lone_file_session(server, source, &target.path, cancel.clone());
         let name = (target.path.file_name())
             .and_then(|n| n.to_str())
             .unwrap_or("file.sw");
-        let found = session.check_file_at_text(name, text, at);
+        let found = alone(&mut session, name);
         note_lone_file_search(&session);
         return Some(found);
     };
@@ -7065,7 +7133,7 @@ fn check_file(
         .map_or("project".to_string(), |n| n.to_string_lossy().into_owned());
     let cache = source.project_cache(root);
     with_probe_session(server, root, cache.as_deref(), cancel.clone(), |session| {
-        session.check_file_at_project(&name, &files, relative, cache.as_deref(), at)
+        in_project(session, &name, &files, relative, cache.as_deref())
     })
     .and_then(|(found, _)| found)
 }

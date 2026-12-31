@@ -2184,6 +2184,91 @@ fn a_split_leaves_out_the_cases_a_hypothesis_rules_out() {
     });
 }
 
+/// A split at a `?` where another hypothesis may rule out cases is worked
+/// out when it is picked: it has the cases that the checker wants written,
+/// and the `match` it writes is accepted.
+#[test]
+fn a_split_leaves_out_the_cases_that_the_checker_rules_out() {
+    big_stack(|| {
+        let zero = "def isZero: Nat -> Bool\n  | 0 => True\n  | Succ _ => False\n\n";
+        let cases = [
+            // `isZero 0 = False` can't hold.
+            (
+                "n",
+                "theorem t (n: Nat) (h: isZero n = False): 0 < n := @?\n",
+                ":= match n with\n  | Succ n1 => ?\n",
+            ),
+            (
+                "n",
+                "def pick (n: Nat) (h: isZero n = False): Nat := @?\n",
+                ":= match n with\n  | Succ n1 => ?\n",
+            ),
+            (
+                "xs",
+                "theorem t (xs: List Nat) (h: xs.length = 2): 0 < xs.length :=\n  @?\n",
+                ":=\n  match xs with\n    | [x, ..xs1] => ?\n",
+            ),
+            // A column of the `match` there is.
+            (
+                "c",
+                "theorem t (b c: Bool) (h: (b && c) = True): c = True := match b with\n  | False => ?\n  | True => @?\n",
+                "match b, c with\n  | False, _ => ?\n  | True, True => ?\n",
+            ),
+            // The checker doesn't use `¬(n = 0)`, nor a hypothesis about
+            // another variable.
+            (
+                "n",
+                "theorem t (n: Nat) (h: ¬(n = 0)): 0 < n := @?\n",
+                ":= match n with\n  | Zero => ?\n  | Succ n1 => ?\n",
+            ),
+            (
+                "n",
+                "theorem t (n m: Nat) (h: isZero m = False): 0 = 0 := @?\n",
+                ":= match n with\n  | Zero => ?\n  | Succ n1 => ?\n",
+            ),
+            // Neither can hold: a `match` needs an arm.
+            (
+                "n",
+                "theorem t (n: Nat) (h: isZero n = False) (k: n = 0): 0 = 1 := @?\n",
+                ":= match n with\n  | Succ n1 => ?\n",
+            ),
+        ];
+        let mut s = Session::open_applying("namespace Demo\n");
+        for (i, (variable, marked, wanted)) in cases.iter().enumerate() {
+            let text = format!("namespace Demo\n\n{zero}{marked}");
+            let at = text.find('@').unwrap();
+            let text = text.replacen('@', "", 1);
+            let line = text[..at].matches('\n').count() as u32;
+            let column = text[text[..at].rfind('\n').unwrap() + 1..at]
+                .chars()
+                .count() as u32;
+            let title = format!("Split on `{variable}`");
+            let version = 2 + 2 * i as i32;
+            let (_, applied) = split_at(&mut s, version, &text, (line, column), &title);
+            let applied = applied.unwrap();
+            assert!(applied.ends_with(wanted), "{applied}");
+            s.change(version + 1, &applied);
+            assert!(errors(&s).is_empty(), "{applied}\n{:?}", s.diagnostics);
+        }
+    });
+}
+
+/// The same of a variable of an arm that doesn't use it.
+#[test]
+fn a_split_of_a_variable_its_arm_does_not_use_leaves_out_what_a_hypothesis_rules_out() {
+    big_stack(|| {
+        let zero = "def isZero: Nat -> Bool\n  | 0 => True\n  | Succ _ => False\n\n";
+        let program = format!(
+            "{zero}def pick (n: Nat) (h: isZero n = False): Nat := match n with\n  | @m =>\n    7\n"
+        );
+        assert_splits(&[(
+            "Split `m` into its cases",
+            &program,
+            "match n with\n  | Succ n1 =>\n    7\n",
+        )]);
+    });
+}
+
 #[test]
 fn a_goal_splits_a_nat_a_list_and_a_parameter_named_in_the_header() {
     big_stack(|| {

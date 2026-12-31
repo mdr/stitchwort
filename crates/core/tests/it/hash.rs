@@ -668,3 +668,75 @@ fn nothing_that_depends_on_a_failed_definition_has_a_hash() {
         "none is kept"
     );
 }
+
+/// Failing an admitted definition forgets the hashes made of it before, and
+/// those of all that may mention it: what comes after it, whatever its
+/// kind, and the older members of its group. The others stay.
+#[test]
+fn failing_a_definition_forgets_the_hashes_that_mention_it() {
+    let mut p = Prelude::new();
+    let (nat, one) = (p.nat_ty(), p.num(1));
+    let before = define(&mut p.g, "before", nat.clone(), one.clone()).unwrap();
+    let declare = |p: &mut Prelude, name: &str, ty: &Term, theorem: bool| {
+        let name = name.into();
+        check::declare_def(&mut p.g, &name, &name, ty, theorem, false, span()).unwrap()
+    };
+    // `mate := f` is in the group of `f`, and older.
+    let mate = declare(&mut p, "mate", &nat, false);
+    let f = declare(&mut p, "f", &nat, false);
+    check::define_group(&mut p.g, &[(mate, Term::Def(f)), (f, one)]).unwrap();
+    let user = define(&mut p.g, "user", nat.clone(), Term::Def(f)).unwrap();
+    // A data type with a field of type `f = f`.
+    let says = |of: DefId| eq(None, Term::Def(of), Term::Def(of));
+    let holder = data(&mut p.g, "Holder", vec![], Sort::Type(0));
+    check::define_ctors(&mut p.g, holder, vec![ctor("Hold", vec![("h", says(f))])]).unwrap();
+    let holds = arrow(Term::Data(holder, vec![]), Term::Data(holder, vec![]));
+    let id = define(&mut p.g, "id", holds, lam("x", v(0))).unwrap();
+    let opaque = declare(&mut p, "opaque", &nat, false);
+    check::mark_opaque(&mut p.g, opaque);
+    check::define_def(&mut p.g, opaque, &Term::Def(f)).unwrap();
+    let theorem = declare(&mut p, "theorem", &says(opaque), true);
+    check::define_def(&mut p.g, theorem, &Term::Refl).unwrap();
+
+    // Proved elsewhere: its full hash is the one recorded there.
+    let one = p.num(1);
+    let (name, says_one) = ("stated".into(), eq(Some(nat.clone()), one.clone(), one));
+    let stated = check::admit_trusted_stated(&mut p.g, &name, &name, &says_one, span()).unwrap();
+
+    let after = [mate, f, user, id, opaque, theorem];
+    let hashes = |p: &Prelude, id: DefId| {
+        let g = &p.g.ev();
+        [
+            def_hash(g, id).unwrap(),
+            proofless_hash(g, id).unwrap(),
+            interface_hash(g, id).unwrap(),
+        ]
+    };
+    let kept = hashes(&p, before);
+    let recorded = kept[0].unwrap();
+    let key = HashKey::Def(stated);
+    (p.g.ev().caches.hashes.borrow_mut()).insert(key, recorded);
+    for id in after {
+        assert!(!hashes(&p, id).contains(&None), "{}", p.g.def(id).path());
+    }
+    assert!(data_hash(&p.g.ev(), holder).unwrap().is_some());
+    assert!(proofless_data_hash(&p.g.ev(), holder).unwrap().is_some());
+
+    check::fail_admitted(&mut p.g, f);
+    let still =
+        p.g.ev()
+            .caches
+            .hashes
+            .borrow()
+            .get(&HashKey::Def(before))
+            .copied();
+    assert_eq!(still, kept[0], "an older definition's is kept");
+    for id in after {
+        assert_eq!(hashes(&p, id), [None; 3], "{}", p.g.def(id).path());
+    }
+    assert_eq!(def_hash(&p.g.ev(), stated), Ok(Some(recorded)));
+    assert_eq!(data_hash(&p.g.ev(), holder), Ok(None));
+    assert_eq!(proofless_data_hash(&p.g.ev(), holder), Ok(None));
+    let later = define(&mut p.g, "later", nat, Term::Def(before)).unwrap();
+    assert!(!hashes(&p, later).contains(&None));
+}
