@@ -99644,7 +99644,7 @@
     {
       "id": 9179,
       "title": "W-ARRAY-COPY and the time charge: let next := game.cells.getOr 1 0 + 1; { game | cells = game.cells.set 1 next } is warned of and charged with 0 copies",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -99654,7 +99654,7 @@
       "epic": "diagnostics",
       "body": "Found by SW-9058's lane, 30 Dec 2026. Mending the charge moves hashes. Also: a function bound by let that reads game.turn copies without a warning; and several changes in a row after one State.get each warn though only the first copies.\n\nThe first case is mended; the two others are tickets of their own.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": [
         "5cba2da579"
       ]
@@ -100612,7 +100612,7 @@
     {
       "id": 9234,
       "title": "stack:wasm can't attribute frames that wasm-opt inlined (82 of 138 KiB unnamed), and --build-only fills the library cache for minutes without a word",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100622,7 +100622,7 @@
       "epic": "dev-loop-speed",
       "body": "From SW-9231's lane, 30 Dec 2026: a switch for wasm-opt's -ocimfs 0, and a line of progress. Also: LibraryIndex::build sets a floor of 97 KiB, it seems by a list pattern 92 deep in the library.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": [
         "111c122c7a"
       ]
@@ -100630,7 +100630,7 @@
     {
       "id": 9235,
       "title": "In the browser lambdas passed to a method, (step a).map (match …) nested 40 deep, take 702 KiB of stack in the elaborator, over WebKit's guard of 192",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100640,7 +100640,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-9233's lane, 30 Dec 2026 (778 before it). Large frames: comp_app_at 2400 bytes, comp_check_in_unhinted (two of 1696), comp_call 1152.\n\nLane lane/SW-9235 (on lane/SW-9233) with SW-9236, SW-9234, SW-9237 and SW-9179, Opus, started 22:06 on 30 Dec 2026, est. 120 min.\n\nAbout 24 levels of (step a).map (match …) fit under WebKit's guard, about 10 before; 40 take 301 KiB. What is left is many frames of 100 to 400 bytes. Model result (five tickets): Opus, worked, 86 min (est. 120).",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": [
         "98de3dd157"
       ]
@@ -100648,7 +100648,7 @@
     {
       "id": 9236,
       "title": "nesting::nested_calls_of_one_definition_unify_under_the_playground_guard needs 326 KiB of 320 when the driver is built alone, and passes when it is built with the other packages",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100658,7 +100658,7 @@
       "epic": "elaborator-kernel",
       "body": "Seen by SW-9233's lane, 30 Dec 2026: -p stitchwort-driver fails, before and after its change; the short check's build (-p driver, cli, elab, core, syntax, fmt) passes at fb42da6d99. When SW-3172 measured it, 100 levels passed and 88 are tested, so the comparison's frames have grown by about a sixth.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": [
         "77bf925174"
       ]
@@ -100666,7 +100666,7 @@
     {
       "id": 9237,
       "title": "Generated JavaScript computes the constants its code mentions as the module loads; compute each when it is first read, as the machine and native code do",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -100676,7 +100676,7 @@
       "epic": "effects-native",
       "body": "From SW-7527, 30 Dec 2026: the rule is in docs/syntax.md, with JavaScript as an exception. Orchestrator's call: make it follow the rule. --reference stays as it is.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": [
         "943cd06210"
       ]
