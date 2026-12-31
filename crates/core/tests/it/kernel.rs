@@ -1842,6 +1842,11 @@ fn chains_of_helpers_calling_the_next_in_both_branches_are_compared_once_per_lev
 /// two separately computed copies of `{name} 40 s` part by part takes 2^40
 /// steps.
 fn define_mix(p: &mut Prelude, name: &str) -> stitchwort_core::DefId {
+    define_mix_as(p, name, false)
+}
+
+/// [`define_mix`], its calls left folded by name if `folded`.
+fn define_mix_as(p: &mut Prelude, name: &str, folded: bool) -> stitchwort_core::DefId {
     let nat = p.nat;
     let nat_ty = p.nat_ty();
     let mix = declare(
@@ -1863,6 +1868,11 @@ fn define_mix(p: &mut Prelude, name: &str) -> stitchwort_core::DefId {
             ),
         ),
     );
+    if folded {
+        // Only a definition still pending can be marked.
+        stitchwort_core::check::mark_folded(&mut p.g, mix);
+        assert!(p.g.def(mix).fold());
+    }
     stitchwort_core::check::define_def(&mut p.g, mix, &body).expect("mix");
     mix
 }
@@ -1947,6 +1957,28 @@ fn same_call_arguments_first_accepts_equal_arguments_without_unfolding() {
     );
     assert_eq!(
         shortcuts_off(&mut p, "unfoldedUnshortened", &unfolded),
+        Err("E-RESOURCE")
+    );
+    // Calls left folded by name (a dictionary, a `decreasing` definition)
+    // are compared by their arguments first too, and that is off with the
+    // others (SW-1252).
+    let folded = define_mix_as(&mut p, "mixFolded", true);
+    let same_folded = pi(
+        "s",
+        p.nat_ty(),
+        eq(None, mix_of(folded, v(0)), mix_of(folded, v(0))),
+    );
+    assert_eq!(
+        define_small(
+            &mut p,
+            "sameFolded",
+            same_folded.clone(),
+            lam("s", Term::Refl)
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        shortcuts_off(&mut p, "sameFoldedUnshortened", &same_folded),
         Err("E-RESOURCE")
     );
     // The same definition under another name is unfolded, but with the

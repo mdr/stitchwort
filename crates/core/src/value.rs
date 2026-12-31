@@ -7464,6 +7464,7 @@ fn conv_step(
     if from != Stage::Unfold && (unfolds(a) || unfolds(b)) {
         if let (Value::Neutral(Head::Def(i1), _), Value::Neutral(Head::Def(i2), _)) = (&*a, &*b)
             && i1 == i2
+            && !shortcuts_disabled()
         {
             return Ok(Step::Recurse(Recursion::Folded));
         }
@@ -9755,7 +9756,9 @@ thread_local! {
 /// Turns the identical-closure shortcut of [`conv`] (and of the elaborator's
 /// unification), and the record of pairs of calls found equal
 /// ([`same_stuck_trees`]), and the kernel's comparison of two glued calls
-/// by their arguments first ([`CallMemo`]), and its finding two type values
+/// by their arguments first ([`CallMemo`]), and its comparison of two calls
+/// left folded by name (a dictionary, a `decreasing` definition) by their
+/// arguments first, and its finding two type values
 /// equal by their shared arguments ([`DataArgs::ptr_eq`]), and the records of a
 /// [`ShapeMemo`] (the elaborator's pairs of calls found different), off,
 /// or back on, on this thread: for tests comparing the verdicts with and
