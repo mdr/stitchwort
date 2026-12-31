@@ -111,8 +111,11 @@ fn written(cx: &Ctx, term: &Term, from: usize) -> Result<Option<Term>> {
             return Ok(Some(closed.clone()));
         }
         // An operator's dictionary is looked for in the term by its unknown
-        // (`Elaborator::specialise_operators`); a helper's call is no type.
+        // (`Elaborator::specialise_operators`); a helper's call is no type; and
+        // one that the queue filled is replaced by the term it was filled with
+        // (`MetaStore::lifted_calls`), not by its solution read back.
         if cx.metas().meta_frozen(m)
+            || cx.metas().lifted_calls.borrow().contains_key(&m)
             || cx.e.attempt.operator_dictionaries.borrow().contains_key(&m)
             || cx.metas().meta_solution(m).is_none()
         {
