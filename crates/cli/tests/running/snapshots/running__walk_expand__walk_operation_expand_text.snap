@@ -35,10 +35,21 @@ def nested(): {Parse Nat} Nat :=
   y
 
 theorem givesNested: Parse.Gives Parse.Invariant.any (() => nested()) (n => 1 <= n) := Parse.givesThen
+  [p := () =>
+    let value := Parse.mark()
+    let value1 := value.left
+    Succ value1]
+  [j := y =>
+    let found := look ()
+    y]
+  [first := x => Parse.Gives Parse.Invariant.any (() =>
+      let found := look ()
+      x) (x1 => 1 ≤ x1)]
   (Parse.givesThen
     [p := () =>
       let value := Parse.mark()
       value.left]
+    [j := value => Succ value]
     [first := x => Parse.Gives Parse.Invariant.any (() => Succ x) (x1 => Parse.Gives Parse.Invariant.any (() =>
           let found := look ()
           x1) (x2 => 1 ≤ x2))]
@@ -63,10 +74,17 @@ theorem givesDown ∀ (fuel: Nat): Parse.Gives Parse.Invariant.any (() => down f
 def fromMark(): {Parse Nat} Nat := down (Parse.mark().left + 1)
 
 theorem givesFromMark: Parse.Gives Parse.Invariant.any (() => fromMark()) (n => True) := Parse.givesThen
+  [p := () =>
+    let value := Parse.mark()
+    let value1 := value.left
+    Succ value1]
+  [j := value => down value]
+  [first := x => Parse.Gives Parse.Invariant.any (() => down x) (x1 => True = True)]
   (Parse.givesThen
     [p := () =>
       let value := Parse.mark()
       value.left]
+    [j := value => Succ value]
     [first := x => Parse.Gives Parse.Invariant.any (() => Succ x) (x1 => Parse.Gives Parse.Invariant.any (() => down x1) (x2 => True = True))]
     (Parse.givesThen Parse.givesMark (markValue markValueFacts =>
       Parse.givesDone (Parse.givesDone (givesDown (Succ markValue.left)))))
@@ -78,16 +96,25 @@ def bound(): {Parse Nat} Nat :=
   n
 
 theorem givesBound: Parse.Gives Parse.Invariant.any (() => bound()) (n => True) := Parse.givesThen
+  [p := () =>
+    let value := Parse.mark()
+    let value1 := value.left
+    let value2 := Succ value1
+    down value2]
+  [j := n => n]
+  [first := x => Parse.Gives Parse.Invariant.any (() => x) (x1 => True = True)]
   (Parse.givesThen
     [p := () =>
       let value := Parse.mark()
       let value1 := value.left
       Succ value1]
+    [j := value => down value]
     [first := x => Parse.Gives Parse.Invariant.any (() => down x) (x1 => Parse.Gives Parse.Invariant.any (() => x1) (x2 => True = True))]
     (Parse.givesThen
       [p := () =>
         let value := Parse.mark()
         value.left]
+      [j := value => Succ value]
       [first := x => Parse.Gives Parse.Invariant.any (() => Succ x) (x1 => Parse.Gives Parse.Invariant.any (() => down x1) (x2 => Parse.Gives Parse.Invariant.any (() => x2) (x3 => True = True)))]
       (Parse.givesThen Parse.givesMark (markValue markValueFacts =>
         Parse.givesDone (Parse.givesDone (Parse.givesWeaken
