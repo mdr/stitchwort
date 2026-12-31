@@ -17856,7 +17856,7 @@
     {
       "id": 3623,
       "title": "[Sonnet] A code action / tool turning an Eq.trans nest into a calc (start from scratchpad sw3611/conv.py, which reads intermediate terms from the checker's messages); also the fix for W-PROOF-CHAIN in check --index",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -78463,7 +78463,7 @@
     {
       "id": 8013,
       "title": "A decreasing function with default parameters that needs a total row: untested, and it has no retype path",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90118,7 +90118,7 @@
     {
       "id": 8659,
       "title": "rewrite with Instant's text law: E-RESOURCE for some orders of the rules in a record's read-back proof, and in a union when given moment.back itself",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101080,7 +101080,7 @@
     {
       "id": 9257,
       "title": "fail_admitted leaves the failed definition's entry in erasure_defs (erase.rs, of_def): an answer that depends on whether it was asked before; harmless",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101116,7 +101116,7 @@
     {
       "id": 9259,
       "title": "cases refuses a goal with a large value that it accepts one size larger: (pick (n == 1) (grow 18 Leaf), …) is E-CASES, grow 19 passes; from h: n = 1 alone it isn't closed even with a small tree",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101134,7 +101134,7 @@
     {
       "id": 9260,
       "title": "nesting::nested_calls_of_one_definition_unify_under_the_playground_guard needs 312 to 316 KiB of its 320: an unrelated change of a frame can fail it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101152,7 +101152,7 @@
     {
       "id": 9261,
       "title": "dev/stack-peak ends with a TypeError where two functions of unknown size tie in its sort; task fmt:twin passes its 1,500 MB while building the formatter (1,900 is enough)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
