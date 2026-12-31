@@ -17,7 +17,7 @@ expression: output
     │     
     │     Note 1: `Sql.StepsCalling.noCallsOrClock` is the law that fits here: write `Sql.StepsCalling.noCallsOrClock steps`, without `Sql.Steps.withClock`
     │     
-    │     Note 2: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _prog x))
+    │     Note 2: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule _prog)
     │                found: Sql.Stepping.StepsWithClock False rule (_ => let r := Sql.write (Sql.Table.insert Jobs.table job); let scrutinee := r.orFail; (match scrutinee with …))
     │     
     │     Note 3: `_rule` is `Sql.StepsCalling.noCalls`'s implicit `rule`, not worked out; give it with `[rule := …]`
@@ -37,7 +37,7 @@ expression: output
     │ 
     │ Note 1: `Sql.StepsCalling.noCallsOrClock` is the law that fits here: write `Sql.StepsCalling.noCallsOrClock steps`
     │ 
-    │ Note 2: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule (x => _prog x))
+    │ Note 2: expected: Std.Effect.Always (it => it) (Sql.Stepping.steps False _rule _prog)
     │            found: Sql.Steps rule (_ => small job)
     │ 
     │ Note 3: `_rule` is `Sql.StepsCalling.noCalls`'s implicit `rule`, not worked out; give it with `[rule := …]`

@@ -3255,6 +3255,10 @@ impl<'g> Printer<'g> {
             // An operator section or a bare operator is shown as written:
             // `(== id)`, `(k +)`, `(&&)`.
             Term::Lam(..) if let Some(section) = self.section(names, term) => (section, Prec::Atom),
+            // A function passed by name to one that expects another row.
+            Term::Lam(..) if let Some(function) = self.moved_function(term) => {
+                self.go(names, &function)
+            }
             // Nested lambdas are one run: `x y => body`. A lambda is a whole
             // expression only; everywhere else it gets brackets, since it
             // prints at the loosest precedence (docs/proposals/lambda-syntax.md §8.3).
@@ -5379,6 +5383,35 @@ impl<'g> Printer<'g> {
                 Some(inner)
             }
             [_, _, _, _, comp] if is(Builtin::TranslateD) || is(Builtin::WidenIn) => Some(comp),
+            _ => None,
+        }
+    }
+
+    /// `f`, where `term` is `x => f x` with the result of the call moved
+    /// between rows: what the compiler makes of a function `f` given where a
+    /// wider row is expected. The move isn't shown, so without this `ran c`
+    /// was shown as `ran (x => c x)`.
+    fn moved_function(&self, term: &Term) -> Option<Term> {
+        if self.show_hidden.get() || self.show_moves.get() {
+            return None;
+        }
+        let Term::Lam(_, Icit::Explicit, body, _) = term.strip_loc() else {
+            return None;
+        };
+        let mut body = &**body;
+        let mut moved = false;
+        while let (Term::Def(id), args) = explicit_spine(body)
+            && let Some(inner) = self.moved_between_rows(*id, &args)
+        {
+            body = inner;
+            moved = true;
+        }
+        match body.strip_loc() {
+            Term::App(f, x, Icit::Explicit)
+                if moved && matches!(x.strip_loc(), Term::Var(0)) && !f.mentions(0) =>
+            {
+                f.unshift(self.g).ok()
+            }
             _ => None,
         }
     }

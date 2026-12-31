@@ -1384,3 +1384,31 @@ fn a_goal_that_would_compute_deeply_is_assumed_as_written() {
         "{stderr}"
     );
 }
+
+/// A function given by its name where a wider row is expected is shown by
+/// that name, in a goal and in a type mismatch, and no `computes to` line
+/// says it again as `x => c x`. A lambda somebody wrote stays one (SW-7938).
+#[test]
+fn a_function_passed_by_name_is_shown_by_its_name() {
+    let dir = TempFolder::new("stitchwort-goals-by-name");
+    std::fs::write(
+        dir.join("a.sw"),
+        "import Std (Nat, State)\n\n\
+         def ran (start: Nat) (prog: () → {State Nat | e} Nat): {e} Nat := (State.run start prog).snd\n\n\
+         theorem open ∀ (c: () → {State Nat} Nat) (h: ran 1 c = 5): ran 2 c = 5 := ?\n\n\
+         theorem wrong ∀ (c: () → {State Nat} Nat) (h: ran 1 c = 5): ran 2 c = 5 := h\n\n\
+         theorem written ∀ (xs: List Nat) (f: Nat → Nat): xs.map (x => f x) = [] := ?\n",
+    )
+    .unwrap();
+    let stderr = text(&stitchwort(&dir, &["check", "a.sw"]).stderr);
+    for shown in [
+        "h: ran 1 c = 5",
+        "⊢ ran 2 c = 5",
+        "expected `ran 2 c = 5`, but this has type `ran 1 c = 5`",
+        "⊢ xs.map (x => f x) = []",
+    ] {
+        assert!(stderr.contains(shown), "{shown}: {stderr}");
+    }
+    assert!(!stderr.contains("=> c "), "{stderr}");
+    assert!(!stderr.contains("computes to"), "{stderr}");
+}
