@@ -77143,7 +77143,9 @@
       "body": "docs/reviews/night-of-23-dec-audit.md, findings 4 and 5.\n\nTwo of three mended (b615798ec0). -0e2 stays 0e2: the digits are an Int, and the library documents -0 as 0 (orchestrator's call, 31 Dec 2026).",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "b615798ec0"
+      ]
     },
     {
       "id": 7939,
@@ -77499,7 +77501,9 @@
       "body": "docs/reviews/handler-runtime-audit.md finding 1 (SW-7940); docs/proposals/handler-removal.md Q1.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "cc01edb8ca"
+      ]
     },
     {
       "id": 7960,
@@ -99314,7 +99318,9 @@
       "body": "Left by SW-8948, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "c532645367"
+      ]
     },
     {
       "id": 9159,
@@ -101008,10 +101014,12 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From SW-9246's fuzzer, 31 Dec 2026 (seed 0x9246, 1 of 4,000 state programs, a copy with no warning). Programs: scratchpad keep-9246/held-by-other-arm-1.sw and -2.sw; the first does it with the compiler of 30 Dec too. Not traced.\n\nLane lane/SW-9254 (on lane/SW-9246) with SW-9255, SW-7959, SW-7896, SW-7938, SW-9158, SW-8912 and SW-9163, Opus, started 02:55 on 31 Dec 2026, est. 110 min.",
+      "body": "From SW-9246's fuzzer, 31 Dec 2026 (seed 0x9246, 1 of 4,000 state programs, a copy with no warning). Programs: scratchpad keep-9246/held-by-other-arm-1.sw and -2.sw; the first does it with the compiler of 30 Dec too. Not traced.\n\nLane lane/SW-9254 (on lane/SW-9246) with SW-9255, SW-7959, SW-7896, SW-7938, SW-9158, SW-8912 and SW-9163, Opus, started 02:55 on 31 Dec 2026, est. 110 min.\n\nModel result (seven tickets: five mended, one not reproduced, one traced and left): Opus, worked, 97 min (est. 110).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "8fdcee8d99"
+      ]
     },
     {
       "id": 9255,
@@ -101027,7 +101035,10 @@
       "body": "From SW-9246's lane, 31 Dec 2026. Programs: scratchpad keep-9246/slow-constant.sw and slow-constant-not.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "42312ad79c",
+        "1799df1c61"
+      ]
     },
     {
       "id": 9256,
