@@ -143,7 +143,9 @@
 //! **The allowance** (§4). Twins may add at most the program's own size, or
 //! [`TWIN_ALLOWANCE`] nodes, whichever is more, counted as the size of the
 //! originals asked for; past it a call is a residual fold and
-//! `run --machine --profile` says how many were refused ([`stats`]).
+//! `run --machine --profile` says how many were refused ([`stats`]). A lambda
+//! refused a twin is inlined instead, up to as much again in all
+//! ([`T::overrun`]).
 //!
 //! **Loops not worth it** ([`losing`]). A loop that starts a residual fold
 //! on each round pays for a new handler every time, where one fold around
@@ -521,6 +523,9 @@ struct Twins {
     spent: usize,
     allowance: usize,
     refused: usize,
+    /// The size of the lambdas inlined past [`BUDGET`] because their twins
+    /// were refused: at most another allowance ([`T::overrun`]).
+    over: usize,
     /// The tables of direct entries asked for: each one's constant, and
     /// the lambdas it may list with their twins.
     pending: Vec<(GlobalId, Vec<(Key, GlobalId)>)>,
@@ -1005,6 +1010,7 @@ fn translate(
         spent: 0,
         allowance: allowance(program),
         refused: 0,
+        over: 0,
         pending: Vec::new(),
         tables: HashMap::default(),
         skip,
@@ -3754,6 +3760,9 @@ impl T<'_, '_> {
                     args.push(Expr::Local(s));
                     Expr::Call(twin, args)
                 }
+                Some(Expr::Closure(l, _)) if !self.fits(&l) && self.overrun(l) => {
+                    self.residual(c, s)
+                }
                 Some(Expr::Closure(l, caps)) => match self.inline(l, &caps, args) {
                     Some((lets, body)) => {
                         let body = self.comp(&body, s, depth);
@@ -3823,6 +3832,12 @@ impl T<'_, '_> {
                     args.push(Expr::Local(x));
                     args.push(Expr::Local(s1));
                     return self.seq(head, x, s1, Expr::Call(twin, args), None);
+                }
+                if !self.fits(l) && self.overrun(*l) {
+                    let x = self.fresh();
+                    let applied = Expr::Apply(Box::new(k.clone()), vec![Expr::Local(x)]);
+                    let rest = self.residual(&applied, s1);
+                    return self.seq(head, x, s1, rest, None);
                 }
                 if !lambda.dispatch {
                     self.size += size(&lambda.body.expr);
@@ -4285,6 +4300,17 @@ impl T<'_, '_> {
     /// Whether inlining lambda `l` keeps this body within [`BUDGET`].
     fn fits(&self, l: &LambdaId) -> bool {
         self.size + size(&self.cx.program.lambdas[l.0 as usize].body.expr) <= BUDGET
+    }
+
+    /// Counts lambda `l`, about to be inlined into a body it doesn't fit
+    /// because it can have no twin, and says whether such lambdas have added
+    /// the twins' allowance once more: it is then run by a residual fold.
+    /// Several branches may go on with one lambda, which a twin would be made
+    /// for once and inlining copies into each, so without a limit a chain of
+    /// them doubles the code at every step (SW-9255).
+    fn overrun(&mut self, l: LambdaId) -> bool {
+        self.twins.over += size(&self.cx.program.lambdas[l.0 as usize].body.expr);
+        self.twins.over > self.twins.allowance
     }
 
     /// The twin to call in place of inlining lambda `l` with captures

@@ -2099,6 +2099,40 @@ fn a_change_after_the_last_use_of_what_was_read_copies_nothing() {
     }
 }
 
+/// SW-9255: `drain`, its matches and the continuations between them are each
+/// small and none calls itself, so a call with a literal was inlined, and the
+/// next one in it, once for each number down to 0: a program 6,000 turns long
+/// that handler removal then took hours over.
+#[test]
+fn a_loop_counting_a_literal_down_is_not_unrolled() {
+    let source = "namespace Drain\n\nimport Std (IO, Nat, Option, State)\n\n\
+        @[tailrec]\n\
+        def drain (limit: Nat): (fuel: Nat) → {State Nat} Nat\n  \
+        | Zero => 0\n  \
+        | Succ fuel =>\n    \
+        let now := State.get ()\n    \
+        if limit ≤ now then limit\n    \
+        else\n      \
+        match (if now == 7 then None else Some now) with\n        \
+        | Some n =>\n          \
+        State.put (n + 1)\n          \
+        drain limit fuel\n        \
+        | None =>\n          \
+        State.put 8\n          \
+        drain limit fuel\n\n\
+        def main(): {IO} () :=\n  \
+        let (after, n) := State.run 0 (() => drain 1000000 2000)\n  \
+        IO.print \"${after} ${n}\"\n";
+    let out = profile_copies("drain-literal.sw", source);
+    assert!(out.contains("2000 0\n"), "{out}");
+    let line = (out.lines())
+        .find_map(|line| line.strip_prefix("handler removal: "))
+        .unwrap_or_else(|| panic!("no line on handler removal: {out}"));
+    let twins: usize =
+        (line.split(' ').next().unwrap().parse()).unwrap_or_else(|_| panic!("{line}"));
+    assert!((1..20).contains(&twins), "{line}");
+}
+
 /// SW-7314: at `main`'s `{IO}` row the runner moves the continuation out
 /// of a unique `Call` node, so a local array kept across an operation is
 /// pushed to in place (1,999 copies in 2,000 turns before).
