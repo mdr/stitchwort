@@ -56,7 +56,7 @@ use stitchwort_core::ProofMark;
 
 use crate::kernel;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Elim, Head, apply, eval, force};
+use stitchwort_core::value::{Elim, Head, apply, eval, force, is_call_field, unfold_once};
 use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteEnd, RewriteRule};
 use stitchwort_syntax::{Diagnostic, DidNotApply, Kind, Span};
@@ -1829,6 +1829,35 @@ impl Equation {
             .any(|(t, _)| matches!(t, Term::Meta(m) if *m >= self.rule_metas))
     }
 
+    /// The equation with its left side opened one step, where that is a call
+    /// again: `Json.valueOf data` at the type `Reason` calls the reader in
+    /// `Reason`'s instance, and that is what a goal shows once a definition
+    /// around it has been computed with the instance in hand (SW-9266). Only
+    /// the outermost call: what is inside is compared by computing.
+    fn opened(&self, cx: &mut Ctx) -> Result<Option<Equation>> {
+        let Value::Call(id, spine, _) = &self.lhs else {
+            return Ok(None);
+        };
+        if is_call_field(spine) {
+            return Ok(None);
+        }
+        let mut budget = UNCONFIRMED_BUDGET;
+        let step = crate::hidden_copies::tried(cx, &mut budget, |cx| {
+            Ok(unfold_once(&cx.g(), *id, spine.clone())?)
+        })?;
+        Ok(match step {
+            Some(lhs @ Value::Call(..)) => Some(Equation {
+                carrier: self.carrier.clone(),
+                lhs,
+                rhs: self.rhs.clone(),
+                to_lhs: self.to_lhs.clone(),
+                rule_metas: self.rule_metas,
+                premises: self.premises.clone(),
+            }),
+            _ => None,
+        })
+    }
+
     /// The equation with what has been solved since it was made computed
     /// in its sides and carrier.
     fn refreshed(&self, cx: &Ctx) -> Result<Equation> {
@@ -2633,7 +2662,7 @@ fn rewrite_once(
                     {
                         before.restore(cx);
                         let mut spare = budget;
-                        let found = as_written::on_path(
+                        let mut found = as_written::on_path(
                             cx,
                             rule,
                             place,
@@ -2642,6 +2671,10 @@ fn rewrite_once(
                             &current_term,
                             &mut spare,
                         );
+                        if matches!(found, Ok(None)) {
+                            spare = budget;
+                            found = opened_a_step(cx, rule, place, &equation, goal, &mut spare);
+                        }
                         let (replaced, warn) = match found {
                             Ok(Some(found)) => found,
                             Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => {
@@ -2872,6 +2905,10 @@ fn unconfirmed(
     if on_path && matches!(found, Ok(None)) {
         spare = budget;
         found = as_written::too_large_on_path(cx, rule, place, equation, goal, &mut spare);
+        if matches!(found, Ok(None)) {
+            spare = budget;
+            found = opened_a_step(cx, rule, place, equation, goal, &mut spare);
+        }
     }
     let (replaced, warn) = match found {
         Ok(Some(found)) => found,
@@ -2891,6 +2928,37 @@ fn unconfirmed(
     }
     stats.add(&replaced.stats);
     Ok(replaced.step.into_iter().collect())
+}
+
+/// [`as_written::unconfirmed`], and then [`as_written::too_large_on_path`],
+/// with the rule's left side opened one step ([`Equation::opened`]), for when
+/// neither found it as written. Only where the definition fails without
+/// ([`crate::further::Checks::allowed_alone`]).
+fn opened_a_step(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    equation: &Equation,
+    goal: &Value,
+    remaining: &mut u64,
+) -> Result<Option<(Replaced, bool)>> {
+    let Some(opened) = equation.opened(cx)? else {
+        return Ok(None);
+    };
+    let total = crate::known_arms::steps(cx.e);
+    let Some(most) = (cx.e.decl.further).allowed_alone(rule.span, total, *remaining) else {
+        return Ok(None);
+    };
+    let mut left = most;
+    let mut found = as_written::unconfirmed(cx, rule, place, &opened, goal, &mut left);
+    if matches!(found, Ok(None)) {
+        left = most;
+        found = as_written::too_large_on_path(cx, rule, place, &opened, goal, &mut left);
+    }
+    *remaining = remaining.saturating_sub(most - left);
+    let took = crate::known_arms::steps(cx.e).saturating_sub(total);
+    (cx.e.decl.further).tried(rule.span, matches!(found, Ok(Some(_))), took);
+    found
 }
 
 /// Notes `W-REWRITE-UNCONFIRMED` for `rule`, once, where the usual search
@@ -4711,7 +4779,7 @@ fn has_carrier(cx: &mut Ctx, kcx: &mut kernel::Ctx, term: &Term, carrier: &Value
 /// `cavern.step`, 70,000 nodes), whose check took nearly all of a
 /// `rewrite`'s search budget for each copy of it (SW-5010). The arguments
 /// were checked with the goal they come from.
-fn read_off_type(cx: &Ctx, term: &Term) -> Result<Option<Value>> {
+pub(crate) fn read_off_type(cx: &Ctx, term: &Term) -> Result<Option<Value>> {
     if term.subterms().any(|(t, _)| matches!(t, Term::Meta(_))) {
         return Ok(None);
     }

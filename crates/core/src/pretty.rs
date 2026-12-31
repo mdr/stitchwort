@@ -1432,11 +1432,25 @@ pub fn elide_agreeing(g: &Ev, a: &Term, b: &Term) -> (Term, Term) {
         }
         true
     }
-    fn elide(g: &Ev, a: &Term, b: &Term, top: bool) -> (Term, Term) {
+    /// What each pair of parts came to, by their addresses and `top`: two
+    /// terms that share their parts and differ only at the leaves have few
+    /// parts, and a great many ways to each.
+    type Seen = HashMap<(usize, usize, bool), (Term, Term)>;
+    fn elide(g: &Ev, seen: &mut Seen, a: &Term, b: &Term, top: bool) -> (Term, Term) {
         let (x, y) = (bare(a), bare(b));
         if g.machine.budget.stack_exhausted() {
             return (x.clone(), y.clone());
         }
+        let at = |t: &Term| std::ptr::from_ref(t) as usize;
+        let pair = (at(x), at(y), top);
+        if let Some(found) = seen.get(&pair) {
+            return found.clone();
+        }
+        let found = elide_apart(g, seen, x, y, top);
+        seen.insert(pair, found.clone());
+        found
+    }
+    fn elide_apart(g: &Ev, seen: &mut Seen, x: &Term, y: &Term, top: bool) -> (Term, Term) {
         if same_term(x, y) {
             return if top || small(x) {
                 (x.clone(), y.clone())
@@ -1447,8 +1461,8 @@ pub fn elide_agreeing(g: &Ev, a: &Term, b: &Term) -> (Term, Term) {
                 )
             };
         }
-        let pair = |l: &Rc<Term>, r: &Rc<Term>| {
-            let (l, r) = elide(g, l, r, false);
+        let mut pair = |l: &Rc<Term>, r: &Rc<Term>| {
+            let (l, r) = elide(g, seen, l, r, false);
             (Rc::new(l), Rc::new(r))
         };
         match (x, y) {
@@ -1486,12 +1500,12 @@ pub fn elide_agreeing(g: &Ev, a: &Term, b: &Term) -> (Term, Term) {
                         .collect(),
                 );
                 let (f, h) = if keep_x == 0 && keep_y == 0 {
-                    elide(g, f, h, true)
+                    elide(g, seen, f, h, true)
                 } else {
                     (f.clone(), h.clone())
                 };
                 for ((p, icit), (q, _)) in xs[keep_x..].iter().zip(&ys[keep_y..]) {
-                    let (p, q) = elide(g, p, q, false);
+                    let (p, q) = elide(g, seen, p, q, false);
                     l.push((p, *icit));
                     r.push((q, *icit));
                 }
@@ -1532,7 +1546,7 @@ pub fn elide_agreeing(g: &Ev, a: &Term, b: &Term) -> (Term, Term) {
             _ => (x.clone(), y.clone()),
         }
     }
-    with_operation(g, || elide(g, a, b, true))
+    with_operation(g, || elide(g, &mut Seen::default(), a, b, true))
 }
 
 /// [`value_for_message`], for a term.
