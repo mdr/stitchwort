@@ -1688,3 +1688,26 @@ fn sides_of_an_iff_too_large_to_compare_are_only_not_proved() {
         .load("trees.sw", &iff_of_trees(14, "b a"))
         .expect("checks");
 }
+
+/// A call that isn't a rule's left side is compared with it once, however
+/// often the calls opened to look for the left side hold it (SW-9273): each
+/// part of `date.firstOfMonth` holds the `date.civil` it began with, and
+/// telling that from `date.firstOfMonth.civil` takes 700,000 steps. Compared
+/// at each of its places, it took over 50 million, and the same with
+/// `Date.of year month day` for `date` five thousand million.
+#[test]
+fn a_call_that_a_rule_is_not_about_is_compared_with_it_once() {
+    let mut session = Session::new();
+    // So that the library it uses isn't in the count.
+    let library = "import Std (Date)\n\n\
+                   theorem used ∀ (date: Date): date.firstOfMonth.civil = (date.year, date.month, 1) :=\n  \
+                   Date.civilFirstOfMonth date\n";
+    session.load("library.sw", library).expect("checks");
+    let before = session.elab.kernel.machine.budget.total_work();
+    let source = "import Std (Date)\n\n\
+                  theorem first ∀ (date: Date): date.firstOfMonth.day = 1 :=\n  \
+                  rewrite Date.civilFirstOfMonth\n";
+    session.load("first.sw", source).expect("checks");
+    let took = session.elab.kernel.machine.budget.total_work() - before;
+    assert!(took < 10_000_000, "{took} steps");
+}
