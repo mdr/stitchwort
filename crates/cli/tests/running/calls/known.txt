@@ -6,7 +6,7 @@
 # The test fails when a cell listed here does what its place means, so take a
 # cell out when its fault is mended, and add none.
 
-## documented: a function worked out by an expression, where nothing says the type, is passed as the computation (docs/syntax.md, "Blocks")
+## documented: a function worked out by an expression, where nothing says the type, is passed as the computation (docs/syntax.md, "Blocks"; whether it should run instead is D4240)
 --- places
 let _
 argument, of any type
@@ -14,6 +14,20 @@ scrutinee, named
 argument, of any type, unused
 --- ways
 worked out
+(wholeOr 3) 4
+(stagedOr 3) 4
+((stagedOr 3) 4)
+(stagedOr 3 (plus := 2)) 4
+(box.stagedOr 3) 4
+((box.stagedOr 3) 4)
+(Box.stagedOr box 3) 4
+(box |> .stagedOr 3) 4
+def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
+(withAnyOr (whole 3)) 4
+(stagedAnyOr (whole 3)) 4
+(box.stagedAnyOr (whole 3)) 4
+let b := boxes.getOr 0 box; (b.stagedOr 3) 4
+(stepperOr 3) 4
 (b => b.whole 3) box 4
 ((b => b.whole 3) box) 4
 (.whole 3) box 4
@@ -22,7 +36,7 @@ worked out
 (.act) held 4
 (whole 3, 1).fst 4
 
-## documented: a function worked out by an expression, where nothing says the type, is passed as the computation (docs/syntax.md, "Blocks")
+## documented: a function worked out by an expression, where nothing says the type, is passed as the computation (docs/syntax.md, "Blocks"; whether it should run instead is D4240)
 --- places
 constructor, of any type
 tuple
@@ -30,121 +44,22 @@ list, only item
 clause lambda, match some
 --- ways
 worked out
+(wholeOr 3) 4
+(stagedOr 3) 4
+((stagedOr 3) 4)
+(stagedOr 3 (plus := 2)) 4
+(box.stagedOr 3) 4
+((box.stagedOr 3) 4)
+(Box.stagedOr box 3) 4
+(box |> .stagedOr 3) 4
+def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
+(withAnyOr (whole 3)) 4
+(stagedAnyOr (whole 3)) 4
+(box.stagedAnyOr (whole 3)) 4
+let b := boxes.getOr 0 box; (b.stagedOr 3) 4
+(stepperOr 3) 4
 ((.stagedOr 3) box) 4
 (whole 3, 1).fst 4
-
-## SW-9303: a call that leaves a default out and is finished by the brackets around it
---- places
-let, unused
-let, used once
-let, used twice
-let _
-line
-sequence, first
-argument, of any type
-constructor, of any type
-tuple
-list, only item
-scrutinee, named
-end of a branch, let
-end of a branch, line
-guarded item
-argument, of any type, unused
-end of an arm, line
-callback, let in it
-thunk under a handler
-clause lambda, match some
-test, let
-test, line
---- ways
-(wholeOr 3) 4
-(stagedOr 3) 4
-((stagedOr 3) 4)
-(stagedOr 3 (plus := 2)) 4
-(box.stagedOr 3) 4
-((box.stagedOr 3) 4)
-(Box.stagedOr box 3) 4
-(box |> .stagedOr 3) 4
-def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
-(withAnyOr (whole 3)) 4
-(stagedAnyOr (whole 3)) 4
-(box.stagedAnyOr (whole 3)) 4
-let b := boxes.getOr 0 box; (b.stagedOr 3) 4
-(stepperOr 3) 4
-(match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
-
-## SW-9303: a call that leaves a default out and is finished by the brackets around it
---- places
-let of a type, unused
-let of a type, used once
-let of a type, used twice
-argument, first
-argument, last
-argument, in a let
-argument, by name
-argument, beside a default
-argument, of a function that performs
-constructor
-record
-record update
-tuple of a type
-list, first item
-list, last item
-list of a type
-comprehension
-operand, left
-operand, right
-operand, both, last line
-operand of ==
-operand of &&
-text
-text, in a let
-receiver
-piped
-condition
-condition, in a let
-scrutinee
-scrutinee, second
-end of a branch, let of a type
-if line
-if line, condition
-let else
-let arrow
-body of a generic function
-callback
-thunk
-clause
-lambda called in place
-annotated
-clause lambda
-test, last line
-test, end of a branch
-test, callback
-test, let of a type
---- ways
-(match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
-
-## SW-9303: a call that leaves a default out and is finished by the brackets around it
---- places
-let of a block
-sequence, last
-end of an arm, let
-callback of lines
---- ways
-(wholeOr 3) 4
-(stagedOr 3) 4
-((stagedOr 3) 4)
-(stagedOr 3 (plus := 2)) 4
-(box.stagedOr 3) 4
-((box.stagedOr 3) 4)
-(Box.stagedOr box 3) 4
-(box |> .stagedOr 3) 4
-def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
-(withAnyOr (whole 3)) 4
-(stagedAnyOr (whole 3)) 4
-(box.stagedAnyOr (whole 3)) 4
-let b := boxes.getOr 0 box; (b.stagedOr 3) 4
-(stepperOr 3) 4
 
 ## SW-9310: a method or field of a receiver whose type comes from its arguments
 --- places
@@ -435,6 +350,78 @@ argument, of any type, unused
 (b => b.whole 3 4) box
 (.now) box
 
+## SW-9312: the arm of a `match` that finishes, in brackets, a call that leaves a default out
+--- places
+let, unused
+let, used once
+let, used twice
+let of a type, unused
+let of a type, used once
+let of a type, used twice
+let _
+line
+sequence, first
+argument, first
+argument, last
+argument, in a let
+argument, by name
+argument, beside a default
+argument, of a function that performs
+argument, of any type
+constructor
+constructor, of any type
+record
+record update
+tuple
+tuple of a type
+list, first item
+list, last item
+list, only item
+list of a type
+comprehension
+operand, left
+operand, right
+operand, both, last line
+operand of ==
+operand of &&
+text
+text, in a let
+receiver
+piped
+condition
+condition, in a let
+scrutinee
+scrutinee, named
+scrutinee, second
+end of a branch, let
+end of a branch, let of a type
+end of a branch, line
+if line
+if line, condition
+let else
+let arrow
+guarded item
+body of a generic function
+argument, of any type, unused
+end of an arm, line
+callback
+callback, let in it
+thunk
+thunk under a handler
+clause
+lambda called in place
+annotated
+clause lambda
+clause lambda, match some
+test, let
+test, let of a type
+test, line
+test, last line
+test, end of a branch
+test, callback
+--- ways
+(match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
+
 ## SW-9312: the arms of a `match` whose type or scrutinee is worked out later may not perform
 --- places
 comprehension
@@ -696,6 +683,20 @@ thunk
 guarded item
 --- ways
 worked out
+(wholeOr 3) 4
+(stagedOr 3) 4
+((stagedOr 3) 4)
+(stagedOr 3 (plus := 2)) 4
+(box.stagedOr 3) 4
+((box.stagedOr 3) 4)
+(Box.stagedOr box 3) 4
+(box |> .stagedOr 3) 4
+def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus); (f 3) 4
+(withAnyOr (whole 3)) 4
+(stagedAnyOr (whole 3)) 4
+(box.stagedAnyOr (whole 3)) 4
+let b := boxes.getOr 0 box; (b.stagedOr 3) 4
+(stepperOr 3) 4
 ((.stagedOr 3) box) 4
 (whole 3, 1).fst 4
 
