@@ -101646,7 +101646,9 @@
       "body": "Overmind, 31 Dec 2026, on b3b2d941c0. Probably since SW-9254 (8fdcee8d99); by reading, not confirmed by a run of the commit before. The harmless direction if the time still charges the copy (as recIgnoredFresh, SW-7897). The test prints every case's count before it compares any.\n\nAll 158 counts read from Overmind's log: only recHandedFresh and recTwiceFresh differ, both 0 copies where one was expected; no uncharged copy anywhere. By hand: the same shape gives right answers with run and run --js, and copies where the array is used afterwards (/private/tmp/claude-550/s/318779087158/scratchpad/x9286/twice.sw). To do in the set after batch-156: both expectations to false, with the comment above them saying the time still charges a copy there.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "fb895c5fe3"
+      ]
     },
     {
       "id": 9287,
