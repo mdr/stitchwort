@@ -2037,9 +2037,13 @@ impl<'e> Ctx<'e> {
     /// Where what `a` and `b` compute to first differ, when that is below
     /// their outermost layer and printed apart. Error path only.
     pub(super) fn first_difference(&self, a: &Value, b: &Value) -> Option<pretty::Difference> {
-        let (x, y) = self.read_for_difference(a, b)?;
-        let found =
-            pretty::first_difference_in(&self.g(), self.e, &self.shown_names(false), &x, &y)?;
+        let found = match self.read_for_difference(a, b) {
+            Some((x, y)) => {
+                pretty::first_difference_in(&self.g(), self.e, &self.shown_names(false), &x, &y)?
+            }
+            // Too large to read back whole.
+            None => crate::shown_apart::first_apart(self, a, b)?,
+        };
         if found.left == found.right || found.left == "…" || found.right == "…" {
             return None;
         }
