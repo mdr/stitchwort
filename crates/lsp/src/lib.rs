@@ -7071,14 +7071,15 @@ fn check_file(
 }
 
 /// What the check of `text`, in place of the file's own, finds in the
-/// declaration on line `line`, leaving out the theorems it doesn't use
-/// ([`Session::check_declaration_at_text`]).
+/// declaration on line `line`, leaving out the theorems it doesn't use, with
+/// the context at `at` ([`Session::check_declaration_at_text`]).
 fn check_declaration(
     server: &Options,
     source: &dyn Source,
     target: &SearchTarget,
     text: &str,
     line: u32,
+    at: Option<(u32, u32)>,
     cancel: &Arc<AtomicBool>,
 ) -> Option<pos::FileCheck> {
     checked_by(
@@ -7087,9 +7088,9 @@ fn check_declaration(
         target,
         text,
         cancel,
-        |session, name| session.check_declaration_at_text(name, text, line),
+        |session, name| session.check_declaration_at_text(name, text, line, at),
         |session, name, files, relative, cache| {
-            session.check_declaration_at_project(name, files, relative, cache, line)
+            session.check_declaration_at_project(name, files, relative, cache, line, at)
         },
     )
 }
