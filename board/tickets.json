@@ -22813,7 +22813,7 @@
     {
       "id": 4658,
       "title": "[Opus] Open casts never compute: castTo n 5 = 5 fails for a variable n (sealed-theorems.md finding); user-visible gap independent of sealing: diagnose and propose",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94905,7 +94905,7 @@
     {
       "id": 8912,
       "title": "Trial 14: a wrong test in one proof of Gym/Rules.sw (≥ lesson.places + 1 at line 208, ≤ now + 1 at line 205) passes 200 s in a shadow build: time it with the real compiler",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101174,7 +101174,7 @@
     {
       "id": 9262,
       "title": "Small leftovers of the stack guard's review: audit's concludes_empty reads an error as 'not empty'; a note of what ran out outlives an operation started between others; elide counts no steps on two terms that differ only at the leaves of a shared part",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101240,7 +101240,7 @@
     {
       "id": 9266,
       "title": "rewrite doesn't find a rule stated with an interface's method (Json.valueOf (Json.dataOf x)) where the goal shows the instance's own functions (Reason.%json%from (Reason.%json%to x)), and computes the whole goal instead",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
