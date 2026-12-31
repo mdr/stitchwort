@@ -1897,7 +1897,9 @@
       "body": "Found by SW-1250, 4 Nov 2026.\n\nBacklog review, 4 Nov 2026: the function moved (value.rs:3248 on 4 Nov); re-read it to see whether it still misses the folded-by-name shortcut.\n\nAudit note (22 Nov): Audit 22 Nov: set_shortcuts_disabled is now at crates/core/src/value.rs:5486; still to read whether it covers the folded-by-name shortcut.\n\nTriage (D3799, 2026-11-29): Confirmed by reading: shortcuts-off differential tests half-cover the shortcuts Size S. Evidence: value.rs:5952-5956 folded-by-name dictionary shortcut is not guarded by shortcuts_disabled() (guards at 5935 cover only the call memo)",
       "created": "2026-11-04",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "e56f48ff38"
+      ]
     },
     {
       "id": 1254,
@@ -78467,7 +78469,9 @@
       "body": "crates/elab/src/decreasing.rs, decreasing_group. Found by SW-7969.\n\nAnd its own calls can't leave a default out ('still waiting for start'), found by the SW-7969 review.\n\nFirst half done (9b914b384d: a body that needs its row total is accepted). Own calls: a decreasing function's own calls ignore defaults (down (n - 5) step is accepted, down (n - 5) is still waiting for step), while those of a function that recurses by its patterns follow the rule of every call (E-DEFAULT-POSITIONAL). A plain bug, so the orchestrator's (D4261), 31 Dec 2026: the same rule for both, though the positional form is then refused; no .sw file in the repo has one. Programs and a working change: scratchpad x8013.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "9b914b384d"
+      ]
     },
     {
       "id": 8014,
@@ -87656,7 +87660,9 @@
       "body": "Split from SW-8527. std_library::lazy_loading_changes_nothing_for_the_rejected_examples (all tier): E-REFL ('computing the left side gives 1048576') in a lazy session, E-RESOURCE ('a value was too large to write out') in an eager one. Overmind's experiment: it comes with any one of Bag/Bag, Bag/Size, Bag/Time, FieldOf/FieldOf or Net/Net loaded, also with the BiMap or Http folders; not with Parse. What they share isn't known. One idea, not tried: value::quote_as_written_or, whose two ways take turns by steps spent.",
       "created": "2026-12-26",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "ab2229d648"
+      ]
     },
     {
       "id": 8531,
@@ -88369,7 +88375,8 @@
       "created": "2026-12-26",
       "updated": "2026-12-31",
       "commits": [
-        "348932fb2f"
+        "348932fb2f",
+        "ce57c2a827"
       ]
     },
     {
@@ -99003,7 +99010,9 @@
       "body": "Left by SW-5161, 29 Dec 2026.",
       "created": "2026-12-29",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "baa683da19"
+      ]
     },
     {
       "id": 9141,
@@ -99140,10 +99149,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From reading, by SW-9141's lane (SW-3143), 29 Dec 2026. In crates/core: a kernel review.\n\nLane lane/SW-9148 (on lane/SW-9252) with SW-9140, SW-1252, SW-8530, SW-8013, SW-8568 and SW-8966, Opus, started 03:10 on 31 Dec 2026, est. 110 min. crates/core: a review after it.\n\nFable's review of the lane's crates/core commits, 31 Dec 2026: merge as they are; nothing more is accepted, and what is refused more lies between operations only, in the last quarter of the stack. Not traced: every place in crates/elab that forces a value outside an operation and drops the error.",
+      "body": "From reading, by SW-9141's lane (SW-3143), 29 Dec 2026. In crates/core: a kernel review.\n\nLane lane/SW-9148 (on lane/SW-9252) with SW-9140, SW-1252, SW-8530, SW-8013, SW-8568 and SW-8966, Opus, started 03:10 on 31 Dec 2026, est. 110 min. crates/core: a review after it.\n\nFable's review of the lane's crates/core commits, 31 Dec 2026: merge as they are; nothing more is accepted, and what is refused more lies between operations only, in the last quarter of the stack. Not traced: every place in crates/elab that forces a value outside an operation and drops the error.\n\nModel result (seven tickets: five done, one half, one already mended): Opus, worked, 122 min (est. 110); Fable review of the kernel commits 5 min, no change asked.",
       "created": "2026-12-29",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "65d64ef55c"
+      ]
     },
     {
       "id": 9149,
