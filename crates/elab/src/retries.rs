@@ -47,6 +47,7 @@
 //! | `closed_arms` | the body as far as a `match` that leaves cases out, once it has failed for good, to say which of them `arithmetic` proves; it always "fails" (`closed_arms.rs`, SW-9285) |
 //! | `dot_notation` | a method call by dot notation, after its prefix form failed (`dot.rs`, `as_dot_notation`); a call that then waits for an unknown has no outcome |
 //! | `pipe_as_call` | `x \|> f y` as the call `f x y`, after it failed with `x` elaborated before anything said what `f` takes (`pipe::again_as_call`, SW-9300) |
+//! | `own_calls_in_rows` | a `let` that writes a `{Partial}` type, in a partial recursive definition, with the definition's own calls allowed in that row (`effects::with_own_calls`, SW-9303) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -141,9 +142,10 @@ pub(crate) enum Site {
     ClosedArms,
     DotNotation,
     PipeAsCall,
+    OwnCallsInRows,
 }
 
-const N: usize = 40;
+const N: usize = 41;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -186,6 +188,7 @@ const NAMES: [&str; N] = [
     "closed_arms",
     "dot_notation",
     "pipe_as_call",
+    "own_calls_in_rows",
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -293,7 +296,8 @@ impl Site {
             | Site::SaidWhere
             | Site::BothBranches
             | Site::ClosedArms
-            | Site::PipeAsCall => true,
+            | Site::PipeAsCall
+            | Site::OwnCallsInRows => true,
         }
     }
 }

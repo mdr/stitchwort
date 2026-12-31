@@ -749,18 +749,14 @@ impl Program<'_> {
             let ty = (self.nav.refs.iter())
                 .filter(|r| r.span.file == self.file && r.span.range() == at)
                 .find_map(|r| r.ty.as_ref());
-            // What the compiler can't write is no type to write. The type of
-            // something performed isn't the variable's; `!=` in a type is the
-            // proposition; a lambda or section may have lost the type its
-            // parameter was given; a helper that performs `Partial` may call
-            // its definition only without a type; and a function's type
-            // doesn't name its parameters, which a call by name needs.
+            // What the compiler can't write is no type to write. `!=` in a type
+            // is the proposition; a lambda or section may have lost the type
+            // its parameter was given; and a function's type doesn't name its
+            // parameters, which a call by name needs.
             let Some(ty) = ty.filter(|ty| {
                 !ty.contains(['_', '…', '%', '\n', '?'])
                     && !ty.contains("(.")
                     && !ty.contains("=>")
-                    && !ty.contains("Partial")
-                    && !ty.starts_with('{')
                     && !ty.contains("!=")
                     && !(named && ty.contains('→'))
             }) else {

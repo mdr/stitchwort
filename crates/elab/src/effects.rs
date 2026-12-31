@@ -130,6 +130,8 @@ pub struct Recursion {
     pub ans: Value,
     /// The group's request data type, to recognise it in types.
     pub req_data: DataId,
+    /// How many fixed parameters the group has, `req_data`'s arguments.
+    pub fixed: usize,
     /// The members' names, for messages.
     pub names: Vec<String>,
     /// The members' request functions, in the same order.
@@ -145,6 +147,15 @@ impl Recursion {
     pub fn member(&self, id: DefId) -> Option<&str> {
         let at = self.requests.iter().position(|r| *r == id)?;
         Some(&self.names[at])
+    }
+
+    /// The group's own requests, first in the row of a member's description.
+    fn label(&self) -> Label {
+        let fixed: Vec<Value> = (0..self.fixed).map(Value::var_unmarked).collect();
+        Label {
+            ability: REC,
+            args: vec![Value::Data(self.req_data, fixed.into())],
+        }
     }
 }
 
@@ -3694,6 +3705,12 @@ pub fn effect_type(
             .order
             .cmp(&cx.e.tables.abilities[b.ability].order)
     });
+    if partial
+        && cx.e.decl.own_calls_in_rows.get()
+        && let Some(rec) = &cx.e.decl.recursion
+    {
+        labels.insert(0, rec.label());
+    }
     let tail = match &row.tail {
         None => None,
         Some(name) => {
@@ -7176,6 +7193,74 @@ fn run_or_pass(cx: &mut Ctx, value: &Expr, row: &Row, ty: &Value) -> Result<(Ter
     }
 }
 
+/// The type `ann` that a `let` writes, and its value as `checks` checks it
+/// against that type.
+///
+/// In a partial recursive definition a call of the definition itself is a
+/// request only it can answer, in no row that can be written: `let next: Nat →
+/// {Partial} Nat := n => search (n + 1)` in `search`. Where the value doesn't
+/// fit the type as written, it is checked once more with those requests in
+/// each `{Partial}` row of the type, as they are in the row found for a `let`
+/// without one. What the `let` is then given to has to allow them, as there.
+#[inline(never)]
+fn with_own_calls<'e, T>(
+    cx: &mut Ctx<'e>,
+    ann: &Expr,
+    checks: impl Fn(&mut Ctx<'e>, &Value) -> Result<T>,
+) -> Result<((Term, Value), Result<T>)> {
+    let written = |cx: &mut Ctx<'e>| -> Result<(Term, Value)> {
+        let term = crate::Elaborator::settled_annotation(cx, ann)?;
+        let value = cx.eval(&term)?;
+        Ok((term, value))
+    };
+    let ty = written(cx)?;
+    let decl = &cx.e.decl;
+    if decl.recursion.is_none() || decl.own_calls_in_rows.get() || !ends_partial(ann) {
+        let checked = checks(cx, &ty.1);
+        return Ok((ty, checked));
+    }
+    let before = crate::undo::Snapshot::boxed(cx);
+    let failed = match checks(cx, &ty.1) {
+        Err(e) if !crate::undo::fatal(&e) && e.kind != stitchwort_syntax::Kind::OpenGoal => e,
+        checked => return Ok((ty, checked)),
+    };
+    let again = crate::retries::once_more(
+        cx,
+        (crate::retries::Site::OwnCallsInRows, ann.span()),
+        |decl| &decl.own_calls_in_rows,
+        (before, failed),
+        |cx| {
+            let ty = written(cx)?;
+            let checked = checks(cx, &ty.1)?;
+            Ok((ty, checked))
+        },
+    );
+    Ok(match again {
+        Ok((ty, checked)) => (ty, Ok(checked)),
+        Err(e) => (ty, Err(e)),
+    })
+}
+
+/// Whether `ty`, as written, is a computation in a row with `Partial`, or a
+/// function that comes to one.
+fn ends_partial(mut ty: &Expr) -> bool {
+    loop {
+        ty = match ty {
+            Expr::Bracketed(inner, _) => inner,
+            Expr::Arrow(_, to) => to,
+            Expr::Pi { cod, .. } => cod,
+            Expr::Effect(row, result) => {
+                let partial = |a: &Expr| matches!(a, Expr::Var(name) if name.text == "Partial");
+                if row.abilities.iter().any(partial) {
+                    return true;
+                }
+                result
+            }
+            _ => return false,
+        };
+    }
+}
+
 /// The value of `let name: ann := value`, with `body` below it, in a
 /// computation in `row`. Out of line, as the rest of the block stands on its
 /// caller's frame.
@@ -7190,31 +7275,24 @@ fn let_value(
     let mut cause = None;
     let rows = rows_before_let(cx, ann, value)?;
     let (term, ty, effectful) = match ann {
-        Some(ty) => {
-            let ty = crate::Elaborator::settled_annotation(cx, ty)?;
-            written = Some(crate::dot::Written::With(
-                Rc::new(ty.clone()),
-                cx.env.clone(),
-            ));
-            let ty = cx.eval(&ty)?;
-            let plain = if !may_perform(cx, value)? {
-                Plain::Computation
-            } else if row.is_empty() && !unsure(cx, value)? {
-                Plain::Fails
-            } else {
-                as_plain(cx, value, Some(&ty))?
-            };
-            match plain {
-                Plain::Value(term, _) => (term, ty, false),
-                Plain::Computation => {
-                    let (term, ran) = check_typed_let(cx, value, row, &ty)?;
-                    (term, ty, ran)
+        Some(ann) => {
+            let ((ty_term, ty), checked) = with_own_calls(cx, ann, |cx, ty| {
+                let plain = if !may_perform(cx, value)? {
+                    Plain::Computation
+                } else if row.is_empty() && !unsure(cx, value)? {
+                    Plain::Fails
+                } else {
+                    as_plain(cx, value, Some(ty))?
+                };
+                match plain {
+                    Plain::Value(term, _) => Ok((term, false)),
+                    Plain::Computation => check_typed_let(cx, value, row, ty),
+                    Plain::Fails => run_or_pass(cx, value, row, ty),
                 }
-                Plain::Fails => {
-                    let (term, ran) = run_or_pass(cx, value, row, &ty)?;
-                    (term, ty, ran)
-                }
-            }
+            })?;
+            let (term, ran) = checked?;
+            written = Some(crate::dot::Written::With(Rc::new(ty_term), cx.env.clone()));
+            (term, ty, ran)
         }
         // A value that performs nothing once its callbacks are
         // known to be pure: a pure `let` (SW-981).
@@ -11620,13 +11698,12 @@ fn let_binds(
     let before = cx.mark();
     let (term, ty, ty_term, written) = match ann {
         Some(ann) => {
-            let ty_term = crate::Elaborator::settled_annotation(cx, ann)?;
-            let written = crate::dot::Written::With(Rc::new(ty_term.clone()), cx.env.clone());
-            let ty = cx.eval(&ty_term)?;
-            let term = match check(cx, value, &ty) {
+            let ((ty_term, ty), checked) = with_own_calls(cx, ann, |cx, ty| check(cx, value, ty))?;
+            let term = match checked {
                 Ok(term) => term,
                 Err(e) => return Err(let_value_failed(cx, before, looked, value, e)?),
             };
+            let written = crate::dot::Written::With(Rc::new(ty_term.clone()), cx.env.clone());
             (term, ty, ty_term, Some(written))
         }
         None => {

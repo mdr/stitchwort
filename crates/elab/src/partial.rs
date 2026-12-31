@@ -605,6 +605,7 @@ impl Elaborator {
                 ans
             },
             req_data: req,
+            fixed: fixed_params.len(),
             names: infos.iter().map(|m| m.name.clone()).collect(),
             requests: recurs.clone(),
             may_leave_out: Cell::new(false),

@@ -266,6 +266,10 @@ pub(crate) struct Decl {
     /// While a pipe that failed is elaborated once more as the call it stands
     /// for (`pipe::again_as_call`): every pipe inside is a call too.
     pub(crate) pipes_as_calls: Cell<bool>,
+    /// While a `let` that writes a `{Partial}` type is elaborated once more
+    /// in a partial recursive definition (`effects::with_own_calls`): each
+    /// `{Partial}` row written there may also call the definition itself.
+    pub(crate) own_calls_in_rows: Cell<bool>,
     /// Above zero while a lambda is checked in place in an application
     /// elaborated again after a propagation by `_`s failed
     /// (`check::apply_args_postponing`): a lambda inside is not tried in
@@ -841,6 +845,7 @@ impl Decl {
             holds_put_off,
             checked_again,
             pipes_as_calls,
+            own_calls_in_rows,
             in_place_trial,
             lambda_waits,
             proof_depth,
@@ -972,6 +977,7 @@ impl Decl {
             ("holds_put_off", !holds_put_off.get()),
             ("checked_again", !checked_again.get()),
             ("pipes_as_calls", !pipes_as_calls.get()),
+            ("own_calls_in_rows", !own_calls_in_rows.get()),
             ("in_place_trial", in_place_trial.get() == 0),
             ("lambda_waits", lambda_waits.get() == LambdaWaits::Unasked),
             ("proof_depth", proof_depth.get() == 0),
