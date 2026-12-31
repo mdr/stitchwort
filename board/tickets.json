@@ -100714,10 +100714,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9179, measured 30 Dec 2026: after let old := State.get () and let plus := (i: Nat) => i + old.turn, State.modify (g => { g | cells = g.cells.set 1 (plus 2) }) makes 1 copy silently. The analysis must follow what a let-bound function captures (operation_kept in crates/elab/src/consume.rs).\n\nLane lane/SW-9239 with SW-9240, SW-9241 and SW-9242, Opus, started 23:35 on 30 Dec 2026, est. 100 min.",
+      "body": "From SW-9179, measured 30 Dec 2026: after let old := State.get () and let plus := (i: Nat) => i + old.turn, State.modify (g => { g | cells = g.cells.set 1 (plus 2) }) makes 1 copy silently. The analysis must follow what a let-bound function captures (operation_kept in crates/elab/src/consume.rs).\n\nLane lane/SW-9239 with SW-9240, SW-9241 and SW-9242, Opus, started 23:35 on 30 Dec 2026, est. 100 min.\n\nThe change was charged as a copy already; only the warning was missing. Model result (four tickets): Opus, worked, 69 min (est. 100).",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "6fdb1722e5"
+      ]
     },
     {
       "id": 9240,
@@ -100733,7 +100735,9 @@
       "body": "From SW-9179, measured 30 Dec 2026: three State.modify in a row with old.turn read in the last warn three times for 1 copy. It must know that the first change already separated the state.",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "95d68b8089"
+      ]
     },
     {
       "id": 9241,
@@ -100749,7 +100753,9 @@
       "body": "From SW-9179, 30 Dec 2026: a safe overcharge.",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "68fcff9e55"
+      ]
     },
     {
       "id": 9242,
@@ -100765,7 +100771,9 @@
       "body": "Found by SW-9237's lane, 30 Dec 2026; fails at d0c4918695 too. Suspect 54e34f6c23 (SW-5311: a record with one data field has that field's order by computing), which re-recorded the snapshot. Decide whether the generated code got worse (a closure where there was the field's own function) or the test is out of date. Its last expected line also needs $Std$dText$dinstOrd() since SW-9237.",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "fb570170cb"
+      ]
     },
     {
       "id": 9243,
