@@ -54,7 +54,10 @@
 //! kernel's termination check as `f`'s was; a `decreasing` definition's
 //! `f.induct` recurses on the same measure, through `decreasing.rs`
 //! (`Elaborator::decreasing_theorem`), each call with the decrease proof
-//! `f`'s own call was made with (kept by [`Def::mark_rec`]).
+//! `f`'s own call was made with (kept by [`Def::mark_rec`]). Where that
+//! check refuses a structural one, the parts a lifted `match` binds are
+//! proved by theorems of their own (`parts.rs`), and failing that too, a
+//! call on a number literal says the variable that is it (`by_name.rs`).
 //!
 //! **A lifted `match`** is split as far as its alternatives' patterns go:
 //! the scrutinee by its type's lemma, then, below each
@@ -118,7 +121,21 @@ use stitchwort_core::Ev;
 use stitchwort_core::ProofMark;
 use stitchwort_core::unify_index::{Outcome, Scope, unify};
 
+mod by_name;
 mod parts;
+
+/// How the hypotheses of `f.induct`'s cases are proved.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Calls {
+    /// By `f.induct`'s own calls, at the arguments the hypotheses state.
+    Plain,
+    /// One about what a lifted `match` binds by a theorem of its own, which
+    /// splits what the `match` does (`parts.rs`).
+    Parts,
+    /// As [`Calls::Parts`], and the calls say the variable that an arm has
+    /// matched to a number literal, not the number (`by_name.rs`).
+    ByName,
+}
 
 /// One recursive call in a case's right side: `f`'s arguments, and the
 /// decrease proof it was made with (`decreasing`). A call inside a lifted
@@ -176,6 +193,7 @@ struct Layout {
     cases: usize,
     others: usize,
     decreasing: bool,
+    calls: Calls,
 }
 
 impl Layout {
@@ -1091,20 +1109,22 @@ impl Elaborator {
         }
         let mark = self.kernel.mark();
         d.mark_rec.set(true);
-        let mut result = self.attempt(|e| e.make_induct(d, shapes, leaves, helpers, false));
-        // A structural recursion on a part a lifted `match` binds isn't seen
-        // to get smaller under a hypothesis's binders: once more, with such
-        // hypotheses proved by theorems that split it (`parts.rs`).
+        let mut result = self.attempt(|e| e.make_induct(d, shapes, leaves, helpers, Calls::Plain));
+        // A structural recursion that isn't seen to get smaller in the
+        // hypotheses' proofs: once more for each other way to write them.
         if let Err(Stop::Error(e)) = &result
             && e.kind == stitchwort_syntax::Kind::NoDescent
             && !matches!(d.kind, Kind::Decreasing { .. })
         {
-            self.rewind_globals(&mark);
-            helpers.clear();
-            match self.attempt(|e| e.make_induct(d, shapes, leaves, helpers, true)) {
-                Ok(()) => result = Ok(()),
-                Err(Stop::Error(e)) if crate::undo::fatal(&e) => result = Err(Stop::Error(e)),
-                Err(_) => {}
+            for calls in [Calls::Parts, Calls::ByName] {
+                self.rewind_globals(&mark);
+                helpers.clear();
+                match self.attempt(|e| e.make_induct(d, shapes, leaves, helpers, calls)) {
+                    Ok(()) => result = Ok(()),
+                    Err(Stop::Error(e)) if crate::undo::fatal(&e) => result = Err(Stop::Error(e)),
+                    Err(_) => continue,
+                }
+                break;
             }
         }
         d.mark_rec.set(false);
@@ -1345,16 +1365,15 @@ impl Elaborator {
         Ok((cases, unstated))
     }
 
-    /// `f.induct`, declared and checked. `with_parts`: an induction hypothesis
-    /// about what a lifted `match` binds is proved by a theorem of its own
-    /// (`parts.rs`); it is an error if there is none such.
+    /// `f.induct`, declared and checked, its hypotheses proved as `calls`
+    /// says; it is an error if there is none to prove that way.
     fn make_induct(
         &mut self,
         d: &Def,
         shapes: &[std::result::Result<Shape, String>],
         leaves: &[Option<Found>],
         helpers: &mut HashMap<DefId, Rc<Helper>>,
-        with_parts: bool,
+        calls: Calls,
     ) -> R<()> {
         let none = || Stop::Skip("the core's logic isn't loaded yet".into());
         let elim_proof = self
@@ -1375,6 +1394,10 @@ impl Elaborator {
             // stated, or (a call only in a proof) it isn't recursive after
             // all, which needs no reason.
             return skip(unstated.unwrap_or_default());
+        }
+        let numbers = |ih: &Ih| ih.args.iter().any(|(a, _)| by_name::has_number(a));
+        if calls == Calls::ByName && !cases.iter().flat_map(|c| &c.ihs).any(numbers) {
+            return skip("no hypothesis is about a number literal");
         }
         let g = &self.ev();
         let n = d.binders.len();
@@ -1420,6 +1443,7 @@ impl Elaborator {
             cases: cases.len(),
             others,
             decreasing,
+            calls,
         };
         // The statement. A parameter the type doesn't name is `x`, `x2`, ….
         let (_, result_ty) = split_pis(g.def(d.f).ty(), Some(n));
@@ -1510,11 +1534,16 @@ impl Elaborator {
         )?;
         let mut splits = Splits::default();
         let mut members: Vec<(DefId, Term)> = Vec::new();
-        if with_parts {
+        if calls != Calls::Plain {
             for case in &mut cases {
                 for q in 0..case.ihs.len() {
                     let n = members.len() + 1;
                     let ih = &case.ihs[q];
+                    if calls == Calls::ByName
+                        && by_name::premises_name_all(&self.ev(), ih, case.binders.len())
+                    {
+                        continue;
+                    }
                     let made =
                         self.induct_part(d, &lay, id, &params[..base], case, ih, n, &mut splits)?;
                     if let Some((part, body)) = made {
@@ -1523,7 +1552,7 @@ impl Elaborator {
                     }
                 }
             }
-            if members.is_empty() {
+            if members.is_empty() && calls == Calls::Parts {
                 return skip("no hypothesis is about what a lifted `match` binds");
             }
         }
@@ -1571,6 +1600,7 @@ impl Elaborator {
             fields: std::mem::take(&mut splits.fields),
             made: &mut made,
             apart: Vec::new(),
+            by_name: (calls == Calls::ByName).then_some(id),
             types: families.then_some(types),
         };
         let mut fvals = Vec::new();
@@ -2077,11 +2107,17 @@ impl Elaborator {
                     call = Term::app_icit(call, var(depth + j), *icit);
                 }
             } else {
-                for i in 0..n {
-                    if matches!(lay.roles[i], Role::Other(_)) {
-                        call = Term::app_icit(call, ih.args[i].0.clone(), ih.args[i].1);
-                    }
+                let given = |args: &[(Term, Icit)]| {
+                    let others = (args.iter().zip(&lay.roles))
+                        .filter(|(_, role)| matches!(role, Role::Other(_)))
+                        .map(|(arg, _)| arg.clone());
+                    apps(call.clone(), others)
+                };
+                call = match lay.calls {
+                    Calls::ByName => self.induct_by_premise(d, lay, ih, depth + k, &given)?,
+                    Calls::Plain | Calls::Parts => None,
                 }
+                .unwrap_or_else(|| given(&ih.args));
             }
             if let Some(p) = &ih.proof {
                 call = Term::app_icit(call, p.clone(), Icit::Auto);
@@ -3854,6 +3890,9 @@ struct Tree<'a> {
     /// The numbers a variable (by level) isn't here: those of the arms of a
     /// number `match` whose default this is below.
     apart: Vec<(usize, Rc<BigUint>)>,
+    /// `f.induct`, where its calls are to say the variables that are number
+    /// literals here ([`Calls::ByName`]).
+    by_name: Option<DefId>,
     /// Each variable's type, a term in the variables before it, where it is
     /// one that a split can be on: kept only where the tree splits an
     /// indexed family.
@@ -4628,7 +4667,13 @@ impl Tree<'_> {
             }
             _ => match self.impossible(t, fvals, path)? {
                 Some(proof) => Ok(proof),
-                None => self.leaf(fvals, path),
+                None => {
+                    let proof = self.leaf(fvals, path)?;
+                    match self.by_name {
+                        Some(id) => self.calls_by_name(id, &proof, t, fvals),
+                        None => Ok(proof),
+                    }
+                }
             },
         }
     }

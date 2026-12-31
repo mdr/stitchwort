@@ -2134,7 +2134,10 @@ property, `step [p := m => …] n …`.
   on what the alternative binds, a part of a part (`[a, ..r] => 1 + (match r
   with | [] => 0 | [c, ..s] => f s)`, with `ih: (c: Nat) → (s: List Nat) → r
   = [c, ..s] → motive s (f s)`;
-  `examples/accept/function-induct-nontail-part.sw`). Local definitions
+  `examples/accept/function-induct-nontail-part.sw`). It may also recurse on a
+  variable that an arm has matched to a number or a character, or to a value
+  with one in it (`Succ m => match m with | 7 => f m | …`, with `ih: motive 7
+  (f 7)`; `examples/accept/function-induct-number-pattern.sw`). Local definitions
   that call each other aren't followed
   (`examples/reject/match-induct-nontail-cycle.sw`).
 - **Not generated** (`E-NO-EQUATION` with the reason, and in `doc`'s list): a
