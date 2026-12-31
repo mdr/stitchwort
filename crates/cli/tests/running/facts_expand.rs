@@ -65,6 +65,38 @@ fn facts_expansions_check_again() {
     }
 }
 
+/// SW-5495: a fact that an equation has rewritten is a `rewrite` itself, and
+/// needs brackets where another rewrites with it or in it.
+#[test]
+fn an_expansion_that_rewrites_a_rewritten_fact_checks_again() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("facts_rewritten_expand");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("make the test's folder");
+    let source = "theorem rule ∀ (a b: Bool) (h: a = b) (k: a = True) (l: b = False) (g: Nat → Prop): g 0 := byFacts
+
+theorem target ∀ (a b c: Nat) (p q: Nat → Prop) (h: a = b) (k: b = c) (l: p a) (m: p c → q b): q c := byFacts
+";
+    std::fs::write(dir.join("facts.sw"), source).expect("write the file");
+
+    let expand = output(
+        common::cli_with("check", &["--expand-facts", "facts.sw"]),
+        &dir,
+    );
+    let stderr = String::from_utf8_lossy(&expand.stderr);
+    assert!(expand.status.success(), "--expand-facts failed:\n{stderr}");
+    let expanded = std::fs::read_to_string(dir.join("facts.sw")).expect("read the expansion");
+    for part in ["rewrite (rewrite l at h) at k", "at (rewrite <- k at m)"] {
+        assert!(expanded.contains(part), "no `{part}` in:\n{expanded}");
+    }
+
+    let check = output(common::cli_with("check", &[FRESH, "facts.sw"]), &dir);
+    assert!(
+        check.status.success(),
+        "the expansion doesn't check:\n{expanded}\n{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+}
+
 /// In a project, the expansion is written in each namespace's own file and
 /// checks there: with an explicit import list, the names it writes (a std
 /// lemma in full, `Witness`, a lemma imported from another namespace)

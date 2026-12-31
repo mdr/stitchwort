@@ -190,6 +190,15 @@ impl Txt {
         self.arg().word(&format!(".{name}"))
     }
 
+    /// As the rule or the target of a `rewrite`: bracketed if it is a
+    /// `rewrite` itself, `rewrite (rewrite h at k) at l`.
+    fn in_rewrite(self) -> Txt {
+        match self.0.first() {
+            Some(Piece::Text(t)) if t.starts_with("rewrite ") => self.arg(),
+            _ => self,
+        }
+    }
+
     /// `f a b`, the arguments bracketed as needed.
     fn applied(self, args: Vec<Txt>) -> Txt {
         let mut out = if args.is_empty() { self } else { self.arg() };
@@ -2153,10 +2162,11 @@ impl<'a> Search<'a> {
                 (fact_term, turned)
             };
             let x_name = cx.show(&Value::var_unmarked(x));
+            let rule = fact.text.clone().in_rewrite();
             let rule = if var_on_right {
-                Txt::s("<- ").then(fact.text.clone())
+                Txt::s("<- ").then(rule)
             } else {
-                fact.text.clone()
+                rule
             };
             // The goal `G[x]` is `J (z q => G[z]) (proof of G[t]) back`.
             let goal_term = cx.quote_folded(&goal)?;
@@ -2201,13 +2211,9 @@ impl<'a> Search<'a> {
                 );
                 let part = self.define(cx, new_ty, proof, wraps)?;
                 let text = Txt::s("rewrite ")
-                    .then(if var_on_right {
-                        Txt::s("<- ").then(fact.text.clone())
-                    } else {
-                        fact.text.clone()
-                    })
+                    .then(rule.clone())
                     .word(" at ")
-                    .then(f.text.clone());
+                    .then(f.text.clone().in_rewrite());
                 self.add(cx, part, text, &new_goal, wraps, 1)?;
             }
             let _ = x_name;
