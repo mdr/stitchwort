@@ -159,13 +159,90 @@ pub(crate) struct LocalDraft {
 /// written, `Elaborator::inline_proof`).
 pub(crate) type Batch = (Vec<(DefId, Term)>, Vec<Option<Resolved>>);
 
-/// What [`Elaborator::captures`] unrefined, keeping metavariables of the
-/// batch, for finding which drafts each calls: each draft's body and type,
-/// and the types of the variables of its context it captures.
-pub(crate) struct Unrefined {
-    parts: Vec<(Term, Term)>,
-    types: Vec<Vec<Option<Term>>>,
+/// What [`uses`] and the search for the drafts a term calls read of it: the
+/// variables it mentions, and what it passes to the drafts of its batch it
+/// calls. [`Elaborator::captures`] asks this of every draft of a batch again
+/// and again, and keeps it rather than the terms, which are large: a `match`
+/// inside another is drafted once for each case that reaches it.
+struct Mentions {
+    /// The term's own first, then an entry for each argument of a call.
+    parts: Vec<MentionedPart>,
+    /// The drafts of the batch it mentions anywhere.
+    drafts: BTreeSet<usize>,
 }
+
+#[derive(Default)]
+struct MentionedPart {
+    /// The levels of the free variables outside the calls below.
+    free: BTreeSet<usize>,
+    /// Each call of a draft of the batch: its frozen metavariable, and the
+    /// entries of its arguments.
+    calls: Vec<(usize, std::ops::Range<usize>)>,
+}
+
+impl Mentions {
+    /// Of `term`, in a context of `depth` variables, where `in_batch` says
+    /// which metavariables are drafts of the batch.
+    fn of(term: &Term, depth: usize, in_batch: &dyn Fn(usize) -> bool) -> Mentions {
+        let mut parts = vec![MentionedPart::default()];
+        let mut drafts = BTreeSet::new();
+        let mut stack = vec![(term, 0usize, 0usize)];
+        while let Some((t, under, part)) = stack.pop() {
+            if let Term::App(..) = t.strip_loc() {
+                let (head, args) = t.spine();
+                if let Term::Meta(m) = head
+                    && in_batch(*m)
+                {
+                    drafts.insert(*m);
+                    let first = parts.len();
+                    for a in args {
+                        stack.push((a, under, parts.len()));
+                        parts.push(MentionedPart::default());
+                    }
+                    let args = first..parts.len();
+                    parts[part].calls.push((*m, args));
+                    continue;
+                }
+            }
+            match t {
+                Term::Var(ix) | Term::Case(ix, ..) | Term::NumCase(ix, ..) if *ix >= under => {
+                    parts[part].free.insert(depth - 1 - (ix - under));
+                }
+                Term::Meta(m) if in_batch(*m) => {
+                    drafts.insert(*m);
+                }
+                _ => {}
+            }
+            t.for_each_child(|c, u| stack.push((c, under + u, part)));
+        }
+        Mentions { parts, drafts }
+    }
+
+    /// What [`uses`] adds to `out` for the term.
+    fn uses(
+        &self,
+        calls: &dyn Fn(usize) -> Option<(usize, BTreeSet<usize>)>,
+        out: &mut BTreeSet<usize>,
+    ) {
+        let mut stack = vec![0];
+        while let Some(part) = stack.pop() {
+            let part = &self.parts[part];
+            out.extend(&part.free);
+            for (m, args) in &part.calls {
+                let called = calls(*m);
+                stack.extend(args.clone().enumerate().filter_map(|(p, arg)| {
+                    let used =
+                        (called.as_ref()).is_none_or(|(s, used)| p >= *s || used.contains(&p));
+                    used.then_some(arg)
+                }));
+            }
+        }
+    }
+}
+
+/// What [`Elaborator::captures`] finds for each draft of a batch: its
+/// captures in order, and the drafts it mentions.
+type Captures = (Vec<Vec<usize>>, Vec<BTreeSet<usize>>);
 
 /// The `let`s each draft's terms are folded back to when unrefined (see
 /// [`Elaborator::around`]), by the draft's frozen metavariable: how long the
@@ -184,7 +261,43 @@ pub(crate) type Arounds = HashMap<usize, (usize, usize, Vec<crate::unify::Around
 /// the `keep` of the call that made it. `lift` reads each draft back
 /// several times (`captures`, `parts`, `proof_in_spine`), and a long
 /// proof is large.
-pub(crate) type ReadBacks = HashMap<(usize, bool, usize, bool, usize), ((u64, usize), Term)>;
+#[derive(Default)]
+pub(crate) struct ReadBacks(HashMap<ReadBackKey, ReadBack>);
+
+type ReadBackKey = (usize, bool, usize, bool, usize);
+
+struct ReadBack {
+    made: (u64, usize),
+    term: Term,
+    /// How many nodes `term` has.
+    nodes: usize,
+}
+
+impl ReadBacks {
+    /// How many nodes are kept for the other drafts than the one last read
+    /// back: some 10 MB. A batch can have hundreds of large drafts, and all
+    /// but a few are read back again only after a solution since.
+    const NODES: usize = 100_000;
+
+    fn get(&self, key: &ReadBackKey, now: (u64, usize)) -> Option<&Term> {
+        let kept = self.0.get(key)?;
+        (kept.made == now).then_some(&kept.term)
+    }
+
+    fn insert(&mut self, key: ReadBackKey, now: (u64, usize), term: Term) {
+        let nodes = term.subterms().count();
+        self.0.retain(|_, kept| kept.made == now);
+        let others: usize = (self.0.iter())
+            .filter(|(kept, _)| kept.0 != key.0)
+            .map(|(_, kept)| kept.nodes)
+            .sum();
+        if others + nodes > Self::NODES {
+            self.0.retain(|kept, _| kept.0 == key.0);
+        }
+        let made = now;
+        self.0.insert(key, ReadBack { made, term, nodes });
+    }
+}
 
 /// Which helpers a batch's `match`es may turn out to be
 /// ([`Elaborator::reuse_helper`]).
@@ -2193,7 +2306,7 @@ impl Elaborator {
     fn resolve_batch_reading_back(
         &mut self,
         owner: &str,
-        drafts: Vec<Draft>,
+        mut drafts: Vec<Draft>,
         join: bool,
         others: &[Numbered],
         reach: Reach,
@@ -2212,29 +2325,17 @@ impl Elaborator {
             .map(|(i, d)| (d.meta, i))
             .collect();
         let in_batch = |m: usize| index.contains_key(&m);
-        let (ordered, unrefined) = self.captures(&drafts, &index)?;
+        let (ordered, called) = self.captures(&drafts, &index)?;
         // Which drafts each one calls (in its body, type or captures' types),
         // or its call passes (a lifted proof in a `match`'s scrutinee, which
         // must be declared before the call is made).
         let mut calls: Vec<Vec<usize>> = Vec::new();
-        for (((caps, (body, goal)), types), d) in ordered
-            .iter()
-            .zip(&unrefined.parts)
-            .zip(&unrefined.types)
-            .zip(&drafts)
-        {
-            let mut found = BTreeSet::new();
-            metas(body, &mut found);
-            metas(goal, &mut found);
+        for (mut found, d) in called.into_iter().zip(&drafts) {
             for t in &d.extra {
                 metas(t, &mut found);
             }
-            for &l in caps {
-                metas(types[l].as_ref().expect("a capture's type"), &mut found);
-            }
             calls.push(found.iter().filter_map(|m| index.get(m).copied()).collect());
         }
-        drop(unrefined);
         let mut joined: Vec<(DefId, Term)> = Vec::new();
         let mut joined_ids = HashSet::default();
         let mut resolved: Vec<Option<Resolved>> = (0..drafts.len()).map(|_| None).collect();
@@ -2508,6 +2609,14 @@ impl Elaborator {
                     self.run_twin(&drafts[i], &keys[i], id, &ordered[i], &group, &ids)?;
                 }
                 reusing.made.extend(members.iter().map(|(_, id)| *id));
+            }
+            // The body is the helper's now, and as large. Until the helpers
+            // that could be reused are known, they are looked for in every
+            // draft's ([`Self::reusable_helpers`]).
+            if reusing.found.is_some() || matches!(reach, Reach::Batch) {
+                for &i in &component {
+                    drafts[i].body = Term::Refl;
+                }
             }
         }
         debug_assert!(
@@ -2982,11 +3091,10 @@ impl Elaborator {
         );
         let key = which.map(|goal| (draft.meta, goal, depth, lets, before));
         if let Some(key) = &key
-            && let Some(Some((made, t))) =
-                self.decl.read_backs.borrow().as_ref().map(|m| m.get(key))
-            && *made == trail
+            && let Some(Some(t)) = (self.decl.read_backs.borrow().as_ref())
+                .map(|read_backs| read_backs.get(key, trail).cloned())
         {
-            return Ok(t.clone());
+            return Ok(t);
         }
         let asked = std::cell::Cell::new(false);
         let keep = |m: usize| {
@@ -2998,7 +3106,7 @@ impl Elaborator {
             && !asked.get()
             && let Some(memo) = self.decl.read_backs.borrow_mut().as_mut()
         {
-            memo.insert(key, (trail, t.clone()));
+            memo.insert(key, trail, t.clone());
         }
         Ok(t)
     }
@@ -3287,33 +3395,31 @@ impl Elaborator {
     /// The captures of each draft, ordered (§2.1): the least sets closed
     /// under the variables each uses, their types' variables, and the
     /// captures of the drafts each calls. `index` gives each draft's
-    /// frozen metavariable's draft.
-    fn captures(
-        &self,
-        drafts: &[Draft],
-        index: &HashMap<usize, usize>,
-    ) -> Result<(Vec<Vec<usize>>, Unrefined)> {
+    /// frozen metavariable's draft. Also the frozen metavariables of the
+    /// batch each mentions: in its body, its type and its captures' types.
+    fn captures(&self, drafts: &[Draft], index: &HashMap<usize, usize>) -> Result<Captures> {
         let _scope = stitchwort_core::open_counts::scope("lift captures");
         let g = &self.ev();
         let in_batch = |m: usize| index.contains_key(&m);
         // Bodies and types, and the types of the variables, as the fixed
         // point reads them (each variable's computed once, when needed).
-        let mut parts: Vec<(Term, Term)> = Vec::new();
-        let mut types: Vec<Vec<Option<Term>>> = Vec::new();
+        let mut parts: Vec<[Mentions; 2]> = Vec::new();
+        let mut types: Vec<Vec<Option<Mentions>>> = Vec::new();
         // The `let`s each helper may take as parameters, and its body with
         // none re-created, where they're found.
-        let mut passable: Vec<(BTreeSet<usize>, Option<Term>)> = Vec::new();
+        let mut passable: Vec<(BTreeSet<usize>, Option<Mentions>)> = Vec::new();
         for d in drafts {
             let n = d.env.len();
-            parts.push((
-                self.unrefine_body(d, &d.body, &in_batch)?,
-                self.unrefine(d, &d.goal, n, &in_batch)?,
-            ));
-            types.push(vec![None; n]);
+            let mentions = |t: &Term| Mentions::of(t, n, &in_batch);
+            parts.push([
+                mentions(&self.unrefine_body(d, &d.body, &in_batch)?),
+                mentions(&self.unrefine(d, &d.goal, n, &in_batch)?),
+            ]);
+            types.push((0..n).map(|_| None).collect());
             let lets = self.passable_lets(d)?;
             let plain = match lets.is_empty() {
                 true => None,
-                false => Some(self.unrefine_as(d, &d.body, n, &in_batch, true)?),
+                false => Some(mentions(&self.unrefine_as(d, &d.body, n, &in_batch, true)?)),
             };
             passable.push((lets, plain));
         }
@@ -3329,11 +3435,12 @@ impl Elaborator {
                 let n = d.env.len();
                 let calls = |m: usize| index.get(&m).map(|&j| (spines[j].len(), used[j].clone()));
                 let mut found: BTreeSet<usize> = d.in_scope.iter().copied().collect();
-                uses(&parts[i].0, n, &calls, &mut found);
-                uses(&parts[i].1, n, &calls, &mut found);
+                for part in &parts[i] {
+                    part.uses(&calls, &mut found);
+                }
                 if let (lets, Some(plain)) = &passable[i] {
                     let mut used_lets = BTreeSet::new();
-                    uses(plain, n, &calls, &mut used_lets);
+                    plain.uses(&calls, &mut used_lets);
                     found.extend(used_lets.intersection(lets));
                 }
                 let mut work: Vec<usize> = found.iter().copied().collect();
@@ -3344,15 +3451,12 @@ impl Elaborator {
                     }
                     if types[i][l].is_none() {
                         let ty = quote_folded(g, n, &d.types[l])?;
-                        types[i][l] = Some(self.unrefine(d, &ty, n, &in_batch)?);
+                        let ty = self.unrefine(d, &ty, n, &in_batch)?;
+                        types[i][l] = Some(Mentions::of(&ty, n, &in_batch));
                     }
                     let mut deps = BTreeSet::new();
-                    uses(
-                        types[i][l].as_ref().expect("just computed"),
-                        n,
-                        &calls,
-                        &mut deps,
-                    );
+                    let ty = types[i][l].as_ref().expect("just computed");
+                    ty.uses(&calls, &mut deps);
                     for dep in deps {
                         if found.insert(dep) {
                             work.push(dep);
@@ -3382,14 +3486,13 @@ impl Elaborator {
         // `%respects` lemma compares the helper at two values of `%rec`, and
         // the equation's type differs between them (SW-6206).
         for (i, d) in drafts.iter().enumerate() {
-            let n = d.env.len();
             let calls = |m: usize| index.get(&m).map(|&j| (spines[j].len(), used[j].clone()));
             for &l in &caps[i] {
                 let Some(ty) = types[i][l].as_ref() else {
                     continue;
                 };
                 let mut deps = BTreeSet::new();
-                uses(ty, n, &calls, &mut deps);
+                ty.uses(&calls, &mut deps);
                 if !deps
                     .iter()
                     .any(|&v| d.names[v].to_string() == crate::decreasing::REC)
@@ -3412,20 +3515,22 @@ impl Elaborator {
         // Each one's captures, ordered by their types' dependencies, keeping
         // context order where the dependencies allow (§4.4).
         let mut out = Vec::new();
+        let mut called = Vec::new();
         for (i, d) in drafts.iter().enumerate() {
-            let n = d.env.len();
             let calls = |m: usize| index.get(&m).map(|&j| (spines[j].len(), used[j].clone()));
             let mut deps: HashMap<usize, BTreeSet<usize>> = HashMap::default();
+            let mut mentioned: BTreeSet<usize> = BTreeSet::new();
+            for part in &parts[i] {
+                mentioned.extend(&part.drafts);
+            }
             for &l in &caps[i] {
                 let mut found = BTreeSet::new();
-                uses(
-                    types[i][l].as_ref().expect("computed above"),
-                    n,
-                    &calls,
-                    &mut found,
-                );
+                let ty = types[i][l].as_ref().expect("computed above");
+                ty.uses(&calls, &mut found);
+                mentioned.extend(&ty.drafts);
                 deps.insert(l, found);
             }
+            called.push(mentioned);
             let mut ordered: Vec<usize> = Vec::new();
             let mut left: Vec<usize> = caps[i].iter().copied().collect();
             left.sort_by_key(|&l| rank(&d.order, l));
@@ -3449,7 +3554,7 @@ impl Elaborator {
             }
             out.push(ordered);
         }
-        Ok((out, Unrefined { parts, types }))
+        Ok((out, called))
     }
 
     /// The `let`s of the context a `match` is in that its helper takes as
@@ -4841,5 +4946,54 @@ mod tests {
         // The applications, outermost first, down to the one the hook
         // replaces.
         assert_eq!(offered.borrow()[..3], [4, 3, 2]);
+    }
+
+    /// A draft's [`Mentions`] say of its term what [`uses`] does, whatever
+    /// the drafts it calls turn out to capture.
+    #[test]
+    fn mentions_say_what_the_term_uses() {
+        let var = Term::Var;
+        let call = |m: usize, args: &[Term]| args.iter().cloned().fold(Term::Meta(m), Term::app);
+        // Draft 7 takes two variables in scope, then an argument of its own,
+        // which calls it again; 8 is no draft of the batch.
+        let inner = call(7, &[var(2), var(1), call(8, &[var(3)])]);
+        let outer = call(7, &[var(0), var(4), Term::app(var(5), inner)]);
+        let term = Term::let_("x".into(), outer, Term::Meta(9), Term::app(var(0), var(7)));
+        let in_batch = |m: usize| m == 7 || m == 9;
+        let mentions = Mentions::of(&term, 8, &in_batch);
+        assert_eq!(mentions.drafts, BTreeSet::from([7, 9]));
+        for used in [vec![], vec![0], vec![1], vec![0, 1]] {
+            let used: BTreeSet<usize> = used.into_iter().collect();
+            let calls = |m: usize| (m == 7).then(|| (2, used.clone()));
+            let (mut expected, mut found) = (BTreeSet::new(), BTreeSet::new());
+            uses(&term, 8, &calls, &mut expected);
+            mentions.uses(&calls, &mut found);
+            assert_eq!(found, expected, "capturing {used:?}");
+        }
+    }
+
+    /// Of a batch's drafts read back, only some 10 MB are kept, beside all
+    /// there is of the last one's (SW-9274).
+    #[test]
+    fn read_backs_of_large_drafts_are_not_all_kept() {
+        let large = || spine(0, ReadBacks::NODES / 4);
+        let key = |draft, lets| (draft, false, 3, lets, 3);
+        let now = (0, 5);
+        let mut kept = ReadBacks::default();
+        for draft in 0..10 {
+            kept.insert(key(draft, false), now, large());
+            kept.insert(key(draft, true), now, large());
+        }
+        assert!(kept.get(&key(9, false), now).is_some());
+        assert!(kept.get(&key(9, true), now).is_some());
+        assert_eq!(kept.0.len(), 2);
+        // Small ones are, until a solution makes them of no use.
+        let mut kept = ReadBacks::default();
+        for draft in 0..10 {
+            kept.insert(key(draft, false), now, spine(0, 3));
+        }
+        assert_eq!(kept.0.len(), 10);
+        kept.insert(key(0, false), (0, 6), spine(0, 3));
+        assert_eq!(kept.0.len(), 1);
     }
 }

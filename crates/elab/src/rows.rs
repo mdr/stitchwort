@@ -48,9 +48,7 @@ pub(crate) fn fresh_row(cx: &Ctx) -> Term {
 /// made in.
 #[derive(Clone)]
 pub struct RowMeta {
-    env: Vec<Value>,
-    types: Vec<Value>,
-    names: Vec<Name>,
+    made_in: Rc<MadeIn>,
     meta: Term,
     span: Span,
     /// A divergence unknown (docs/proposals/partial-stage-3.md), defaulted
@@ -59,6 +57,46 @@ pub struct RowMeta {
     /// Set to the empty row before the end of the declaration
     /// ([`settling_empty`]), and so reported as defaulted.
     settled_empty: bool,
+}
+
+/// The context a row unknown was made in.
+struct MadeIn {
+    identity: u64,
+    env: Vec<Value>,
+    types: Vec<Value>,
+    names: Vec<Name>,
+}
+
+impl MadeIn {
+    /// `cx`, shared with the row unknown noted last if that was made in the
+    /// same: one expression can make dozens, and their notes are kept until
+    /// the declaration is done.
+    fn of(cx: &Ctx) -> Rc<MadeIn> {
+        let identity = cx.identity();
+        if let Some(last) = cx.e.attempt.row_metas.borrow().last()
+            && last.made_in.identity == identity
+            // An identity says nothing of the names.
+            && last.made_in.names == *cx.names
+        {
+            return last.made_in.clone();
+        }
+        Rc::new(MadeIn {
+            identity,
+            env: cx.env.clone(),
+            types: cx.types.clone(),
+            names: cx.names.clone(),
+        })
+    }
+
+    fn context<'e>(&self, e: &'e Elaborator, span: Span) -> Ctx<'e> {
+        Ctx::from_parts(
+            e,
+            self.env.clone(),
+            self.types.clone(),
+            self.names.clone(),
+            span,
+        )
+    }
 }
 
 /// A row comparison put aside, with the context it was made in.
@@ -102,10 +140,9 @@ pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) -> bool {
     if !cx.g().env.registry().is_data(Builtin::Row, d) && !divergence {
         return false;
     }
+    let made_in = MadeIn::of(cx);
     cx.e.attempt.row_metas.borrow_mut().push(RowMeta {
-        env: cx.env.clone(),
-        types: cx.types.clone(),
-        names: cx.names.clone(),
+        made_in,
         meta: meta.clone(),
         span: cx.span,
         divergence,
@@ -148,7 +185,7 @@ pub(crate) enum End {
 
 /// The unknown `item` stands for, if it still is one.
 fn still_unknown(g: &Ev, item: &RowMeta) -> Result<Option<usize>> {
-    Ok(match force(g, eval(g, &item.env, &item.meta)?)? {
+    Ok(match force(g, eval(g, &item.made_in.env, &item.meta)?)? {
         Value::Neutral(Head::Meta(m), _) => Some(m),
         _ => None,
     })
@@ -226,9 +263,7 @@ pub(crate) fn note_rest(cx: &Ctx, rest: &Term, unsaid: bool) {
     cx.e.attempt.row_rests.borrow_mut().push(RowRest {
         unknown: *unknown,
         row: RowMeta {
-            env: cx.env.clone(),
-            types: cx.types.clone(),
-            names: cx.names.clone(),
+            made_in: MadeIn::of(cx),
             meta: rest.clone(),
             span: cx.span,
             divergence: false,
@@ -273,13 +308,7 @@ pub(crate) fn unsolved_until_the_end(cx: &Ctx, v: &Value) -> Result<bool> {
 
 /// The row unknown of `item`, as it now stands.
 fn row_meta_value(e: &Elaborator, item: &RowMeta) -> Result<Value> {
-    let cx = Ctx::from_parts(
-        e,
-        item.env.clone(),
-        item.types.clone(),
-        item.names.clone(),
-        item.span,
-    );
+    let cx = item.made_in.context(e, item.span);
     Ok(force(&cx.g(), cx.eval(&item.meta)?)?)
 }
 
@@ -940,7 +969,7 @@ impl Elaborator {
     /// Sets the unknown `item` was made for, if still unsolved, to the empty
     /// row, or a divergence to `Total`: whether it did.
     fn default_row_of(&self, item: RowMeta) -> Result<bool> {
-        let cx = Ctx::from_parts(self, item.env, item.types, item.names, item.span);
+        let cx = item.made_in.context(self, item.span);
         let value = cx.eval(&item.meta)?;
         if !matches!(
             force(&cx.g(), value.clone())?,
@@ -1609,6 +1638,28 @@ mod tests {
             let put_aside = unify_postponing(g, 0, &left, &stuck).unwrap();
             assert_eq!(put_aside.map(|p| p.len()), Some(1));
             assert!(g.meta_solution(meta).is_none());
+        });
+    }
+
+    /// The notes of the row unknowns made in one context share it (SW-9274);
+    /// one made after the variables or their names changed has its own.
+    #[test]
+    fn row_unknowns_made_in_one_context_share_it() {
+        with_core(|e| {
+            let mut cx = Ctx::new(e, Span::NOWHERE);
+            let row = data(&e.unifier(), Builtin::Row, Vec::new());
+            let made_in = |cx: &Ctx| {
+                let meta = fresh_row(cx);
+                assert!(note_row_meta(cx, &row, &meta));
+                let notes = e.attempt.row_metas.borrow();
+                notes.last().expect("just noted").made_in.clone()
+            };
+            cx.bind("a", Value::Sort(Sort::Type(0)));
+            let first = made_in(&cx);
+            assert!(Rc::ptr_eq(&first, &made_in(&cx)));
+            cx.bind("b", Value::Sort(Sort::Type(0)));
+            let deeper = made_in(&cx);
+            assert_eq!((first.env.len(), deeper.env.len()), (1, 2));
         });
     }
 

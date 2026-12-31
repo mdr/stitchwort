@@ -61,6 +61,7 @@ pub mod consume;
 mod container_recursion;
 mod cost;
 mod last_check;
+mod leaf_types;
 pub use congruence::std_congruence_failures;
 pub use derive_index::made_with_a_type;
 mod arms_after_stop;
@@ -9551,6 +9552,15 @@ fn leaf_checked(
     else {
         unreachable!("a leaf with a right-hand side")
     };
+    // A `match` has its own arms' done.
+    let result = match rhs {
+        Expr::Match { .. } => result,
+        _ => result.map(|term| leaf_types::write_types(cx, term, open.began.metas())),
+    };
+    #[cfg(feature = "test-bypass")]
+    if let Ok(term) = &result {
+        work_counts::arguments_left(leaf_types::arguments_left(cx, term));
+    }
     let result = note_leaf(cx, tree, goal, open_type, split, result);
     if let Err(error) = &result
         && !split

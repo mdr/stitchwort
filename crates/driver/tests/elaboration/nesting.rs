@@ -1870,3 +1870,48 @@ def f (t: Tree) (r: Rec): Nat := match t, r with
     assert!(few > 0, "nothing was followed");
     assert_eq!(walks(16), few);
 }
+
+/// The body of an arm of a `match` inside another is checked once for each
+/// case of the outer one, and each check's term is held until the declaration
+/// is done. What an implicit type argument in it turned out to be is written
+/// into it at once, not left as an unknown applied to every variable in
+/// scope: a definition of 40 lines took over 2 GB (SW-9274). The first few
+/// arms' terms, before there are enough unknowns to matter, are left as they
+/// are, so more cases leave hardly more.
+#[test]
+fn an_arms_term_does_not_keep_the_unknowns_of_its_types() {
+    let few = types_left("| Node Leaf Leaf => [1]");
+    let many = types_left(
+        "| Node Leaf Leaf => [1]
+  | Node (Node Leaf Leaf) Leaf => [5]
+  | Node Leaf (Node (Node _ _) Leaf) => [6]",
+    );
+    println!("{few} arguments left, then {many}");
+    assert!(few > 0, "nothing was counted");
+    assert!(many * 4 < few * 5, "{few} arguments left, then {many}");
+}
+
+/// The arguments of solved unknowns left in the arms of a `match` whose last
+/// arm is another, after the arms `first`.
+fn types_left(first: &str) -> usize {
+    let sum = vec!["[1, 2].toArray.toList.map (x => x + 1)"; 40].join(" ++ ");
+    let program = format!(
+        "import Std (Array)
+
+type Tree = | Leaf | Node (left: Tree) (right: Tree)
+
+type Rec = {{ a: Nat, b: Nat, cells: Array Nat }}
+
+def f (t: Tree) (r: Rec): List Nat := match t with
+  {first}
+  | whole => match r, whole with
+    | {{ a = 1, b = 0, .. }}, Node Leaf (Node Leaf _) => [2]
+    | {{ a = 2, b = 1, .. }}, Node (Node _ Leaf) _ => [3]
+    | {{ b = 3, .. }}, Leaf => [4]
+    | _, _ => {sum}\n"
+    );
+    let mut session = Session::new();
+    stitchwort_elab::work_counts::reset();
+    assert_eq!(first_error(&mut session, "x.sw", &program), None);
+    stitchwort_elab::work_counts::counts().arguments_left
+}

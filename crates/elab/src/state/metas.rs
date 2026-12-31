@@ -203,6 +203,12 @@ pub struct MetaStore {
     /// while gluing, without which a read-back is another term. Cleared with
     /// `metas`, and when a solution is replaced.
     closed_solutions: RefCell<HashMap<usize, (Term, usize, u64)>>,
+    /// Solutions with nothing of the context in them, such as `Nat` or the
+    /// empty row, by how many variables they are a function of and don't use:
+    /// each unknown that is one has the same, rather than as many
+    /// lambdas of its own as there are variables in scope (SW-9274). At most
+    /// [`SOLUTIONS_SHARED`] for a number of variables. Cleared with `metas`.
+    shared_solutions: RefCell<HashMap<usize, Vec<(Term, Value)>>>,
     /// What the queue tells the unifier and the printer of its
     /// placeholders ([`QueueMirrors`]). Written only by the queue.
     pub mirrors: QueueMirrors,
@@ -247,6 +253,7 @@ impl Default for MetaStore {
             field_log: Default::default(),
             lifted_calls: Default::default(),
             closed_solutions: Default::default(),
+            shared_solutions: Default::default(),
             mirrors: Default::default(),
             print_labels: Default::default(),
             meta_epoch: Default::default(),
@@ -350,6 +357,9 @@ pub(crate) struct MetasMark {
     /// recursion (`undo::tests::snapshot_size_is_bounded`).
     subjects: u32,
 }
+
+/// [`MetaStore::shared_solution`].
+const SOLUTIONS_SHARED: usize = 32;
 
 /// A list's length as a mark keeps it.
 fn length(len: usize) -> u32 {
@@ -718,6 +728,30 @@ impl MetaStore {
         self.closed_solutions.borrow_mut().insert(m, kept);
     }
 
+    /// The solution that is `solution`, which mentions no variable, unknown or
+    /// definition, whatever its `variables` arguments: `make`, or what that
+    /// gave for the same one before.
+    pub(crate) fn shared_solution<E>(
+        &self,
+        variables: usize,
+        solution: &Term,
+        make: impl FnOnce() -> Result<Value, E>,
+    ) -> Result<Value, E> {
+        use stitchwort_core::value::same_term;
+        if let Some(kept) = self.shared_solutions.borrow().get(&variables)
+            && let Some((_, value)) = kept.iter().find(|(kept, _)| same_term(kept, solution))
+        {
+            return Ok(value.clone());
+        }
+        let value = make()?;
+        let mut shared = self.shared_solutions.borrow_mut();
+        let kept = shared.entry(variables).or_default();
+        if kept.len() < SOLUTIONS_SHARED {
+            kept.push((solution.clone(), value.clone()));
+        }
+        Ok(value)
+    }
+
     /// Takes back the solutions of `ms` alone, keeping every other solution
     /// made since (on the trail, so an undo past this point puts back what
     /// was there before, in order).
@@ -742,6 +776,8 @@ impl MetaStore {
             field_log,
             lifted_calls,
             closed_solutions,
+            // The same whichever tables are in use.
+            shared_solutions: _,
             mirrors,
             print_labels,
             stamps_given: _,
@@ -827,6 +863,8 @@ impl MetaStore {
             print_labels,
             // Not read once the epoch has moved.
             closed_solutions: _,
+            // They mention no metavariable.
+            shared_solutions: _,
             // Put back by the queue's own restore, item by item
             // (`Queue::restore`, which `Attempt::restore` calls next).
             mirrors: _,
@@ -909,6 +947,7 @@ impl MetaStore {
             field_log,
             lifted_calls,
             closed_solutions,
+            shared_solutions,
             mirrors,
             print_labels,
             // Bumped: no kept unfolding is trusted after.
@@ -931,6 +970,7 @@ impl MetaStore {
         field_log.borrow_mut().clear();
         lifted_calls.borrow_mut().clear();
         closed_solutions.borrow_mut().clear();
+        shared_solutions.borrow_mut().clear();
         mirrors.clear();
         meta_trail.borrow_mut().clear();
         print_labels.borrow_mut().clear();

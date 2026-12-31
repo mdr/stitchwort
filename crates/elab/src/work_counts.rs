@@ -15,6 +15,7 @@ thread_local! {
     static REFOLD_PASSES: Cell<usize> = const { Cell::new(0) };
     static SOLUTIONS_READ: Cell<usize> = const { Cell::new(0) };
     static HANDED_ON_WALKS: Cell<usize> = const { Cell::new(0) };
+    static ARGUMENTS_LEFT: Cell<usize> = const { Cell::new(0) };
 }
 
 /// What was counted since the last [`reset`].
@@ -49,6 +50,10 @@ pub struct Counts {
     /// The walks over a definition's whole body for where it hands on a
     /// parameter (`consume.rs`, `handed_on_by`).
     pub handed_on_walks: usize,
+    /// The arguments of the solved unknowns in the terms of the arms checked,
+    /// once each arm is done: what is held of them until the declaration is
+    /// (`leaf_types`).
+    pub arguments_left: usize,
 }
 
 /// Starts counting from zero.
@@ -62,6 +67,7 @@ pub fn reset() {
     REFOLD_PASSES.set(0);
     SOLUTIONS_READ.set(0);
     HANDED_ON_WALKS.set(0);
+    ARGUMENTS_LEFT.set(0);
 }
 
 /// The counts since the last [`reset`].
@@ -76,7 +82,12 @@ pub fn counts() -> Counts {
         refold_passes: REFOLD_PASSES.get(),
         solutions_read: SOLUTIONS_READ.get(),
         handed_on_walks: HANDED_ON_WALKS.get(),
+        arguments_left: ARGUMENTS_LEFT.get(),
     }
+}
+
+pub(crate) fn arguments_left(arguments: usize) {
+    ARGUMENTS_LEFT.set(ARGUMENTS_LEFT.get().saturating_add(arguments));
 }
 
 pub(crate) fn handed_on_walk() {

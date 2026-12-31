@@ -472,6 +472,13 @@ pub(crate) struct Began {
     identity: u64,
 }
 
+impl Began {
+    /// How many unknowns there were.
+    pub(crate) fn metas(&self) -> usize {
+        self.metas
+    }
+}
+
 pub(crate) fn began(cx: &Ctx) -> Began {
     let mark = cx.e.attempt.mark();
     Began {
