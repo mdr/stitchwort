@@ -31446,7 +31446,7 @@
     {
       "id": 5236,
       "title": "stitchwort uses: credit a reused clause-lambda helper's references to the declaration whose text wrote the lambda, not only the helper's owner (SW-5213 review finding 5)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31600,7 +31600,7 @@
     {
       "id": 5244,
       "title": "algebra sees through let k := q - h and then stops at the subtraction inside it; with k a variable (own lemma) it works: treat a let-bound name as an atom, or handle the truncated subtraction",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31636,7 +31636,7 @@
     {
       "id": 5246,
       "title": "Impossible match arms aren't removed automatically when a quarter's corner is a record literal ({ x = origin.x + half, … }.x): they need (arithmetic: Void).impossible; with a plain variable corner they're removed — reduce the field projection of a literal before the arm check",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31721,7 +31721,7 @@
     {
       "id": 5250,
       "title": "Clause-lambda reuse: reusing a helper made by cases (or the reverse) drops its column data, changing what walk and the equation lemmas see for that call (SW-5213 review finding 10)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -33991,7 +33991,7 @@
     {
       "id": 5372,
       "title": "Editor: an old language server colours a changed std file with the old file's positions (words in Sort.sw's doc comments coloured)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -38243,7 +38243,7 @@
     {
       "id": 5600,
       "title": "LSP: rename, trial and lint-fix jobs on the checker thread use Session::cancellable, which clears the cancel flag as it starts, so a cancel arriving just before may be lost (as SW-5591 found for checks); confirm with a test, then move them to the checker-cleared scheme",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67554,7 +67554,7 @@
     {
       "id": 7363,
       "title": "[Sonnet] Kernel debug output reports refusals in programs that check: under a catch-all, | _ => apart n prints 'kernel refused (not yet declared): E-TYPE-MISMATCH' then checks (a trial declaration refused and recovered: wasted kernel work); find which; also declare_helper says 'this match can't be given a type' for a lifted proof's statement (should name the proof); STITCHWORT_KERNEL_DEBUG should print a refused type (SW-7352 findings)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
