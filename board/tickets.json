@@ -1,5 +1,5 @@
 {
-  "next": 9274,
+  "next": 9276,
   "tickets": [
     {
       "id": 47,
@@ -94035,10 +94035,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8848's lane, 27 Dec, by reading only: the same kind of note cost lowestKeeps a retry in the lane's own new code, mended there. The lane couldn't reach the older line with a program.\n\n31 Dec 2026: a program that reaches the line was found (scratchpad keep-9263/w2); changing the line as suggested only adds a message with no position, and the same declarations are checked either way. Closed without a change. Left: in that project 'hereToo needs here' should name small, where the error is (goes with SW-9269's lane).",
+      "body": "From SW-8848's lane, 27 Dec, by reading only: the same kind of note cost lowestKeeps a retry in the lane's own new code, mended there. The lane couldn't reach the older line with a program.\n\n31 Dec 2026: a program that reaches the line was found (scratchpad keep-9263/w2); changing the line as suggested only adds a message with no position, and the same declarations are checked either way. Closed without a change. Left: in that project 'hereToo needs here' should name small, where the error is (goes with SW-9269's lane).\n\nThe message names the declaration with the error now (f3c84fa9e6).",
       "created": "2026-12-27",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "f3c84fa9e6"
+      ]
     },
     {
       "id": 8866,
@@ -101306,7 +101308,7 @@
     {
       "id": 9269,
       "title": "A match on records with or-patterns is very slow to check: five arms take 91 s, and the time grows with the size of the arms' bodies",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101314,7 +101316,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9263's lane, 31 Dec 2026, found by the runner fuzzer (batches 24 and 160 of seed 0x9263). Program: scratchpad keep-9263/find/slow-match.sw.\n\nLane lane/SW-9269 (on lane/SW-9263) with SW-9270 and SW-9271, Opus, started 07:57 on 31 Dec 2026, est. 100 min.",
+      "body": "From SW-9263's lane, 31 Dec 2026, found by the runner fuzzer (batches 24 and 160 of seed 0x9263). Program: scratchpad keep-9263/find/slow-match.sw.\n\nLane lane/SW-9269 (on lane/SW-9263) with SW-9270 and SW-9271, Opus, started 07:57 on 31 Dec 2026, est. 100 min.\n\n100 s to 6 s (dd3f54c465): not the or-patterns but the analysis of array copies, which walked a function's whole body again at every call of it. Equation lemmas still grow with about the square of arms times alternatives (1.4 s here). Model result (four tickets): Opus, worked, 83 min (est. 100).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101322,7 +101324,7 @@
     {
       "id": 9270,
       "title": "A well-typed program is refused: State.modify (g => ((x: Nat) => g n)) inside Fail.orElse 1 (() => …) gives E-TYPE-MISMATCH, and is accepted without the ': Nat'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101330,7 +101332,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9263's lane, 31 Dec 2026: found by task fuzz:runners as case 449 of seed 0x9263, which will report it until it is mended. The unifier seems to compare ?r x with ?r n argument by argument, where ?r may ignore its argument. Program: scratchpad keep-9263/find/e1.sw.",
+      "body": "From SW-9263's lane, 31 Dec 2026: found by task fuzz:runners as case 449 of seed 0x9263, which will report it until it is mended. The unifier seems to compare ?r x with ?r n argument by argument, where ?r may ignore its argument. Program: scratchpad keep-9263/find/e1.sw.\n\nMended by one more check of a body that has failed every other way (8fe5686479), so no accepted program is read otherwise; it costs a failing declaration of this shape one more check (orchestrator's call).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101338,7 +101340,7 @@
     {
       "id": 9271,
       "title": "task fuzz:runners doesn't say which case is running, and one slow program holds the whole run: a time limit for each case that prints its number",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101379,6 +101381,38 @@
       ],
       "epic": "proof-automation",
       "body": "From SW-9267's lane, 31 Dec 2026. import Std (Date); theorem made ∀ (y: Int) (m d: Nat) (real: Date.isDay y m d = True): (Date.of y m d).firstOfMonth.day = 1 := rewrite Date.civilFirstOfMonth. Accepted after 5.2 billion steps: they go on the search over the computed goal, before it falls back to the goal as shown. With (date: Date) for Date.of y m d: 11.4 s.\n\nLane lane/SW-9273 (on lane/SW-9267) with SW-5495, SW-3841, SW-5129, SW-5437 and SW-5529, Opus, started 08:24 on 31 Dec 2026, est. 90 min.\n\n358 s to 4.9 s (74ed32a7cf): the same call was compared with the rule's left side at 38 places, twice over. All 31,635 library hashes unchanged. Model result (six tickets): Opus, worked, 46 min (est. 90).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9274,
+      "title": "Checking one 40-line definition takes over 2 GB: each half of its match checks fine alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9269's lane, 31 Dec 2026, found by the runner fuzzer (batch 72 of seed 0x9272). Program: scratchpad keep-9271/check-memory.sw.\n\nLane lane/SW-9274 (on lane/SW-9269) with SW-9275 and more random programs (SW-688), Opus, started 09:20 on 31 Dec 2026, est. 90 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9275,
+      "title": "The runner fuzzer writes programs that use memory without bound (a list to its fourth power at each recursive call), doesn't name the case when a run is killed for memory, and puts a call that performs in a guard",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From SW-9269's lane, 31 Dec 2026: run-memory.sw and guard-performs.sw in scratchpad keep-9271. task fuzz:runners has a cap of 16 GB (STITCHWORT_MEM_CAP_GB); one run reached it on Speedwell.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
