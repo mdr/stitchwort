@@ -1,5 +1,5 @@
 {
-  "next": 9253,
+  "next": 9254,
   "tickets": [
     {
       "id": 47,
@@ -79869,7 +79869,7 @@
     {
       "id": 8095,
       "title": "A try that is undone and then succeeds another way leaves its message's marks on the declaration (stuck_on_goal, failed_mentioned)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -80029,7 +80029,7 @@
     {
       "id": 8104,
       "title": "The plain way of checking a literal misses an expression the run then finds, so each later attempt wastes a pass",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80039,7 +80039,7 @@
       "epic": "elaborator-kernel",
       "body": "SW-8035. Inferred, not confirmed: early-admitted helpers are inferred from the run's context, one extra variable, and drafted afresh in the plain way. Confirm first.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -80206,7 +80206,7 @@
     {
       "id": 8114,
       "title": "Large goals stuck on a failed declaration (a rewrite, a type mismatch) still report fallout: the printer's stand-in check gives up past 10,000 nodes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -80216,7 +80216,7 @@
       "epic": "diagnostics",
       "body": "From SW-8079, which covers automatic proofs only: stuck_on_goal in crates/core/src/pretty.rs.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81340,7 +81340,7 @@
     {
       "id": 8178,
       "title": "cases closes an equation of two constants while a hypothesis about a computation is in scope",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -81350,7 +81350,7 @@
       "epic": "proof-automation",
       "body": "Ok \"it was finished before…\" = Ok \"finished\", with a hypothesis about a Sql.Write in scope: cases split the write instead of comparing the constants. Restated with a match in sql-keeps-failures.sw. From SW-8142.",
       "created": "2026-12-24",
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -81566,7 +81566,7 @@
     {
       "id": 8191,
       "title": "The note 'this statement is false; a counterexample' can be missing on a busy machine: examples/goals/subset.sw lacked it once",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -84993,7 +84993,7 @@
     {
       "id": 8385,
       "title": "Work done aside for a message still counts in the steps --timings reports",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -85539,7 +85539,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8363, by reading, not shown in a program. SW-8363 leaves out its own steps with known_arms::uncounted; the other messages that compute with Budget::aside could go through the same.",
+      "body": "From SW-8363, by reading, not shown in a program. SW-8363 leaves out its own steps with known_arms::uncounted; the other messages that compute with Budget::aside could go through the same.\n\nShown by a program, 31 Dec 2026 (scratchpad keep-9203/second-try-by-message.sw): of two theorems with the same steps the one with the easier goal is refused, since wording the first try's error raised the second try's allowance. Orchestrator's call: leave message steps out, and raise SECOND_TRY_STEPS from 100,000 to about 1.1 million, so that nothing accepted in the repo is refused; look at further.rs first.",
       "created": "2026-12-25",
       "updated": "2026-12-31",
       "commits": []
@@ -95469,7 +95469,7 @@
     {
       "id": 8945,
       "title": "dev/quiet_test.py: test_a_command_that_cannot_run_closes_the_window failed once in a batch's check (exit 75, busy, instead of 127), three runs alone pass",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100789,7 +100789,7 @@
     {
       "id": 9243,
       "title": "fail_admitted, two gaps nothing reaches: an older definition that was pending when the failed one was admitted keeps its hash, and a stated theorem that is failed keeps its own",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100799,7 +100799,7 @@
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-9238, 30 Dec 2026, both reproduced with a core test. (1) declare early; define f := 1; define_def(early, f); hash early; fail_admitted(f): def_hash(early) is still Some. check.rs's comment 'Only its group's definitions can mention it and be older' is the caller's promise, not the kernel's: say so, or forget those too. (2) admit_trusted_stated, seed its hash, fail_admitted: all three hashes are still Some (caches.rs, recorded; hash.rs, the stated branch before the state check): assert it isn't stated. Reasoned only: caches.proof_positions keeps f's entry, so the proofless hash of what calls a failed theorem depends on whether positions were asked before. crates/core: needs a review.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -100902,7 +100902,7 @@
     {
       "id": 9250,
       "title": "A false statement over an interface with one type and no Nat instance gets no counterexample",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100918,7 +100918,7 @@
     {
       "id": 9251,
       "title": "STITCHWORT_TRACE says nothing of what decide tries, so which attempt is slow takes a debug build to see",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -100934,7 +100934,7 @@
     {
       "id": 9252,
       "title": "run::node_ends_when_a_js_run_is_killed fails now and then: Node still runs a minute after stitchwort was killed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100942,7 +100942,23 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "31 Dec 2026: failed in a short check at a load of about 20 and in the first of three runs alone after it; the next two passed in 0.9 s. The generated program is the same with and without the set checked, so older (the pipe is of 28 Dec: 3e14514463, SW-9001). Node ends when the pipe that stitchwort alone holds closes (parentPipe, crates/js/src/run.rs). Not looked into; one guess: another process inherited the pipe's writing end (macOS has no pipe2, so a child started between pipe and close-on-exec gets it).",
+      "body": "31 Dec 2026: failed in a short check at a load of about 20 and in the first of three runs alone after it; the next two passed in 0.9 s. The generated program is the same with and without the set checked, so older (the pipe is of 28 Dec: 3e14514463, SW-9001). Node ends when the pipe that stitchwort alone holds closes (parentPipe, crates/js/src/run.rs). Not looked into; one guess: another process inherited the pipe's writing end (macOS has no pipe2, so a child started between pipe and close-on-exec gets it).\n\nLane lane/SW-9252 (on lane/SW-9250) with SW-8416, SW-9253, SW-8178, SW-8114, SW-9243 and SW-8104, Opus, started 02:00 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9253,
+      "title": "A counterexample is looked for at one type only where an interface has instances for several and none for Nat",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9250, 31 Dec 2026: first in scratchpad keep-9203/types.sw is true at Azure, false at Shade, and gets no note. Try the next type when the first gives none, within the same step limit.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
