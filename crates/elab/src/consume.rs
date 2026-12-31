@@ -76,7 +76,12 @@
 //! **Operations.** A function given to an ability's operation
 //! (`State.modify f`) is called by the handler, on a value it holds, which
 //! isn't seen here: a copy, charged and quiet, unless this definition read a
-//! value from the same ability and still holds it ([`An::operation_kept`]).
+//! value from the same ability and still holds it ([`An::operation_kept`]),
+//! itself or by a function that captured it, wherever that has gone. What one
+//! such change leaves with the handler is new, so the next change of the same
+//! part isn't a copy on account of a value read before the first
+//! ([`An::state_steps`]). It is still charged as one: who calls the function
+//! isn't known.
 //! A call that runs such a computation, `State.exec cells (() => …)`, is told
 //! of the copy if `cells` is used again ([`An::tell_of_start`]), charged
 //! nothing more.
@@ -144,6 +149,9 @@ pub enum Reason {
     Captured,
     /// A copy: a field of a record that is still used afterwards (`at`).
     LiveRecord,
+    /// A copy: the variable was read from an ability's operation and nothing uses
+    /// it, so nothing lets go of it (`at`, the operation).
+    Unread,
     /// A copy: a top-level constant, computed once and shared by every use.
     Constant,
     /// A copy: a callback's parameter, where the function calling it isn't
@@ -816,6 +824,16 @@ impl Elaborator {
     /// `Set Nat` holds nothing (SW-6608); a data type's parameters that
     /// aren't types (an `Ord` instance) and its indices hold nothing.
     fn result_holds_nothing(&self, id: DefId, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
+        self.result_holds_no(Held::Array, id, args)
+    }
+
+    /// [`Self::result_holds_nothing`], or the same of a function.
+    fn result_holds_no(
+        &self,
+        held: Held,
+        id: DefId,
+        args: &[(&Rc<Term>, stitchwort_core::Icit)],
+    ) -> bool {
         let mut ty = self.kernel.def(id).ty().strip_loc();
         for _ in 0..args.len() {
             let Term::Pi(_, _, _, cod, _) = ty else {
@@ -823,7 +841,7 @@ impl Elaborator {
             };
             ty = cod.strip_loc();
         }
-        self.holds_nothing(ty, args)
+        self.holds_no(held, ty, args)
     }
 
     /// Whether `id`'s parameter `k` is of a type that holds no array, as
@@ -848,6 +866,12 @@ impl Elaborator {
     /// given `args` ([`Self::result_holds_nothing`]); a variable past them
     /// may stand for any type.
     fn holds_nothing(&self, ty: &Term, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
+        self.holds_no(Held::Array, ty, args)
+    }
+
+    /// [`Self::holds_nothing`], or the same of a function: an `Array Nat`
+    /// holds none.
+    fn holds_no(&self, held: Held, ty: &Term, args: &[(&Rc<Term>, stitchwort_core::Icit)]) -> bool {
         /// Where a type is read: `id`'s result type, under its parameters; a
         /// type passed for one, in the caller's context, where a variable is
         /// unknown; or a constructor's field `k`, whose context is the data
@@ -882,7 +906,7 @@ impl Elaborator {
                     work.push((&**carrier, at));
                 }
                 (Term::Data(d, data_args), _) => {
-                    if registry.is_data(Builtin::Array, *d) {
+                    if held == Held::Array && registry.is_data(Builtin::Array, *d) {
                         return false;
                     }
                     let data = self.kernel.env.data(*d);
@@ -1642,6 +1666,49 @@ struct Occ {
     /// let go of when its call returns (`old.cells.getOr i 0`): that kind,
     /// where `kind` is the field's.
     read_as: Option<Kind>,
+    /// The innermost closure it is inside, by its node, and where its value
+    /// goes ([`Leaf::flows`]).
+    closure: Option<usize>,
+    flow: usize,
+}
+
+/// What a value may keep of another once it is made: the arrays in it, or a
+/// function that has captured it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Held {
+    Array,
+    Function,
+}
+
+/// Where the value of a part of a leaf goes: into the value of the term around
+/// it, unless something here says otherwise.
+struct Flow {
+    /// The flow of the term around it.
+    outer: usize,
+    /// The node evaluated: what goes into it is held until its end at least.
+    node: usize,
+    /// Whether its value may hold an array, and a function.
+    array: bool,
+    function: bool,
+    to: To,
+}
+
+impl Flow {
+    fn may_hold(&self, held: Held) -> bool {
+        match held {
+            Held::Array => self.array,
+            Held::Function => self.function,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum To {
+    Outer,
+    /// The value of this variable.
+    Variable(Key),
+    /// The data given to an operation of this ability, whose handler may keep it.
+    Handler,
 }
 
 /// The most terms one [`An::surely_read`] looks at.
@@ -1700,6 +1767,98 @@ struct Leaf {
     /// callee never reads. A record passed so isn't passed at run time,
     /// but the caller holds it, and the arrays in it, through the call.
     held: Vec<(Key, usize)>,
+    /// Where values go, in a leaf that performs operations; empty in any
+    /// other, which has no use for it ([`An::operation_kept`]). The first is
+    /// the leaf's own.
+    flows: Vec<Flow>,
+    /// The one of the term being ordered.
+    flow: usize,
+    /// The innermost closure around the term being ordered, by its node.
+    closure: Option<usize>,
+    /// The closure around each closure, and where that one's value goes.
+    closure_flows: HashMap<usize, (Option<usize>, usize)>,
+    /// The closure around each lambda's body: the lambda, or for the rest of a
+    /// bind the one that is around the bind.
+    closure_of: HashMap<usize, Option<usize>>,
+    /// The type of each `let` variable, and the closures it is bound inside.
+    lets: HashMap<Key, (Rc<Term>, usize)>,
+    /// The variables of `lets` that a run doesn't make, since nothing it does
+    /// make uses them.
+    unmade: std::cell::OnceCell<HashSet<Key>>,
+    /// The `case` arms each lambda is inside.
+    lambda_arms: HashMap<usize, Vec<(usize, usize)>>,
+}
+
+impl Leaf {
+    /// From here on, until [`Self::flow`] is set back to what this answers, the
+    /// term ordered is `node`, whose value goes `to`.
+    fn goes(&mut self, node: usize, (array, function): (bool, bool), to: To) -> usize {
+        let outer = self.flow;
+        if !self.flows.is_empty() {
+            self.flow = self.flows.len();
+            self.flows.push(Flow {
+                outer,
+                node,
+                array,
+                function,
+                to,
+            });
+        }
+        outer
+    }
+
+    /// How many closures the variable `key` is bound inside.
+    fn bound_inside(&self, key: Key) -> Option<usize> {
+        (self.lets.get(&key).map(|(_, closures)| *closures))
+            .or_else(|| self.closures_in.get(&key.0).copied())
+    }
+
+    /// Whether nothing a run makes uses the variable `key`: each use is in the
+    /// value of a `let` that nothing uses either.
+    fn unread(&self, key: Key) -> bool {
+        let unmade = self.unmade.get_or_init(|| {
+            let mut unmade = HashSet::default();
+            loop {
+                let more: Vec<Key> = (self.lets.keys())
+                    .filter(|key| !unmade.contains(*key) && self.unread_but_by(**key, &unmade))
+                    .copied()
+                    .collect();
+                if more.is_empty() {
+                    return unmade;
+                }
+                unmade.extend(more);
+            }
+        });
+        self.unread_but_by(key, unmade)
+    }
+
+    /// Whether every use of `key` is in the value of one of `unmade`.
+    fn unread_but_by(&self, key: Key, unmade: &HashSet<Key>) -> bool {
+        self.occs.iter().filter(|o| o.key == key).all(|o| {
+            let mut at = o.flow;
+            while at != 0 {
+                let flow = &self.flows[at];
+                if matches!(flow.to, To::Variable(key) if unmade.contains(&key)) {
+                    return true;
+                }
+                at = flow.outer;
+            }
+            false
+        })
+    }
+
+    /// The outermost closure that has captured the variable used at `o`, which
+    /// is bound inside `closures` closures, and where that closure goes.
+    fn captured_by(&self, o: &Occ, closures: usize) -> Option<(usize, usize)> {
+        let mut node = o.closure?;
+        loop {
+            let (outer, flow) = *self.closure_flows.get(&node)?;
+            if *self.closures_in.get(&node)? <= closures + 1 {
+                return Some((node, flow));
+            }
+            node = outer?;
+        }
+    }
 }
 
 type Judged = Result<Vec<Placed>, (Reason, Option<Span>)>;
@@ -1758,6 +1917,36 @@ struct OperationValue {
     /// The ability's data type of operations.
     ability: DataId,
     ty: Rc<Term>,
+    /// Where the operation is.
+    at: Option<Span>,
+    /// The closure it is bound in, by its node ([`Occ::closure`]).
+    closure: Option<usize>,
+    /// The operations since then, in that closure too, that gave the handler a
+    /// new value for the one it held.
+    replaced: Vec<Replaced>,
+}
+
+/// A value an operation replaced: `State.modify (g => { g | cells =
+/// g.cells.set 0 1 })` leaves new `cells` in the state, which nothing that was
+/// read from it before holds.
+struct Replaced {
+    /// The `case` arms the operation is inside.
+    arms: Vec<(usize, usize)>,
+    /// The fields that are new, or with `None` the value as a whole.
+    new: Option<Vec<Step>>,
+}
+
+impl Replaced {
+    /// Whether the value is new, or its part at `step`, wherever the arms
+    /// `arms` have been taken.
+    fn is_new(&self, step: Option<Step>, arms: &[(usize, usize)]) -> bool {
+        self.arms.iter().all(|arm| arms.contains(arm))
+            && match (&self.new, step) {
+                (None, _) => true,
+                (Some(new), Some(step)) => new.contains(&step),
+                (Some(_), None) => false,
+            }
+    }
 }
 
 fn ptr(t: &Term) -> usize {
@@ -2323,6 +2512,17 @@ impl An<'_> {
             }
             leaf => {
                 let mut lf = Leaf::default();
+                if (leaf.subterms())
+                    .any(|(t, _)| matches!(t, Term::Ctor(d, ..) if self.ability(*d)))
+                {
+                    lf.flows.push(Flow {
+                        outer: 0,
+                        node: ptr(leaf),
+                        array: true,
+                        function: true,
+                        to: To::Outer,
+                    });
+                }
                 let mut keys: Vec<(Key, usize)> = env.iter().map(|s| (s.key, s.lam)).collect();
                 self.order(leaf, 0, Kind::Plain, span, &mut keys, &mut lf);
                 lf.last += 1;
@@ -2387,6 +2587,8 @@ impl An<'_> {
                         stands_for: lf.stands_for.take(),
                         closures: lf.closures,
                         read_as: lf.read_as.take(),
+                        closure: lf.closure,
+                        flow: lf.flow,
                     });
                 }
                 lf.field_holder = None;
@@ -2398,7 +2600,9 @@ impl An<'_> {
             }
             Term::App(..) if self.if_parts(t).is_some() => {
                 let parts = self.if_parts(t).expect("checked");
+                let outer = lf.goes(ptr(parts.cond), (false, false), To::Outer);
                 self.order(parts.cond, lam, Kind::Plain, span, keys, lf);
+                lf.flow = outer;
                 for (i, (node, body)) in parts.arms.into_iter().enumerate() {
                     keys.push(((ptr(node), 0), lam));
                     lf.arms.push((ptr(t), i));
@@ -2417,7 +2621,9 @@ impl An<'_> {
                 match (glue, head) {
                     (Some(Glue::Let(comp, x, body)), _) => {
                         lf.closures_in.insert(ptr(x), lf.closures);
+                        let outer = lf.goes(ptr(comp), (true, true), To::Variable((ptr(x), 0)));
                         self.order(comp, lam, Kind::Plain, span, keys, lf);
+                        lf.flow = outer;
                         keys.push(((ptr(x), 0), lam));
                         self.order(body, lam, Kind::Plain, span, keys, lf);
                         keys.pop();
@@ -2436,8 +2642,15 @@ impl An<'_> {
                             let full = args.len() >= def.arity();
                             let borrow = self.e.reading_native(*id).filter(|_| full);
                             let change = self.e.consuming_native(*id).filter(|_| full);
-                            let rest = self.bind_parts(t).map(|(_, next, _)| ptr(next));
+                            let bind = self.bind_parts(t);
+                            let rest = bind.map(|(_, next, _)| ptr(next));
                             let around = kind;
+                            let outer = lf.flow;
+                            if bind.is_none() && !lf.flows.is_empty() {
+                                let array = !self.e.result_holds_nothing(*id, &args);
+                                let function = !self.e.result_holds_no(Held::Function, *id, &args);
+                                lf.goes(ptr(t), (array, function), To::Outer);
+                            }
                             for (k, (a, _)) in args.iter().enumerate() {
                                 // A variable, or a field of one, for a
                                 // parameter the callee's run body never
@@ -2500,7 +2713,15 @@ impl An<'_> {
                                         _ => UNNAMED,
                                     });
                                 }
+                                let whole = lf.flow;
+                                if let Some((comp, next, answer)) = bind
+                                    && std::ptr::eq(comp, &***a)
+                                {
+                                    let holds = self.may_hold(answer, lf);
+                                    lf.goes(ptr(comp), holds, To::Variable((ptr(next), 0)));
+                                }
                                 self.order(a, lam, kind, span, keys, lf);
+                                lf.flow = whole;
                                 if accessor {
                                     lf.proj.pop();
                                     lf.read_as = None;
@@ -2509,20 +2730,39 @@ impl An<'_> {
                                 lf.literal_call = None;
                                 lf.stands_for = None;
                             }
+                            lf.flow = outer;
                         }
                     }
                     (None, _) if applied(t).is_some() => {
                         let run = applied(t).expect("checked");
                         let inside = innermost_span(applied_function(t), span);
                         self.order_bound(
-                            run.value, run.key, run.body, run.mark, lam, inside, keys, lf,
+                            (run.value, run.ty),
+                            run.key,
+                            run.body,
+                            run.mark,
+                            lam,
+                            inside,
+                            keys,
+                            lf,
                         );
                     }
                     (None, _) => {
+                        // A call of a function bound by a `let`, whose type says
+                        // what the call answers.
+                        let answer = match head {
+                            Term::Var(ix) => (keys.len().checked_sub(ix + 1))
+                                .and_then(|level| lf.lets.get(&keys[level].0))
+                                .and_then(|(ty, _)| answer_type(ty, args.len()))
+                                .map(|answer| self.may_hold(answer, lf)),
+                            _ => None,
+                        };
+                        let outer = lf.goes(ptr(t), answer.unwrap_or((true, true)), To::Outer);
                         self.order(head, lam, Kind::Plain, span, keys, lf);
                         for (a, _) in &args {
                             self.order(a, lam, Kind::Plain, span, keys, lf);
                         }
+                        lf.flow = outer;
                     }
                 }
                 lf.last += 1;
@@ -2533,17 +2773,24 @@ impl An<'_> {
                 for j in 0..n {
                     keys.push(((ptr(t), j), lam + 1));
                 }
-                let around = lf.closures;
+                let around = (lf.closures, lf.closure);
                 if lf.rest.take() != Some(ptr(t)) {
                     lf.closures += 1;
+                    lf.closure_flows.insert(ptr(t), (lf.closure, lf.flow));
+                    lf.closure = Some(ptr(t));
+                }
+                if !lf.flows.is_empty() {
+                    lf.lambda_arms.insert(ptr(t), lf.arms.clone());
+                    lf.closure_of.insert(ptr(t), lf.closure);
                 }
                 lf.closures_in.insert(ptr(t), lf.closures);
                 lf.starts.insert(ptr(t), lf.last);
                 self.order(body, lam + 1, Kind::Plain, span, keys, lf);
-                lf.closures = around;
+                (lf.closures, lf.closure) = around;
                 keys.truncate(keys.len() - n);
             }
-            Term::Let(_, _, v, b, _, mark) => {
+            Term::Let(_, ty, v, b, _, mark) => {
+                let v = (v, Some(ty));
                 self.order_bound(v, (ptr(t), 0), b, *mark, lam, span, keys, lf);
             }
             Term::Ctor(d, c, args) => {
@@ -2562,7 +2809,16 @@ impl An<'_> {
                                 Step::Ctor(*c, k)
                             });
                         }
+                        let outer = lf.flow;
+                        if self.ability(*d) {
+                            // The handler runs a function given to the operation
+                            // there and then; it may keep anything else.
+                            let field = &g.env.data(*d).ctors()[*c].fields[k].1;
+                            let kept = !matches!(field.strip_loc(), Term::Pi(..));
+                            lf.goes(ptr(t), (kept, kept), To::Handler);
+                        }
                         self.order(a, lam, Kind::Plain, span, keys, lf);
+                        lf.flow = outer;
                         lf.field_holder = None;
                     }
                 }
@@ -2578,7 +2834,13 @@ impl An<'_> {
                 // A projection that isn't a record's names no field to compare
                 // ([`UNNAMED`]).
                 lf.proj.push(if record_field { *j } else { UNNAMED });
+                let outer = lf.flow;
+                if record_field && !lf.flows.is_empty() {
+                    let holds = self.may_hold(&g.env.data(*d).ctors()[0].fields[*j].1, lf);
+                    lf.goes(ptr(t), holds, To::Outer);
+                }
                 self.order(x, lam, kind, span, keys, lf);
+                lf.flow = outer;
                 lf.proj.pop();
                 lf.last += 1;
             }
@@ -2614,6 +2876,8 @@ impl An<'_> {
                         stands_for: None,
                         closures: lf.closures,
                         read_as: None,
+                        closure: lf.closure,
+                        flow: lf.flow,
                     });
                 }
                 lf.last += 1;
@@ -2648,6 +2912,8 @@ impl An<'_> {
                         stands_for: None,
                         closures: lf.closures,
                         read_as: None,
+                        closure: lf.closure,
+                        flow: lf.flow,
                     });
                 }
                 lf.last += 1;
@@ -2668,6 +2934,18 @@ impl An<'_> {
         lf.end.insert(ptr(t), lf.last);
     }
 
+    /// Whether a value of type `ty` may hold an array, and a function; worked
+    /// out only where it is asked for ([`Leaf::flows`]).
+    fn may_hold(&self, ty: &Term, lf: &Leaf) -> (bool, bool) {
+        if lf.flows.is_empty() {
+            return (true, true);
+        }
+        (
+            !self.e.holds_nothing(ty, &[]),
+            !self.e.holds_no(Held::Function, ty, &[]),
+        )
+    }
+
     /// Where `t`'s evaluation ends in the leaf's order. A term that wasn't
     /// ordered ends before everything, so every use counts as a later one.
     fn end(&self, t: &Term, lf: &Leaf) -> usize {
@@ -2675,11 +2953,12 @@ impl An<'_> {
     }
 
     /// [`Self::order`] of `v` bound to a variable with key `key`, then of `b`
-    /// in its scope: a `let`, or a lambda applied in place ([`applied`]).
+    /// in its scope: a `let`, or a lambda applied in place ([`applied`]), `v`'s
+    /// type `ty` where it is written.
     #[allow(clippy::too_many_arguments)]
     fn order_bound(
         &self,
-        v: &Term,
+        (v, ty): (&Rc<Term>, Option<&Rc<Term>>),
         key: Key,
         b: &Term,
         mark: ProofMark,
@@ -2699,7 +2978,16 @@ impl An<'_> {
             if self.is_field_path(v) {
                 lf.let_alias = Some(key);
             }
+            let outer = lf.flow;
+            if !lf.flows.is_empty()
+                && let Some(ty) = ty
+            {
+                lf.lets.insert(key, (ty.clone(), lf.closures));
+                let holds = self.may_hold(ty, lf);
+                lf.goes(ptr(v), holds, To::Variable(key));
+            }
             self.order(v, lam, Kind::Plain, span, keys, lf);
+            lf.flow = outer;
             lf.pending_holder = None;
             lf.let_alias = None;
         }
@@ -2727,7 +3015,8 @@ impl An<'_> {
         match t {
             Term::Loc(s, x) => return self.visit(x, env, lam, Some(*s), tail, lf),
             Term::Ann(x, _) => return self.visit(x, env, lam, span, tail, lf),
-            Term::Let(_, _, v, b, _, mark) => {
+            Term::Let(_, ty, v, b, _, mark) => {
+                let v = (v, Some(ty));
                 self.visit_bound(v, (ptr(t), 0), b, *mark, env, lam, (span, span), tail, lf);
                 return;
             }
@@ -2783,7 +3072,7 @@ impl An<'_> {
                         continue;
                     }
                     if self.ability(*d) && self.is_function(a) {
-                        self.visit_operand(a, *d, env, lam, span, lf);
+                        self.visit_operand(a, (*d, *c), None, env, lam, span, lf);
                     } else if fields && matches!(peel(a), Term::Lam(..)) {
                         self.visit_lambda(a, Reason::FieldFunction, env, lam, span, lf);
                     } else {
@@ -2970,7 +3259,7 @@ impl An<'_> {
     #[allow(clippy::too_many_arguments)]
     fn visit_bound(
         &mut self,
-        v: &Rc<Term>,
+        (v, ty): (&Rc<Term>, Option<&Rc<Term>>),
         key: Key,
         b: &Term,
         mark: ProofMark,
@@ -2984,7 +3273,9 @@ impl An<'_> {
             Own::No(Reason::NotOwned)
         } else {
             match self.operand_of(v, b) {
-                Some(ability) => self.visit_operand(v, ability, env, lam, spans.0, lf),
+                Some(operation) => {
+                    self.visit_operand(v, operation, ty, env, lam, spans.0, lf);
+                }
                 None => self.visit(v, env, lam, spans.0, false, lf),
             }
             match self.projection_of_var(v, env) {
@@ -3038,39 +3329,42 @@ impl An<'_> {
         }
     }
 
-    /// The ability whose operation the function `v`, bound to a variable in `b`,
-    /// is given to, if that is all it is used for: `State.modify f` is
-    /// `(arg => … State.modify arg …) f`.
-    fn operand_of(&self, v: &Term, b: &Term) -> Option<DataId> {
+    /// The operation (its ability's data type, and the constructor) that the
+    /// function `v`, bound to a variable in `b`, is given to, if that is all it
+    /// is used for: `State.modify f` is `(arg => … State.modify arg …) f`.
+    fn operand_of(&self, v: &Term, b: &Term) -> Option<(DataId, usize)> {
         if !self.is_function(v) {
             return None;
         }
-        let (mut uses, mut given, mut ability) = (0, 0, None);
+        let (mut uses, mut given, mut operation) = (0, 0, None);
         for (t, binders) in b.subterms() {
             match t {
                 Term::Var(ix) if *ix == binders => uses += 1,
-                Term::Ctor(d, _, args) if self.ability(*d) => {
+                Term::Ctor(d, c, args) if self.ability(*d) => {
                     let here = (args.iter())
                         .filter(|a| matches!(peel(a), Term::Var(ix) if *ix == binders))
                         .count();
                     if here > 0 {
                         given += here;
-                        ability = Some(*d);
+                        operation = Some((*d, *c));
                     }
                 }
                 _ => {}
             }
         }
-        ability.filter(|_| uses == given)
+        operation.filter(|_| uses == given)
     }
 
-    /// The function `t` given to an operation of `ability`: the handler calls it
-    /// on a value of its own, so what it changes is charged a copy, and
-    /// warned of only where this definition holds a value the ability gave it.
+    /// The function `t` given to the operation `op` of `ability`, `t`'s type
+    /// `ty` where it is known: the handler calls it on a value of its own, so
+    /// what it changes is charged a copy, and warned of only where this
+    /// definition holds a value the ability gave it.
+    #[allow(clippy::too_many_arguments)]
     fn visit_operand(
         &mut self,
         t: &Term,
-        ability: DataId,
+        (ability, op): (DataId, usize),
+        ty: Option<&Rc<Term>>,
         env: &mut Vec<Slot>,
         lam: usize,
         span: Option<Span>,
@@ -3082,16 +3376,15 @@ impl An<'_> {
             self.note_changes(ability, before);
             return;
         };
-        let start = (lf.starts.get(&ptr(lambda_node(t))).copied()).unwrap_or(0);
-        let kept = self.operation_kept(ability, start, self.end(t, lf), lf);
-        let owns = (0..n)
-            .map(|_| match kept {
-                Some((reason, at)) => Own::Fails(reason, at),
-                None => Own::No(Reason::FieldFunction),
-            })
-            .collect();
-        bind(env, lam + 1, (ptr(lambda_node(t)), 0), owns);
+        let node = ptr(lambda_node(t));
+        let own = self.operand_own(ability, node, ty.filter(|_| n == 1), lf);
+        bind(env, lam + 1, (node, 0), vec![own; n]);
         self.visit(body, env, lam + 1, innermost_span(t, span), false, lf);
+        if n == 1
+            && let Some(ty) = ty
+        {
+            self.note_replaced((ability, op), node, body, ty, env, lf);
+        }
         env.truncate(env.len() - n);
         self.note_changes(ability, before);
     }
@@ -3220,6 +3513,7 @@ impl An<'_> {
             _ => None,
         });
         if let (Some(ability), Some(&closures)) = (ability, lf.closures_in.get(&ptr(next)))
+            && !lf.flows.is_empty()
             && !self.e.holds_nothing(ty, &[])
         {
             self.operation_values.push(OperationValue {
@@ -3227,64 +3521,218 @@ impl An<'_> {
                 closures,
                 ability,
                 ty: ty.clone(),
+                at: innermost_span(comp, None),
+                closure: lf.closure_of.get(&ptr(next)).copied().flatten(),
+                replaced: Vec::new(),
             });
         }
     }
 
-    /// Whether a value that an operation of `ability` answered is still held
-    /// when the function ordered from `start` to `cut` runs, so that a change
-    /// of it there copies: the use that holds it. A use in that function
-    /// holds it, though it comes before the change (`cells => cells.set i
-    /// (old.getOr i 0 + 1)`): the function has captured the value, and keeps
-    /// it until it returns.
+    /// What the parameter of the function at `node`, given to an operation of
+    /// `ability`, relies on: it is the handler's, so nothing here says that it
+    /// is unshared. Where a value that the ability gave this definition is still
+    /// held, it is shared for that reason, but for the parts of it that an
+    /// operation in between has replaced ([`Replaced`]): three
+    /// `State.modify (cells => cells.set …)` in a row make one copy.
+    fn operand_own(&self, ability: DataId, node: usize, ty: Option<&Rc<Term>>, lf: &Leaf) -> Own {
+        let unknown = (Reason::FieldFunction, None);
+        let start = lf.starts.get(&node).copied().unwrap_or(0);
+        let kept: Vec<_> = (self.operation_values.iter())
+            .filter(|v| v.ability == ability)
+            .filter_map(|v| Some((v, self.operation_kept(v, start, lf)?)))
+            .collect();
+        let Some((_, first)) = kept.first() else {
+            return Own::No(unknown.0);
+        };
+        let whole = Own::Fails(first.0, first.1);
+        // A value read before that may have been given back to the handler since
+        // is the one it holds.
+        let given_back = (self.operation_values.iter())
+            .filter(|v| v.ability == ability)
+            .any(|v| {
+                (lf.occs.iter())
+                    .any(|o| o.key == v.key && o.idx < start && !only_read(o, v.closures, lf))
+            });
+        if given_back || kept.iter().all(|(v, _)| v.replaced.is_empty()) {
+            return whole;
+        }
+        let arms = lf.lambda_arms.get(&node).map_or(&[][..], |arms| arms);
+        let judged = |step: Option<Step>| {
+            (kept.iter())
+                .find(|(v, _)| !v.replaced.iter().any(|r| r.is_new(step, arms)))
+                .map_or(unknown, |(_, why)| *why)
+        };
+        let whole_is = judged(None);
+        if whole_is == unknown {
+            return Own::No(unknown.0);
+        }
+        let Some(steps) = ty.and_then(|ty| self.state_steps(ty)) else {
+            return whole;
+        };
+        let mut parts: Vec<(Step, Judged)> = (steps.into_iter())
+            .map(|step| (step, Err(judged(Some(step)))))
+            .collect();
+        // The first that fails gives the reason for the whole.
+        parts.sort_by_key(|(_, judged)| *judged == Err(unknown));
+        Own::Split(parts)
+    }
+
+    /// The fields of the record that a function of type `ty` changes, one from
+    /// `s` to `s`.
+    fn state_steps(&self, ty: &Term) -> Option<Vec<Step>> {
+        let g = self.kernel();
+        let Term::Pi(_, _, state, _, _) = ty.strip_loc() else {
+            return None;
+        };
+        let Term::Data(d, _) = state.strip_loc() else {
+            return None;
+        };
+        (record(g, *d) && !g.env.registry().is_data(Builtin::Array, *d)).then(|| {
+            let fields = g.env.data(*d).ctors()[0].fields.len();
+            (0..fields).map(Step::Field).collect()
+        })
+    }
+
+    /// Notes what the function at `node`, with the body `body` and type `ty`,
+    /// makes new of the value that the operation gives it ([`Replaced`]), for
+    /// the values read before from the same handler.
     ///
-    /// A field that can't hold an array (`old.turn`) holds nothing once it is
-    /// read; read later, or in the function, it is the whole record that is
-    /// held until then.
+    /// Only for an operation shaped as `State.modify` is: it takes a function
+    /// from the ability's parameter to itself and answers `()`, so there is
+    /// nothing it could do with the result but keep it. A handler that throws it
+    /// away all the same makes the next change copy without a warning, never
+    /// without a charge.
+    fn note_replaced(
+        &mut self,
+        (ability, op): (DataId, usize),
+        node: usize,
+        body: &Term,
+        ty: &Term,
+        env: &[Slot],
+        lf: &Leaf,
+    ) {
+        let Term::Pi(_, _, state, _, _) = ty.strip_loc() else {
+            return;
+        };
+        let closure = lf.closure_flows.get(&node).and_then(|(outer, _)| *outer);
+        let of_this = |v: &OperationValue| {
+            v.ability == ability
+                && v.closure == closure
+                && stitchwort_core::value::same_term(&v.ty, state)
+        };
+        if !self.operation_values.iter().any(of_this) || !self.keeps_result(ability, op) {
+            return;
+        }
+        let end = self.end(body, lf);
+        let is_new = |path: &[Step]| {
+            (self.judge(body, path, end, env, lf)).is_ok_and(|relies_on| relies_on.is_empty())
+        };
+        let new = if is_new(&[]) {
+            None
+        } else {
+            let steps = self.state_steps(ty).unwrap_or_default();
+            Some(steps.into_iter().filter(|s| is_new(&[*s])).collect())
+        };
+        let arms = lf.lambda_arms.get(&node).cloned().unwrap_or_default();
+        for value in self.operation_values.iter_mut().filter(|v| of_this(v)) {
+            value.replaced.push(Replaced {
+                arms: arms.clone(),
+                new: new.clone(),
+            });
+        }
+    }
+
+    /// Whether the operation `op` of `ability` takes a function from a type
+    /// parameter of the ability to itself, and answers `()`.
+    fn keeps_result(&self, ability: DataId, op: usize) -> bool {
+        let g = self.kernel();
+        let data = g.env.data(ability);
+        let changes = matches!(&data.ctors()[op].fields[..], [(_, field)]
+            if matches!(field.strip_loc(), Term::Pi(_, _, from, to, _)
+                if matches!((from.strip_loc(), to.strip_loc()),
+                    (Term::Var(a), Term::Var(b)) if *b == a + 1)));
+        let params = data.params().len();
+        let info = (self.e.tables.abilities.iter()).find(|a| a.op_data == ability);
+        changes
+            && info
+                .and_then(|a| (self.e.operation_answers(a.res, ability, params, op)).ok()?)
+                .is_some_and(
+                    |answer| matches!(g.env.data(answer).ctors(), [only] if only.fields.is_empty()),
+                )
+    }
+
+    /// Whether `value`, which an operation answered, is still held when a
+    /// function ordered from `start` on, given to an operation of the same
+    /// ability, runs, so that a change of it there copies: the use that holds
+    /// it. A use in that function holds it, though it comes before the change
+    /// (`cells => cells.set i (old.getOr i 0 + 1)`): the function has captured
+    /// the value, and keeps it until it returns.
+    ///
+    /// A use before that is followed to where its value goes ([`Flow`]). A
+    /// number read out of it (`old.turn`) holds nothing; a function that has
+    /// captured it (`let plus := i => i + old.turn`) holds all of it for as long
+    /// as something holds the function: another that has captured it, a record
+    /// it was put in, or a call that hasn't returned. One given to an operation
+    /// (`State.put old`) is held from then on, by the handler.
+    ///
+    /// A value that nothing uses is held too: a run lets go of a variable at its
+    /// last use, and what a handler answers with has none.
     fn operation_kept(
         &self,
-        ability: DataId,
+        value: &OperationValue,
         start: usize,
-        cut: usize,
         lf: &Leaf,
     ) -> Option<(Reason, Option<Span>)> {
-        for value in self
-            .operation_values
-            .iter()
-            .filter(|v| v.ability == ability)
-        {
-            for o in lf.occs.iter().filter(|o| o.key == value.key) {
-                if o.idx < start
-                    && (o.fields.first()).is_some_and(|j| self.field_holds_nothing(&value.ty, *j))
-                {
-                    continue;
-                }
-                if o.closures > value.closures {
-                    return Some((Reason::Captured, self.place_of(o, &[])));
-                }
-                let kind = o.read_as.unwrap_or(o.kind);
-                let used = match kind {
-                    Kind::Read(call) => lf.end.get(&call).copied().unwrap_or(usize::MAX),
-                    _ => o.idx,
-                };
-                if used >= cut || matches!(kind, Kind::Plain | Kind::Field(_)) {
-                    return Some((Reason::UsedLater, self.place_of(o, &[])));
+        if lf.unread(value.key) {
+            return Some((Reason::Unread, value.at));
+        }
+        let o = (lf.occs.iter().filter(|o| o.key == value.key)).find(|o| {
+            o.idx >= start
+                || goes_on(o, value.closures, Held::Array, lf)
+                    .is_some_and(|from| self.held_from(from, start, lf))
+        })?;
+        let reason = if o.closures > value.closures {
+            Reason::Captured
+        } else {
+            Reason::UsedLater
+        };
+        Some((reason, self.place_of(o, &[])))
+    }
+
+    /// Whether what went into the flow `from.0` is still held at `start`, from
+    /// where a function given to an operation runs. What a call
+    /// that performs operations of its own gives their handlers isn't seen.
+    fn held_from(&self, from: (usize, Held), start: usize, lf: &Leaf) -> bool {
+        let mut seen: HashSet<(usize, Held)> = HashSet::default();
+        let mut work = vec![from];
+        while let Some((at, held)) = work.pop() {
+            if !seen.insert((at, held)) {
+                continue;
+            }
+            let flow = &lf.flows[at];
+            if at == 0 || lf.end.get(&flow.node).is_none_or(|end| *end > start) {
+                return true;
+            }
+            if !flow.may_hold(held) {
+                continue;
+            }
+            match flow.to {
+                To::Outer => work.push((flow.outer, held)),
+                To::Handler => return true,
+                To::Variable(key) => {
+                    let Some(closures) = lf.bound_inside(key) else {
+                        return true;
+                    };
+                    for o in lf.occs.iter().filter(|o| o.key == key) {
+                        if o.idx >= start {
+                            return true;
+                        }
+                        work.extend(goes_on(o, closures, held, lf));
+                    }
                 }
             }
         }
-        None
-    }
-
-    /// Whether field `j` of a record of type `ty` is of a type that holds no
-    /// array. One naming a parameter of the type may hold one.
-    fn field_holds_nothing(&self, ty: &Term, j: usize) -> bool {
-        let g = self.kernel();
-        let Term::Data(d, _) = ty.strip_loc() else {
-            return false;
-        };
-        record(g, *d)
-            && (g.env.data(*d).ctors()[0].fields.get(j))
-                .is_some_and(|(_, field)| self.e.holds_nothing(field, &[]))
+        false
     }
 
     fn visit_app(
@@ -3459,8 +3907,9 @@ impl An<'_> {
             _ if applied(t).is_some() => {
                 let run = applied(t).expect("checked");
                 let spans = (span, innermost_span(applied_function(t), span));
+                let value = (run.value, run.ty);
                 self.visit_bound(
-                    run.value, run.key, run.body, run.mark, env, lam, spans, false, lf,
+                    value, run.key, run.body, run.mark, env, lam, spans, false, lf,
                 );
             }
             // A lambda applied in place to several arguments, or something
@@ -4664,11 +5113,17 @@ impl An<'_> {
                 // holds nothing of this one (as in `last_use`: the runtime
                 // takes each field out of an unshared record on its own);
                 // the same field, the whole value, or a capture still holds
-                // it. A value that isn't a record has no fields read apart.
+                // it, unless it is only read, by a call that has returned. A
+                // value that isn't a record has no fields read apart.
+                let read = |o: &Occ| match o.read_as.unwrap_or(o.kind) {
+                    Kind::Borrow(false) => o.idx < cut,
+                    Kind::Read(call) => lf.end.get(&call).is_some_and(|end| *end < cut),
+                    _ => false,
+                };
                 if let Some(o) = lf.occs.iter().find(|o| {
                     o.key == *scrutinee
                         && !(is_record
-                            && matches!(o.kind, Kind::Field(k) if k != *j)
+                            && (matches!(o.kind, Kind::Field(k) if k != *j) || read(o))
                             && o.lam <= env[at].lam)
                 }) {
                     let step = if is_record {
@@ -4960,6 +5415,61 @@ impl An<'_> {
     }
 }
 
+/// Where the use `o` of a variable, bound inside `closures` closures, puts what
+/// it holds: a flow, and what goes there. Nowhere if it only reads the
+/// variable. A closure that captures the variable and only reads it goes where
+/// functions go; one that may answer with an array of the variable's, where
+/// arrays do too.
+fn goes_on(o: &Occ, closures: usize, held: Held, lf: &Leaf) -> Option<(usize, Held)> {
+    if o.closures > closures {
+        let flow = lf.captured_by(o, closures).map_or(0, |(_, flow)| flow);
+        let held = if only_read(o, closures, lf) {
+            Held::Function
+        } else {
+            held
+        };
+        return Some((flow, held));
+    }
+    let read = matches!(
+        o.read_as.unwrap_or(o.kind),
+        Kind::Borrow(_) | Kind::Change(_)
+    );
+    (held == Held::Function || !read).then_some((o.flow, held))
+}
+
+/// Whether the use `o` of a variable bound inside `closures` closures takes
+/// nothing of it that may hold an array out of the closure it is in: it is an
+/// argument of a call that answers with a number, say.
+fn only_read(o: &Occ, closures: usize, lf: &Leaf) -> bool {
+    if matches!(
+        o.read_as.unwrap_or(o.kind),
+        Kind::Borrow(_) | Kind::Change(_) | Kind::Read(_)
+    ) {
+        return true;
+    }
+    let out = lf.captured_by(o, closures).map_or(0, |(_, flow)| flow);
+    let mut at = o.flow;
+    while at != out && at != 0 {
+        let flow = &lf.flows[at];
+        if !flow.array {
+            return true;
+        }
+        if flow.to != To::Outer {
+            return false;
+        }
+        at = flow.outer;
+    }
+    false
+}
+
+/// What a function of type `ty` answers with once given `n` arguments.
+fn answer_type(ty: &Term, n: usize) -> Option<&Term> {
+    (0..n).try_fold(ty.strip_loc(), |ty, _| match ty {
+        Term::Pi(_, _, _, to, _) => Some(to.strip_loc()),
+        _ => None,
+    })
+}
+
 /// Whether a use in the `case` arms `there` can't happen together with one
 /// in `here`: they are in different arms of one `case`.
 fn other_arm(here: &[(usize, usize)], there: &[(usize, usize)]) -> bool {
@@ -5060,6 +5570,8 @@ fn placed_sources(prefix: &[Step], sources: Sources) -> Option<Sources> {
 /// which `v |> (x => body)` is too): it runs as `let x := v; body`.
 struct Applied<'t> {
     value: &'t Rc<Term>,
+    /// The value's type, where the lambda is annotated.
+    ty: Option<&'t Rc<Term>>,
     key: Key,
     body: &'t Term,
     mark: ProofMark,
@@ -5081,6 +5593,13 @@ fn applied(t: &Term) -> Option<Applied<'_>> {
     match (head, &args[..]) {
         (Term::Lam(_, _, body, mark), [(value, _)]) => Some(Applied {
             value,
+            ty: match applied_function(t).strip_loc() {
+                Term::Ann(_, ty) => match ty.strip_loc() {
+                    Term::Pi(_, _, from, _, _) => Some(from),
+                    _ => None,
+                },
+                _ => None,
+            },
             key: (ptr(head), 0),
             body,
             mark: *mark,
