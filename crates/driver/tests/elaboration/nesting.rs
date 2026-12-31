@@ -1915,3 +1915,23 @@ def f (t: Tree) (r: Rec): List Nat := match t with
     assert_eq!(first_error(&mut session, "x.sw", &program), None);
     stitchwort_elab::work_counts::counts().arguments_left
 }
+
+/// Making the induction theorem of a definition asks how a guarded arm's
+/// patterns differ from the values of a case. Two equal numbers don't, which
+/// is said at once: with one constructor at a time taken off both, a large
+/// one ran out of stack.
+#[test]
+fn a_guarded_arm_for_a_large_number_checks() {
+    isolated("a_guarded_arm_for_a_large_number_checks", || {
+        let mut session = Session::new();
+        let program = "def f (n: Nat) (r: Bool): Nat :=
+  match n with
+    | 0 => 0
+    | Succ m =>
+      match m with
+        | 9223372036854775807 if r => f m r
+        | _ => 1
+";
+        assert_eq!(first_error(&mut session, "Main", program), None);
+    });
+}
