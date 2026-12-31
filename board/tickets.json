@@ -1,5 +1,5 @@
 {
-  "next": 9280,
+  "next": 9281,
   "tickets": [
     {
       "id": 47,
@@ -22226,7 +22226,7 @@
     {
       "id": 4517,
       "title": "[Opus] rewrite through the as-written matcher doesn't solve a rule's unknowns: rewrite etaTwo _ fails on a lambda the goal's unfolding computes away (def apply (g) := g 1 2; goal apply (x y => p x y) = apply p), and E-REWRITE-NOTHING renders the lambda left side as x y => _y instead of x y => _f x y (SW-4506)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -22238,7 +22238,7 @@
       "epic": "elaborator-kernel",
       "body": "Triage (D3799, 2026-11-29): rewrite etaTwo through as-written matcher Size M. Evidence: Inline def apply (g) example on ticket",
       "created": "2026-11-21",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -29068,7 +29068,7 @@
     {
       "id": 5109,
       "title": "Audit the elaborator's mark()/reset() probes around infer: they don't undo instance obligations (undo::Snapshot does), so 'only a question' probes may leak obligations as codomain_is_value did",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29078,9 +29078,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-4931 finding (29 Nov 2026): codomain_is_value's leak made later instance solving slower (obligation list 51 -> 774). List the call sites, find one that leaks with a concrete input, switch to Snapshot where it's a pure question.",
+      "body": "SW-4931 finding (29 Nov 2026): codomain_is_value's leak made later instance solving slower (obligation list 51 -> 774). List the call sites, find one that leaks with a concrete input, switch to Snapshot where it's a pure question.\n\n31 Dec 2026: every place found that asks a question by infer uses Snapshot or only_to_say, but two on error paths (total_callback_note, coefficient_after). Closed without a change.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -31600,7 +31600,7 @@
     {
       "id": 5244,
       "title": "algebra sees through let k := q - h and then stops at the subtraction inside it; with k a variable (own lemma) it works: treat a let-bound name as an atom, or handle the truncated subtraction",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31608,7 +31608,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "2018 Day 3 (mulSplit), AoC 2018 session, 30 Nov 2026. Reproduce first.\n\nLane lane/SW-5244 (on lane/SW-5372) with SW-5246, SW-5250, then SW-5468 and SW-5109 if time, Opus, started 09:59 on 31 Dec 2026, est. 80 min.",
+      "body": "2018 Day 3 (mulSplit), AoC 2018 session, 30 Nov 2026. Reproduce first.\n\nLane lane/SW-5244 (on lane/SW-5372) with SW-5246, SW-5250, then SW-5468 and SW-5109 if time, Opus, started 09:59 on 31 Dec 2026, est. 80 min.\n\nMended in algebra, not rewrite (c7acf38e5e): where the sides differ, a Nat a - b with a = c + b as polynomials is c, by the new Std.Ring.subNat. Left: subtractions inside Int or ring goals, constants over 64, a - (a + b). Model result (five tickets): Opus, worked, 50 min (est. 80).",
       "created": "2026-11-30",
       "updated": "2026-12-31",
       "commits": []
@@ -31634,7 +31634,7 @@
     {
       "id": 5246,
       "title": "Impossible match arms aren't removed automatically when a quarter's corner is a record literal ({ x = origin.x + half, … }.x): they need (arithmetic: Void).impossible; with a plain variable corner they're removed — reduce the field projection of a literal before the arm check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31642,7 +31642,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw (AoC 2018 session, 30 Nov 2026). Reproduce first.",
+      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw (AoC 2018 session, 30 Nov 2026). Reproduce first.\n\nNo longer happens for a field of a literal; examples/accept/impossible-case-record-literal.sw guards it (d6b4e59d60). The file's own arm needs an order fact, a ticket of its own.",
       "created": "2026-11-30",
       "updated": "2026-12-31",
       "commits": []
@@ -31717,7 +31717,7 @@
     {
       "id": 5250,
       "title": "Clause-lambda reuse: reusing a helper made by cases (or the reverse) drops its column data, changing what walk and the equation lemmas see for that call (SW-5213 review finding 10)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31725,7 +31725,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 10. Reproduce first.",
+      "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 10. Reproduce first.\n\nA match written like a helper of cases keeps its equations (0bc3731c72); the reverse lost nothing.",
       "created": "2026-11-30",
       "updated": "2026-12-31",
       "commits": []
@@ -35807,7 +35807,7 @@
     {
       "id": 5467,
       "title": "Self-hosted formatter lexer has no LeftArrow token while the Rust lexer and parser do: check whether a file using it is refused by tools/fmt the same way as other out-of-slice tokens, or lexed wrongly (formatters in sync, D3688)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -35824,7 +35824,7 @@
     {
       "id": 5468,
       "title": "Audit readers of computation types for the stale stuck form SW-5466 found: anything that forces a type and matches CompIn/CompD without going through comp_parts or the unifier's afresh can see CompD ?d ?e T with ?d ?e already solved; list each reader, add the stuck_on_solved re-read where needed, with a repro per fix",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -35833,9 +35833,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5466's report, 1 Dec 2026. Opus or Sonnet.",
+      "body": "From SW-5466's report, 1 Dec 2026. Opus or Sonnet.\n\n31 Dec 2026: about 20 programs built on SW-5466's fault show no stale type; the readers are listed in SW-5244's lane report. Closed without a change: reopen with a program.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -101490,7 +101490,7 @@
     {
       "id": 9279,
       "title": "A local definition lifted twice leaves its first copy in the environment under the same name, so lowering every definition of examples/accept/local-def-beside-hole.sw fails: two globals are named Main.unnamed.upBy",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101498,7 +101498,23 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: lower::every_example_lowers_part_1_of_32. Since 347bad8ca7 (SW-8384, 29 Dec): lift.rs drops the earlier copy from local_helpers only. No effect on users found: run, run --js and build --native answer rightly, as main reaches one copy. Look for a program that reaches both (native code declares a symbol per name). The mend belongs in the elaborator: the copy of an attempt that is given up shouldn't stay, or should be unreachable and marked so; not a rename in the lowering.",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: lower::every_example_lowers_part_1_of_32. Since 347bad8ca7 (SW-8384, 29 Dec): lift.rs drops the earlier copy from local_helpers only. No effect on users found: run, run --js and build --native answer rightly, as main reaches one copy. Look for a program that reaches both (native code declares a symbol per name). The mend belongs in the elaborator: the copy of an attempt that is given up shouldn't stay, or should be unreachable and marked so; not a rename in the lowering.\n\nLane lane/SW-9279 (on lane/SW-5244) with SW-4517, SW-5467, then SW-4532 if time, Opus, started 10:50 on 31 Dec 2026, est. 90 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9280,
+      "title": "An arm ruled out by an order fact isn't left out: with corner.x ≤ point.x, the True arm of match point.x < corner.x must still be written",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-5246's lane, 31 Dec 2026: this is what that ticket's file hits (programs arm3.sw and arm2.sw in scratchpad keep-5244). A mend adds an order check to every case not covered, so measure its cost first.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
