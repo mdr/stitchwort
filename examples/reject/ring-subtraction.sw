@@ -1,5 +1,6 @@
 -- expect-error: E-ALGEBRA
--- `algebra` knows nothing about truncated subtraction, so `a - b` stays an atom.
+-- `algebra` does a truncated subtraction only where the left side is the right
+-- side plus something, as in `(a + b) - a`: this `a - b` stays an atom.
 import Std (Nat)
 
-theorem subAdd (a: Nat) (b: Nat): (a - b) + b = a := algebra
+theorem subAdd ∀ (a b: Nat): (a - b) + b = a := algebra

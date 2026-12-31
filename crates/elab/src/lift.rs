@@ -1188,6 +1188,21 @@ fn unfinished_note(d: Diagnostic, left: &crate::local::MatchesLeft, owner: &str)
     d.with_note(FINISHED_FIRST)
 }
 
+/// Where each scrutinee of the `match` `d`, and its equation, is among its
+/// helper's parameters, which are the `captures` in order. `None` if `d`
+/// records none ([`Draft::columns`]) or its helper doesn't take one.
+fn columns_taken(d: &Draft, captures: &[usize]) -> Option<MatchColumns> {
+    let (levels, eqs) = d.columns.as_ref()?;
+    let at = |l: usize| captures.iter().position(|&c| c == l);
+    let cols = levels
+        .iter()
+        .map(|&l| at(l))
+        .collect::<Option<Vec<usize>>>()?;
+    // An equation the alternatives don't use isn't taken.
+    let eqs = eqs.iter().map(|e| e.and_then(at)).collect();
+    Some(MatchColumns { cols, eqs })
+}
+
 /// The draft whose body `span` is in, if any: the smallest whose source (a
 /// local definition's whole text, a `match`'s) holds it. Only strictly
 /// inside: a comparison spanning the whole `match` may be its call's, in
@@ -2259,6 +2274,14 @@ impl Elaborator {
             {
                 let d = &drafts[i];
                 self.solve_with_call(d, id, args)?;
+                // One a proof tactic made of the same body doesn't say what
+                // it matches: the `match` does.
+                if reusing.made.contains(&id)
+                    && !self.tables.match_columns.contains_key(&id)
+                    && let Some(columns) = columns_taken(d, &ordered[i])
+                {
+                    (self.tables.match_columns).insert(&self.session.owners, id, Rc::new(columns));
+                }
                 // Nothing goes to the kernel, so the comparisons waiting for
                 // it wait for the end of the body (`check_settled_awaiting`).
                 resolved[i] = Some(Resolved {
@@ -2402,20 +2425,8 @@ impl Elaborator {
                     }
                     None => self.tables.lifted.push((id, d.span)),
                 }
-                // Where each scrutinee (and its equation) is among the
-                // helper's parameters, which are the captures in order.
-                if let Some((levels, eqs)) = &d.columns {
-                    let at = |l: usize| ordered[i].iter().position(|&c| c == l);
-                    let cols: Option<Vec<usize>> = levels.iter().map(|&l| at(l)).collect();
-                    // An equation the alternatives don't use isn't taken.
-                    let eqs: Vec<Option<usize>> = eqs.iter().map(|e| e.and_then(at)).collect();
-                    if let Some(cols) = cols {
-                        self.tables.match_columns.insert(
-                            &self.session.owners,
-                            id,
-                            Rc::new(MatchColumns { cols, eqs }),
-                        );
-                    }
+                if let Some(columns) = columns_taken(d, &ordered[i]) {
+                    (self.tables.match_columns).insert(&self.session.owners, id, Rc::new(columns));
                 }
                 members.push((i, id));
             }
@@ -2696,11 +2707,22 @@ impl Elaborator {
         let Some((_, body, _)) = finished(self.parts(d, ordered, in_batch, true))? else {
             return Ok(None);
         };
-        let found = same_type.into_iter().find(|&id| {
+        same_type.retain(|&id| {
             (self.kernel.def(id).computing_body())
                 .is_some_and(|b| stitchwort_core::value::same_term(b, &body))
         });
-        Ok(found.map(|id| (id, args)))
+        // The equations of the declaration and `walk` read which parameters
+        // a `match` is on ([`MatchColumns`]), which a helper that a proof
+        // tactic made doesn't say. One of this batch is told it
+        // ([`Elaborator::resolve_batch_reading_back`]); another declaration's isn't used for a `match`.
+        let found = if columns_taken(d, ordered).is_some() {
+            let says = |id: &DefId| self.tables.match_columns.contains_key(id);
+            (same_type.iter().find(|id| says(id)))
+                .or_else(|| same_type.iter().find(|id| made.contains(id)))
+        } else {
+            same_type.first()
+        };
+        Ok(found.map(|&id| (id, args)))
     }
 
     /// The lifted `match`es of the definitions the declaration `owner`

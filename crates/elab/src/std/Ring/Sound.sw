@@ -301,6 +301,11 @@ theorem Ring.scaleNat ∀ (c l r: Nat) (h: l = r): c * l = c * r := Eq.cong (Nat
 
 theorem Ring.scaleInt ∀ (c l r: Int) (h: l = r): Int.mul c l = Int.mul c r := Eq.cong (Int.mul c) h
 
+--| A subtraction that `algebra` can do: what it leaves, `c`, where `a` is `c`
+--| more than `b`. So `(h + k) - h` is `k`, which `rewrite` makes of a `q - h`
+--| when it puts `h + k` for `q`.
+theorem Ring.subNat ∀ (a b c: Nat) (h: a = c + b): a - b = c := (Eq.cong (n => n - b) h).trans (Nat.addSub c b)
+
 theorem Ring.NExpr.sidesAgree ∀ (env: Ring.Env) (hs: List (Pair Ring.NExpr Ring.NExpr)) (h: Ring.NExpr.allHold env hs):
     Ring.NExpr.eval env (Ring.NExpr.lefts hs) = Ring.NExpr.eval env (Ring.NExpr.rights hs) :=
   match hs with
