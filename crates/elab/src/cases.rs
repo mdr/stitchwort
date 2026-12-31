@@ -59,6 +59,9 @@
 //! `arithmetic` first ([`false_number_equation`], SW-7981): the splits
 //! follow what is stuck, which such a case may have no end of.
 //!
+//! There too, a hypothesis that equates two different literals, texts or
+//! constructors of them, closes it ([`by_different_literals`], SW-8178).
+//!
 //! There too, a hypothesis that says what constructor a stuck value is
 //! closes the case beside an equation that mentions the value and, with the
 //! constructor put in, equates different constructors (`x = Some v` beside
@@ -3227,6 +3230,10 @@ fn node_choice(
         run.false_equation_failed.set(true);
     }
     let g = cx.g();
+    if let Some(term) = case_phase(&g, "different literals", || by_different_literals(cx, goal))? {
+        run.closed.borrow_mut().contradiction += 1;
+        return Ok(Choice::Closed(term));
+    }
     // Before any split too, and after `t` and the closers, so a case they
     // close keeps its proof, and `t` settles what the goal leaves unknown.
     if let Some(term) = case_phase(&g, KNOWN_VALUE, || by_known_value(cx, run, goal))? {
@@ -5374,6 +5381,20 @@ fn false_number_equation(cx: &Ctx) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+/// A proof of `goal` from a hypothesis that equates two different literals once
+/// it computes: `"it was finished before" = "finished"`, or lists or records of
+/// such. [`by_contradiction`] sees only the constructors at the top of the two,
+/// and a decision of the hypothesis comes after the splits, which take apart
+/// what other hypotheses are stuck on.
+fn by_different_literals(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
+    for level in visible(cx) {
+        if crate::literal_facts::equates_different(cx, level)? && !holds_unknown(cx, goal)? {
+            return crate::literal_facts::refute(cx, level, goal);
+        }
+    }
+    Ok(None)
 }
 
 /// The latest variable in scope whose type is data with no constructors,
