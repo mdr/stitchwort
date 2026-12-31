@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `size`
+   ╭─[ goals/equation-of-a-hole-under-a-condition.sw:5:19 ]
+   │
+ 5 │   | n if n > 1 => ?
+   │                   ┬  
+   │                   ╰── n: Nat
+   │                       _: 1 < n
+   │                       ⊢ Nat
+───╯
+[GOAL] Goal: in `equations`
+    ╭─[ goals/equation-of-a-hole-under-a-condition.sw:11:3 ]
+    │
+ 11 │   ?
+    │   ┬  
+    │   ╰── n: Nat
+    │       whereItHolds: ∀ (n: Nat) (guard: 2 ≤ n) => size n = ?
+    │       whereItFails: ∀ (x1: Nat) => (2 ≤ x1) = False → size x1 = 0
+    │       ⊢ n = n
+────╯
