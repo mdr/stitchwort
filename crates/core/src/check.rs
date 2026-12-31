@@ -990,24 +990,54 @@ fn settle_mark(cx: &Ctx, given: ProofMark, derived: ProofMark, what: &str) -> Re
 /// codomain is (impredicativity), so that's read under the binder without
 /// working out the domain's sort.
 pub(crate) fn prop_mark(cx: &mut Ctx, ty: &Value) -> Result<ProofMark> {
-    if let Some(sort) = sort_of_stuck(cx, ty)? {
-        return Ok(ProofMark::of_sort(sort));
-    }
-    let ty = force(&cx.g, ty.clone())?;
-    match &ty {
-        Value::Pi(x, _, dom, cod, _) => {
-            // The binder's mark is derived, never read off the value: it may
-            // be an unchecked term's, and the codomain's sort can depend on
-            // a comparison rule I answers (the SW-4671 review's F2).
-            let mark = prop_mark(cx, dom)?;
-            let level = cx.level();
-            let inner = cod.apply(&cx.g, Value::var_marked(level, mark))?;
-            cx.bind(x.clone(), (**dom).clone(), mark);
-            let result = prop_mark(cx, &inner);
-            cx.unbind(1);
-            result
-        }
-        _ => Ok(ProofMark::of_sort(sort_of(cx, &ty)?)),
+    let level = cx.level();
+    let mark = prop_mark_binding(cx, ty);
+    cx.unbind(cx.level() - level);
+    mark
+}
+
+/// A function type whose domain [`prop_mark_binding`] is reading.
+struct DomainInProgress {
+    name: Name,
+    dom: Shared,
+    cod: Closure,
+    /// The context's level outside the function type.
+    level: usize,
+}
+
+/// [`prop_mark`], leaving the binders it went under in `cx`. A loop: a type
+/// can be computed, so its functions nest, on either side of the arrow, as
+/// deeply as a number is large.
+fn prop_mark_binding(cx: &mut Ctx, ty: &Value) -> Result<ProofMark> {
+    let mut waiting: Vec<DomainInProgress> = Vec::new();
+    let mut ty = ty.clone();
+    loop {
+        let sort = match sort_of_stuck(cx, &ty)? {
+            Some(sort) => sort,
+            None => match force(&cx.g, ty)? {
+                Value::Pi(name, _, dom, cod, _) => {
+                    ty = (*dom).clone();
+                    waiting.push(DomainInProgress {
+                        name,
+                        dom,
+                        cod,
+                        level: cx.level(),
+                    });
+                    continue;
+                }
+                forced => sort_of(cx, &forced)?,
+            },
+        };
+        let mark = ProofMark::of_sort(sort);
+        let Some(function) = waiting.pop() else {
+            return Ok(mark);
+        };
+        // The binder's mark is derived, never read off the value: it may
+        // be an unchecked term's, and the codomain's sort can depend on
+        // a comparison rule I answers (the SW-4671 review's F2).
+        cx.unbind(cx.level() - function.level);
+        ty = (function.cod).apply(&cx.g, Value::var_marked(function.level, mark))?;
+        cx.bind(function.name, (*function.dom).clone(), mark);
     }
 }
 
@@ -6333,6 +6363,62 @@ mod tests {
 
     fn rc(t: Term) -> Rc<Term> {
         Rc::new(t)
+    }
+
+    /// Whether a function type is a proposition is read without a level of
+    /// the Rust stack per function in it, whichever side of the arrow they
+    /// nest on (SW-9140): 10,000 on a thread of 1 MiB. Each binder's own mark
+    /// is read on the way, and none is left in the context.
+    #[test]
+    fn a_deep_function_type_s_mark_is_read_in_a_loop() {
+        const DEPTH: usize = 10_000;
+        fn arrow(dom: Value, cod: Term) -> Value {
+            let cod = Closure {
+                env: crate::value::Env::empty(),
+                body: rc(cod),
+            };
+            Value::Pi(
+                "_".into(),
+                Icit::Explicit,
+                dom.into(),
+                cod,
+                ProofMark::Unknown,
+            )
+        }
+        let ran = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let g = crate::globals::Kernel::default();
+                let ev = g.ev();
+                let mut cx = Ctx::new(&ev, Span::NOWHERE);
+                let types = || Term::Sort(Sort::Type(0));
+                let prop = || rc(Term::Sort(Sort::Prop));
+                let equation = || Term::Eq(Some(rc(types())), prop(), prop());
+                for (last, mark) in [
+                    (equation(), ProofMark::Proof),
+                    (types(), ProofMark::NotProof),
+                ] {
+                    let left =
+                        (0..DEPTH).fold(Value::Sort(Sort::Prop), |dom, _| arrow(dom, last.clone()));
+                    assert_eq!(prop_mark(&mut cx, &left).unwrap(), mark);
+                    let codomain = (0..DEPTH).fold(last.clone(), |cod, _| {
+                        Term::Pi(
+                            "_".into(),
+                            Icit::Explicit,
+                            rc(types()),
+                            rc(cod),
+                            ProofMark::Unknown,
+                        )
+                    });
+                    let right = arrow(Value::Sort(Sort::Prop), codomain);
+                    assert_eq!(prop_mark(&mut cx, &right).unwrap(), mark);
+                    assert_eq!(cx.level(), 0);
+                    std::mem::forget((left, right));
+                }
+            })
+            .unwrap()
+            .join();
+        assert!(ran.is_ok());
     }
 
     /// `(A : Type) -> A -> A`, data: a `let` of it isn't erased.

@@ -37,16 +37,12 @@ const GUARDS: &[&str] = &["nesting(", "deeper()", "exceeded()", "stack_exhausted
 /// This list only shrinks: remove an entry when its function gains a guard or a `// Depth:` reason.
 const ALLOWED: &[&str] = &[
     "crates/core/src/check.rs:conv",
-    "crates/core/src/check.rs:prop_mark",
     "crates/core/src/check.rs:quote",
     "crates/core/src/check.rs:stored_only",
     "crates/core/src/check.rs:why_not_nestable",
     "crates/core/src/float.rs:js_to_string",
     "crates/core/src/pretty.rs:defaulted",
-    "crates/core/src/pretty.rs:go",
-    "crates/core/src/pretty.rs:list_pieces",
     "crates/core/src/pretty.rs:map_tree_entries",
-    "crates/core/src/pretty.rs:size",
     "crates/core/src/pretty.rs:within",
     "crates/core/src/reference.rs:compact_or_lazy",
     "crates/core/src/reference.rs:conv_in",

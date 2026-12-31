@@ -50,6 +50,7 @@ use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
 use stitchwort_core::collections::HashMap;
+use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
 use stitchwort_core::value::{Elim, Head, eval, force, same_term};
@@ -60,7 +61,7 @@ use stitchwort_syntax::{Diagnostic, Span};
 use crate::check::{Ctx, check};
 use crate::congruence::{self, Lookup, without_rows};
 use crate::term_util::apps;
-use crate::{Elaborator, Global, Result, kernel, scope};
+use crate::{Elaborator, Global, Result, kernel, retries, scope};
 
 /// The parameter of `f.%step` that recursive calls stand for.
 pub(crate) const REC: &str = "%rec";
@@ -909,15 +910,52 @@ impl Elaborator {
         if let Ok(key) = self.declaration_key(name) {
             self.scope.insert(&key, Global::Def(f), name.span, false);
         }
+        // Where what is made for the body begins, its defaults' helpers
+        // first: made again if `f` is given another type.
+        let start = self.kernel.mark();
         if let Err(d) = self.param_defaults(signature, f, false) {
             out.push((item, d));
             return out;
         }
-        self.unit.module.phase = crate::module::Phase::Body;
-        self.decl.local_helpers.clear();
-        self.decl.preadmitted.borrow_mut().clear();
-        let result = self.decreasing_definition(f, name, measure, *theorem, *span, equations);
-        *self.decl.decreasing.borrow_mut() = None;
+        let define = |e: &mut Self| {
+            e.unit.module.phase = crate::module::Phase::Body;
+            e.decl.local_helpers.clear();
+            e.decl.preadmitted.borrow_mut().clear();
+            let result = e.decreasing_definition(f, name, measure, *theorem, *span, equations);
+            *e.decl.decreasing.borrow_mut() = None;
+            result
+        };
+        self.attempt.take_rigid_divergence();
+        let mut result = define(self);
+        // A body that needs its row variable total is checked again with it,
+        // as in any other definition (`declaration_group`, D1215), and the
+        // defaults' helpers are made again at that type.
+        if self.attempt.take_rigid_divergence()
+            && let Err(first) = &result
+            && !crate::undo::fatal(first)
+            && self.kernel.def(f).state() == State::Pending
+        {
+            let at = first.labels.first().map(|l| l.span);
+            match self.retype_total(signature, f, start) {
+                Ok(true) => {
+                    let fired = retries::fire(retries::Site::RetypeTotal, None, first);
+                    self.attempt.branch_errors.take();
+                    self.attempt.lambda_warnings.take();
+                    self.unit.warnings.clear();
+                    result = self
+                        .param_defaults(signature, f, true)
+                        .and_then(|()| define(self));
+                    fired.outcome(&result);
+                    if result.is_ok()
+                        && let Some(at) = at
+                    {
+                        self.tables.total_rows.insert(&self.session.owners, f, at);
+                    }
+                }
+                Ok(false) => {}
+                Err(d) => result = Err(d),
+            }
+        }
         out.extend(
             self.attempt
                 .lambda_warnings

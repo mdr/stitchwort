@@ -260,6 +260,81 @@ fn natives_force_a_deep_chain_of_glued_calls_in_one_machine() {
     assert_eq!(n.map(|n| n.to_string()), Some(depth.to_string()));
 }
 
+/// Unknowns solved with the values listed, `?0` first.
+struct Solutions(std::cell::RefCell<Vec<Value>>);
+
+impl stitchwort_core::Metas for Solutions {
+    fn solution(&self, m: usize) -> Option<Value> {
+        self.0.borrow().get(m).cloned()
+    }
+    fn epoch(&self) -> u64 {
+        1
+    }
+    fn solved(&self) -> u64 {
+        0
+    }
+}
+
+/// `?0 = 0` and each `?n = ?(n - 1) + 1`, a native's call on a solved
+/// unknown, which the native forces in a machine of its own: forcing
+/// `?levels` takes a few frames of the Rust stack a level.
+fn a_chain_of_solved_unknowns(levels: usize) -> (Defs, Solutions, Value) {
+    let mut d = defs();
+    use stitchwort_core::native::{Native, register_nat, register_native_unpinned};
+    register_nat(&mut d.p.g, d.p.nat).expect("Nat");
+    register_native_unpinned(&mut d.p.g, d.p.add, Native::Add).expect("add");
+    let nat_ty = d.p.nat_ty();
+    let body = lam("n", d.p.plus(v(0), d.p.num(1)));
+    let inc = define(&mut d.p.g, "inc", arrow(nat_ty.clone(), nat_ty), body).expect("inc");
+    let metas = Solutions(std::cell::RefCell::new(Vec::new()));
+    let g = &d.p.g;
+    g.machine.glue.set(true);
+    let zero = eval(&g.ev(), &[], &d.p.num(0)).unwrap();
+    metas.0.borrow_mut().push(zero);
+    for m in 0..levels {
+        let next = app(Term::Def(inc), [Term::Meta(m)]);
+        // Read with no solutions, so that each stays the call.
+        let next = eval(&g.ev(), &[], &next).unwrap();
+        metas.0.borrow_mut().push(next);
+    }
+    let last = eval(&g.ev(), &[], &Term::Meta(levels)).unwrap();
+    g.machine.glue.set(false);
+    (d, metas, last)
+}
+
+/// A value forced with no operation started stops at the stack guard, as one
+/// forced inside an operation does, and doesn't overflow the thread's stack
+/// (SW-9148); and what it ran out of is over with it.
+#[test]
+fn a_deep_value_forced_outside_an_operation_stops_at_the_guard() {
+    let ran = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let (d, metas, last) = a_chain_of_solved_unknowns(20_000);
+            let g = &d.p.g;
+            let ev = stitchwort_core::Ev {
+                metas: &metas,
+                ..g.ev()
+            };
+            // The prelude leaves an operation running; ended, it has said how
+            // large the thread's stack is.
+            g.machine.budget.reset();
+            assert!(!g.machine.budget.is_running());
+            assert_eq!(
+                force(&ev, last).err(),
+                Some(stitchwort_core::ResourceError::Depth)
+            );
+            assert!(!g.machine.budget.is_running());
+            let shallow = eval(&g.ev(), &[], &Term::Meta(20)).unwrap();
+            let shallow = force(&ev, shallow).unwrap();
+            let n = stitchwort_core::native::as_nat(&ev, &shallow).unwrap();
+            assert_eq!(n, Some(20u32.into()));
+        })
+        .unwrap()
+        .join();
+    assert!(ran.is_ok());
+}
+
 /// Whether `value` is a call whose unfolding hasn't been computed. The
 /// cell's accessors are private, so a test looks at it through its `Debug`
 /// (`Unfolding { kept: RefCell { value: None }, .. }`).
