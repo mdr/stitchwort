@@ -199,12 +199,19 @@ pub(super) fn atoms_differing_in_one_argument(
                 continue;
             };
             let (x, y) = innermost_difference(x, y);
+            let (first, second) = (atom_name(cx, quoter, i), atom_name(cx, quoter, j));
+            // Beside a sum, a `foldLeft` that isn't one differs from it in
+            // the start or the step, which `.sum` doesn't show.
+            let sums = [a, b].map(|atom| summed(cx, &atom.value).is_some());
+            let (first, second, u, v) = match sums {
+                [true, false] => (format!("`{first}` is a `foldLeft` too: it"), second, x, y),
+                [false, true] => (format!("`{second}` is a `foldLeft` too: it"), first, y, x),
+                _ => (format!("`{first}`"), second, x, y),
+            };
             let mut note = format!(
-                "`{}` and `{}` differ only in `{}` and `{}`, and no fact connects them",
-                atom_name(cx, quoter, i),
-                atom_name(cx, quoter, j),
-                shown(x),
-                shown(y)
+                "{first} and `{second}` differ only in `{}` and `{}`, and no fact connects them",
+                shown(u),
+                shown(v)
             );
             if let Some(scrutinee) = replaced_by_match(cx, &a.term, &b.term) {
                 note.push_str(&format!(

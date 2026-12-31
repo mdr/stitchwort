@@ -501,13 +501,17 @@ fn names(report: &Report) -> Vec<String> {
 }
 
 #[test]
-fn an_append_of_holes_is_tried_as_lists_and_as_texts() {
-    // Nothing in `_ ++ _ = _` says lists or texts: both readings are
-    // searched and merged.
+fn an_append_of_holes_is_tried_as_lists_texts_and_bytes() {
+    // Nothing in `_ ++ _ = _` says lists, texts or bytes: the three readings
+    // are searched and merged.
     let report = overloaded("_ ++ _ = _");
     assert_eq!(
         report.query.resolutions,
-        ["List.append _ _ = _", "Text.append _ _ = _"],
+        [
+            "List.append _ _ = _",
+            "Text.append _ _ = _",
+            "Bytes.append _ _ = _"
+        ],
         "{:?}",
         report.query
     );
@@ -523,10 +527,10 @@ fn an_append_of_holes_is_tried_as_lists_and_as_texts() {
 }
 
 #[test]
-fn an_append_of_holes_before_a_dot_is_tried_as_lists_and_as_texts() {
-    // Both types have a `length`.
+fn an_append_of_holes_before_a_dot_is_tried_as_each_type() {
+    // All three types have a `length`.
     let report = overloaded("(_ ++ _).length = _");
-    assert_eq!(report.query.resolutions.len(), 2, "{:?}", report.query);
+    assert_eq!(report.query.resolutions.len(), 3, "{:?}", report.query);
     // Only a list has a `sum`: one reading elaborates.
     let report = overloaded("(_ ++ _).sum = _");
     assert_eq!(

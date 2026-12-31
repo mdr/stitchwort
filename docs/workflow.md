@@ -265,8 +265,7 @@ through `grep CONFLICT` hid its failure the same way. So:
   `SCRATCH` it behaves exactly as before.
 - A lane that adds examples needs their hash snapshots. After merging one,
   check `git status` for its new `.snap` files; if they're missing, make them
-  with `INSTA_UPDATE=always` on the `hash_stability` `examples` and
-  `projects` tests.
+  with `task snap:hashes NAME=<their file names>`.
 
 - Several lanes for one batch go into the batch's own checkout with
   `BATCH_TREE=FOLDER MERGE_TRAILER="…" dev/lane-shell dev/batch-merge REF
@@ -920,7 +919,7 @@ added after a lane missed it and a batch failed:
   change, "commit the regenerated prelude snapshot (additions only)"
   (SW-1494): `nix develop -c task snap:hashes PRELUDE=1` records it and
   shows the snapshot's diff. Record only the new hash snapshots
-  (`INSTA_UPDATE=always` with `task test:one`, narrowed to the new examples),
+  (`UPDATE=1` with `task test:one`, narrowed to the new examples),
   then check `git status --short -- '*.snap'` that no existing `.snap`
   changed. A std change that gives a function an effect row (`{e}`) also
   renames it in extracted JavaScript (`$e`): run `task test:one -- -E

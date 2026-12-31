@@ -570,6 +570,39 @@ fn the_steps_of_the_late_search_are_printed() {
     );
 }
 
+/// Each case of a `cases` that closed the goal is said to be closed, split or
+/// gone on from, also where a decision or an implication applied to a part of
+/// a hypothesis closed it (SW-8218).
+#[test]
+fn traces_what_closed_a_case_whatever_did() {
+    let dir = TempFolder::new("stitchwort-closed-cases");
+    let file = dir.join("closed.sw");
+    let program = "import Std (Eq, List, Nat)\n\n\
+        type Key = | K0 | K1 | K2\n\n\
+        theorem applied ∀ (p q: Prop) (f: p → q) (h: p ∧ 1 = 1): q := cases\n\n\
+        theorem decided: K1 ∈ [K0, K1, K2] := cases\n";
+    std::fs::write(&file, program).expect("the program written");
+    let traced = |name: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["check", FRESH])
+            .arg(&file)
+            .env("STITCHWORT_TRACE_CASES", name)
+            .fresh_output();
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "{stderr}");
+        assert!(stderr.contains(" closed the goal: "), "{stderr}");
+        assert!(!stderr.contains("; not closed"), "{stderr}");
+        stderr
+    };
+    let applied = traced("applied");
+    assert!(
+        applied.contains("; closed (apply an implication)"),
+        "{applied}"
+    );
+    let decided = traced("decided");
+    assert!(decided.contains("; closed (by decision)"), "{decided}");
+}
+
 /// `STITCHWORT_TRACE_CASES` gives the error of a rewrite past a sealed call
 /// that failed, which `cases` drops (SW-8567): here the type of `badge`
 /// mentions the call, so the goal can't be rewritten without it.

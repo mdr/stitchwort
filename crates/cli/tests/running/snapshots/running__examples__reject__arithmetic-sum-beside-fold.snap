@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `xs.foldLeft 1 Add.add = 4`
+   ╭─[ reject/arithmetic-sum-beside-fold.sw:6:81 ]
+   │
+ 6 │ theorem same ∀ (xs: List Nat) (known: xs.sum = 3): xs.foldLeft 1 Add.add = 4 := arithmetic
+   │                                                                                 ─────┬────  
+   │                                                                                      ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: facts: `xs.sum = 3` (known)
+   │ 
+   │ Note 2: atoms: `xs.foldLeft 1 Add.add`, `xs.sum`
+   │ 
+   │ Note 3: `xs.sum` is a `foldLeft` too: it and `xs.foldLeft 1 Add.add` differ only in `0` and `1`, and no fact connects them
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): xs.foldLeft 1 Add.add = 5, xs.sum = 3
+───╯

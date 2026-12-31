@@ -2755,6 +2755,7 @@ fn node_leave(
     (level, was, open): Entered,
     result: Result<Term>,
 ) -> Result<Term> {
+    crate::trace::case_ends(result.is_ok());
     if result.is_err() {
         note_ran_out(cx, run, level);
         note_sealed(cx, run, goal);
@@ -2774,10 +2775,6 @@ fn node_next(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     loop {
         let sealed = match node_closers(cx, run, goal)? {
             Closers::Sealed(sealed) => sealed,
-            Closers::Closed(term) => {
-                crate::trace::case_closes();
-                return Ok(Closers::Closed(term));
-            }
             found => return Ok(found),
         };
         let (call, law) = &*sealed;
@@ -3165,7 +3162,7 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     // Only in the last tries, and last of its closers: a case that closes
     // another way keeps that proof.
     if run.last != Last::No {
-        if let Some(term) = no_values(cx, goal)? {
+        if let Some(term) = case_phase(&g, "a type with no values", || no_values(cx, goal))? {
             run.closed.borrow_mut().contradiction += 1;
             return Ok(Closers::Closed(term));
         }
@@ -3201,7 +3198,7 @@ fn node_choice(
 ) -> Result<Choice> {
     if matches!(force(&cx.g(), goal.clone())?, Value::Pi(..)) {
         if run.manner.binders
-            && let Some(term) = introduce(cx, run, goal)?
+            && let Some(term) = case_phase(&cx.g(), "introduce", || introduce(cx, run, goal))?
         {
             return Ok(Choice::Closed(term));
         }
@@ -3220,7 +3217,10 @@ fn node_choice(
     // `arithmetic` is asked only with such a hypothesis in scope, and not
     // again in this try once it couldn't close a case from one.
     if !run.false_equation_failed.get() && false_number_equation(cx)? {
-        if let Some(term) = crate::omega::prove_case(cx, goal, run.span)? {
+        let found = case_phase(&cx.g(), "arithmetic", || {
+            crate::omega::prove_case(cx, goal, run.span)
+        })?;
+        if let Some(term) = found {
             run.closed.borrow_mut().omega += 1;
             return Ok(Choice::Closed(term));
         }
@@ -3230,7 +3230,6 @@ fn node_choice(
     // Before any split too, and after `t` and the closers, so a case they
     // close keeps its proof, and `t` settles what the goal leaves unknown.
     if let Some(term) = case_phase(&g, KNOWN_VALUE, || by_known_value(cx, run, goal))? {
-        crate::trace::case_closes();
         return Ok(Choice::Closed(term));
     }
     if let Some(term) = case_phase(&g, "open parts", || open_parts(cx, run, goal))? {
@@ -3266,7 +3265,6 @@ fn node_choice(
                 crate::omega::prove_case(cx, goal, run.span)
             })?
         {
-            crate::trace::case_closes();
             run.closed.borrow_mut().omega += 1;
             return Ok(Choice::Closed(term));
         }
@@ -3276,13 +3274,12 @@ fn node_choice(
         crate::omega::prove_case(cx, goal, run.span)
     })?;
     if let Some(term) = found {
-        crate::trace::case_closes();
         run.closed.borrow_mut().omega += 1;
         return Ok(Choice::Closed(term));
     }
     // Only a case that would otherwise be open reaches the steps below, so
     // a proof that `cases` gave before them keeps its term.
-    let decided = decide_case(cx, run, goal)?;
+    let decided = case_phase(&g, "by decision", || decide_case(cx, run, goal))?;
     if let Decided::Yes(term) = decided {
         run.closed.borrow_mut().decision += 1;
         return Ok(Choice::Closed(term));
@@ -3290,13 +3287,13 @@ fn node_choice(
     // Everything above saw the goal as it stands, so a `Π` goal that a
     // hypothesis, `arithmetic` or `t` proves whole keeps that proof; only a case
     // that would otherwise be open goes on to have its binders introduced.
-    if let Some(term) = introduce(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "introduce", || introduce(cx, run, goal))? {
         return Ok(Choice::Closed(term));
     }
     // An implication applied to a part of a hypothesis (SW-4472), only
     // where the case would otherwise be open or split anyway, and only to
     // close it there: so the cases `cases` closed before keep their proofs.
-    if let Some(term) = apply_to_part(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "apply an implication", || apply_to_part(cx, run, goal))? {
         run.closed.borrow_mut().hypothesis += 1;
         return Ok(Choice::Closed(term));
     }
@@ -3339,17 +3336,17 @@ fn node_choice(
     // Only where the case would otherwise fail (docs/proposals/cases-closing.md
     // §4.1, step 3): so every case closed before keeps its proof, and a
     // proof that splits a lot pays nothing at the cases it closes.
-    if let Some(term) = decided_false(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "decided false", || decided_false(cx, run, goal))? {
         run.closed.borrow_mut().contradiction += 1;
         return Ok(Choice::Closed(term));
     }
     // Then an `∃` hypothesis opened, there for the same reason.
-    if let Some(term) = open_exists(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "open an `∃`", || open_exists(cx, run, goal))? {
         return Ok(Choice::Closed(term));
     }
     // Then the goal's own shape: an `∨` by a side, an `↔` by its two
     // directions; there for the same reason.
-    if let Some(term) = goal_sides(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "the goal's sides", || goal_sides(cx, run, goal))? {
         return Ok(Choice::Closed(term));
     }
     Err(open_error(cx, run, goal, stuck, failed_body, decided)?)
@@ -3872,7 +3869,6 @@ fn named_rest(
 ) -> Result<Term> {
     let g = cx.g();
     if let Some(term) = case_phase(&g, KNOWN_VALUE, || by_known_value(cx, run, goal))? {
-        crate::trace::case_closes();
         return Ok(term);
     }
     let mut candidates = named_candidates(cx, run, goal)?;
@@ -3889,19 +3885,22 @@ fn named_rest(
             return named_split(cx, run, Box::new(candidates.swap_remove(at)), goal);
         }
     }
-    if let Some(term) = crate::omega::prove_case(cx, goal, run.span)? {
+    let found = case_phase(&g, "arithmetic", || {
+        crate::omega::prove_case(cx, goal, run.span)
+    })?;
+    if let Some(term) = found {
         run.closed.borrow_mut().omega += 1;
         return Ok(term);
     }
-    let decided = decide_case(cx, run, goal)?;
+    let decided = case_phase(&g, "by decision", || decide_case(cx, run, goal))?;
     if let Decided::Yes(term) = decided {
         run.closed.borrow_mut().decision += 1;
         return Ok(term);
     }
-    if let Some(term) = introduce(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "introduce", || introduce(cx, run, goal))? {
         return Ok(term);
     }
-    if let Some(term) = apply_to_part(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "apply an implication", || apply_to_part(cx, run, goal))? {
         run.closed.borrow_mut().hypothesis += 1;
         return Ok(term);
     }
@@ -3911,15 +3910,15 @@ fn named_rest(
     // Only where the case would otherwise fail (docs/proposals/cases-closing.md
     // §4.1, step 3): so every case closed before keeps its proof, and a
     // proof that splits a lot pays nothing at the cases it closes.
-    if let Some(term) = decided_false(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "decided false", || decided_false(cx, run, goal))? {
         run.closed.borrow_mut().contradiction += 1;
         return Ok(term);
     }
     // Then an `∃` hypothesis opened, there for the same reason.
-    if let Some(term) = open_exists(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "open an `∃`", || open_exists(cx, run, goal))? {
         return Ok(term);
     }
-    if let Some(term) = goal_sides(cx, run, goal)? {
+    if let Some(term) = case_phase(&g, "the goal's sides", || goal_sides(cx, run, goal))? {
         return Ok(term);
     }
     if let Some(error) = stranded_target(cx, run) {
