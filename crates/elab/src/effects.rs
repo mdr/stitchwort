@@ -5746,13 +5746,7 @@ fn stage_inside(cx: &Ctx, recv: &Expr, field: &AstName, args: &[Expr]) -> Result
     let named =
         |name: &str| (args.iter()).any(|a| matches!(a, Expr::NamedArg(n, ..) if n.text == name));
     let left_out = match defaults {
-        Some(defaults) => {
-            let ty = crate::kernel::def_ty(&cx.g(), f)?;
-            let sig = crate::named::signature(cx, &ty)?.with_defaults(defaults);
-            (sig.params.iter())
-                .filter(|p| p.default && !named(&p.name))
-                .count()
-        }
+        Some(defaults) => left_out(cx, &crate::kernel::def_ty(&cx.g(), f)?, defaults, &named)?,
         None => 0,
     };
     bare_rows_last(cx, recv.span().to(field.span), || {
@@ -8060,13 +8054,17 @@ fn run_scrutinees(
 /// explicit arguments the call gives it: worked out by an `if`, a `match`, a
 /// field or any other expression, and then applied or piped into, or
 /// returned by a named function or a method given more arguments than its
-/// own type takes (`table.getOr whisper "x"`, where `getOr` returns an `a`).
+/// own type takes (`table.getOr whisper "x"`, where `getOr` returns an `a`),
+/// or by a call finished in brackets ([`finished_head`]).
 /// [`may_perform`] judges a call before it is elaborated, by the type its
 /// function's name has, so it can't judge these.
 fn computed_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize)>> {
     let mut e = expr;
     while let Expr::Bracketed(inner, _) | Expr::Interpolated(inner, _) = e {
         e = inner;
+    }
+    if let Some(finished) = finished_head(cx, e)? {
+        return Ok(Some(finished));
     }
     let (mut head, mut explicit) = match e {
         Expr::App(..) => (e, 0),
@@ -8109,6 +8107,67 @@ fn computed_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize
         _ => false,
     };
     Ok((!judged).then_some((head, explicit)))
+}
+
+/// For `(scaled 3) 4`, where the brackets finish a call that leaves a
+/// parameter's default out ([`crate::check::finished_call`]): the call in
+/// them, with how many explicit arguments come after it, if the whole may be a
+/// computation. [`computed_head`] would otherwise count the arguments as those
+/// of one call, a default short.
+fn finished_head<'a>(cx: &Ctx, expr: &'a Expr) -> Result<Option<(&'a Expr, usize)>> {
+    let Some(finished) = crate::check::finished_call(cx, expr)? else {
+        return Ok(None);
+    };
+    let (call, after) = *finished;
+    let explicit = |args: &[Arg]| {
+        (args.iter())
+            .filter(|a| !matches!(a, Arg::Named(..)))
+            .count()
+    };
+    let (head, args) = crate::check::spine(call);
+    let (ty, defaults, receiver) = match head {
+        Expr::Var(name) => {
+            let ty = match head_type(cx, name) {
+                HeadType::Typed(ty) => ty,
+                HeadType::Def(id) => crate::kernel::def_ty(&cx.g(), id)?,
+                _ => return Ok(None),
+            };
+            (ty, crate::defaults::of_name(cx, &name.text), 0)
+        }
+        Expr::Field(recv, field, _) => match crate::dot::target(cx, recv, field)? {
+            Some(f) => {
+                let ty = crate::kernel::def_ty(&cx.g(), f)?;
+                (ty, crate::defaults::of_head(cx, &Term::Def(f)), 1)
+            }
+            None => return Ok(None),
+        },
+        _ => return Ok(None),
+    };
+    let Some(defaults) = defaults else {
+        return Ok(None);
+    };
+    let left_out = left_out(cx, &ty, defaults, &|name| {
+        (args.iter())
+            .any(|a| matches!(a, Arg::Named(n, _) | Arg::NamedExplicit(n, _) if n.text == name))
+    })?;
+    let after = explicit(&after);
+    let given = receiver + explicit(&args) + left_out + after;
+    let computes = performs_after(cx, ty.clone(), given)? || !takes_all(cx, ty, given)?;
+    Ok(computes.then_some((call, after)))
+}
+
+/// How many parameters of a function of type `ty` have a default that a call
+/// leaves out, where `named` says which it gives by name.
+fn left_out(
+    cx: &Ctx,
+    ty: &Value,
+    defaults: crate::defaults::HeadDefaults,
+    named: &dyn Fn(&str) -> bool,
+) -> Result<usize> {
+    let sig = crate::named::signature(cx, ty)?.with_defaults(defaults);
+    Ok((sig.params.iter())
+        .filter(|p| p.default && !named(&p.name))
+        .count())
 }
 
 /// [`takes_all`] for a call of definition `id`.
@@ -8300,14 +8359,16 @@ enum Reaches {
 /// elaborated, and that is undone: with the arguments, a call nested in a
 /// callback of another would be elaborated twice at each level. For a named
 /// function or a method nothing is: its type has been read, and didn't tell.
-/// Nor for a lambda, whose type says nothing without its arguments.
+/// Nor for a lambda, whose type says nothing without its arguments, nor for a
+/// call finished in brackets ([`finished_head`]), whose own arguments may hold
+/// such a call.
 fn computed_call_reaches(cx: &mut Ctx, expr: &Expr) -> Result<Reaches> {
     let Some((head, explicit)) = computed_head(cx, expr)? else {
         return Ok(Reaches::Value);
     };
     // What a lambda called in place gives may be its argument's to say:
     // `(g => g()) f` runs `f`.
-    if let Expr::Var(_) | Expr::Lam(..) = head {
+    if let Expr::Var(_) | Expr::Lam(..) | Expr::App(..) | Expr::Bracketed(..) = head {
         return Ok(Reaches::Arguments);
     }
     if let Expr::Field(recv, field, _) = head
