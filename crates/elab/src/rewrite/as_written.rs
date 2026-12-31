@@ -56,6 +56,7 @@ use crate::hidden_copies::{Sought, tried};
 use crate::lift::replace_with;
 use crate::matching::same;
 use crate::undo::{Snapshot, fatal, recoverable, recovered};
+use crate::unfold_path::Answers;
 
 /// What [`first`] came to.
 pub(super) enum First {
@@ -119,7 +120,7 @@ pub(super) fn first(
             Mode::Complete,
             Reading::AsWritten,
             Compare::Converting,
-            false,
+            None,
         )?;
         if let Some(replaced) = found {
             crate::unfold_path::note_kept();
@@ -139,7 +140,7 @@ pub(super) fn first(
         Mode::Complete,
         Reading::Folded,
         Compare::Converting,
-        false,
+        None,
     )?;
     if let Some(replaced) = found {
         if steps {
@@ -166,7 +167,7 @@ pub(super) fn first(
             Mode::Complete,
             Reading::Folded,
             Compare::Converting,
-            true,
+            Some(&Answers::default()),
         )?;
         settled &= ended(&on_path);
         path_ran_out = matches!(on_path, Outcome::RanOut);
@@ -231,7 +232,7 @@ pub(super) fn shown(
             Mode::Rescue,
             reading,
             Compare::Converting,
-            false,
+            None,
         )?;
         if found.is_some() {
             return Ok(found);
@@ -287,7 +288,7 @@ pub(super) fn unconfirmed(
                 Mode::Unconfirmed,
                 reading,
                 compare,
-                false,
+                None,
             )?;
             if let Some(replaced) = kept {
                 if reading == Reading::AsWritten {
@@ -320,6 +321,7 @@ pub(super) fn too_large_on_path(
     if !crate::unfold_path::enabled() {
         return Ok(None);
     }
+    let answers = Answers::default();
     for compare in [Compare::Bounded, Compare::Converting] {
         let (kept, _) = attempt(
             cx,
@@ -332,7 +334,7 @@ pub(super) fn too_large_on_path(
             Mode::TooLarge,
             Reading::Folded,
             compare,
-            true,
+            Some(&answers),
         )?;
         if let Some(replaced) = kept {
             let motive = replaced.step.as_ref().map(|step| step.motive.clone());
@@ -399,6 +401,7 @@ pub(super) fn on_path(
     // Bounded first, as in [`unconfirmed`]: telling the place from another
     // whose function is as large would spend the budget the usual search
     // ran out of.
+    let answers = Answers::default();
     for compare in [Compare::Bounded, Compare::Converting] {
         let (kept, outcome) = attempt(
             cx,
@@ -411,7 +414,7 @@ pub(super) fn on_path(
             Mode::Unconfirmed,
             Reading::Folded,
             compare,
-            true,
+            Some(&answers),
         )?;
         if let Some(replaced) = kept {
             let warn = matches!(outcome, Outcome::Unconfirmed)
@@ -584,7 +587,7 @@ fn attempt(
     mode: Mode,
     reading: Reading,
     compare: Compare,
-    on_path: bool,
+    on_path: Option<&Answers>,
 ) -> Result<(Option<Replaced>, Outcome)> {
     let snapshot = Snapshot::take(cx);
     // A failed attempt costs the usual search nothing. Its errors are
@@ -677,7 +680,7 @@ fn search(
     mode: Mode,
     reading: Reading,
     compare: Compare,
-    on_path: bool,
+    on_path: Option<&Answers>,
     remaining: &mut u64,
 ) -> Result<(Outcome, Option<Replaced>)> {
     // Today's choice of instance, for a rule with unknowns, found before
@@ -752,6 +755,7 @@ fn opened(
     equation: &Equation,
     written: &Term,
     reading: Reading,
+    answers: &Answers,
     nearest: bool,
 ) -> Result<Option<Term>> {
     let lhs = reading.quote(cx, &equation.lhs)?;
@@ -789,11 +793,18 @@ fn opened(
         }
     };
     if nearest {
-        let found =
-            crate::unfold_path::opened_nearest(cx, written, &[lhs_key], &relevant, &oracle, true)?;
+        let found = crate::unfold_path::opened_nearest(
+            cx,
+            written,
+            &[lhs_key],
+            &relevant,
+            &oracle,
+            answers,
+            true,
+        )?;
         return Ok(found.map(|(opened, _)| opened));
     }
-    crate::unfold_path::opened(cx, written, &[lhs_key], &relevant, &oracle)
+    crate::unfold_path::opened(cx, written, &[lhs_key], &relevant, &oracle, answers)
 }
 
 fn has_meta(term: &Term) -> bool {
@@ -832,7 +843,7 @@ fn search_with(
     mode: Mode,
     reading: Reading,
     compare: Compare,
-    on_path: bool,
+    on_path: Option<&Answers>,
     remaining: &mut u64,
 ) -> Result<Option<(Outcome, Option<Replaced>)>> {
     let mut written = reading.quote(cx, goal)?;
@@ -851,9 +862,9 @@ fn search_with(
     if !pending.is_empty() && cx.e.prove_now(&|m| pending.contains(&m))? {
         written = reading.quote(cx, goal)?;
     }
-    if on_path {
+    if let Some(answers) = on_path {
         let nearest = matches!(mode, Mode::Unconfirmed | Mode::TooLarge);
-        match opened(cx, equation, &written, reading, nearest)? {
+        match opened(cx, equation, &written, reading, answers, nearest)? {
             Some(opened) => written = opened,
             None => return Ok(Some((Outcome::Nothing, None))),
         }
@@ -883,7 +894,7 @@ fn search_with(
         // doesn't cover them. The completeness check after this is bounded
         // by the size of what it reads back. Not for a place on a path
         // ([`on_path`]), where the usual search could read the goal back.
-        Mode::TooLarge | Mode::Unconfirmed if mode == Mode::TooLarge || !on_path => {
+        Mode::TooLarge | Mode::Unconfirmed if mode == Mode::TooLarge || on_path.is_none() => {
             let g = cx.g();
             // A goal with its calls opened holds the program that was
             // inside them, so its motive takes more to check.

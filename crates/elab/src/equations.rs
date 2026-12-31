@@ -7314,7 +7314,10 @@ impl Elaborator {
                 span: root,
                 kind: MatchKind::Match,
             };
-            match crate::matching::in_tree(&mut cx, &expr, &goal) {
+            let outer = cx.e.decl.recomputing_leaves.replace(true);
+            let tree = crate::matching::in_tree(&mut cx, &expr, &goal);
+            cx.e.decl.recomputing_leaves.set(outer);
+            match tree {
                 None => Ok(None),
                 Some(r) => r.map(|_| Some(())),
             }

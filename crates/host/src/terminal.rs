@@ -14,9 +14,11 @@
 //!   unhandled `Fail` or `E-IO` included) or unwinds from a panic, the panic
 //!   hook before the message is shown, and the signal thread
 //!   ([`catch_signals`]) for `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT`.
+//!   The handler of a fault, such as a stack overflow, can't take that lock,
+//!   and goes by a copy ([`undo_in_fault`]).
 
 use std::io::{self, IsTerminal, Write};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -42,6 +44,65 @@ struct Saved {
 
 /// Keys mode, while it's on. Shared with the signal thread.
 static KEYS: Mutex<Option<Saved>> = Mutex::new(None);
+
+/// What [`undo_in_fault`] has to undo: [`FAULT_SETTINGS`] and
+/// [`FAULT_SCREEN`], or 0 outside keys mode.
+static IN_FAULT: AtomicU8 = AtomicU8::new(0);
+/// The bit of [`IN_FAULT`] for standard input's settings.
+const FAULT_SETTINGS: u8 = 1;
+/// The bit of [`IN_FAULT`] for the screen.
+const FAULT_SCREEN: u8 = 2;
+
+/// Standard input's settings when keys mode was last turned on, or null.
+/// Never freed, as a handler may be reading them.
+static SETTINGS_BEFORE: AtomicPtr<libc::termios> = AtomicPtr::new(std::ptr::null_mut());
+
+/// Notes `saved` for [`undo_in_fault`]. Called with [`KEYS`] held.
+fn note_for_fault(saved: &Saved) {
+    let mut undo = 0;
+    if let Some(settings) = &saved.settings {
+        let known = SETTINGS_BEFORE.load(Ordering::Relaxed);
+        // SAFETY: null, or a box leaked below, which nothing writes to.
+        #[allow(unsafe_code)]
+        let known = unsafe { known.as_ref() };
+        // A program that prints between its frames turns keys mode on many
+        // times, from the same settings: leaked once.
+        if known.is_none_or(|known| Termios::from(*known) != *settings) {
+            let settings = Box::leak(Box::new(libc::termios::from(settings.clone())));
+            SETTINGS_BEFORE.store(settings, Ordering::Release);
+        }
+        undo |= FAULT_SETTINGS;
+    }
+    if saved.screen {
+        undo |= FAULT_SCREEN;
+    }
+    IN_FAULT.store(undo, Ordering::Release);
+}
+
+/// Leaves keys mode if it's on, from the handler of a signal that ends the
+/// process at once ([`crate::stack`]).
+///
+/// It is async-signal-safe: it reads atomics and settings that never change
+/// once noted, and calls only `write` and `tcsetattr`, which POSIX lists as
+/// safe in a handler. What the program printed that is still held is lost.
+pub(crate) fn undo_in_fault() {
+    let undo = IN_FAULT.swap(0, Ordering::Acquire);
+    if undo & FAULT_SCREEN != 0 {
+        // SAFETY: writes a static buffer.
+        #[allow(unsafe_code)]
+        unsafe {
+            libc::write(1, LEAVE_SCREEN.as_ptr().cast(), LEAVE_SCREEN.len());
+        }
+    }
+    let settings = SETTINGS_BEFORE.load(Ordering::Acquire);
+    if undo & FAULT_SETTINGS != 0 && !settings.is_null() {
+        // SAFETY: a box that `note_for_fault` leaked.
+        #[allow(unsafe_code)]
+        unsafe {
+            libc::tcsetattr(0, libc::TCSANOW, settings);
+        }
+    }
+}
 
 /// What a program has printed that hasn't reached descriptor 1 yet
 /// ([`ProgramOutput`]). A static, so the signal thread can flush it when a
@@ -462,6 +523,7 @@ fn undo(saved: Saved) {
     if let Some(settings) = saved.settings {
         let _ = termios::tcsetattr(io::stdin(), SetArg::TCSANOW, &settings);
     }
+    IN_FAULT.store(0, Ordering::Release);
 }
 
 /// Leaves keys mode if it's on.
@@ -635,7 +697,9 @@ impl Terminal for UnixTerminal {
             };
             let screen = io::stdout().is_terminal();
             // Saved before writing, so a failed write is still undone.
-            *keys = Some(Saved { settings, screen });
+            let saved = Saved { settings, screen };
+            note_for_fault(&saved);
+            *keys = Some(saved);
             if screen {
                 write_raw(ENTER_SCREEN).map_err(RunError::Write)?;
             }
@@ -647,6 +711,7 @@ impl Terminal for UnixTerminal {
                 termios::tcsetattr(io::stdin(), SetArg::TCSANOW, &settings)
                     .map_err(|e| RunError::Terminal(e.into()))?;
             }
+            IN_FAULT.store(0, Ordering::Release);
         }
         Ok(())
     }

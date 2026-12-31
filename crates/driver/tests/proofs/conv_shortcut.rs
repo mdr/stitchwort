@@ -46,11 +46,13 @@ const SLOW: Duration = Duration::from_secs(20);
 /// `sql-row-wrong-value.sw` gets the same errors, but the note on the fields in
 /// which two records of 21 differ is looked for within a count of steps
 /// (`record_difference.rs`), which doesn't reach the field without the
-/// shortcut (SW-8522).
+/// shortcut (SW-8522). `numbers-apart-under-drop.sw`: its note names the two
+/// numbers that the shortcut finds as it compares the two calls (SW-8985).
 const NEEDS_THE_SHORTCUT: &[&str] = &[
     "reject/parser-count-differs-from-lemma-with-unknown.sw",
     "reject/as-written-unconfirmed-other-rounds.sw",
     "reject/sql-row-wrong-value.sw",
+    "reject/numbers-apart-under-drop.sw",
 ];
 
 fn examples() -> Vec<(String, String)> {

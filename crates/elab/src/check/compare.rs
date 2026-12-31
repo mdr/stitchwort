@@ -1237,7 +1237,31 @@ pub(super) fn compare_as_is(
     if container_by_value(cx, found, expected)? {
         return Ok(term);
     }
+    if waits_for_repeated(cx, found, expected)? {
+        return Ok(term);
+    }
     compare_failed(cx, term, found, expected)
+}
+
+/// Whether `found` and `expected` differ only in what an unknown is applied
+/// to on both sides (`Nat → ?r n` against `(x: Nat) → ?r x`), which is then
+/// compared once the unknown is known: it may ignore its argument (`?r := _
+/// => Nat`, SW-9270). Only where the definition has failed for good without,
+/// since a comparison that fails here may be made again once more is known
+/// ([`crate::last_check`]).
+#[inline(never)]
+fn waits_for_repeated(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    let g = cx.g();
+    let shared = within_read_steps(&g, || {
+        crate::unify::applied_on_both_sides(&cx.u_typed(), cx.level(), found, expected)
+    })?;
+    let Some(shared) = shared.filter(|shared| !shared.is_empty()) else {
+        return Ok(false);
+    };
+    if !cx.e.decl.last_check.waits_for_shared() {
+        return Ok(false);
+    }
+    crate::queue::compare_waiting_for(cx, found, expected, &shared)
 }
 
 /// Whether `found` and `expected` are equal once an unknown container `?f`
