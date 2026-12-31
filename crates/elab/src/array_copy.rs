@@ -284,6 +284,10 @@ impl Elaborator {
                 "it is a field of a record that is used again afterwards",
                 "the record is used again here",
             ),
+            Reason::Unread => (
+                "it was read before, and what was read is never used, so it is still held",
+                "read here, and never used",
+            ),
             Reason::Constant => (
                 "it is a top-level constant, shared by every use",
                 "a constant",
@@ -324,6 +328,12 @@ impl Elaborator {
                 "the check can't always see that the function calling the callback hands the \
                  array over: `stitchwort run \
                  --machine --profile` reports the copies a run really makes",
+            );
+        }
+        if v.reason == Reason::Unread {
+            return d.with_note(
+                "take out the read that nothing uses, and the change is made in place \
+                 (docs/codes/W-ARRAY-COPY.md)",
             );
         }
         d.with_note(

@@ -109,6 +109,7 @@ fn shown(session: &Session, verdict: &Verdict) -> String {
         Reason::UsedLater => "a copy, it is used again",
         Reason::Captured => "a copy, a lambda holds it",
         Reason::LiveRecord => "a copy, its record is used again",
+        Reason::Unread => "a copy, it was read before and never used",
         Reason::Constant => "a copy, it is a constant",
         Reason::UnknownCallback => "a copy, the function given it may not hand it over",
         Reason::FieldFunction => "charged a copy, who calls it isn't known",
