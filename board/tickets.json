@@ -16258,7 +16258,7 @@
     {
       "id": 3375,
       "title": "[Sonnet] Equations for a guarded arm with a hole body (size.eq1 in goals/text-patterns-prefix.sw) carry no guard hypothesis; check whether they should; and a small test for SW-3288's Walk::guard variable-count fix on a non-prefix guarded arm (SW-3288 findings)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -100247,7 +100247,7 @@
     {
       "id": 9208,
       "title": "A list isn't widened where the clash is in another argument's type: [onlyZed, after ambText onlyZed] is refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101465,7 +101465,7 @@
     {
       "id": 9276,
       "title": "A library file has no outline in the editor, even unchanged, and some declaration names in it go uncoloured (List.maximumNat in List/Toolkit.sw)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101483,7 +101483,7 @@
     {
       "id": 9277,
       "title": "An error that points into a library file changed since the server started still uses the old positions (relatedInformation)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101551,7 +101551,7 @@
     {
       "id": 9281,
       "title": "f.induct is refused for a definition that calls itself on a variable matched to a number literal, even 7: the kernel can't see that it terminates",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101635,7 +101635,7 @@
     {
       "id": 9286,
       "title": "cost_audit::a_time_that_charges_no_copy_makes_none_on_the_machine expects a copy for recHandedFresh, which the machine no longer makes: say what is charged and what is made, and check the cases after it",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
