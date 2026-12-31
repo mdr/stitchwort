@@ -2256,6 +2256,11 @@ pub(crate) fn from_yes(cx: &mut Ctx, goal: &Value, decision: Term) -> Result<Ter
 /// What a decision says, run now: `Some(true)` when its test computes to
 /// `True`, `Some(false)` for `False`, `None` when it's stuck.
 pub(crate) fn verdict(cx: &mut Ctx, decision: &Term) -> Result<Option<bool>> {
+    crate::trace::decide_verdict(cx, |cx| run_decision(cx, decision))
+}
+
+#[inline(always)]
+fn run_decision(cx: &mut Ctx, decision: &Term) -> Result<Option<bool>> {
     let Value::Ctor(_, 0, fields) = force(&cx.g(), cx.eval(decision)?)? else {
         return Ok(None);
     };
@@ -2351,25 +2356,33 @@ fn settled_as_written(
 ) -> Result<(Option<Term>, Vec<DefId>)> {
     let decidable = decidable(cx)?;
     let mut refused = Vec::new();
-    for &id in procedures {
-        let found = attempt(cx, |cx| {
-            let Some(decision) = instantiate(cx, id, decidable, prop, depth, true)? else {
-                return Ok(None);
-            };
-            let Some(accept) = accept else {
-                return Ok(Some(decision));
-            };
-            if accept(verdict(cx, &decision)?) {
-                return Ok(Some(decision));
+    let what = |cx: &Ctx| format!("`{}`, as written", cx.show(prop));
+    let found = crate::trace::decide_way(cx, what, |cx| {
+        let mut others = crate::trace::Others::default();
+        for &id in procedures {
+            let found = crate::trace::decide_procedure(cx, id, &mut others, |cx| {
+                attempt(cx, |cx| {
+                    let Some(decision) = instantiate(cx, id, decidable, prop, depth, true)? else {
+                        return Ok(None);
+                    };
+                    let Some(accept) = accept else {
+                        return Ok(Some(decision));
+                    };
+                    if accept(verdict(cx, &decision)?) {
+                        return Ok(Some(decision));
+                    }
+                    refused.push(id);
+                    Ok(None)
+                })
+            })?;
+            if found.is_some() {
+                return Ok(found);
             }
-            refused.push(id);
-            Ok(None)
-        })?;
-        if found.is_some() {
-            return Ok((found, refused));
         }
-    }
-    Ok((None, refused))
+        crate::trace::decide_others(&others);
+        Ok(None)
+    })?;
+    Ok((found, refused))
 }
 
 /// A decision of `prop` from a procedure matched against it as written, its
@@ -3939,7 +3952,15 @@ fn lex_less_long(
 /// With `STITCHWORT_DECIDE_BOTH` set, it also decides from the unfolded
 /// read-back, undoes that, and reports on standard error where the two
 /// decisions differ: a check that the folded read-back changes nothing.
+///
+/// `STITCHWORT_TRACE_DECIDE` prints what it tries, and what each try took.
 pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
+    let what = |cx: &Ctx| format!("`{}`", cx.show(prop));
+    crate::trace::decide_way(cx, what, |cx| decide_in_turn(cx, prop, depth))
+}
+
+#[inline(always)]
+fn decide_in_turn(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     let g = cx.g();
     if !g.machine.glue.get() {
         return decide_unglued(cx, prop, depth);
@@ -4012,10 +4033,16 @@ fn decide_computed(
         return found;
     }
     before.restore(cx);
-    match attempt(cx, |cx| decide_unglued(cx, prop, depth).map(Some)) {
+    let calls_kept = |_: &Ctx| "too large to compute: with its calls kept".to_string();
+    match crate::trace::decide_way(cx, calls_kept, |cx| {
+        attempt(cx, |cx| decide_unglued(cx, prop, depth).map(Some))
+    }) {
         Ok(Some(found)) => Ok(found),
         Err(e) if crate::undo::fatal(&e) => Err(e),
-        _ => decide_from(cx, Ok(written), depth),
+        _ => {
+            let whole = |_: &Ctx| "computed, however large".to_string();
+            crate::trace::decide_way(cx, whole, |cx| decide_from(cx, Ok(written), depth))
+        }
     }
 }
 
@@ -4050,22 +4077,31 @@ fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
         return Ok(term);
     }
     if depth <= MAX_DEPTH {
+        let mut others = crate::trace::Others::default();
         for id in decision_procedures(cx, decidable)? {
-            let found = attempt(cx, |cx| instantiate(cx, id, decidable, prop, depth, false))?;
+            let found = crate::trace::decide_procedure(cx, id, &mut others, |cx| {
+                attempt(cx, |cx| instantiate(cx, id, decidable, prop, depth, false))
+            })?;
             if let Some(term) = found {
                 return Ok(term);
             }
         }
+        crate::trace::decide_others(&others);
     }
     // An equation: through `DecEq`.
     if let Value::Eq(ty, x, y) = force(&cx.g(), prop.clone())?
         && interfaces::dec_eq(cx.e).is_some()
     {
-        return interfaces::decide_eq(cx, &ty, &x, &y);
+        let what = |_: &Ctx| "by its type's `DecEq`".to_string();
+        return crate::trace::decide_way(cx, what, |cx| interfaces::decide_eq(cx, &ty, &x, &y));
     }
     // A `match` not lifted yet: decided arm by arm (`decide_match.rs`).
     if depth <= MAX_DEPTH
-        && let Some(term) = attempt(cx, |cx| crate::decide_match::decide_match(cx, prop, depth))?
+        && let Some(term) = crate::trace::decide_way(
+            cx,
+            |_| "as a `match`, arm by arm".to_string(),
+            |cx| attempt(cx, |cx| crate::decide_match::decide_match(cx, prop, depth)),
+        )?
     {
         return Ok(term);
     }

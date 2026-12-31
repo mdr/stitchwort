@@ -99,6 +99,7 @@ fn describing() -> bool {
                 || crate::env_flag::env_flag("STITCHWORT_TRACE_CASES")
                 || crate::env_flag::env_flag("STITCHWORT_TRACE_ERRORS")
                 || crate::env_flag::env_flag("STITCHWORT_TRACE_NEAR")
+                || crate::env_flag::env_flag("STITCHWORT_TRACE_DECIDE")
         })
 }
 
