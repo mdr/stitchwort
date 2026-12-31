@@ -3244,6 +3244,23 @@ pub fn unknown_bare_value(cx: &Ctx, ty: &Value) -> Result<Option<Value>> {
     })
 }
 
+/// What [`unknown_bare_value`] has still to know of `ty`: the unknown that is
+/// its row, or else its divergence. `None` where that gives `None`.
+pub(crate) fn unknown_row(cx: &Ctx, ty: &Value) -> Result<Option<usize>> {
+    let Some((row, _)) = comp_parts(cx, ty)? else {
+        return Ok(None);
+    };
+    if !unknown_bare(cx, &row)? {
+        return Ok(None);
+    }
+    for part in [row.tail, row.div].into_iter().flatten() {
+        if let Value::Neutral(Head::Meta(m), _) = force(&cx.g(), part)? {
+            return Ok(Some(m));
+        }
+    }
+    Ok(None)
+}
+
 /// Settles the row of `ty`, a `CompIn ?e T` whose row is still unknown, as
 /// the empty one, so `ty` is `T`; anything else is left alone. For a value
 /// of a pure context, which can't be a computation (`check::pure_first`).
@@ -10420,8 +10437,12 @@ fn asked<T>(
 }
 
 /// Whether a computation is somewhere that only fails once what waits is
-/// resumed: as [`waits_for_value`] says, for its type.
+/// resumed: as [`waits_for_value`] says, for its type, or because a field of
+/// its result is wanted ([`crate::queue::waits_for_row`]).
 pub(crate) fn computation_refused_later(cx: &Ctx, queued: usize) -> Result<bool> {
+    if crate::queue::waits_for_row(cx, queued) {
+        return Ok(true);
+    }
     waits_for_value(cx, queued, |ty| is_comp_type(cx, ty))
 }
 

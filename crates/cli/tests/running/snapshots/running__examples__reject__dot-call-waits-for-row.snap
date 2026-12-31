@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: the value is a computation that hasn't been run, so it has no `reverse`
+    ╭─[ reject/dot-call-waits-for-row.sw:10:78 ]
+    │
+ 10 │ def next (): {State (List Nat), IO} List Nat := State.gets (v => (v.map say).reverse)
+    │                                                                              ───┬───  
+    │                                                                                 ╰───── only its result has a `reverse`: this has type `{IO} List Nat`
+    │ 
+    │ Note: run it first, by giving its result a name: `let result := …`, then `result.reverse`
+────╯
