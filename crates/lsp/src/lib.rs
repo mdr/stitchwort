@@ -4994,6 +4994,7 @@ struct Keeper {
     homes: BTreeMap<PathBuf, PathBuf>,
     last: Option<PathBuf>,
     also: Vec<PathBuf>,
+    whole: bool,
     announced: BTreeMap<String, i32>,
     requests: u32,
     published: HashMap<Url, (Option<i32>, Vec<lsp_types::Diagnostic>)>,
@@ -5217,6 +5218,7 @@ impl Checker {
             homes,
             last,
             also,
+            whole,
             announced,
             requests,
             published,
@@ -5233,6 +5235,7 @@ impl Checker {
         checker.retired = retired;
         checker.stopped = stopped;
         checker.also = also;
+        checker.whole = whole;
         checker.open = open;
         checker.homes = homes;
         checker.last = last;
@@ -5423,6 +5426,7 @@ impl Checker {
             homes,
             last: self.last.take(),
             also: std::mem::take(&mut self.also),
+            whole: self.whole,
             announced: std::mem::take(&mut self.announced),
             requests: self.requests,
             published: std::mem::take(&mut self.published),
@@ -6882,13 +6886,8 @@ impl Inline {
                     (self.main.refresh_tokens)
                         .store(self.options.refresh_tokens, Ordering::Relaxed);
                     (self.main.refresh_hints).store(self.options.refresh_hints, Ordering::Relaxed);
-                    self.checker.options.refresh_tokens = self.options.refresh_tokens;
-                    self.checker.options.refresh_hints = self.options.refresh_hints;
-                    self.checker.options.work_done_progress = self.options.work_done_progress;
-                    self.checker.options.offer_buttons = self.options.offer_buttons;
                     self.main.notices.set_buttons(self.options.offer_buttons);
-                    self.checker.options.apply_edit = self.options.apply_edit;
-                    self.checker.options.open_scope = self.options.open_scope;
+                    self.checker.options = self.options.clone();
                     let response = Response::new_ok(request.id, reply);
                     let _ = self.main.connection.sender.send(response.into());
                 }
