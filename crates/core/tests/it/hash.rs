@@ -669,17 +669,19 @@ fn nothing_that_depends_on_a_failed_definition_has_a_hash() {
     );
 }
 
-/// Which parts of a failed definition are proofs has no answer, also where it
-/// was asked before the failure: a hash that goes by it is the same either way
-/// (SW-9243).
+/// Which parts of a failed definition are proofs, and which are erased, has no
+/// answer, also where it was asked before the failure: what goes by it is the
+/// same either way (SW-9243, SW-9257).
 #[test]
-fn a_failed_definition_has_no_proof_positions() {
+fn a_failed_definition_has_no_proof_positions_and_no_erasure() {
     let mut p = Prelude::new();
     let (nat, one) = (p.nat_ty(), p.num(1));
     let f = define(&mut p.g, "f", nat, one).unwrap();
     assert!(stitchwort_core::erase::proof_positions(&p.g.ev(), f).is_some());
+    assert!(stitchwort_core::erase::of_def(&p.g.ev(), f).is_some());
     check::fail_admitted(&mut p.g, f);
     assert!(stitchwort_core::erase::proof_positions(&p.g.ev(), f).is_none());
+    assert!(stitchwort_core::erase::of_def(&p.g.ev(), f).is_none());
 }
 
 /// The hash recorded for a stated theorem isn't made of what is here, so
