@@ -1,5 +1,5 @@
 {
-  "next": 9252,
+  "next": 9253,
   "tickets": [
     {
       "id": 47,
@@ -81663,7 +81663,9 @@
       "body": "It says so and moves on, so Sql.Expr.leastSound and greatestSound are proved but not searched. From SW-8148.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "920999d785"
+      ]
     },
     {
       "id": 8197,
@@ -81785,7 +81787,9 @@
       "body": "From SW-8110.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "cf49c95602"
+      ]
     },
     {
       "id": 8204,
@@ -82045,7 +82049,9 @@
       "body": "From SW-8091.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "06132ac098"
+      ]
     },
     {
       "id": 8219,
@@ -82079,7 +82085,10 @@
       "body": "From SW-7947.",
       "created": "2026-12-24",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "fb838d05fe",
+        "ebdbb341d8"
+      ]
     },
     {
       "id": 8221,
@@ -100076,10 +100085,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.\n\nLane lane/SW-9203 (on lane/SW-3656) with SW-8196, SW-8218, SW-8220 and SW-8203, Opus, started 23:56 on 30 Dec 2026, est. 100 min.",
+      "body": "Found by SW-9196's lane, 30 Dec 2026; batch 104's compiler ran past 30 s too. So does byComputing on the closed [squares 40 3].toBag = [4].toBag.\n\nLane lane/SW-9203 (on lane/SW-3656) with SW-8196, SW-8218, SW-8220 and SW-8203, Opus, started 23:56 on 30 Dec 2026, est. 100 min.\n\nClosed huge numbers still run on: SW-9249, waits for D4264. Model result (five tickets): Opus, worked, 70 min (est. 100).",
       "created": "2026-12-30",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "da2e7e83e5"
+      ]
     },
     {
       "id": 9204,
@@ -100916,6 +100927,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-9203's lane, 31 Dec 2026.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9252,
+      "title": "run::node_ends_when_a_js_run_is_killed fails now and then: Node still runs a minute after stitchwort was killed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "31 Dec 2026: failed in a short check at a load of about 20 and in the first of three runs alone after it; the next two passed in 0.9 s. The generated program is the same with and without the set checked, so older (the pipe is of 28 Dec: 3e14514463, SW-9001). Node ends when the pipe that stitchwort alone holds closes (parentPipe, crates/js/src/run.rs). Not looked into; one guess: another process inherited the pipe's writing end (macOS has no pipe2, so a child started between pipe and close-on-exec gets it).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
