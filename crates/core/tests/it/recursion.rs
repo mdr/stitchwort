@@ -372,13 +372,9 @@ const GROUPED: &[(&str, &[&str])] = &[
         "crates/elab/src/auto.rs",
         &[
             "by_parts",
-            "decide",
             "decide_as_written",
-            "decide_from",
             "decide_listed_membership",
             "decide_range",
-            "decide_unglued",
-            "decision_as_written",
             "earlier_sides",
             "how_to_write",
             "instantiate",
@@ -389,7 +385,6 @@ const GROUPED: &[(&str, &[&str])] = &[
             "settle",
             "settled_as_written",
             "settled_with",
-            "unrelated_hints",
         ],
     ),
     (

@@ -3959,6 +3959,7 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     crate::trace::decide_way(cx, what, |cx| decide_in_turn(cx, prop, depth))
 }
 
+// Depth: a part of `decide`, as deep as that: at most MAX_DEPTH.
 #[inline(always)]
 fn decide_in_turn(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     let g = cx.g();
@@ -4019,6 +4020,8 @@ fn decide_in_turn(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
 /// gluing on, where the sides stay calls, so that the decision found is run or
 /// is stuck without computing them; and only if that finds none as at first,
 /// however long it takes (SW-9203). Both are decisions of `prop`.
+// Depth: not recursive itself; a decision inside this one is of a greater
+// `depth`, bounded by MAX_DEPTH.
 fn decide_computed(
     cx: &mut Ctx,
     prop: &Value,
