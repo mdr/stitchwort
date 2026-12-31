@@ -39,6 +39,7 @@ use stitchwort_syntax::{
 };
 
 use crate::driver::Session;
+use crate::marks::Lines;
 use crate::nav::{Index, Range, RefTarget, index_data, index_data_within};
 use crate::project::{
     Analysis, Namespace, NamespaceOutcome, NamespaceSources, ParsedFile, analyse, analyse_kept,
@@ -2817,7 +2818,49 @@ pub fn outline_of_text(text: &str, stack: usize) -> Vec<OutlineItem> {
 /// The outline of a library file's text ([`outline_of_text`]): what it
 /// declares is under `Std`, whether or not it has a namespace line.
 pub fn outline_of_library_text(text: &str, stack: usize) -> Vec<OutlineItem> {
-    let mut items = outline_of_text_in(text, "Std", stack);
+    library_items(&parsed_alone(text, stack))
+}
+
+/// [`outline_of_library_text`] for the editor to show: each declaration's
+/// range is all its lines, and a definition whose written type is a
+/// function's is one.
+pub fn shown_outline_of_library_text(text: &str, stack: usize) -> Vec<OutlineItem> {
+    use stitchwort_syntax::ast::{Decl, Expr};
+    let file = parsed_alone(text, stack);
+    let mut items = library_items(&file);
+    // Each declaration but an equation, which belongs to the one before it,
+    // is one item of the outline that is in no other.
+    let mut declared: Vec<(Span, bool)> = Vec::new();
+    for decl in &file.module.decls {
+        match decl {
+            Decl::Equation { span, .. } => {
+                if let Some((last, _)) = declared.last_mut() {
+                    last.end = last.end.max(span.end);
+                }
+            }
+            Decl::Signature { ty, span, .. } => {
+                let function = matches!(ty, Expr::Arrow(..) | Expr::Pi { .. });
+                declared.push((*span, function));
+            }
+            Decl::Data { span, .. }
+            | Decl::Test { span, .. }
+            | Decl::Rules { span, .. }
+            | Decl::Ability { span, .. } => declared.push((*span, false)),
+        }
+    }
+    let lines = Lines::new(text);
+    let own = items.iter_mut().filter(|item| item.parent.is_none());
+    for (item, (span, function)) in own.zip(declared) {
+        item.function = function;
+        if !item.body_error {
+            item.full_range = lines.range(span.start as usize, span.end as usize);
+        }
+    }
+    items
+}
+
+fn library_items(file: &ParsedFile) -> Vec<OutlineItem> {
+    let mut items = syntactic_outline(file, Some("Std"));
     for item in &mut items {
         if !item.name.starts_with("Std.") {
             item.name = format!("Std.{}", item.name);
@@ -2827,20 +2870,22 @@ pub fn outline_of_library_text(text: &str, stack: usize) -> Vec<OutlineItem> {
 }
 
 fn outline_of_text_in(text: &str, implicit_namespace: &str, stack: usize) -> Vec<OutlineItem> {
+    syntactic_outline(&parsed_alone(text, stack), Some(implicit_namespace))
+}
+
+/// `text` parsed as a file of no name.
+fn parsed_alone(text: &str, stack: usize) -> ParsedFile {
     let mut sources = stitchwort_syntax::SourceMap::new();
     let id = sources.add("outline".to_string(), text.to_string());
     let (module, errors) = parse_module_recovering(id, text, stack);
-    syntactic_outline(
-        &ParsedFile {
-            path: String::new(),
-            display: String::new(),
-            id,
-            text: text.to_string(),
-            module,
-            errors,
-        },
-        Some(implicit_namespace),
-    )
+    ParsedFile {
+        path: String::new(),
+        display: String::new(),
+        id,
+        text: text.to_string(),
+        module,
+        errors,
+    }
 }
 
 /// The outline of a parsed file, read from its syntax alone: the
@@ -2860,6 +2905,7 @@ fn syntactic_outline(file: &ParsedFile, implicit_namespace: Option<&str>) -> Vec
     };
     let prefix = format!("{namespace}.");
     let text = &file.text;
+    let lines = Lines::new(text);
     // A name's range: the last component of a dotted name, as the checked
     // outline has it.
     let name_range = |name: &Name| {
@@ -2871,7 +2917,7 @@ fn syntactic_outline(file: &ParsedFile, implicit_namespace: Option<&str>) -> Vec
         } else {
             start
         };
-        lsp_range(text, start, end)
+        lines.range(start, end)
     };
     let mut out: Vec<OutlineItem> = Vec::new();
     let item = |out: &mut Vec<OutlineItem>,
@@ -2972,7 +3018,7 @@ fn syntactic_outline(file: &ParsedFile, implicit_namespace: Option<&str>) -> Vec
                 }
             }
             Decl::Test { name, span, .. } => {
-                let range = lsp_range(text, span.start as usize, span.end as usize);
+                let range = lines.range(span.start as usize, span.end as usize);
                 item(
                     &mut out,
                     format!("{prefix}{name}"),

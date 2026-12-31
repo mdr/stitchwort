@@ -1110,6 +1110,153 @@ fn a_library_file_with_another_text_is_answered_from_that_text() {
     });
 }
 
+/// The library file `std` (`List/Toolkit.sw`) as the editor opens it: its URI
+/// and its text.
+fn library_file(std: &str) -> (String, String) {
+    let dir = stitchwort_elab::std_text().dir.as_deref();
+    let path = dir.expect("the library is read from a folder").join(std);
+    let text = std::fs::read_to_string(&path).unwrap();
+    (format!("file://{}", path.display()), text)
+}
+
+/// SW-9276: a library file has the outline of its open text, in the symbols,
+/// the folds and the colours of the declarations' names, whether or not that
+/// is the text the server read.
+#[test]
+fn a_library_file_has_the_outline_of_its_open_text() {
+    big_stack(|| {
+        let mut s = Session::open(
+            "namespace Demo\nimport Std (List)\n\ndef z: Option Nat := List.maximum [1]\n",
+        );
+        let (uri, read) = library_file("List/Toolkit.sw");
+        // Where `name` is declared: its symbol's range and its name's, whether
+        // a fold starts there, and whether its name is coloured there.
+        let declared = |s: &mut Session, name: &str| -> Option<(Value, Value, bool, bool)> {
+            let document = json!({"textDocument": {"uri": uri}});
+            let symbols = s.request("textDocument/documentSymbol", document.clone());
+            let symbol = (symbols.as_array()?.iter())
+                .find(|d| d["name"].as_str().is_some_and(|n| n.ends_with(name)))?
+                .clone();
+            let at = &symbol["selectionRange"]["start"];
+            let folds = s.request("textDocument/foldingRange", document.clone());
+            let folded = (folds.as_array()?.iter())
+                .any(|f| f["startLine"] == symbol["range"]["start"]["line"]);
+            let tokens = s.request("textDocument/semanticTokens/full", document);
+            let data: Vec<u64> = (tokens["data"].as_array()?.iter())
+                .filter_map(Value::as_u64)
+                .collect();
+            let (mut line, mut column) = (0, 0);
+            let coloured = data.chunks(5).any(|token| {
+                column = if token[0] == 0 { column } else { 0 } + token[1];
+                line += token[0];
+                at["line"] == line && at["character"] == column
+            });
+            Some((
+                symbol["range"].clone(),
+                symbol["selectionRange"].clone(),
+                folded,
+                coloured,
+            ))
+        };
+        s.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "stitchwort", "version": 1, "text": read}}),
+        );
+        let (whole, name, folded, coloured) =
+            declared(&mut s, "maximumNat").expect("`maximumNat` is in the outline");
+        let (line, column) = common::start_of(&read, "theorem List.maximumNat", 0);
+        assert_eq!(name["start"]["line"], line, "{name}");
+        assert_eq!(
+            name["start"]["character"],
+            column + "theorem List.".len() as u64
+        );
+        assert!(
+            whole["end"]["line"].as_u64() > whole["start"]["line"].as_u64(),
+            "all the lines of the declaration: {whole}"
+        );
+        assert!(folded && coloured, "folded {folded}, coloured {coloured}");
+        assert!(declared(&mut s, "ownAddition").is_none());
+
+        // The open text has a declaration that the server's doesn't.
+        let more = read.replacen(
+            "theorem List.maximumNat",
+            "def List.ownAddition: Nat := 1\n\ntheorem List.maximumNat",
+            1,
+        );
+        s.notify(
+            "textDocument/didChange",
+            json!({"textDocument": {"uri": uri, "version": 2},
+                   "contentChanges": [{"text": more}]}),
+        );
+        let (_, own, _, coloured) =
+            declared(&mut s, "ownAddition").expect("the open text's outline");
+        assert_eq!(own["start"]["line"], line);
+        assert!(coloured);
+        let (_, name, ..) = declared(&mut s, "maximumNat").unwrap();
+        assert_eq!(name["start"]["line"], line + 2);
+    });
+}
+
+/// SW-9277: a note that points into a library file is where the file's open
+/// text has the place: on its line further down, at the operation's name on
+/// a line that was edited, at the declaration's name where the operation is
+/// gone, and left out where the declaration is.
+#[test]
+fn a_note_into_a_library_file_is_placed_by_its_open_text() {
+    big_stack(|| {
+        // `args` is an operation of `IO`, so it stands for no type here.
+        let program = "namespace Demo\nimport Std (IO)\n\ntype Bare = { value: args }\n";
+        let mut s = Session::open(program);
+        let (uri, read) = library_file("core/IO.sw");
+        let noted = |s: &Session| -> Vec<(u64, u64)> {
+            let related = (s.diagnostics.iter())
+                .filter_map(|d| d["relatedInformation"].as_array())
+                .flatten()
+                .filter(|r| r["location"]["uri"] == uri.as_str());
+            let places: Vec<Value> = related.map(|r| r["location"].clone()).collect();
+            common::locations(&places.into())
+        };
+        let operation = "args: () → {IO} List Text";
+        let (line, column) = common::start_of(&read, operation, 0);
+        assert_eq!(noted(&s), [(line, column)], "{:?}", s.diagnostics);
+        s.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "stitchwort", "version": 1, "text": read}}),
+        );
+        // The program is edited each time, for its error to be published
+        // again.
+        let mut version = 1;
+        let mut with_library = |s: &mut Session, text: &str| {
+            version += 1;
+            s.notify(
+                "textDocument/didChange",
+                json!({"textDocument": {"uri": uri, "version": version},
+                       "contentChanges": [{"text": text}]}),
+            );
+            let edited = format!("{program}-- {version}\n");
+            s.notify(
+                "textDocument/didChange",
+                json!({"textDocument": {"uri": URI, "version": version},
+                       "contentChanges": [{"text": edited}]}),
+            );
+            s.settle();
+            assert!(!s.diagnostics.is_empty());
+            noted(s)
+        };
+        let down = format!("-- One line,\n-- and another.\n{read}");
+        assert_eq!(with_library(&mut s, &down), [(line + 2, column)]);
+        let edited = read.replacen(operation, "args: () → {IO} List (Text)", 1);
+        assert_eq!(with_library(&mut s, &edited), [(line, column)]);
+        let gone = read.replacen(operation, "arguments: () → {IO} List Text", 1);
+        let ability = common::start_of(&read, "ability IO", 0);
+        let ability = (ability.0, ability.1 + "ability ".len() as u64);
+        assert_eq!(with_library(&mut s, &gone), [ability]);
+        let all_gone = gone.replacen("ability IO", "ability Other", 1);
+        assert_eq!(with_library(&mut s, &all_gone), []);
+        assert_eq!(with_library(&mut s, &read), [(line, column)]);
+    });
+}
+
 /// The hover at the first `needle` of `text`, which must elaborate: a
 /// source with errors can give no hover at all, which would pass for a
 /// hover that finds nothing.
