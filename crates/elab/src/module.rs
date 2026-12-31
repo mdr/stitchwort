@@ -1824,7 +1824,8 @@ impl Elaborator {
         let short = |key: &str| key.rsplit('.').next().unwrap_or(key).to_string();
         // The declaration with the error, which may be behind the one used.
         let source = |key: &str| {
-            (self.session.failed_sources.get(key).cloned()).unwrap_or_else(|| (short(key), None))
+            self.failed_source(key)
+                .unwrap_or_else(|| (short(key), None))
         };
         let mut waiting: Vec<(&str, usize, usize)> = (module.waits_elsewhere.iter())
             .map(|(item, key)| (key.as_str(), module.items[*item].file, *item))
@@ -2062,6 +2063,23 @@ impl Elaborator {
         self.session.failed_decls.iter().find(|f| f.key() == key)
     }
 
+    /// The declaration of another namespace whose error the one at `key` waits
+    /// for, itself or one it uses, and where that is.
+    fn failed_source(&self, key: &str) -> Option<(String, Option<Span>)> {
+        let sources = &self.session.failed_sources;
+        if let Some(source) = sources.get(key) {
+            return Some(source.clone());
+        }
+        // One that would compute through what stands in for a declaration with
+        // an error (D3527) isn't among the failed: it is blocked.
+        let Some(&(Global::Def(id), _)) = self.scope.stored(key) else {
+            return None;
+        };
+        let blocked = self.blocked_on(id);
+        let stands_in = (blocked.into_iter()).find(|goal| self.is_error_stand_in(*goal))?;
+        sources.get(&self.assumption_owner(stands_in)?).cloned()
+    }
+
     /// Those of `with_error`, members of `component`, that `item` is or uses.
     fn failures_reached(
         &self,
@@ -2192,8 +2210,7 @@ impl Elaborator {
             None
         } else if let Some(key) = (used_failed.iter()).find(|k| !module.names.contains(*k)) {
             let short = key.rsplit('.').next().unwrap_or(key).to_string();
-            let source = (self.session.failed_sources.get(key).cloned())
-                .unwrap_or_else(|| (short.clone(), None));
+            let source = (self.failed_source(key)).unwrap_or_else(|| (short.clone(), None));
             held = self.failed_as(key).and_then(|f| f.held_back.clone());
             Some((short, source, Some(key.clone())))
         } else {

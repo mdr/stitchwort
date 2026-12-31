@@ -432,6 +432,33 @@ fn a_failed_definition_is_not_said_to_depend_on_itself() {
     assert_eq!(labels, ["`Kind.size` has an error", "the error is here"]);
 }
 
+/// SW-8865: `here` has no error: its proof would compute through `small`,
+/// which has. What uses it from another namespace waits for `small` too, and
+/// is told of with the rest of what does.
+#[test]
+fn what_waits_for_a_blocked_declaration_names_the_error() {
+    let a = "namespace A\n\ndef small (n: Nat): Bool := nosuch n\n\n\
+        def pick (n: Nat) [auto h: small n = True]: Nat := n\n\n\
+        def here: Nat := pick 3\n";
+    let b = "namespace B\n\nimport A (small, here)\nimport Std (byDecision)\n\n\
+        theorem three: small 3 = True := byDecision\n\n\
+        theorem hereToo: here = 3 := byComputing\n";
+    let (session, result) = load_target(&[("a.sw", a), ("b.sw", b)], &Target::Everything);
+    let errors = result.err().unwrap();
+    let messages: Vec<&str> = (errors.iter())
+        .filter(|d| d.code == "E-USES-FAILED")
+        .map(|d| d.message.as_str())
+        .collect();
+    let small = "`small` has an error, so 2 declarations here can't be checked until it's fixed";
+    assert_eq!(messages, [small]);
+    let errors = session.errors();
+    let waiting = errors.waiting.iter().find(|w| w.name == "B.hereToo");
+    assert_eq!(
+        waiting.unwrap().in_words(),
+        "needs `small` (proj/a.sw:3:29)"
+    );
+}
+
 /// SW-2971: a theorem or test that doesn't parse is still one: `audit`
 /// fails the theorem and `test` fails the test, rather than neither
 /// reporting it.
