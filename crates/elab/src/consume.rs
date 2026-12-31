@@ -4664,11 +4664,17 @@ impl An<'_> {
                 // holds nothing of this one (as in `last_use`: the runtime
                 // takes each field out of an unshared record on its own);
                 // the same field, the whole value, or a capture still holds
-                // it. A value that isn't a record has no fields read apart.
+                // it, unless it is only read, by a call that has returned. A
+                // value that isn't a record has no fields read apart.
+                let read = |o: &Occ| match o.read_as.unwrap_or(o.kind) {
+                    Kind::Borrow(false) => o.idx < cut,
+                    Kind::Read(call) => lf.end.get(&call).is_some_and(|end| *end < cut),
+                    _ => false,
+                };
                 if let Some(o) = lf.occs.iter().find(|o| {
                     o.key == *scrutinee
                         && !(is_record
-                            && matches!(o.kind, Kind::Field(k) if k != *j)
+                            && (matches!(o.kind, Kind::Field(k) if k != *j) || read(o))
                             && o.lam <= env[at].lam)
                 }) {
                     let step = if is_record {
