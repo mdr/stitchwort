@@ -961,19 +961,29 @@ impl<'g> Gen<'g> {
     /// `@[tailrec]` promises a loop (docs/proposals/tailrec.md §3): a marked
     /// definition whose body didn't become one is a compiler bug, not a
     /// frame per call. Its recursion goes through the effect runtime's loop
-    /// instead when its body binds effects, so those are exempt.
+    /// instead when its body binds effects, itself or in a `match` lifted out
+    /// of it, so those are exempt.
     pub(crate) fn tailrec_not_looped(&self, id: DefId, body: &Term) -> Fallible<()> {
         let def = self.g.def(id);
         if !def.tailrec() {
             return Ok(());
         }
-        let binds_effects = body.subterms().any(|(t, _)| {
-            matches!(t, Term::Def(d) if {
-                let path = self.g.def(*d).path();
-                path.starts_with("Std.Effect.bind")
+        let binds_effects = |body: &Term| {
+            body.subterms().any(|(t, _)| {
+                matches!(t, Term::Def(d) if {
+                    let path = self.g.def(*d).path();
+                    path.starts_with("Std.Effect.bind")
+                })
             })
-        });
-        if binds_effects {
+        };
+        let lifted = format!("{}.%", def.path());
+        let in_lifted = || {
+            (def.group().as_deref().unwrap_or(&[]).iter())
+                .map(|member| self.g.def(*member))
+                .filter(|member| member.path().to_string().starts_with(&lifted))
+                .any(|member| member.run_body().is_some_and(|body| binds_effects(body)))
+        };
+        if binds_effects(body) || in_lifted() {
             return Ok(());
         }
         Err(internal(format!(

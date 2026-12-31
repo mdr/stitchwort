@@ -11,9 +11,10 @@
 //!
 //! Run it after a change to `consume.rs`, `opt.rs` or `time.rs`.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
+use crate::common::Temporary;
 use crate::library::{FRESH, Fresh as _};
 
 const PROBE: &str = include_str!("copy_model/copy_model.sw");
@@ -83,13 +84,6 @@ const KNOWN_GAPS: &[(&str, usize, &str)] = &[
     ("allOnly", 0, "as `eachOnly`, matched out of the list"),
 ];
 
-fn work_dir(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("make the test's folder");
-    dir
-}
-
 fn stitchwort(dir: &Path, args: &[&str]) -> (bool, String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .args(args)
@@ -155,11 +149,12 @@ fn machine_copies(dir: &Path, case: &str) -> usize {
 /// gaps. Run it by name: `copy_model_charges_match_machine_copies`.
 #[test]
 fn copy_model_charges_match_machine_copies() {
-    let dir = work_dir("copy-model");
+    let folder = Temporary::new("copy-model");
+    let dir = &folder.0;
     std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
     let mut wrong = Vec::new();
-    for (case, charged) in charges(&dir) {
-        let done = machine_copies(&dir, &case);
+    for (case, charged) in charges(dir) {
+        let done = machine_copies(dir, &case);
         match KNOWN_GAPS.iter().find(|(name, ..)| *name == case) {
             None if done == charged => {}
             None => wrong.push(format!(
@@ -180,10 +175,11 @@ fn copy_model_charges_match_machine_copies() {
 /// same verdict (SW-8590).
 #[test]
 fn copy_model_charges_every_copy_it_warns_of() {
-    let dir = work_dir("copy-model-warnings");
+    let folder = Temporary::new("copy-model-warnings");
+    let dir = &folder.0;
     std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
-    let charges = charges(&dir);
-    let (ok, stdout, stderr) = stitchwort(&dir, &["check", FRESH, "--warnings", "probe.sw"]);
+    let charges = charges(dir);
+    let (ok, stdout, stderr) = stitchwort(dir, &["check", FRESH, "--warnings", "probe.sw"]);
     assert!(ok, "the probe doesn't check:\n{stdout}\n{stderr}");
     let lines: Vec<&str> = PROBE.lines().collect();
     let output = format!("{stdout}\n{stderr}");
@@ -259,9 +255,10 @@ fn beside(cases: &[(String, usize)], before: bool, after: bool, inside: bool) ->
 /// `foldRight`'s callback had the array's neighbour read for the array).
 #[test]
 fn copy_model_charges_dont_depend_on_neighbours() {
-    let dir = work_dir("copy-model-neighbours");
+    let folder = Temporary::new("copy-model-neighbours");
+    let dir = &folder.0;
     std::fs::write(dir.join("probe.sw"), PROBE).expect("write the probe");
-    let alone = charges(&dir);
+    let alone = charges(dir);
     for (before, after, inside) in [
         (true, false, false),
         (false, true, false),
@@ -270,6 +267,6 @@ fn copy_model_charges_dont_depend_on_neighbours() {
     ] {
         let probe = beside(&alone, before, after, inside);
         std::fs::write(dir.join("probe.sw"), probe).expect("write the probe");
-        assert_eq!(charges(&dir), alone, "{before} {after} {inside}");
+        assert_eq!(charges(dir), alone, "{before} {after} {inside}");
     }
 }

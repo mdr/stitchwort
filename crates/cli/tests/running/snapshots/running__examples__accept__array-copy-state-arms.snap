@@ -1,0 +1,99 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-ARRAY-COPY] Warning: this `set` copies its array: a lambda captures it, and may read it after the change
+    ╭─[ accept/array-copy-state-arms.sw:15:56 ]
+    │
+ 15 │     | Some i => State.modify (game => { game | cells = game.cells.set i old.turn })
+    │                                                        ────────────┬─────┬──────  
+    │                                                                    ╰────────────── copies the whole array, O(size)
+    │                                                                          │        
+    │                                                                          ╰──────── captured here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-state-arms.sw:25:50 ]
+    │
+ 25 │           State.modify (game => { game | cells = game.cells.set i 4 })
+    │                                                  ─────────┬────────  
+    │                                                           ╰────────── copies the whole array, O(size)
+    │ 
+ 31 │   found + old.turn
+    │           ─┬─  
+    │            ╰─── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-state-arms.sw:28:50 ]
+    │
+ 28 │           State.modify (game => { game | cells = game.cells.set before 5 })
+    │                                                  ───────────┬───────────  
+    │                                                             ╰───────────── copies the whole array, O(size)
+    │ 
+ 31 │   found + old.turn
+    │           ─┬─  
+    │            ╰─── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this call of `next` copies the array it changes: it is used again afterwards
+    ╭─[ accept/array-copy-state-arms.sw:48:8 ]
+    │
+ 48 │   next 0
+    │        ┬  
+    │        ╰── copies the whole array, O(size)
+    │ 
+ 51 │   old.turn
+    │   ─┬─  
+    │    ╰─── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.mark …`
+    ╭─[ accept/array-copy-state-arms.sw:50:17 ]
+    │
+ 50 │   State.modify (game => game.mark 2)
+    │                 ─────────┬─────────  
+    │                          ╰─────────── write `.mark`, then the rest of the body as written
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out, except that `.f` alone is the function `T.f` itself, a convertible but different term, so the declaration's hash may change; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-state-arms.sw:60:39 ]
+    │
+ 60 │   State.modify (two => { two | back = two.back.set 0 1 })
+    │                                       ────────┬───────  
+    │                                               ╰───────── copies the whole array, O(size)
+    │ 
+ 63 │   old.front.size
+    │   ─┬─  
+    │    ╰─── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[W-ARRAY-COPY] Warning: this `set` copies its array: it is used again afterwards
+    ╭─[ accept/array-copy-state-arms.sw:62:39 ]
+    │
+ 62 │   State.modify (two => { two | back = two.back.set 0 2 })
+    │                                       ────────┬───────  
+    │                                               ╰───────── copies the whole array, O(size)
+ 63 │   old.front.size
+    │   ─┬─  
+    │    ╰─── used again here
+    │ 
+    │ Note: make this the array's last use (read what you need first, and pass the new version on), or write `.copy` before the change if the copy is meant: `array.copy.set i x` (docs/codes/W-ARRAY-COPY.md)
+────╯
+[L-UNUSED-IMPORT] Hint: `List` is imported but not used
+   ╭─[ accept/array-copy-state-arms.sw:5:24 ]
+   │
+ 5 │ import Std (Array, IO, List, Nat, Option, State)
+   │                        ──┬─  
+   │                          ╰─── nothing in this file uses `List`
+   │ 
+   │ Note: dot calls (`xs.toSet`), pipe sections (`|> .size`) and instances are found from types and need no import
+───╯
+try: remove the unused import

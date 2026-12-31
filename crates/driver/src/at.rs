@@ -1372,7 +1372,13 @@ impl Session {
     /// What [`Session::check_file_at_text`] finds in the declaration on line
     /// `line` of `text`: the theorems that it doesn't use, and nor do the
     /// file's programs, aren't checked, so nothing is told of them.
-    pub fn check_declaration_at_text(&mut self, name: &str, text: &str, line: u32) -> FileCheck {
+    pub fn check_declaration_at_text(
+        &mut self,
+        name: &str,
+        text: &str,
+        line: u32,
+        at: Option<(u32, u32)>,
+    ) -> FileCheck {
         self.ensure_navigation();
         let file = stitchwort_syntax::SourceMap::new().add(name, text);
         let (module, _) =
@@ -1388,7 +1394,7 @@ impl Session {
             text,
             line,
         );
-        let found = self.check_file_at_text(name, text, None);
+        let found = self.check_file_at_text(name, text, at);
         self.elab.options.skip_theorems.clear();
         found
     }
@@ -1402,10 +1408,17 @@ impl Session {
         path: &str,
         cache: Option<&std::path::Path>,
         line: u32,
+        at: Option<(u32, u32)>,
     ) -> Option<FileCheck> {
         let (text, _, file, found) =
             self.probe_project(project, files, path, cache, |e, file, text, namespace| {
                 e.options.skip_theorems = others_left_out(namespace, file, text, line);
+                match at {
+                    Some((line, character)) => {
+                        e.probe_context(file, offset_at(text, line, character) as u32)
+                    }
+                    None => e.check_afresh(file),
+                }
             })?;
         Some(self.file_check(file, &text, &found))
     }
@@ -1672,25 +1685,49 @@ fn others_left_out(
     text: &str,
     line: u32,
 ) -> std::collections::BTreeMap<String, std::collections::BTreeSet<String>> {
-    use stitchwort_syntax::ast::Decl;
-    let start = offset_at(text, line, 0);
-    let end = text[start..].find('\n').map_or(text.len(), |n| start + n);
-    let wanted = (namespace.modules.iter())
-        .flat_map(|m| &m.decls)
-        .find(|d| {
-            let span = d.span();
-            span.file == file && (span.start as usize) < end && start < span.end as usize
-        })
-        .and_then(|d| match d {
-            Decl::Signature { name, .. } | Decl::Equation { name, .. } => Some(&name.text),
-            _ => None,
-        });
+    let wanted = name_at(&namespace.modules, file, text, line);
     let only = match (wanted, namespace.name) {
-        (Some(written), "") => vec![written.clone()],
+        (Some(written), "") => vec![written.to_string()],
         (Some(written), ns) => vec![format!("{ns}.{written}")],
         (None, _) => Vec::new(),
     };
     plan_known_theorems(&[namespace], &only).skip
+}
+
+/// The name, as it is written, of the declaration on line `line` of `file`,
+/// whose text is `text`.
+fn name_at<'m>(
+    modules: &[&'m stitchwort_syntax::ast::Module],
+    file: stitchwort_syntax::FileId,
+    text: &str,
+    line: u32,
+) -> Option<&'m str> {
+    use stitchwort_syntax::ast::Decl;
+    let start = offset_at(text, line, 0);
+    let end = text[start..].find('\n').map_or(text.len(), |n| start + n);
+    let found = (modules.iter()).flat_map(|m| &m.decls).find(|d| {
+        let span = d.span();
+        span.file == file && (span.start as usize) < end && start < span.end as usize
+    })?;
+    match found {
+        Decl::Signature { name, .. } | Decl::Equation { name, .. } => Some(&name.text),
+        _ => None,
+    }
+}
+
+/// Whether line `line` of `text` is in a theorem. Nothing unfolds a proof
+/// (docs/core.md, "Theorems are sealed"), so an edit of one makes no other
+/// declaration fail, and [`Session::check_declaration_at_text`] finds every
+/// error it can give.
+pub fn in_theorem(text: &str, line: u32) -> bool {
+    use stitchwort_syntax::ast::Decl;
+    let file = SourceMap::new().add("input.sw", text);
+    let (module, _) = parse_module_recovering(file, text, DEFAULT_STACK);
+    let Some(written) = name_at(&[&module], file, text, line) else {
+        return false;
+    };
+    (module.decls.iter())
+        .any(|d| matches!(d, Decl::Signature { name, theorem: true, .. } if name.text == written))
 }
 
 /// [`Session::splittable`] from the locals alone: a published goal's

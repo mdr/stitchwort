@@ -1155,6 +1155,41 @@ fn std_flat_map_over_a_million_elements_is_stack_safe() {
     stack_safe_everywhere_at(&source_file("flat-map.sw", &source), &names, 1_000_000);
 }
 
+/// A loop marked `@[tailrec]` that performs operations in a `match` lifted out
+/// of it only runs, and takes no stack per turn (SW-9244: it was refused with an
+/// internal error).
+#[test]
+fn a_loop_that_performs_operations_in_an_arm_runs() {
+    let path = source_file(
+        "loop.sw",
+        r#"
+import Std (IO, List, Nat, Option, State)
+
+@[tailrec]
+def drain (limit: Nat): (fuel: Nat) → {State Nat} Nat
+  | Zero => 0
+  | Succ fuel =>
+    let late := limit + 1
+    match (if fuel == 0 then Some 1 else None) with
+      | Some read => read + late
+      | None =>
+        let now := State.get ()
+        if limit ≤ now then late
+        else
+          State.put (now + 1)
+          drain limit fuel
+
+def main (): {IO} () :=
+  let args := IO.args ()
+  let (after, n) := State.run 0 (() => drain 1000000 (300000 + args.length))
+  IO.print "${after} ${n}"
+"#,
+    );
+    let js = run(&path, true, b"");
+    assert!(js.status.success(), "{}", text(&js.stderr));
+    assert_eq!(text(&js.stdout), "299999 1000002\n");
+}
+
 /// The last segment of the name of each definition marked `@[tailrec]` in
 /// the `.sw` files under `dir`: the first line after it that isn't another
 /// attribute starts with `def` (or `private def`) and the name.

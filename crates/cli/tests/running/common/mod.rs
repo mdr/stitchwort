@@ -2,7 +2,7 @@
 
 #![allow(dead_code)] // each test binary uses some of these
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The test binary's `stitchwort` command for `subcommand`, with the
@@ -136,6 +136,26 @@ fn sw_files(dir: &Path, names: &mut Vec<String>) {
         } else if path.extension().is_some_and(|ext| ext == "sw") {
             names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         }
+    }
+}
+
+/// An empty folder for one test, this process's own, since two runs of the
+/// tests may overlap; removed when this is dropped.
+pub struct Temporary(pub PathBuf);
+
+impl Temporary {
+    pub fn new(name: &str) -> Temporary {
+        let name = format!("{name}-{}", std::process::id());
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("make the test's folder");
+        Temporary(dir)
+    }
+}
+
+impl Drop for Temporary {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
