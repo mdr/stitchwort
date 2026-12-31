@@ -101928,11 +101928,10 @@
       "agent": "",
       "where": "",
       "labels": [
-        "kind:bug",
-        "impact:medium"
+        "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. typed-helper-in-a-partial.sw, hover-type-of-a-performed-let.sw.",
+      "body": "Found by the fuzzer of rewrites (SW-686), 31 Dec 2026; programs in scratchpad keep-686. The fuzzer avoids it for now: the mend removes that narrowing too. typed-helper-in-a-partial.sw, hover-type-of-a-performed-let.sw.\n\nThe hover was right and the program wrong: let n := (box.checked 3) 4, with a default left out, runs the call at each use of n, not once at the let, and as a line of a block not at all, against docs/syntax.md (Blocks). A plain bug: being mended here though terms of such programs move (orchestrator's call, D4261).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
