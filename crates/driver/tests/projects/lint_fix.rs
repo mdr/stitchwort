@@ -2382,3 +2382,58 @@ fn fix_listed_applies_each_lint_named() {
         assert!(text.contains("operators.map (op =>"), "{text}");
     })
 }
+
+const CHAINS: &str = "\
+namespace Chains
+
+import Std (Eq, Iff, List, Nat)
+
+theorem joined ∀ (a b c d: Nat) (ab: a = b) (cb: c = b) (cd: c = d): a = d := Eq.trans ab (Eq.trans cb.flipped cd)
+
+theorem receiver ∀ (a b c d: Nat) (ab: a = b) (bc: b = c) (cd: c = d): a = d := (ab.trans bc).trans cd
+
+theorem props ∀ (a b: Nat) (p q: Prop) (first: a = b ↔ p) (second: p ↔ b = a) (third: b = a ↔ q): a = b ↔ q :=
+  Iff.trans first (Iff.trans second third)
+
+theorem inside ∀ (f: Nat → Nat) (a b c: Nat): f (a + (b + c)) = f (c + b + a) :=
+  Eq.cong f (Eq.trans (Nat.addComm a (b + c)) (Eq.trans (Eq.cong (n => n + a) (Nat.addComm b c)) byComputing))
+
+theorem unsaid ∀ (a: Nat): a = a := Eq.trans byComputing (Eq.trans byComputing byComputing)
+
+theorem commented ∀ (a b c d: Nat) (ab: a = b) (bc: b = c) (cd: c = d): a = d :=
+  Eq.trans
+    ab
+    -- The rest is given.
+    (Eq.trans bc cd)
+";
+
+/// `proof-chain` writes a nest of `trans` as a `calc`, whose terms are those
+/// the checker found the proofs to go through (SW-3623). Where no proof says one
+/// of them, or a comment would be lost, it has no fix.
+#[test]
+fn a_nest_of_trans_is_written_as_a_calc() {
+    run(|| {
+        let mut live = project(&[("src/chains.sw", CHAINS)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("proof-chain"), &|_| true).expect("fixed");
+        assert!(report.refused.is_empty(), "{report:?}");
+        let mut fixed: Vec<_> = applied(&report).into_iter().map(|(_, d)| d).collect();
+        fixed.sort();
+        assert_eq!(
+            fixed,
+            ["inside", "joined", "props", "receiver"].map(Some),
+            "{report:?}"
+        );
+        let text = &report.after["src/chains.sw"];
+        for part in [
+            "(cd: c = d): a = d := calc a\n  _ = b := ab\n  _ = c := cb.flipped\n  _ = d := cd\n",
+            "(cd: c = d): a = d := calc a\n  _ = b := ab\n  _ = c := bc\n  _ = d := cd\n",
+            "a = b ↔ q :=\n  calc (a = b)\n    _ ↔ p := first\n    _ ↔ (b = a) := second\n    _ ↔ q := third\n",
+            "    (calc a + (b + c)\n      _ = b + c + a := Nat.addComm a (b + c)\n      _ = c + b + a := Eq.cong (n => n + a) (Nat.addComm b c)\n",
+            "Eq.trans byComputing (Eq.trans byComputing byComputing)",
+            "-- The rest is given.",
+        ] {
+            assert!(text.contains(part), "{part}\n{text}");
+        }
+    })
+}

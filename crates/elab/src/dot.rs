@@ -3294,6 +3294,22 @@ pub(crate) fn prefix_form<'a>(
     }
     // A recursive call of a definition with `decreasing`: its stand-in
     // takes the proof by name, `[decreasing := …]`, as the prefix call does.
+    if let Some(rec) = cx.decreasing_rec(Some(f))
+        && let Some(defaults) = crate::defaults::of_head(cx, &rec.0)
+    {
+        cx.e.note_dot(field, f);
+        let sig = crate::named::signature(cx, &rec.1)?.with_defaults(defaults);
+        let mut full: Vec<Arg<'a>> = Vec::new();
+        for slot in crate::named::plan(cx, &sig, args, Some(0))? {
+            match slot {
+                Slot::Receiver => full.push(Arg::Explicit(recv)),
+                Slot::Given(arg) => full.push(arg),
+                Slot::Missing(_) => return Ok(None),
+            }
+        }
+        note_left_out(cx, field, f, args)?;
+        return Ok(Some((rec, full)));
+    }
     if args
         .iter()
         .all(|a| matches!(a, Arg::Explicit(_) | Arg::Named(..)))

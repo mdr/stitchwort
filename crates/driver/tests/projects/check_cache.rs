@@ -244,6 +244,9 @@ fn finish_run(mut session: Session, source: &Source) -> Run {
         dump.push_str(&format!("accepted {}\n", result.is_ok()));
         for d in &diagnostics {
             dump.push_str(&render(&session.sources, d, false));
+            if let Some(replacement) = d.replacement_data() {
+                dump.push_str(&format!("replaced by {replacement}\n"));
+            }
         }
     }
     Run {

@@ -7,11 +7,20 @@
 //! `Eq.trans` a `calc` or a `rewrite` produces never counts. Only the
 //! outermost call of a nest is reported, once. The shape counts, not the
 //! layout: a nest that fits on one line warns too (SW-3697).
+//!
+//! The `calc` it could be is worked out as the nest is checked
+//! ([`note_calc`]): the terms between the steps are what the types of the
+//! proofs it joins say, printed, and it is offered only if the `calc` read back
+//! from that text proves the same goal there.
 
-use stitchwort_syntax::Diagnostic;
+use stitchwort_core::Value;
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::value::force;
 use stitchwort_syntax::ast::{Decl, Expr, Guard};
+use stitchwort_syntax::{Diagnostic, Span};
 
-use crate::check::{Arg, spine};
+use crate::Elaborator;
+use crate::check::{Arg, Ctx, Result, check, infer, insert, spine};
 
 pub(crate) const CODE: &str = "L-PROOF-CHAIN";
 
@@ -52,8 +61,8 @@ fn is_trans(e: &Expr) -> bool {
     }
 }
 
-/// The warnings for the bodies of `equations`.
-pub(crate) fn warnings(equations: &[Decl]) -> Vec<Diagnostic> {
+/// The outermost calls of the nests in the bodies of `equations`.
+pub(crate) fn nests(equations: &[Decl]) -> Vec<&Expr> {
     let mut out = Vec::new();
     // Each expression with whether it is inside a `trans` call already
     // reported (or about to be).
@@ -74,15 +83,196 @@ pub(crate) fn warnings(equations: &[Decl]) -> Vec<Diagnostic> {
         if trans && !inside {
             let nested = trans_operands(e).is_some_and(|ops| ops.iter().any(|o| is_trans(o)));
             if nested {
-                out.push(diagnostic(e));
+                out.push(e);
             }
         }
         children.clear();
         sub_expressions(e, &mut children);
         stack.extend(children.iter().map(|c| (*c, trans && is_trans(c))));
     }
-    out.sort_by_key(|d| d.labels.first().map_or(0, |l| l.span.start));
+    out.sort_by_key(|e| e.span().start);
     out
+}
+
+/// The hint for the nest `e`, with the `calc` it can be written as
+/// ([`note_calc`]), if one was found.
+pub(crate) fn hint(e: &Expr, calc: Option<String>) -> Diagnostic {
+    let hint = diagnostic(e);
+    match calc {
+        Some(calc) => hint.with_replacement(calc),
+        None => hint,
+    }
+}
+
+/// The proofs the nest `e` joins, in order; `None` if a call in it doesn't
+/// have both of its proofs.
+fn steps<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) -> Option<()> {
+    let mut stack = vec![e];
+    while let Some(e) = stack.pop() {
+        if !is_trans(e) || matches!(e, Expr::Ann(..)) {
+            out.push(e);
+            continue;
+        }
+        let [left, right] = trans_operands(e)?[..] else {
+            return None;
+        };
+        stack.extend([right, left]);
+    }
+    Some(())
+}
+
+/// The sides of `a = b`, or with `iff` of `p ↔ q`.
+fn sides(cx: &Ctx, prop: &Value, iff: bool) -> Result<Option<(Value, Value)>> {
+    Ok(match force(&cx.g(), prop.clone())? {
+        Value::Eq(_, a, b) if !iff => Some(((*a).clone(), (*b).clone())),
+        Value::Data(d, args)
+            if iff && args.len() == 2 && cx.g().env.registry().is_data(Builtin::Iff, d) =>
+        {
+            Some((args[0].clone(), args[1].clone()))
+        }
+        _ => None,
+    })
+}
+
+/// Notes the `calc` that `expr`, which proves `goal`, can be written as, if it
+/// is a nest that the lint reports ([`LintFacts::nests`]). The checker's state
+/// is left as it was, and what this takes isn't counted.
+///
+/// [`LintFacts::nests`]: crate::lint::LintFacts
+#[inline(never)]
+pub(crate) fn note_calc(cx: &mut Ctx, expr: &Expr, goal: &Value) {
+    let at = expr.span();
+    if !cx.e.reports_nest(at) || cx.e.decl.in_hint_trial.get() {
+        return;
+    }
+    cx.e.decl.in_hint_trial.set(true);
+    let found = crate::lint_fact_hints::apart(cx, |cx| {
+        crate::undo::only_to_say(cx, |cx| {
+            Elaborator::unnoted_in(cx, |cx| {
+                crate::undo::attempt(cx, |cx| as_calc(cx, expr, goal))
+            })
+        })
+    });
+    cx.e.decl.in_hint_trial.set(false);
+    // Any error means no fix: the proof checked without this.
+    let calc = found.ok().flatten().flatten();
+    cx.e.note_lint_calc(at, calc);
+}
+
+/// The `calc` through the terms `texts`, each step with a name for its proof, if
+/// it can be read back as that.
+fn calc_of(rel: &str, texts: &[String]) -> Option<Expr> {
+    let mut written = format!("calc {}", texts[0]);
+    for text in &texts[1..] {
+        written.push_str(&format!("\n  _ {rel} {text} := proof"));
+    }
+    let file = stitchwort_syntax::FileId::SCRATCH;
+    let calc = stitchwort_syntax::parse_expression(file, &written).ok()?;
+    matches!(&calc, Expr::Calc { steps, .. } if steps.len() == texts.len() - 1).then_some(calc)
+}
+
+/// The nest `expr`, which proves `goal`, as the parts of a `calc`: a line with
+/// its relation, one with its first term, and for each step one with where its
+/// proof is written, as offsets from the start of `expr`, and the term it leads
+/// to.
+fn as_calc(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Option<String>> {
+    let mut proofs = Vec::new();
+    if steps(expr, &mut proofs).is_none() {
+        return Ok(None);
+    }
+    let metas = cx.metas().metas.borrow().len();
+    let queued = cx.e.attempt.queue.len();
+    let asked = cx.e.obligations_queued();
+    let iff = matches!(force(&cx.g(), goal.clone())?, Value::Data(..));
+    let Some((first, last)) = sides(cx, goal, iff)? else {
+        return Ok(None);
+    };
+    // The terms between: what a step says it goes to, or, where it doesn't
+    // say (`byComputing`), what the next one starts from.
+    let mut terms = vec![Some(first)];
+    for (i, proof) in proofs.iter().enumerate() {
+        let said = crate::undo::attempt(cx, |cx| {
+            let (term, ty) = infer(cx, proof)?;
+            let (_, ty) = insert(cx, term, ty)?;
+            sides(cx, &ty, iff)
+        })?;
+        let (from, to) = said.flatten().unzip();
+        if let Some(from) = from {
+            match &terms[i] {
+                Some(term) if !cx.unify(term, &from)? => return Ok(None),
+                Some(_) => {}
+                None => terms[i] = Some(from),
+            }
+        }
+        terms.push(to);
+    }
+    let Some(end) = terms.pop() else {
+        return Ok(None);
+    };
+    if let Some(end) = end
+        && !cx.unify(&end, &last)?
+    {
+        return Ok(None);
+    }
+    terms.push(Some(last));
+    if !cx.e.settles_from(queued, metas)? {
+        return Ok(None);
+    }
+    let rel = if iff { "↔" } else { "=" };
+    let mut texts = Vec::new();
+    for term in &terms {
+        let Some(term) = term else {
+            return Ok(None);
+        };
+        let term = cx.quote_or_written(term)?;
+        let text = stitchwort_core::pretty::term_for_message_in(
+            &cx.g(),
+            cx.e,
+            &cx.shown_names(false),
+            &term,
+        );
+        if text.contains('\n') {
+            return Ok(None);
+        }
+        // `x => x + 1` and `a = b` take brackets there.
+        texts.push(match calc_of(rel, &[text.clone(), text.clone()]) {
+            Some(_) => text,
+            None => format!("({text})"),
+        });
+    }
+
+    // Read back from the text the fix writes, with the proofs as they are.
+    let Some(mut calc) = calc_of(rel, &texts) else {
+        return Ok(None);
+    };
+    let Expr::Calc { steps, .. } = &mut calc else {
+        return Ok(None);
+    };
+    for (step, proof) in steps.iter_mut().zip(&proofs) {
+        step.proof = Some((*proof).clone());
+    }
+    let queued = cx.e.attempt.queue.len();
+    let metas = cx.metas().metas.borrow().len();
+    check(cx, &calc, goal)?;
+    if !cx.e.settles_from(queued, metas)? {
+        return Ok(None);
+    }
+    if cx.e.unprovable_since(asked, true)?.is_some() {
+        return Ok(None);
+    }
+
+    let start = expr.span().start;
+    let mut parts = format!("{rel}\n{}", texts[0]);
+    for (proof, text) in proofs.iter().zip(&texts[1..]) {
+        let Span {
+            start: a, end: b, ..
+        } = proof.span();
+        let (Some(a), Some(b)) = (a.checked_sub(start), b.checked_sub(start)) else {
+            return Ok(None);
+        };
+        parts.push_str(&format!("\n{a} {b} {text}"));
+    }
+    Ok(Some(parts))
 }
 
 fn diagnostic(e: &Expr) -> Diagnostic {

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DEFAULT-POSITIONAL] Error: this argument comes after all of `stepsDown`'s parameters, but `step` was left out and has a default
+   ╭─[ reject/decreasing-default-positional.sw:8:52 ]
+   │
+ 8 │   if small: n < 5 then step else stepsDown (n - 5) step
+   │                                                    ──┬─  
+   │                                                      ╰─── after the last parameter
+   │ 
+   │ Note 1: a parameter with a default is given by name only: to give `step`, write `(step := …)`
+   │ 
+   │ Note 2: to apply the result of the call to this argument, put the call in brackets: `(stepsDown …) …`
+───╯

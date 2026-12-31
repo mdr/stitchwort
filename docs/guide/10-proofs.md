@@ -232,7 +232,7 @@ theorem memChain ∀ (x: Nat) (xs ys: List Nat) (same: x ∈ xs ↔ x ∈ ys) (s
 
 `=` steps between propositions mix with `↔` steps, but `↔` doesn't mix with `<` or `<=`: one chain is about propositions or about numbers.
 
-Write a chain of equalities (or of `↔`) as a `calc`, not as `Eq.trans` nested inside `Eq.trans`: the `calc` names every term the proof passes through, and `check` warns (`L-PROOF-CHAIN`) on a nested `trans`, however it is laid out. In the same way, a `rewrite` that runs more than about three rules, or whose result a later step uses, goes through a `let` that states the fact it reaches:
+Write a chain of equalities (or of `↔`) as a `calc`, not as `Eq.trans` nested inside `Eq.trans`: the `calc` names every term the proof passes through, and `check` warns (`L-PROOF-CHAIN`) on a nested `trans`, however it is laid out; the editor's quick fix writes the `calc` for you. In the same way, a `rewrite` that runs more than about three rules, or whose result a later step uses, goes through a `let` that states the fact it reaches:
 
 A `rewrite` closes the goal by computing by itself, so `rewrite h then byComputing` is written `rewrite h` (`L-REWRITE-THEN-COMPUTING`), and `rewrite a then rewrite b` is `rewrite a, b` (`L-REWRITE-JOIN`); the editor offers both fixes.
 

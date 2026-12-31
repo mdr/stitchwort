@@ -148,7 +148,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every record's key: a change to what a record holds or how it
 /// is written bumps it.
-const RECORD_FORMAT: u32 = 10;
+const RECORD_FORMAT: u32 = 11;
 
 /// The prefix of a proof record's unit, before its first theorem's path.
 pub const UNIT_PREFIX: &str = "pr.";
@@ -894,7 +894,9 @@ impl Elaborator {
             let Some(m) = pending.items.iter().position(|i| i == item) else {
                 return Err("a warning for another item".to_string());
             };
-            if !matches!(d.severity, Severity::Warning | Severity::Hint) || d.detail.is_some() {
+            if !matches!(d.severity, Severity::Warning | Severity::Hint)
+                || !d.has_at_most_a_replacement()
+            {
                 return Err("a message a record can't hold".to_string());
             }
             e.w.usize(m);
@@ -910,6 +912,7 @@ impl Elaborator {
             for note in &d.notes {
                 e.str(note);
             }
+            e.str(d.replacement_data().unwrap_or_default());
         }
         // What the proofs read besides declarations, which replay checks
         // and then notes as read, for the namespace's entry: the files
@@ -1277,6 +1280,7 @@ impl Elaborator {
             for _ in 0..body.count()? {
                 d = d.with_note(body.string()?);
             }
+            d = super::with_replacement(d, body.string()?);
             warnings.push((item, d));
         }
         let mut includes = Vec::new();

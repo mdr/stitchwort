@@ -322,7 +322,8 @@ pub struct Detail {
     /// import to add, for the editor's quick fix.
     pub import: Option<SuggestedImport>,
     /// For `E-UNKNOWN-FIELD`: the name that was probably meant, to write in
-    /// place of the first label's span (a guess, so a fix to check).
+    /// place of the first label's span (a guess, so a fix to check). For
+    /// `L-PROOF-CHAIN`: the parts of the `calc` to write there.
     pub replacement: Option<String>,
     /// For `E-TYPE-MISMATCH` where a test fact is expected and the term
     /// given proves one of its readings: where, and the fact. The
@@ -748,6 +749,18 @@ impl Diagnostic {
 
     pub fn missing_data(&self) -> Option<&MissingCases> {
         self.detail.as_ref()?.missing.as_ref()
+    }
+
+    /// Whether all it has beside the text is a replacement, if that: what a
+    /// cache's entry keeps of a warning ([`Diagnostic::with_replacement`]).
+    pub fn has_at_most_a_replacement(&self) -> bool {
+        self.detail.as_deref().is_none_or(|detail| {
+            *detail
+                == Detail {
+                    replacement: detail.replacement.clone(),
+                    ..Detail::default()
+                }
+        })
     }
 
     pub fn replacement_data(&self) -> Option<&str> {

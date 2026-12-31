@@ -303,9 +303,9 @@ pub const LINTS: &[Lint] = &[
         name: "proof-chain",
         code: PROOF_CHAIN,
         level: Level::Hint,
-        class: FixClass::None,
+        class: FixClass::SameStatement,
         looks: "proofs",
-        fix: None,
+        fix: Some("Write the chain as a `calc`"),
         doc: "an equality chained by nesting `trans` reads better as a `calc`",
     },
     Lint {
@@ -1390,6 +1390,10 @@ pub(crate) struct LintFacts {
     /// A definition's body performs what went into its own row, at depth 0
     /// ([`crate::lint_unused_ability`]).
     performed: stitchwort_core::collections::HashSet<Performed>,
+    /// The nests of `trans` in the bodies being checked, which
+    /// `L-PROOF-CHAIN` reports, and the `calc` each can be written as
+    /// ([`crate::proof_chain::note_calc`]): what the last check of it found.
+    nests: stitchwort_core::collections::HashMap<Span, Option<String>>,
     /// What was newly noted, in order, so that an attempt undone
     /// ([`crate::undo::Snapshot`]) takes back what it noted: facts are about
     /// the elaboration that is kept. `open_membership` is outside it, since
@@ -1792,6 +1796,31 @@ impl Elaborator {
             })
             .map(|(_, _, _, ability)| *ability)
             .collect()
+    }
+
+    /// The bodies `equations` are checked next: which nests of `trans` in
+    /// them to look at as they are.
+    pub(crate) fn look_for_nests(&self, equations: &[stitchwort_syntax::ast::Decl]) {
+        if self.recording_facts() {
+            let nests = crate::proof_chain::nests(equations);
+            let facts = &mut self.goals.borrow_mut().lint_facts;
+            facts.nests.extend(nests.iter().map(|e| (e.span(), None)));
+        }
+    }
+
+    /// Whether the expression at `span` is one of those nests.
+    pub(crate) fn reports_nest(&self, span: Span) -> bool {
+        self.goals.borrow().lint_facts.nests.contains_key(&span)
+    }
+
+    /// The `calc` that the nest at `span` can be written as, if one was found.
+    pub(crate) fn note_lint_calc(&self, span: Span, calc: Option<String>) {
+        (self.goals.borrow_mut().lint_facts.nests).insert(span, calc);
+    }
+
+    /// Takes what [`Self::note_lint_calc`] noted for the nest at `span`.
+    pub(crate) fn take_lint_calc(&self, span: Span) -> Option<String> {
+        (self.goals.borrow_mut().lint_facts.nests).remove(&span)?
     }
 
     /// Forgets every fact noted for lints: the group they were for is
@@ -4775,6 +4804,10 @@ pub fn fix_data(d: &Diagnostic) -> Option<String> {
             })
             .collect();
         return Some(lists.join(";"));
+    }
+    if d.code == PROOF_CHAIN {
+        // The `calc`, as `proof_chain::note_calc` gives it.
+        return d.replacement_data().map(str::to_string);
     }
     fix_data_of(d.code, d.labels.iter().map(|l| l.message.as_str()))
 }
