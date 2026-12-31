@@ -1,5 +1,5 @@
 {
-  "next": 9263,
+  "next": 9266,
   "tickets": [
     {
       "id": 47,
@@ -507,7 +507,7 @@
     {
       "id": 688,
       "title": "Generated well-typed programs: a type-directed generator of random programs (data, functions, matches, effects) that must be accepted, run differentially on reference, rt, JS and native (run_reference/run_js harnesses) (27 Oct discussion)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94013,7 +94013,7 @@
     {
       "id": 8865,
       "title": "auto.rs (SW-8079) may mark a proof held back by a failed definition as failed itself, for a goal auto leaves stuck, and so cost other namespaces retries",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -94023,7 +94023,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-8848's lane, 27 Dec, by reading only: the same kind of note cost lowestKeeps a retry in the lane's own new code, mended there. The lane couldn't reach the older line with a program.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -101054,7 +101054,7 @@
     {
       "id": 9256,
       "title": "Array copies two calls deep, or of a state that a helper reads and hands back, aren't warned of; a line run for its effects has no place of its own",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101086,7 +101086,7 @@
     {
       "id": 9258,
       "title": "W-ARRAY-COPY warns of a copy that no longer happens since SW-9254: a value read and then handed over beside its holder",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101159,6 +101159,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From the Fable review of SW-9148, 31 Dec 2026, by reading only. crates/driver/src/audit.rs concludes_empty; crates/core/src/budget.rs run_out/restore (a message could name the wrong definition); crates/core/src/pretty.rs elide (one caller, an error message). Optional lines for docs/core.md: a force with no operation running is guarded too; shortcuts off also turns off the folded-by-name comparison.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9263,
+      "title": "E-TERMINATION for a call on a smaller part, in a match below a let, after an arm that overlaps (| Succ (Succ m) => … | Succ m => …)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/termination.sw. The function calls itself on m alone. Counted as known in crates/cli/tests/extraction/programs/mod.rs (KNOWN), whose entry goes with this; it matches any termination refusal of a generated function.\n\nLane lane/SW-9263 (on lane/SW-9258) with SW-9264, SW-9265 and SW-8865, then more random programs, Opus, started 06:08 on 31 Dec 2026, est. 110 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9264,
+      "title": "(v.map (x => x + 1)).reverse in a function given to State.modify is refused inside another function, and in State.gets: E-UNKNOWN-FIELD, a computation that hasn't been run",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/unknown-field.sw, where a is accepted and b and c aren't. Counted as known in programs/mod.rs (KNOWN).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9265,
+      "title": "0 == 18446744073709551629 * n in an if under | Succ _ ends in E-RESOURCE; n * 1000003 == 0 is accepted",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/resource.sw.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
