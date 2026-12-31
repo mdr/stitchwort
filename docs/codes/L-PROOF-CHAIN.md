@@ -1,6 +1,6 @@
 # L-PROOF-CHAIN: An equality chained by nested `trans`
 
-A hint: an equality proved by nesting `trans` steps reads better as a `calc` block, where each step's reason has its own line. There is no fix: how to group the steps is the author's choice.
+A hint: an equality proved by nesting `trans` steps reads better as a `calc` block, where each step's reason has its own line. The editor's quick fix, and `stitchwort lint --fix=proof-chain`, write the `calc`: the terms between the steps are the ones the checker found. It isn't offered where no proof says one of them (two `byComputing` in a row), or where a comment stands between the proofs.
 
 ```sw broken
 import Std (Eq)

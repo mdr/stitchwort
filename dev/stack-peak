@@ -110,7 +110,9 @@ def main():
 
     count = collections.Counter(names)
     rows = sorted(
-        ((size.get(n, 0) * k, k, size.get(n), n) for n, k in count.items()), reverse=True
+        ((size.get(n, 0) * k, k, size.get(n), n) for n, k in count.items()),
+        # Not by the whole row: a frame of unknown size is `None`.
+        key=lambda row: (row[0], row[1], row[3]), reverse=True,
     )
     total = sum(r[0] for r in rows)
     print(f"probe: {depth} bytes below the stack's base; frames: {len(names)}; "

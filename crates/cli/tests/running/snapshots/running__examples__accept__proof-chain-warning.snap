@@ -11,6 +11,7 @@ expression: warnings
     │ 
     │ Note: `calc a` followed by one line `_ = b := proof` per step names every intermediate term, so a broken step is reported on its own line, and the goal at each step can be read (docs/proving-guide.md, "State, don't chain")
 ────╯
+try: write the chain as a `calc`
 [L-PROOF-CHAIN] Hint: a chain of equalities is written with `trans` nested; a `calc` states each step
     ╭─[ accept/proof-chain-warning.sw:12:79 ]
     │
@@ -20,6 +21,7 @@ expression: warnings
     │ 
     │ Note: `calc a` followed by one line `_ = b := proof` per step names every intermediate term, so a broken step is reported on its own line, and the goal at each step can be read (docs/proving-guide.md, "State, don't chain")
 ────╯
+try: write the chain as a `calc`
 [L-PROOF-CHAIN] Hint: a chain of equalities is written with `trans` nested; a `calc` states each step
     ╭─[ accept/proof-chain-warning.sw:14:82 ]
     │
@@ -29,6 +31,7 @@ expression: warnings
     │ 
     │ Note: `calc a` followed by one line `_ = b := proof` per step names every intermediate term, so a broken step is reported on its own line, and the goal at each step can be read (docs/proving-guide.md, "State, don't chain")
 ────╯
+try: write the chain as a `calc`
 [L-PROOF-CHAIN] Hint: a chain of equalities is written with `trans` nested; a `calc` states each step
     ╭─[ accept/proof-chain-warning.sw:16:80 ]
     │
@@ -38,6 +41,7 @@ expression: warnings
     │ 
     │ Note: `calc a` followed by one line `_ = b := proof` per step names every intermediate term, so a broken step is reported on its own line, and the goal at each step can be read (docs/proving-guide.md, "State, don't chain")
 ────╯
+try: write the chain as a `calc`
 [L-PROOF-CHAIN] Hint: a chain of `↔` is written with `trans` nested; a `calc` states each step
     ╭─[ accept/proof-chain-warning.sw:20:83 ]
     │
@@ -47,3 +51,4 @@ expression: warnings
     │ 
     │ Note: `calc p` followed by one line `_ ↔ q := proof` per step names every intermediate term, so a broken step is reported on its own line, and the goal at each step can be read (docs/proving-guide.md, "State, don't chain")
 ────╯
+try: write the chain as a `calc`

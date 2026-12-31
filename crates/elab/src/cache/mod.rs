@@ -122,7 +122,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 70;
+pub const FORMAT: u32 = 71;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -4152,6 +4152,8 @@ impl Elaborator {
             for note in &d.notes {
                 e.str(note);
             }
+            // None is written as an empty one.
+            e.str(d.replacement_data().unwrap_or_default());
         }
         let warnings_bytes = e.w.bytes.len() - warnings_at;
         let pre_bytes = std::mem::take(&mut e.w.bytes);
@@ -6572,6 +6574,14 @@ fn module_of(name: &str, path: &str) -> Read<Name> {
     }
 }
 
+/// `d` with the `replacement` that an entry has for it, empty if none.
+fn with_replacement(d: Diagnostic, replacement: String) -> Diagnostic {
+    match replacement.is_empty() {
+        true => d,
+        false => d.with_replacement(replacement),
+    }
+}
+
 /// A warning, as `encode` writes it.
 fn read_warning(b: &mut Body) -> Read<Diagnostic> {
     let hint = b.r.bool()?;
@@ -6590,7 +6600,7 @@ fn read_warning(b: &mut Body) -> Read<Diagnostic> {
     for _ in 0..k {
         d.notes.push(b.string()?);
     }
-    Ok(d)
+    Ok(with_replacement(d, b.string()?))
 }
 
 /// The side tables of an entry, read; any ability a name refers to must

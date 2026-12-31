@@ -82,7 +82,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every definition record's key: a change to what a record holds
 /// or how it is written bumps it.
-const DEF_RECORD_FORMAT: u32 = 5;
+const DEF_RECORD_FORMAT: u32 = 6;
 
 /// The prefix of a definition record's unit, before its namespace.
 pub const UNIT_PREFIX: &str = "dr.";
@@ -625,7 +625,9 @@ impl Elaborator {
             let Some(m) = pending.positions.iter().position(|p| p == position) else {
                 return Err("a message about another item".to_string());
             };
-            if !matches!(d.severity, Severity::Warning | Severity::Hint) || d.detail.is_some() {
+            if !matches!(d.severity, Severity::Warning | Severity::Hint)
+                || !d.has_at_most_a_replacement()
+            {
                 return Err("a message a record can't hold".to_string());
             }
             w.usize(m);
@@ -643,6 +645,7 @@ impl Elaborator {
             for note in &d.notes {
                 w.str(note);
             }
+            w.str(d.replacement_data().unwrap_or_default());
         }
         Ok(join(&entry, &w.bytes))
     }
@@ -691,6 +694,7 @@ impl Elaborator {
             for _ in 0..r.count(1)? {
                 d = d.with_note(r.string()?);
             }
+            d = super::with_replacement(d, r.string()?);
             warnings.push((position, d));
         }
         if !r.done() {

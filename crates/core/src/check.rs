@@ -5308,7 +5308,7 @@ pub fn fail_admitted(g: &mut Kernel, id: DefId) {
         let first = group.fold(id, |first, m| if m.0 < first.0 { *m } else { first });
         let stated = |id: DefId| g.env.def(id).stated();
         g.caches.forget_hashes_from(first, stated);
-        g.caches.forget_proof_positions(id);
+        g.caches.forget_parts(id);
     }
 }
 

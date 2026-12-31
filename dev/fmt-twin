@@ -60,8 +60,9 @@ under $FMT_TWIN_CACHE, default ~/.cache/stitchwort/fmt-twin.
 
 Every stitchwort or executable child the harness starts (and the native build)
 is watched while it runs: one whose memory goes over --mem-limit-mb
-megabytes (1500 by default) is killed and reported as "over N MB", the way a
-timeout is, so one runaway file cannot take the machine's memory.
+megabytes (1500 by default; at least 2500 for the build) is killed and reported
+as "over N MB", the way a timeout is, so one runaway file cannot take the
+machine's memory.
 """
 
 import argparse
@@ -82,6 +83,9 @@ CACHE = Path(os.environ.get("FMT_TWIN_CACHE") or Path.home() / ".cache/stitchwor
 
 # How big a child may get (megabytes) and how often to look at it.
 MEM_LIMIT_MB = 1500
+# The native build of the formatter needs more than a file does: over 1,500 once
+# it checks everything afresh, and 1,900 was enough.
+BUILD_MEM_LIMIT_MB = 2500
 MEM_POLL_SECONDS = 0.2
 
 # The batch protocol (see the docstring): a record separator starts a block,
@@ -815,7 +819,8 @@ def build_exe(args, sw: Path) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     print(f"building {args.project}'s {args.main} natively ...", flush=True)
     done = run_capped(["nice", "-n", "15", str(sw), "build", "--native", args.main, "-o", str(out)],
-                      cwd=ROOT / args.project, limit_mb=args.mem_limit_mb)
+                      cwd=ROOT / args.project,
+                      limit_mb=max(args.mem_limit_mb, BUILD_MEM_LIMIT_MB))
     if done.returncode != 0:
         raise Stop("the native build failed:\n" + done.stdout.decode(errors="replace")[-2000:]
                    + done.stderr.decode(errors="replace")[-2000:])

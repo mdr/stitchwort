@@ -854,6 +854,7 @@ fn after_check(
     let term = checked.map_err(|e| explain_check_error(cx, expr, expected, e))?;
     note_after_check(cx, span, &term, expected);
     note_map_call(cx, expr, expected);
+    crate::proof_chain::note_calc(cx, expr, expected);
     Ok(Term::Loc(span, Rc::new(term)))
 }
 

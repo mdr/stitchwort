@@ -507,8 +507,127 @@ fn lint_edits(
         stitchwort_elab::lint::THEN_UNUSED => then_unused(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::BOOL_FALSE_PROP => bool_false_prop(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::ARITHMETIC_REDUNDANT => arithmetic_redundant(text, from, to, data?),
+        stitchwort_elab::lint::PROOF_CHAIN => chain_as_calc(text, from, to, data?),
         _ => clause_lambda(text, code, from, to),
     }
+}
+
+/// The range `from..to` of the text of `tokens` with the brackets that close or
+/// open in it whole: an expression's span leaves out the brackets round its
+/// first or last part.
+fn in_whole_brackets(
+    tokens: &[stitchwort_syntax::Token],
+    from: usize,
+    to: usize,
+) -> Option<(usize, usize)> {
+    use stitchwort_syntax::Tok;
+    let opens = |t: &Tok| matches!(t, Tok::LParen | Tok::LBracket | Tok::LBrace);
+    let closes = |t: &Tok| matches!(t, Tok::RParen | Tok::RBracket | Tok::RBrace);
+    let first = tokens.partition_point(|t| (t.span.start as usize) < from);
+    let last = tokens.partition_point(|t| (t.span.start as usize) < to);
+    let (mut opened, mut closed) = (0, 0);
+    for token in tokens.get(first..last)? {
+        if opens(&token.tok) {
+            opened += 1;
+        } else if closes(&token.tok) {
+            match opened {
+                0 => closed += 1,
+                _ => opened -= 1,
+            }
+        }
+    }
+    let before = tokens.get(first.checked_sub(closed)?..first)?;
+    let after = tokens.get(last..last + opened)?;
+    let whole = before.iter().all(|t| opens(&t.tok)) && after.iter().all(|t| closes(&t.tok));
+    whole.then(|| {
+        (
+            before.first().map_or(from, |t| t.span.start as usize),
+            after.last().map_or(to, |t| t.span.end as usize),
+        )
+    })
+}
+
+/// The edit that writes the nest of `trans` at `from..to` as the `calc` that the
+/// checker found it to be (`data`, from `proof_chain::note_calc` of the
+/// elaborator), as the formatter lays it out in its declaration. None if a
+/// comment between the proofs would be lost.
+fn chain_as_calc(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
+    let starts = line_starts(text);
+    let line = starts.partition_point(|&s| s <= from).checked_sub(1)?;
+    let all: Vec<&str> = text.lines().collect();
+    let (above, below) = declaration_lines(&all, line);
+    let begin = *starts.get(above)?;
+    let end = starts.get(below).copied().unwrap_or(text.len());
+    let file = SourceMap::new().next_id();
+    let tokens = |text: &str| stitchwort_syntax::lex_recovering(file, text).tokens;
+    let old = tokens(text.get(begin..end)?);
+    let widened = |a: usize, b: usize| {
+        let (a, b) = in_whole_brackets(&old, a.checked_sub(begin)?, b.checked_sub(begin)?)?;
+        Some((begin + a, begin + b))
+    };
+
+    let written = from;
+    let (from, to) = widened(from, to)?;
+    let mut lines = data.lines();
+    let (rel, first) = (lines.next()?, lines.next()?);
+    let mut calc = format!("calc {first}");
+    let mut done = from;
+    let indent = (text[starts[line]..].chars())
+        .take_while(|c| *c == ' ')
+        .count();
+    let pad = " ".repeat(indent + 2);
+    for step in lines {
+        let mut parts = step.splitn(3, ' ');
+        let mut offset = || Some(written + parts.next()?.parse::<usize>().ok()?);
+        let (a, b) = widened(offset()?, offset()?)?;
+        let term = parts.next()?;
+        if text.get(done..a)?.contains("--") || b > to {
+            return None;
+        }
+        done = b;
+        let proof = text.get(a..b)?;
+        // The lines of one written over several may be to the left of the step.
+        let proof = match proof.contains('\n') {
+            true => format!("({proof})"),
+            false => proof.to_string(),
+        };
+        calc.push_str(&format!("\n{pad}_ {rel} {term} := {proof}"));
+    }
+    if text.get(done..to)?.contains("--") {
+        return None;
+    }
+
+    let after = format!("{}{calc}{}", text.get(begin..from)?, text.get(to..end)?);
+    let printed = stitchwort_fmt::format(&after).ok()?;
+    let (new, laid) = (tokens(&after), tokens(&printed));
+    let begins = new.partition_point(|t| (t.span.start as usize) < from - begin);
+    let ends = new.partition_point(|t| (t.span.start as usize) < from - begin + calc.len());
+    // The formatter may drop brackets, never in front of the `calc`.
+    let kept = laid.len().checked_sub(new.len() - ends)?;
+    let same = |a: &[stitchwort_syntax::Token], b: &[stitchwort_syntax::Token]| {
+        a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.tok == b.tok)
+    };
+    if kept <= begins
+        || !same(&new[..begins], laid.get(..begins)?)
+        || !same(&new[ends..], &laid[kept..])
+    {
+        return None;
+    }
+    // With the space before it, where the formatter puts it on another line.
+    let gap = |tokens: &[stitchwort_syntax::Token], text: &str| -> Option<usize> {
+        let before = tokens.get(begins.checked_sub(1)?)?.span.end as usize;
+        let here = tokens.get(begins)?.span.start as usize;
+        text.get(before..here)?.trim().is_empty().then_some(before)
+    };
+    let until = laid[kept - 1].span.end as usize;
+    let (start, new_text) = match (gap(&new, &after), gap(&laid, &printed)) {
+        (Some(a), Some(b)) => (begin + a, printed.get(b..until)?),
+        _ => (from, printed.get(laid[begins].span.start as usize..until)?),
+    };
+    Some(vec![Edit {
+        range: span(text, start, to),
+        new_text: new_text.to_string(),
+    }])
 }
 
 /// The byte range of each item of the `arithmetic [...]` list in `written`,
@@ -3945,6 +4064,54 @@ mod tests {
             assert_eq!(stitchwort_fmt::format(&out).unwrap(), out);
             assert_eq!(offered, "try: add `| None => ?`");
         }
+    }
+
+    /// `text` with the nest `written` in it, whose last bracket its span leaves
+    /// out, as the `calc` that `data` gives.
+    fn chained(text: &str, written: &str, data: &str) -> Option<String> {
+        let from = text.find(written).unwrap();
+        let edits = chain_as_calc(text, from, from + written.len() - 1, data)?;
+        let [edit] = &edits[..] else {
+            panic!("{edits:?}");
+        };
+        let [l1, c1, l2, c2] = edit.range;
+        let mut out = text.to_string();
+        out.replace_range(
+            offset_at(text, l1, c1)..offset_at(text, l2, c2),
+            &edit.new_text,
+        );
+        Some(out)
+    }
+
+    #[test]
+    fn a_nest_of_trans_becomes_a_calc_as_the_formatter_prints_it() {
+        let nest = "Eq.trans ab (Eq.trans bc cd)";
+        let data = "=\na\n9 11 b\n22 24 c\n25 27 d";
+        for (text, wanted) in [
+            (
+                "theorem t ∀ (a d: Nat): a = d := Eq.trans ab (Eq.trans bc cd)\n\ndef  g: Nat := 1\n",
+                "theorem t ∀ (a d: Nat): a = d := calc a\n  _ = b := ab\n  _ = c := bc\n  _ = d := cd\n\ndef  g: Nat := 1\n",
+            ),
+            (
+                "theorem t ∀ (a d: Nat): f a = f d := Eq.cong f (Eq.trans ab (Eq.trans bc cd))\n",
+                "theorem t ∀ (a d: Nat): f a = f d := Eq.cong f (calc a\n      _ = b := ab\n      _ = c := bc\n      _ = d := cd)\n",
+            ),
+        ] {
+            let out = chained(text, nest, data).unwrap();
+            assert_eq!(out, wanted);
+        }
+    }
+
+    #[test]
+    fn a_nest_of_trans_with_a_comment_between_its_proofs_is_left() {
+        let nest = "Eq.trans\n    ab\n    -- why\n    (Eq.trans bc cd)";
+        let text = format!("theorem t ∀ (a d: Nat): a = d :=\n  {nest}\n");
+        let at = |proof: &str| {
+            let from = nest.find(proof).unwrap();
+            format!("{from} {}", from + 2)
+        };
+        let data = format!("=\na\n{} b\n{} c\n{} d", at("ab"), at("bc"), at("cd"));
+        assert_eq!(chained(&text, nest, &data), None);
     }
 
     #[test]

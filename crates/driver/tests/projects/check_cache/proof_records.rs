@@ -466,6 +466,35 @@ theorem within (xs: List Nat) (ys: List Nat) (h: ∀ (x ∈ xs) => x ∈ ys): 1 
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// The `calc` that a nest of `trans` can be written as is found as its proof is
+/// checked, so the namespace's entry and the proof's record keep it.
+#[test]
+fn a_replayed_proof_keeps_the_calc_it_can_be() {
+    let text = "namespace P.A
+
+import Std (Eq)
+
+theorem joined ∀ (a b c d: Nat) (ab: a = b) (bc: b = c) (cd: c = d): a = d := Eq.trans ab (Eq.trans bc cd)
+";
+    let dir = project("calc", text);
+    let cache = temp_cache("calc-cache");
+    let source = Source::Project("p".to_string(), dir.clone());
+    let calc = "replaced by =\na\n9 11 b\n22 24 c\n25 27 d\n";
+    // Not the whole dump, which has the library's declarations.
+    let messages = |run: &Run| run.dump.split("\naccepted ").last().map(str::to_string);
+    let cold = run(&source, false, Some(&cache));
+    assert!(cold.dump.contains(calc), "{:?}", messages(&cold));
+    let entry = run(&source, false, Some(&cache));
+    assert_eq!(entry.stats.namespace_hits, 1, "{:?}", entry.stats);
+    assert!(entry.dump.contains(calc), "{:?}", messages(&entry));
+    write_file(&dir, "src/P/A.sw", &format!("{text}\n-- a comment\n"));
+    let record = run(&source, false, Some(&cache));
+    assert_eq!(proofs(&record.stats), (1, 0, 0), "{:?}", record.stats);
+    assert!(record.dump.contains(calc), "{:?}", messages(&record));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
 /// `P.A` with a proof that reads `src/P/in.txt` (`x`) with `include`, and
 /// one that reads nothing.
 const INCLUDING: &str = "namespace P.A
