@@ -53,7 +53,7 @@
 //! alone), `FUZZ_KIND` (one rewrite), `FUZZ_FILES` (the examples whose name
 //! contains it, or a folder) and `FUZZ_LIMIT` (seconds a check may take). A
 //! case's number means the same program whatever the count, for the same
-//! examples and filters. A check over its limit, or over [`MEMORY`], is
+//! filters, and unless a new example is drawn for it ([`drawn`]). A check over its limit, or over [`MEMORY`], is
 //! stopped and counted apart.
 
 mod sites;
@@ -406,11 +406,25 @@ fn chosen(mut sites: Vec<Site>, rng: &mut Rng) -> Vec<Site> {
     out
 }
 
+/// The example whose name is least with `draw` mixed in, so that a new example
+/// changes only the cases it is drawn for: picked by its place in the list, each
+/// new one would change them all, and a run that passed may then meet a fault
+/// that is as old as the compiler (SW-9316).
+fn drawn(examples: &[Example], draw: u64) -> Option<&Example> {
+    examples.iter().min_by_key(|example| {
+        let mut mixed = draw;
+        for byte in example.name.bytes() {
+            mixed = (mixed ^ u64::from(byte)).wrapping_mul(0x0100_0000_01B3);
+        }
+        Rng::of(mixed, 0).next()
+    })
+}
+
 fn case(worker: &mut Worker, examples: &[Example], seed: u64, case: u64, kinds: &[Kind]) -> End {
     let mut rng = Rng::of(seed, case);
     let kind = kinds[(case % kinds.len() as u64) as usize];
     let found = (0..TRIES).find_map(|_| {
-        let example = &examples[rng.below(examples.len())];
+        let example = drawn(examples, rng.next())?;
         let (sites, before) = places(worker, example, kind)?;
         Some((example, sites, before))
     });
