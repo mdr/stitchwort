@@ -1,5 +1,5 @@
 {
-  "next": 9267,
+  "next": 9269,
   "tickets": [
     {
       "id": 47,
@@ -22813,7 +22813,7 @@
     {
       "id": 4658,
       "title": "[Opus] Open casts never compute: castTo n 5 = 5 fails for a variable n (sealed-theorems.md finding); user-visible gap independent of sealing: diagnose and propose",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -22821,7 +22821,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): castTo n 5 = 5 never computes for variable n Size M. Evidence: No commit named it",
+      "body": "Triage (D3799, 2026-11-29): castTo n 5 = 5 never computes for variable n Size M. Evidence: No commit named it\n\ncastTo n 5 = 5 has checked since rule K (SW-4673, 23 Nov 2026); docs/proposals/open-casts.md says what still sticks (n + m against m + n) and the one-lemma answer. Closed with no kernel change.",
       "created": "2026-11-22",
       "updated": "2026-12-31",
       "commits": []
@@ -88488,7 +88488,7 @@
     {
       "id": 8574,
       "title": "rewrite with Date.civil facts runs out of resources, and cases on a goal with firstOfMonth runs out of its budget",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -88498,7 +88498,7 @@
       "epic": "proof-automation",
       "body": "From SW-8553; both had easy ways round. Reproduce first.\n\nBoth reproduce (30 Dec 2026), with short ways round: (date.sameFirstOfMonth other).backward (Both year month); and a match by hand on (of.get r).firstOfMonth == first with byComputing in both arms. Unconfirmed: the second goal lies between cases' limit of 1 million parts and the 2 million that a match may read; the limit stays, because of memory (SW-2576).",
       "created": "2026-12-26",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -92915,7 +92915,7 @@
     {
       "id": 8806,
       "title": "A declaration that runs out of steps in a worker is checked again in full by the main thread, so the wait doubles (87 s, then 82 s)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -92925,7 +92925,7 @@
       "epic": "diagnostics",
       "body": "From SW-8800, 27 Dec: SW-8789's onePart on batch 88's compiler.\n\nBy design: workers hand over cache entries only, a failed namespace has none, and step counts depend on what a session replayed (parallel-checking.md 9.4), so handing over the failure could change the messages. Design (SW-8807's lane): a worker drops a namespace once a declaration has a program error and has spent a set number of steps more on other ways (say 1,000 M). Saving not measured. The orchestrator's call: waits; SW-8809 may make it needless.\n\nMet again by SW-8809: a failing namespace is checked once by a worker and once for the report, which doubles the wait for every wrong project proof. Worth measuring the design here once batch 92 is in.",
       "created": "2026-12-27",
-      "updated": "2026-12-27",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -94903,7 +94903,7 @@
     {
       "id": 8912,
       "title": "Trial 14: a wrong test in one proof of Gym/Rules.sw (≥ lesson.places + 1 at line 208, ≤ now + 1 at line 205) passes 200 s in a shadow build: time it with the real compiler",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -94911,7 +94911,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.\n\nTraced by SW-9254's lane, 31 Dec 2026: the project checks in 38 s when nothing is wrong. The mutation at line 205 fails properly now, in 40 s; that at line 208 isn't finished at 300 s, though its error is found after about 15 s. The retry unfold_path checks the whole nest of matches again with the partial-unfold step off, and match_named retries at most levels in it; most time is in along_match_equation and lift::Replace, which walks unchanged subterms without sharing them. A limit on the retry could refuse a program accepted today. Ideas: carry what is known to fail into the retry; share in Replace.",
+      "body": "From SW-8883, 27 Dec. Project in the scratch folder keep-trials-89/t14.\n\nTraced by SW-9254's lane, 31 Dec 2026: the project checks in 38 s when nothing is wrong. The mutation at line 205 fails properly now, in 40 s; that at line 208 isn't finished at 300 s, though its error is found after about 15 s. The retry unfold_path checks the whole nest of matches again with the partial-unfold step off, and match_named retries at most levels in it; most time is in along_match_equation and lift::Replace, which walks unchanged subterms without sharing them. A limit on the retry could refuse a program accepted today. Ideas: carry what is known to fail into the retry; share in Replace.\n\n5.34 to 2.41 billion steps for the wrong proof (124b51e26a); the rest of the wait is SW-9267: an ordinary check does it twice. A second mistake in a declaration that takes over 100 M steps to fail may be told only once the first is mended (orchestrator's call).",
       "created": "2026-12-28",
       "updated": "2026-12-31",
       "commits": []
@@ -96425,7 +96425,7 @@
     {
       "id": 8997,
       "title": "StitchwortResourceError in exported JavaScript carries the engine's own text, where the interpreter and native code name the length",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -96435,7 +96435,7 @@
       "epic": "diagnostics",
       "body": "Left by SW-8989, 28 Dec. It is in the generated prelude, so changing it moves many extraction snapshots.",
       "created": "2026-12-28",
-      "updated": "2026-12-28",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -101170,7 +101170,7 @@
     {
       "id": 9262,
       "title": "Small leftovers of the stack guard's review: audit's concludes_empty reads an error as 'not empty'; a note of what ran out outlives an operation started between others; elide counts no steps on two terms that differ only at the leaves of a shared part",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101234,7 +101234,7 @@
     {
       "id": 9266,
       "title": "rewrite doesn't find a rule stated with an interface's method (Json.valueOf (Json.dataOf x)) where the goal shows the instance's own functions (Reason.%json%from (Reason.%json%to x)), and computes the whole goal instead",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101242,7 +101242,39 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8659, 31 Dec 2026: why the read-back proofs with a time as text depend on the order of their rules. Programs: scratchpad keep-8659 (v-*.sw, w-*.sw); docs/proposals/json-read-back.md.\n\nLane lane/SW-9266 (on lane/SW-9259) with SW-8912, SW-9262 and SW-4658 (diagnosis), Opus, started 06:47 on 31 Dec 2026, est. 110 min.",
+      "body": "From SW-8659, 31 Dec 2026: why the read-back proofs with a time as text depend on the order of their rules. Programs: scratchpad keep-8659 (v-*.sw, w-*.sw); docs/proposals/json-read-back.md.\n\nLane lane/SW-9266 (on lane/SW-9259) with SW-8912, SW-9262 and SW-4658 (diagnosis), Opus, started 06:47 on 31 Dec 2026, est. 110 min.\n\nEvery order of the rules with created before dated passes now; the three left have dated first, and there the rule isn't in the goal yet. Model result (four tickets): Opus, worked, 60 min (est. 110).",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9267,
+      "title": "An ordinary check checks a failing namespace twice: once after another namespace was left out as unchanged, then again with everything loaded, so a wrong proof that takes 2 minutes to refuse takes 4",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-8912's lane, 31 Dec 2026: check_in_order in crates/driver/src/project.rs gives up at the first error after a namespace was skipped, and checks the namespaces again. STITCHWORT_SKIP_UNNEEDED=0 avoids it. Program: scratchpad keep-8912/t14m. Beside it: SW-8806 (a worker's failure is checked again by the main thread).\n\nLane lane/SW-9267 (on lane/SW-9266) with SW-9268, SW-8806 (measured first), SW-8997 and SW-8574, Opus, started 07:49 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9268,
+      "title": "Three checked_further tests fail on main: arithmetic_bounds_a_quotient_only_where_nothing_else_was_left, arithmetic_in_a_field_s_type_reads_one_in_the_second_check, arithmetic_reads_a_type_of_one_number_in_the_second_check_only",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-9266's lane, 31 Dec 2026: the compiler before it does the same on their programs. Likely SW-5311, since which a one-field record's order computes, so the programs no longer need the second check. Find out, then give the tests programs that do.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
