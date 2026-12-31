@@ -503,6 +503,34 @@ fn full_goals_shows_error_terms_whole() {
     );
 }
 
+/// With `--full-goals`, what a side computes to is whole too, however far
+/// down a list goes (SW-3841); a value too large to read back still shows its
+/// top.
+#[test]
+fn full_goals_shows_a_computed_side_whole() {
+    let dir = scratch("full-computed");
+    std::fs::write(
+        dir.join("side.sw"),
+        "import Std (List, Nat)\n\n\
+         theorem side ∀ (n: Nat): (List.range 0 40).map (i => i + n) = [] := byComputing\n\n\
+         theorem huge ∀ (n: Nat): (List.range 0 300000).map (i => i + n) = [] := byComputing\n",
+    )
+    .unwrap();
+    let notes = |args: &[&str]| -> Vec<String> {
+        let said = String::from_utf8(stitchwort(&dir, args).stderr).unwrap();
+        let notes = (said.lines()).filter(|line| line.contains("computing the left side gives"));
+        notes.map(str::to_string).collect()
+    };
+    let cut = notes(&["check", "side.sw"]);
+    assert_eq!(cut.len(), 2, "{cut:?}");
+    assert!(cut.iter().all(|note| note.contains('…')), "{cut:?}");
+    let full = notes(&["check", "--full-goals", "side.sw"]);
+    assert_eq!(full.len(), 2, "{full:?}");
+    assert!(!full[0].contains('…'), "{full:?}");
+    assert!(full[0].contains("39"), "{full:?}");
+    assert!(full[1].contains('…'), "{full:?}");
+}
+
 /// `--color=always` colours the messages on a pipe, and `never` and the
 /// default (a pipe isn't a terminal) leave the same text without codes.
 #[test]

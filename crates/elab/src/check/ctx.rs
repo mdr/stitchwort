@@ -1754,16 +1754,21 @@ impl<'e> Ctx<'e> {
             true => 2 * UNFOLD_DEPTH,
             false => UNFOLD_DEPTH,
         };
-        let read = || {
-            Ok(stitchwort_core::value::quote_unfolded_shown_to_depth(
-                &self.g(),
-                self.level(),
-                value,
-                UNFOLD_NODES,
-                depth,
-            )?)
+        let read = |depth: usize| {
+            let read = || {
+                Ok(stitchwort_core::value::quote_unfolded_shown_to_depth(
+                    &self.g(),
+                    self.level(),
+                    value,
+                    UNFOLD_NODES,
+                    depth,
+                )?)
+            };
+            self.within_note_work(read)
         };
-        self.within_note_work(read)
+        // `--full-goals` shows all of it, if that isn't too much; else the top.
+        let whole = pretty::full_terms().then(|| read(usize::MAX)).flatten();
+        whole.or_else(|| read(depth))
     }
 
     /// What [`Ctx::read_unfolded`] gave, shown.
