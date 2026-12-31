@@ -8654,8 +8654,12 @@ fn audit_loaded(
         roots.iter().any(|r| is_under(path, r)) || named.iter().any(|n| matches(path, n))
     };
     let selected = stitchwort_driver::audit::theorems(&session.elab.ev(), &keep);
+    // Those with no definition to audit get a verdict too.
+    let without = session.audit_failed(&keep);
     for name in named {
-        if !selected.iter().any(|(_, p)| matches(p, name)) {
+        if !selected.iter().any(|(_, p)| matches(p, name))
+            && !without.iter().any(|a| matches(&a.name, name))
+        {
             eprintln!("error: there's no theorem `{name}`");
             return Err(ExitCode::FAILURE);
         }
@@ -8670,9 +8674,8 @@ fn audit_loaded(
         selected
     };
     let mut audits = session.audit(&selected, options);
-    // Theorems with errors have no definition to audit; they get a verdict
-    // too, unless they were audited (a failed definition that exists).
-    for failed in session.audit_failed(&keep) {
+    // Unless they were audited (a failed definition that exists).
+    for failed in without {
         if !audits.iter().any(|a| a.name == failed.name) {
             audits.push(failed);
         }
@@ -9729,10 +9732,11 @@ fn evaluate_parts(
     let expr = expr.trim();
     let parsed = session.parse_expression("<input>", expr)?;
     if type_only {
-        let (_, ty) = session.elab.infer_expr_type_only(&parsed)?;
+        let (_, ty) =
+            (session.elab.infer_expr_type_only(&parsed)).map_err(|d| session.naming_goals(d))?;
         return Ok((expr.to_string(), session.elab.show(&ty)));
     }
-    let (value, ty) = session.elab.eval_expr(&parsed)?;
+    let (value, ty) = (session.elab.eval_expr(&parsed)).map_err(|d| session.naming_goals(d))?;
     Ok((value.to_string(), ty.to_string()))
 }
 

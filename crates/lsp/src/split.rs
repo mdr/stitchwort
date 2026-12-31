@@ -9,14 +9,17 @@
 //! stays and its right-hand side becomes a `match` on the variable, which
 //! keeps the name. That is also what a parameter's split writes. An edit is
 //! made only once the edited file is found to check as well as before.
+//!
+//! A split at a `?` has nothing to keep, and writes an arm for each case but
+//! those that the checker says a hypothesis rules out ([`split_hole`]).
 
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lsp_types::TextEdit;
-use stitchwort_driver::at::FileCheck;
+use lsp_types::{Position, TextEdit};
+use stitchwort_driver::at::{FileCheck, Local};
 use stitchwort_driver::fixes::declaration_lines;
 use stitchwort_syntax::{Severity, SourceMap, Tok, Token, lex_recovering};
 
@@ -86,6 +89,14 @@ pub(super) struct Body {
     code: Range<usize>,
     /// Where its first token is, as a line and a column.
     start: (u32, u32),
+}
+
+/// A split of the variable `name` at the `?` at `at`, into `patterns`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub(super) struct Hole {
+    pub at: Position,
+    pub name: String,
+    pub patterns: Vec<String>,
 }
 
 /// A program with a variable split, to be checked before it is offered.
@@ -266,6 +277,96 @@ fn patterns_of(check: &FileCheck, name: &str) -> Result<Vec<String>, Refused> {
     let context = check.context.as_ref().ok_or(Refused::Unreached)?;
     let local = (context.locals.iter().rev()).find(|l| l.name == name);
     (local.ok_or(Refused::Unreached)?.splits.clone()).ok_or(Refused::NoCases)
+}
+
+/// Whether something in scope beside the variable `name` is about it, so
+/// that it may rule out some of its cases.
+pub(super) fn is_mentioned(name: &str, locals: &[Local], facts: &[String]) -> bool {
+    let has = |text: &str| text.split(|c: char| !is_word(c)).any(|w| w == name);
+    (locals.iter().filter(|l| l.name != name)).any(|l| has(&l.ty)) || facts.iter().any(|f| has(f))
+}
+
+/// The edits that split a variable at a `?`: an arm for each case, less
+/// those that a hypothesis rules out.
+pub(super) fn split_hole(
+    server: &Options,
+    source: &dyn Source,
+    target: &SearchTarget,
+    hole: &Hole,
+    cancel: &Arc<AtomicBool>,
+) -> Option<Vec<TextEdit>> {
+    let text = target.text.as_str();
+    let line = hole.at.line as usize;
+    without_ruled_out(server, source, target, line, &hole.patterns, cancel, &|p| {
+        let edits = arms::split_hole(text, hole.at, &hole.name, p)?;
+        // The arms are the last lines of what replaces the line of the `?`.
+        let new = &(edits.iter()).find(|e| e.range.start == Position::new(hole.at.line, 0))?;
+        let mut arms: Vec<usize> = (new.new_text.lines().enumerate())
+            .filter(|(_, l)| l.trim_start().starts_with("| "))
+            .map(|(i, _)| line + i)
+            .collect();
+        let arms = arms.split_off(arms.len().checked_sub(p.len())?);
+        Some((edits, arms))
+    })
+}
+
+/// The edits that split the variable of an arm that doesn't use it, less the
+/// cases that a hypothesis rules out.
+pub(super) fn split_unused(
+    server: &Options,
+    source: &dyn Source,
+    target: &SearchTarget,
+    split: &Split,
+    patterns: &[String],
+    cancel: &Arc<AtomicBool>,
+) -> Option<Vec<TextEdit>> {
+    let line = split.line as usize;
+    without_ruled_out(server, source, target, line, patterns, cancel, &|p| {
+        let edit = arms::split_arm(&target.text, split, p)?;
+        let height = (edit.range.end.line - edit.range.start.line) as usize + 1;
+        let arms = (0..p.len()).map(|n| line + n * height).collect();
+        Some((vec![edit], arms))
+    })
+}
+
+/// The edits of a split, and the line of each new arm in the text they make,
+/// in the patterns' order.
+type Written = (Vec<TextEdit>, Vec<usize>);
+
+/// The edits that `make` writes for `patterns`, less the arms of which the
+/// checker says that they can't happen: by that it promises that the `match`
+/// without all of them still checks. Where the check doesn't get that far,
+/// every arm is written.
+fn without_ruled_out(
+    server: &Options,
+    source: &dyn Source,
+    target: &SearchTarget,
+    line: usize,
+    patterns: &[String],
+    cancel: &Arc<AtomicBool>,
+    make: &dyn Fn(&[String]) -> Option<Written>,
+) -> Option<Vec<TextEdit>> {
+    let (every, arms) = make(patterns)?;
+    let text = arms::applied(&target.text, &every);
+    let checked = u32::try_from(line)
+        .ok()
+        .and_then(|line| super::check_declaration(server, source, target, &text, line, cancel))
+        .filter(|_| !cancel.load(Ordering::Relaxed));
+    let Some(checked) = checked else {
+        return Some(every);
+    };
+    let ruled_out = |line: usize| {
+        (checked.found.iter())
+            .any(|f| f.code == "W-UNREACHABLE" && f.line.map(|l| l as usize) == Some(line))
+    };
+    let kept: Vec<String> = (patterns.iter().zip(&arms))
+        .filter(|(_, line)| !ruled_out(**line))
+        .map(|(pattern, _)| pattern.clone())
+        .collect();
+    if kept.is_empty() || kept.len() == patterns.len() {
+        return Some(every);
+    }
+    Some(make(&kept).map_or(every, |(edits, _)| edits))
 }
 
 struct Trial<'a> {

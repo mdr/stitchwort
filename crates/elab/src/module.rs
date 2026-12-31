@@ -4200,12 +4200,29 @@ impl Elaborator {
     /// (`Session::waiting_names`).
     fn fail_unchecked_names(&mut self) {
         let module = &self.unit.module;
+        // A type or an ability names a failure already (`fail_data_names`).
+        let failed: HashMap<String, usize> = (module.waiting.keys())
+            .filter(|i| matches!(module.items[**i].kind, Kind::Data | Kind::Ability))
+            .filter_map(|&i| {
+                let ItemInfo { name, span, .. } = &module.items[i];
+                let (text, span) = (name.clone(), *span);
+                let key = self.declaration_key(&ast::Name { text, span }).ok()?;
+                Some((key, i))
+            })
+            .collect();
         let mut waiting = self.session.waiting_names.borrow_mut();
         for key in &module.names {
-            if let Some((Global::Unchecked(item), _)) = self.scope.stored(key) {
+            let item = match self.scope.stored(key) {
+                Some((Global::Unchecked(item), _)) => Some(*item),
+                Some((Global::Failed, _)) => failed.get(key).copied(),
+                _ => None,
+            };
+            if let Some(item) = &item {
                 match module.waiting.get(item) {
                     Some(goals) if module.items[*item].status == Status::Unfinished => {
-                        waiting.insert(key.clone(), goals.clone());
+                        let theorem = module.items[*item].theorem;
+                        let goals = goals.clone();
+                        waiting.insert(key.clone(), crate::assume::Waits { goals, theorem });
                     }
                     _ => {
                         waiting.remove(key);
@@ -5291,7 +5308,7 @@ impl Elaborator {
         let Some(waits) = waits else {
             return failed_name(name);
         };
-        for id in waits.iter() {
+        for id in waits.goals.iter() {
             goals::note_used_unfinished(*id);
         }
         goals::uses_unfinished(Some(name.span))
