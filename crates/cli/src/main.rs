@@ -545,7 +545,12 @@ enum DevCommand {
     CacheCompare { a: PathBuf, b: PathBuf },
     /// Recurse with no depth guard until the stack runs out, to test what
     /// the CLI says when a pass overflows it (SW-5126). Doesn't return
-    OverflowStack,
+    OverflowStack {
+        /// In keys mode, as a program that reads single keys is, to test that
+        /// the terminal is put back
+        #[arg(long)]
+        keys_mode: bool,
+    },
     /// Check the whole standard library as this binary's `check` and
     /// `search` do and write its check cache to OUT, to install as
     /// `share/stitchwort/std.cache` beside the binary (the flake does): the
@@ -1760,7 +1765,7 @@ impl Command {
     fn needs_std(&self) -> bool {
         !matches!(
             self,
-            Command::Fmt { .. } | Command::Lsp | Command::Dev(DevCommand::OverflowStack)
+            Command::Fmt { .. } | Command::Lsp | Command::Dev(DevCommand::OverflowStack { .. })
         )
     }
 }
@@ -2162,9 +2167,22 @@ fn start(json_asked: bool) -> ExitCode {
 }
 
 /// `dev overflow-stack`: recurses until the stack runs out, as a pass with
-/// no depth guard would on a deep enough input.
+/// no depth guard would on a deep enough input; with `keys_mode`, after
+/// turning that on as `IO.keysMode` does.
 #[inline(never)]
-fn overflow_stack() -> ExitCode {
+fn overflow_stack(keys_mode: bool) -> ExitCode {
+    #[cfg(unix)]
+    if keys_mode {
+        use stitchwort_rt::host::Terminal;
+        let mut output = std::io::stdout();
+        let on = stitchwort_host::terminal::UnixTerminal.keys_mode(true, &mut output);
+        if on.is_err() {
+            eprintln!("error: can't turn keys mode on");
+            return ExitCode::from(2);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = keys_mode;
     #[inline(never)]
     fn down(n: u64) -> u64 {
         let pad = std::hint::black_box([n; 64]);
@@ -3136,7 +3154,7 @@ fn run(mut cli: Cli) -> ExitCode {
             keys_command(project.as_deref(), &cache)
         }
         Command::Dev(DevCommand::CacheCompare { a, b }) => cache_compare_command(&a, &b),
-        Command::Dev(DevCommand::OverflowStack) => overflow_stack(),
+        Command::Dev(DevCommand::OverflowStack { keys_mode }) => overflow_stack(keys_mode),
         Command::Dev(DevCommand::Term {
             names,
             r#type,

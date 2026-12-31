@@ -179,6 +179,27 @@ fn the_walking_example_reads_one_key_at_a_time(js: bool) {
     assert!(screen.rfind(LEAVE_SCREEN).unwrap() < screen.find("The @ stopped").unwrap());
 }
 
+/// SW-5129: a fault ends the process from a signal handler, which none of
+/// the other ways to put the terminal back sees.
+#[test]
+fn running_out_of_stack_restores_the_terminal() {
+    let command = [
+        env!("CARGO_BIN_EXE_stitchwort"),
+        "dev",
+        "overflow-stack",
+        "--keys-mode",
+    ];
+    let Some(s) = Session::start(&command.map(OsStr::new), false) else {
+        return;
+    };
+    let (code, errors) = s.wait();
+    assert_eq!(code, 4, "{errors}");
+    assert!(errors.contains("ran out of stack"), "{errors}");
+    s.assert_restored();
+    // On, then off again.
+    assert_eq!(s.screen(), format!("{ENTER_SCREEN}{LEAVE_SCREEN}"));
+}
+
 #[test]
 fn keys_mode_then_print_then_normal_exit_machine() {
     keys_mode_then_print_then_normal_exit(false);
