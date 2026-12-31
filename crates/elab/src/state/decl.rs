@@ -263,6 +263,9 @@ pub(crate) struct Decl {
     /// body gives alone: `x => x + 1` is `Nat → Nat`, and doesn't fit
     /// `Nat → {Fail} Nat` once inferred (SW-7992).
     pub(crate) checked_again: Cell<bool>,
+    /// While a pipe that failed is elaborated once more as the call it stands
+    /// for (`pipe::again_as_call`): every pipe inside is a call too.
+    pub(crate) pipes_as_calls: Cell<bool>,
     /// Above zero while a lambda is checked in place in an application
     /// elaborated again after a propagation by `_`s failed
     /// (`check::apply_args_postponing`): a lambda inside is not tried in
@@ -837,6 +840,7 @@ impl Decl {
             holes_retry_skipped,
             holds_put_off,
             checked_again,
+            pipes_as_calls,
             in_place_trial,
             lambda_waits,
             proof_depth,
@@ -967,6 +971,7 @@ impl Decl {
             ("holes_retry_skipped", !holes_retry_skipped.get()),
             ("holds_put_off", !holds_put_off.get()),
             ("checked_again", !checked_again.get()),
+            ("pipes_as_calls", !pipes_as_calls.get()),
             ("in_place_trial", in_place_trial.get() == 0),
             ("lambda_waits", lambda_waits.get() == LambdaWaits::Unasked),
             ("proof_depth", proof_depth.get() == 0),

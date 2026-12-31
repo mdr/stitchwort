@@ -15,8 +15,8 @@ use stitchwort_core::ProofMark;
 
 use stitchwort_core::value::{Closure, Head};
 use stitchwort_core::{Icit, Name, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{Expr, MatchKind, Scrutinee};
+use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::check::{
     Arg, Ctx, Piped, Result, apply_args, check, infer, infer_app, infer_head, insert, known_head,
@@ -251,18 +251,104 @@ fn piped_value(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<Box<Piped>> {
     }))
 }
 
+/// Whether `value |> f` is only elaborated as the call `f value`:
+/// - a number literal takes its type from where it's used: `5 |> f` is `f 5`,
+///   whatever number type `f` takes;
+/// - `Quot.mk` and the others of `Quot` are written with their arguments;
+/// - in a pipe tried again as a call ([`again_as_call`]), those inside are
+///   calls too, so that none of them is tried twice.
+pub(crate) fn only_as_call(cx: &Ctx, value: &Expr, f: &Expr) -> bool {
+    cx.e.decl.pipes_as_calls.get()
+        || crate::numbers::any_literal(value)
+        || matches!(crate::check::spine(f).0, Expr::Var(name)
+            if crate::quot::head_form(cx, &name.text).is_some())
+}
+
+/// Whether `value |> f`, which failed with `e` with `value` elaborated before
+/// anything said what `f` takes, may do as the call `f value`. Not where the
+/// mistake is inside `value`, or a chain of pipes would be tried again at
+/// each of them; but a `value` that isn't a call or a pipe itself may have
+/// lacked just the type that the call gives it (a list literal given to a
+/// `NonEmptyList`, a lambda, a type without its arguments).
+fn may_do_as_call(value: &Expr, e: &Diagnostic) -> bool {
+    if crate::undo::fatal(e) || e.kind == Kind::OpenGoal {
+        return false;
+    }
+    let whole = value.span();
+    let inside = (e.labels.first()).is_some_and(|label| {
+        let at = label.span;
+        whole.file == at.file && whole.start <= at.start && at.end <= whole.end
+    });
+    !inside
+        || matches!(
+            strip_brackets(value),
+            Expr::Var(_)
+                | Expr::Lam(..)
+                | Expr::TypedLam(..)
+                | Expr::List(..)
+                | Expr::Tuple(..)
+                | Expr::Record { .. }
+        )
+}
+
+/// `value |> f` elaborated by `first`, the pipe's own way, and once more by
+/// `call`, as the call it stands for, if that fails for what may come of
+/// `value` having been elaborated first ([`may_do_as_call`]). What the first
+/// way accepts keeps its term, and if both fail the error is the first's,
+/// which is about the pipe as it is written.
+///
+/// A pipe inside the second attempt is a call from the start, so pipes inside
+/// each other are elaborated once more for each that fails around them, not
+/// twice at every level.
+#[inline(never)]
+pub(crate) fn again_as_call<'e, T>(
+    cx: &mut Ctx<'e>,
+    (value, f): (&Expr, &Expr),
+    first: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+    call: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<T> {
+    let before = crate::undo::Snapshot::boxed(cx);
+    let failed = match first(cx) {
+        Err(e) if may_do_as_call(value, &e) => e,
+        result => return result,
+    };
+    crate::retries::once_more(
+        cx,
+        (crate::retries::Site::PipeAsCall, value.span().to(f.span())),
+        |decl| &decl.pipes_as_calls,
+        (before, failed),
+        call,
+    )
+}
+
 /// [`infer_pipe`] of an `f` that isn't a lambda.
 #[inline(never)]
 fn infer_piped_call(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, Value)> {
     let rewritten = crate::records::brace_arguments(cx, f)?;
     let f = rewritten.as_ref().unwrap_or(f);
-    let (head, mut args) = crate::check::spine(f);
-    // A number literal takes its type from where it's used: `5 |> f` is
-    // `f 5`, whatever number type `f` takes.
-    if crate::numbers::any_literal(value) {
-        args.insert(0, Arg::Explicit(value));
-        return infer_app(cx, head, &args);
+    if only_as_call(cx, value, f) {
+        return infer_as_call(cx, value, f);
     }
+    again_as_call(
+        cx,
+        (value, f),
+        |cx| infer_value_first(cx, value, f),
+        |cx| infer_as_call(cx, value, f),
+    )
+}
+
+/// `value |> f` as the call it stands for ([`as_call`]).
+#[inline(never)]
+fn infer_as_call(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, Value)> {
+    let (head, mut args) = crate::check::spine(f);
+    args.insert(0, Arg::Explicit(value));
+    infer_app(cx, head, &args)
+}
+
+/// `value |> f` with `value` elaborated before `f` and its arguments.
+#[inline(never)]
+fn infer_value_first(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, Value)> {
+    let (head, mut args) = crate::check::spine(f);
     let mut piped = piped_value(cx, value, f)?;
     // An explicit argument: as `f value` would elaborate it.
     piped.term = crate::check::without_inferred_annotation(value, piped.term);

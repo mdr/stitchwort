@@ -17,11 +17,29 @@ pub(super) fn fallback_named(
     // (D304), and checked as one, so a literal on the left takes its type
     // from the expected type and the other arguments as it would there.
     if let Expr::Pipe(value, f) = expr
-        && literal_value(value)
         && !matches!(&**f, Expr::Lam(..) | Expr::TypedLam(..))
     {
-        return fallback_pipe(cx, value, f, expected, named);
+        if literal_value(value) {
+            return fallback_pipe(cx, value, f, expected, named);
+        }
+        if crate::pipe::only_as_call(cx, value, f) {
+            return check_piped_call(cx, value, f, expected);
+        }
+        // Any other is tried so once its own way has failed: what the expected
+        // type says of `f`'s other arguments, such as what a function given
+        // there may perform, is known only to a call.
+        return crate::pipe::again_as_call(
+            cx,
+            (value, f),
+            |cx| fallback_as_written(cx, expr, expected, named),
+            |cx| check_piped_call(cx, value, f, expected),
+        );
     }
+    fallback_as_written(cx, expr, expected, named)
+}
+
+/// [`fallback_named`], with a pipe elaborated as one.
+fn fallback_as_written(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) -> Result<Term> {
     // The call's arguments stand on this frame: the retries and the notes are
     // out of line (SW-8575).
     let result = match crate::moved_loop::tries(cx, expr) {
@@ -468,6 +486,15 @@ pub(super) fn fallback_pipe(
 ) -> Result<Term> {
     let call = crate::pipe::as_call(value.clone(), f);
     fallback_named(cx, &call, expected, named)
+}
+
+/// `value |> f` checked as the call it is from the start, for a call that only
+/// checks in a way of its own (`Quot.sound related`).
+///
+/// Depth: one, as for [`fallback_pipe`].
+#[inline(never)]
+fn check_piped_call(cx: &mut Ctx, value: &Expr, f: &Expr, expected: &Value) -> Result<Term> {
+    check(cx, &crate::pipe::as_call(value.clone(), f), expected)
 }
 
 /// [`fallback_named`] once its expected type hasn't been propagated into

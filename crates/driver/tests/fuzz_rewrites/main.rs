@@ -11,8 +11,8 @@
 //! | `shadow` | gives it the name of a definition of the file | the same; the declaration mentions that; or the variable is a type, or is one the header generalises over, which it doesn't over a definition's name |
 //! | `brackets` | puts brackets round an argument, an operand or a body | |
 //! | `curry` | writes `f x y` as `(f x) y` | an argument is given by name or by a pipe; `f` is a constructor or one of `Quot`'s; or a `match induct` is on it |
-//! | `pipe` | writes `f x y` as `x \|> f y` | the same; `x` takes its type from its place, is a type, or is a function that performs; a function given after it may perform; a `.g` follows the call; or the file has a reading |
-//! | `dot-pipe` | writes `x.f y` as `x \|> .f y` | the same as `curry`; `x` is a section; or the file has a reading |
+//! | `pipe` | writes `f x y` as `x \|> f y` | an argument is given by name or by a pipe; `f` is a constructor; a `match induct` is on it; or the file has a reading |
+//! | `dot-pipe` | writes `x.f y` as `x \|> .f y` | the same as `pipe`; or `x` is a section |
 //! | `swap` | swaps two declarations next to each other | |
 //! | `unused` | adds a definition nothing uses | |
 //! | `import` | writes one `import` line as two | |
@@ -29,7 +29,8 @@
 //! declaration that performs something, whose terms follow how a call is
 //! written; where `curry` splits a call of a function with a default, which is
 //! then a lambda over the rest; or where `pipe` pipes in what may be a
-//! constructor's value, whose term may keep its type too. `arms` doesn't
+//! constructor's value, a list, a lambda or a section, whose term may keep its
+//! type too. `arms` doesn't
 //! compare what is derived from a function in the order of its arms: its
 //! helpers (`f.%proof1`), `f.eq1` and on, and `f.induct`. The hints (`L-…`) are
 //! about how a program is written, names too, so they are compared only for

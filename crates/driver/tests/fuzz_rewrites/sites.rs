@@ -422,12 +422,10 @@ impl Program<'_> {
         self.text[line..at.start].contains("match induct")
     }
 
-    /// Whether `node` is a constructor, or one of `Quot`'s functions, which are
-    /// written with their arguments as one is.
+    /// Whether `node` is a constructor.
     fn constructs(&self, node: &Element<'_>) -> bool {
         let name = &self.text[self.element(node)];
-        name.starts_with("Quot.")
-            || (name.rsplit('.').next()).is_some_and(|last| last.starts_with(char::is_uppercase))
+        (name.rsplit('.').next()).is_some_and(|last| last.starts_with(char::is_uppercase))
     }
 
     /// The last parts of the names of functions with a parameter that has a
@@ -467,6 +465,8 @@ impl Program<'_> {
             if self.piped_into(p)
                 || self.inducted(&self.range(p.node))
                 || self.constructs(&parts[0])
+                // `Quot`'s functions are written with their arguments.
+                || self.text[self.element(&parts[0])].starts_with("Quot.")
             {
                 continue;
             }
@@ -565,45 +565,9 @@ impl Program<'_> {
                 {
                     continue;
                 }
-                // What is piped in is read before the function, so with no
-                // type known for it: these need one.
-                if matches!(
-                    parts[1],
-                    Element::Node(n) if self.needs_type(n)
-                ) {
-                    continue;
-                }
                 let first = self.element(&parts[1]);
                 let given = &self.text[first.clone()];
-                // A type without its arguments is no expression by itself.
-                let data = (self.nav.refs.iter())
-                    .filter(|r| r.span.file == self.file && r.span.range() == first)
-                    .any(|r| {
-                        matches!(r.target, NavTarget::Symbol(i)
-                            if self.nav.symbols[i].kind == "data")
-                    });
-                if data || given.starts_with("by") || given.starts_with("arithmetic") {
-                    continue;
-                }
-                // What a function given after it may perform, and the nickname
-                // of the result's type that a `.f` after the call looks in,
-                // aren't found through a pipe.
-                let function = (parts[2..].iter()).any(|e| {
-                    functions.contains_key(&self.element(e).end)
-                        || matches!(e, Element::Node(n) if self.needs_type(*n))
-                });
-                let looked_in = (p.parent.and_then(|at| nodes[at].parent))
-                    .is_some_and(|at| nodes[at].node.kind() == NodeKind::FieldAccess);
-                if function && performing.contains(&p.decl) || looked_in {
-                    continue;
-                }
-                // A function given as an argument may perform less than the
-                // parameter's type says; one piped in may not.
-                let performs = (self.nav.refs.iter())
-                    .filter(|r| r.span.file == self.file && r.span.range() == first)
-                    .filter_map(|r| r.ty.as_ref())
-                    .any(|ty| ty.contains('→') && ty.contains('{'));
-                if performs {
+                if given.starts_with("by") || given.starts_with("arithmetic") {
                     continue;
                 }
                 (first.clone(), first.end..whole.end, name)
@@ -616,8 +580,10 @@ impl Program<'_> {
                 self.at(whole.start)
             );
             // The term of a constructor's value keeps the type found for it if
-            // its place says none yet: `(Some 3: Option Nat)`.
-            let typed = !dots && constructing;
+            // its place says none yet: `(Some 3: Option Nat)`. So does that of
+            // a list, a lambda or a section.
+            let typed = !dots
+                && (constructing || matches!(parts[1], Element::Node(n) if self.needs_type(n)));
             let mut site = Site::within(whole.clone(), vec![(whole, new)], what);
             site.same_terms = !performing.contains(&p.decl) && !typed;
             out.push(site);

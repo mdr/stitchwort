@@ -46,6 +46,7 @@
 //! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, or in a line with others below it, for the mistakes in what it didn't come to (`both_branches.rs`, SW-8899, SW-8920, SW-8932), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
 //! | `closed_arms` | the body as far as a `match` that leaves cases out, once it has failed for good, to say which of them `arithmetic` proves; it always "fails" (`closed_arms.rs`, SW-9285) |
 //! | `dot_notation` | a method call by dot notation, after its prefix form failed (`dot.rs`, `as_dot_notation`); a call that then waits for an unknown has no outcome |
+//! | `pipe_as_call` | `x \|> f y` as the call `f x y`, after it failed with `x` elaborated before anything said what `f` takes (`pipe::again_as_call`, SW-9300) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -93,7 +94,7 @@ use std::sync::{Mutex, OnceLock};
 
 use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
-use crate::check::Result;
+use crate::check::{Ctx, Result};
 use crate::metrics;
 
 const VAR: &str = "STITCHWORT_RETRY_METRICS";
@@ -139,9 +140,10 @@ pub(crate) enum Site {
     BothBranches,
     ClosedArms,
     DotNotation,
+    PipeAsCall,
 }
 
-const N: usize = 39;
+const N: usize = 40;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -183,6 +185,7 @@ const NAMES: [&str; N] = [
     "both_branches",
     "closed_arms",
     "dot_notation",
+    "pipe_as_call",
 ];
 
 #[derive(Clone, Copy, Default)]
@@ -289,7 +292,8 @@ impl Site {
             | Site::TacticAfresh
             | Site::SaidWhere
             | Site::BothBranches
-            | Site::ClosedArms => true,
+            | Site::ClosedArms
+            | Site::PipeAsCall => true,
         }
     }
 }
@@ -491,6 +495,33 @@ pub(crate) fn report_first(d: &mut Diagnostic, checking: &str, advice: usize) {
 
 /// How the note begins that says which declaration ran out.
 pub(crate) const WHERE: &str = "it happened while checking ";
+
+/// What failed with `failed` since `before`, once more by `again`, with
+/// `switch` on meanwhile, which says how: where it is on already, the caller
+/// goes that way at once, so that attempts inside each other add up and don't
+/// multiply. If `again` fails too the error is `failed`, about the program as
+/// the first attempt reads it.
+pub(crate) fn once_more<'e, T>(
+    cx: &mut Ctx<'e>,
+    (site, at): (Site, Span),
+    switch: impl Fn(&crate::state::Decl) -> &Cell<bool>,
+    (before, failed): (Box<crate::undo::Snapshot>, Diagnostic),
+    again: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<T> {
+    let said = before.restore_saying(cx);
+    let before = crate::undo::Snapshot::boxed(cx);
+    let fired = fire(site, Some(at), &failed);
+    let outer = switch(&cx.e.decl).replace(true);
+    let again = again(cx);
+    switch(&cx.e.decl).set(outer);
+    match fired.finish(again) {
+        Err(e) if !crate::undo::fatal(&e) => {
+            let second = before.restore_saying(cx).with(e);
+            Err(said.again_after(cx, failed, &second))
+        }
+        result => result,
+    }
+}
 
 /// Counts a retry of `site` as fired. `at` is the expression retried (the
 /// error's position where the site has no expression of its own), `first`
