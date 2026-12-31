@@ -1,5 +1,5 @@
 {
-  "next": 9306,
+  "next": 9307,
   "tickets": [
     {
       "id": 47,
@@ -101748,7 +101748,7 @@
     {
       "id": 9292,
       "title": "A right proof about a parser costs 7 to 20 times more for each pair of steps: Parse.runsOnThen over one, two, three pairs takes 0.15, 3.3 and 21.6 M steps; a rewrite on a date took 78 s in the same program",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101756,10 +101756,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/parser-steps.sw; the date one is dateIsWord in the trial's Proofs/Books.sw, split in two since.\n\nLane lane/SW-9292 (on lane/SW-9288) with SW-9297 and SW-9298, Opus, started 15:16 on 31 Dec 2026, est. 90 min.",
+      "body": "Trial 19 (SW-9283): docs/reviews/SW-9283-probes/parser-steps.sw; the date one is dateIsWord in the trial's Proofs/Books.sw, split in two since.\n\nLane lane/SW-9292 (on lane/SW-9288) with SW-9297 and SW-9298, Opus, started 15:16 on 31 Dec 2026, est. 90 min.\n\nA law's proof about what only the law's goal says waits for that goal (d749e0d532): three pairs 21.6 M steps to 0.10 M, eight pairs 0.52 M. No library hash moves. A wrong chain may still cost more for each step: only the outermost call tries the old order. Model result (three tickets): Opus, worked, 59 min (est. 90).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "d749e0d532"
+      ]
     },
     {
       "id": 9293,
@@ -101828,7 +101830,7 @@
     {
       "id": 9297,
       "title": "A missing member on a value under nested calls is still tried again and again: p.one.nosuch 62 times and (xs.map (+ 1)).nosuch n 91 times at three levels, 2.3 and 3.8 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101836,15 +101838,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9288, 31 Dec 2026: scratchpad keep-9288/field3b.sw, field3c.sw. A name's missing member is reported at once since 086c9b516c; a value's type may still be unknown, so it needs more care.",
+      "body": "Left by SW-9288, 31 Dec 2026: scratchpad keep-9288/field3b.sw, field3c.sw. A name's missing member is reported at once since 086c9b516c; a value's type may still be unknown, so it needs more care.\n\nOne try under three calls (1c259021c6): 9,341 steps to 512, 70,916 to 1,386.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "1c259021c6"
+      ]
     },
     {
       "id": 9298,
       "title": "rewrite with a _ that only the goal's written call says finds nothing: rewrite List.sumByFilter _ (+ 1) (> 3), where the list written out works",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101852,10 +101856,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9289, 31 Dec 2026: scratchpad keep-9288/hole-in-rewrite.sw.",
+      "body": "Left by SW-9289, 31 Dec 2026: scratchpad keep-9288/hole-in-rewrite.sw.\n\nThe goal's calls are opened a step at a time once all else has failed (96b863fd05).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "96b863fd05"
+      ]
     },
     {
       "id": 9299,
@@ -101955,7 +101961,7 @@
     {
       "id": 9305,
       "title": "Whether a call runs where it is written is judged from its shape before its type is known: a table of every shape in every place, checked by what it prints and when, and a design note on judging it by the type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101963,7 +101969,23 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.",
+      "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.\n\nLane lane/SW-9305 (on lane/SW-9292): the table first, Opus, started 16:19 on 31 Dec 2026, est. 75 min. The design note follows from what it finds.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9306,
+      "title": "A rewrite that finds nothing is searched again in full by each retry around it: the ledger's date proof spends its whole budget 8 times",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9292, 31 Dec 2026: scratchpad keep-9292/date-word-not-found.sw, 144 M steps and 15 s; 78 s in the trial. Each try walks about 1.1 M parts of the computed date text, then spends 1,000,000 steps on one comparison. Remembering that a rule found nothing in the same goal would do.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
