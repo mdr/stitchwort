@@ -362,6 +362,13 @@ of work to fit it:
   file, a snapshot) that fails before the fix and passes after; show it
   failing without the fix. If a test already caught the bug, name that test
   in the report instead (D3608, Matt, 15 Nov 2026: "Yes, yes.").
+- Every bug's report says, in proportion to the bug: its root cause; where
+  else the same cause could show, and what was tried there; and what would
+  catch or prevent the whole kind (D4265, Matt, 31 Dec 2026: "we should
+  consider RCA/whether we have similar faults undiscovered, and how we
+  might prevent them"). The orchestrator looks for earlier bugs of the kind
+  before filing one; at the third, the design is questioned, not the next
+  case mended.
 - Every commit message names the ticket it works on, `(SW-N)`, in its
   first line, including fixups, follow-ups and work for a ticket other
   than the lane's own (name each one it touches); merge commits name it
