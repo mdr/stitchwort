@@ -95,8 +95,11 @@ vars:
   # Which packages a test run needs to build: `-p A -p B`, or `--workspace`
   # (dev/test-scope; docs/testing.md, "Features").
   SCOPE: '{{.ROOT_DIR}}/dev/test-scope'
-  # A task that records or checks snapshots sets INSTA_UPDATE on the command,
-  # not under `env:`, where a value already in the environment wins.
+  # A variable that a task gives its command is set on the command, not under
+  # `env:`, where a value already in the environment wins. Before each command
+  # that runs tests: only a task that is asked to record a snapshot or the
+  # guide does, whatever INSTA_UPDATE or STITCHWORT_GUIDE_UPDATE is exported.
+  NO_RECORD: 'INSTA_UPDATE=no STITCHWORT_GUIDE_UPDATE= BLESS='
   GUARD: '{{.ROOT_DIR}}/dev/memguard'
   # Times a step of a tier into the run's log, which dev/tier-report writes
   # up after the tier (docs/testing.md, "Tier reports").
@@ -209,11 +212,8 @@ tasks:
       Extra nextest arguments go after `--`.
     requires:
       vars: [AREA]
-    env:
-      STITCHWORT_TIER: lane
-      EXAMPLES: '{{.NAME}}'
     cmds:
-      - '{{.GUARD}} --cap-gb {{.MEM_CAP_LANE}} -- cargo nextest run --release $({{.SCOPE}} --profile lane-{{.AREA}} -- {{.CLI_ARGS}}) --profile lane-{{.AREA}} {{.CLI_ARGS}}'
+      - '{{.NO_RECORD}} STITCHWORT_TIER=lane EXAMPLES="{{.NAME | default "$EXAMPLES"}}" {{.GUARD}} --cap-gb {{.MEM_CAP_LANE}} -- cargo nextest run --release $({{.SCOPE}} --profile lane-{{.AREA}} -- {{.CLI_ARGS}}) --profile lane-{{.AREA}} {{.CLI_ARGS}}'
 
   test:one:
     deps: [quiet:gate]
@@ -237,6 +237,8 @@ tasks:
       builds only those (SW-7812); without `kind(lib)` or `binary(...)`, all
       the package's test binaries. DRY=1 prints the command instead of running
       it.
+      It records no snapshot, whatever INSTA_UPDATE says, unless UPDATE=1 is
+      given (as `task snap:one` does).
       First it says on standard error what the run will cost, as far as that
       is known without building (dev/run-cost): what has to be built and why,
       how many tests run and how long they took when last timed, and whether
@@ -278,7 +280,10 @@ tasks:
           printf '\n'
           exit 0
         fi
-        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release $scope "$@"
+        if [ '{{.UPDATE}}' != 1 ] && [ "${INSTA_UPDATE:-no}" = always ]; then
+          echo "test:one: INSTA_UPDATE is not looked at; UPDATE=1 (or task snap:one) records" >&2
+        fi
+        STITCHWORT_GUIDE_UPDATE= INSTA_UPDATE={{if eq .UPDATE "1"}}always{{else}}no{{end}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release $scope "$@"
 
   test:guards:
     deps: [quiet:gate]
@@ -296,7 +301,7 @@ tasks:
       - |
         set -- -E '(package(stitchwort-elab) & test(/held_size_is_bounded|unrecorded_accessors_are_called_only_from_listed_files|bare_body_reads_are_pinned/)) | (package(stitchwort-driver) & binary(proofs) & test(/eta_hold::|decision_search::|cost_audit::/)) | (package(stitchwort-driver) & binary(projects) & test(/check_cache::shadow::/)) | (package(stitchwort-core) & test(/self_recursion_is_guarded_or_stated/))' {{.CLI_ARGS}}
         scope=$('{{.SCOPE}}' -- "$@")
-        STITCHWORT_TEST_THREADS=2 NEXTEST_TEST_THREADS=2 nice -n 19 {{.GUARD}} --cap-gb {{.MEM_CAP_SELECTED}} -- cargo nextest run --release $scope "$@"
+        {{.NO_RECORD}} STITCHWORT_TEST_THREADS=2 NEXTEST_TEST_THREADS=2 nice -n 19 {{.GUARD}} --cap-gb {{.MEM_CAP_SELECTED}} -- cargo nextest run --release $scope "$@"
 
   test:example:
     deps: [quiet:gate]
@@ -321,10 +326,9 @@ tasks:
       nothing. It exits 1 when nothing matches and no part is empty.
     requires:
       vars: [NAME]
-    env:
-      EXAMPLES: '{{.NAME}}'
     cmds:
       - |
+        export EXAMPLES='{{.NAME}}'
         if [ -n '{{.DRY}}' ]; then
           cd '{{.ROOT_DIR}}/examples'
           count=0
@@ -429,10 +433,8 @@ tasks:
       only those. Without UPDATE it checks only (INSTA_UPDATE=no); with
       UPDATE=1 it records them (INSTA_UPDATE=always): `git add` the new
       files and review the diff.
-    env:
-      EXAMPLES: '{{.NAME}}'
     cmds:
-      - "INSTA_UPDATE={{if eq .UPDATE \"1\"}}always{{else}}no{{end}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --no-fail-fast -E 'binary(server) & test(/^goal_index::(goal_examples_in_the_index|lemmas_check_as_the_same_goal|the_parts_cover)/)' {{.CLI_ARGS}}"
+      - "EXAMPLES={{if .NAME}}'{{.NAME}}'{{else}}$EXAMPLES{{end}} INSTA_UPDATE={{if eq .UPDATE \"1\"}}always{{else}}no{{end}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --no-fail-fast -E 'binary(server) & test(/^goal_index::(goal_examples_in_the_index|lemmas_check_as_the_same_goal|the_parts_cover)/)' {{.CLI_ARGS}}"
 
   test:count:
     desc: "Print what a nextest filter matches and its last times, running nothing (task test:count -- -E 'package(stitchwort-core) & test(name)'; --all lists every test)"
@@ -539,15 +541,11 @@ tasks:
       Each step is timed, and the run ends with a report of where the time
       went: target/tier-report/latest-quick.md (`task tier:report` lists the
       runs; docs/testing.md, "Tier reports").
-    env:
-      STITCHWORT_TIER: quick
     cmds:
       - '{{.REPORT}} run quick -- task test:quick:steps -- {{.CLI_ARGS}}'
 
   test:quick:steps:
     # The quick tier's steps, without the report around them.
-    env:
-      STITCHWORT_TIER: quick
     cmds:
       - '{{.STEP}} features -- task test:features'
       - '{{.STEP}} "flake sources" -- task test:flake-sources'
@@ -558,7 +556,7 @@ tasks:
       - '{{.STEP}} "book check" -- task book:check'
       - '{{.STEP}} "wasm check" -- cargo check -p stitchwort-web --target wasm32-unknown-unknown --release'
       - '{{.STEP}} "nextest build" -- {{.GUARD}} --cap-gb {{.MEM_CAP_QUICK}} -- cargo nextest run --release --workspace --profile quick --no-run {{.CLI_ARGS}}'
-      - '{{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_QUICK}} -- cargo nextest run --release --workspace --profile quick {{.CLI_ARGS}}'
+      - '{{.NO_RECORD}} STITCHWORT_TIER=quick {{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_QUICK}} -- cargo nextest run --release --workspace --profile quick {{.CLI_ARGS}}'
 
   tier:report:
     desc: "The last runs of the test tiers and where their time went (task tier:report -- -n 20 --tier broad)"
@@ -610,7 +608,6 @@ tasks:
       profile). `task test:gate` runs
       the same in the Nix sandbox.
     env:
-      STITCHWORT_TIER: broad
       # Two corpus sweeps run at once (`corpus-sweeps` in
       # .config/nextest.toml), each on a pool of 5 threads.
       STITCHWORT_TEST_THREADS: '5'
@@ -622,7 +619,6 @@ tasks:
   test:broad:steps:
     # The broad tier's steps, without the report around them.
     env:
-      STITCHWORT_TIER: broad
       STITCHWORT_TEST_THREADS: '5'
       STITCHWORT_REQUIRE_WASM: '1'
     cmds:
@@ -639,7 +635,7 @@ tasks:
       # longest, stands for the step.
       - '{{.STEP}} "builtins build" -- {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo test -p stitchwort-driver --test library --no-run'
       - |
-        {{.STEP}} "nextest run (with builtins)" -- {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- bash -c '
+        {{.NO_RECORD}} STITCHWORT_TIER=broad {{.STEP}} "nextest run (with builtins)" -- {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- bash -c '
           log=$(mktemp)
           {{.STEP}} --parallel "builtins run" -- cargo test -p stitchwort-driver --test library builtins:: >"$log" 2>&1 &
           pid=$!
@@ -648,7 +644,7 @@ tasks:
           wait "$pid" || { cat "$log"; status=1; }
           rm -f "$log"
           exit "$status"'
-      - '{{.STEP}} doctests -- {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo test --release --doc --workspace'
+      - '{{.NO_RECORD}} STITCHWORT_TIER=broad {{.STEP}} doctests -- {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo test --release --doc --workspace'
       - '{{.STEP}} board:test -- task board:test'
 
   test:all:
@@ -667,7 +663,6 @@ tasks:
       `default-filter` in .config/nextest.toml.
       `task test:all:nix` is the whole of it in the Nix sandbox.
     env:
-      STITCHWORT_TIER: all
       # Two corpus sweeps run at once, each on a pool of 5 threads.
       STITCHWORT_TEST_THREADS: '5'
       STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
@@ -677,13 +672,12 @@ tasks:
   test:all:steps:
     # The all tier's steps, without the report around them.
     env:
-      STITCHWORT_TIER: all
       STITCHWORT_TEST_THREADS: '5'
       STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
     cmds:
       - '{{.STEP}} "nextest build" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all --no-run {{.CLI_ARGS}}'
-      - '{{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all {{.TIER_THREADS}} {{.CLI_ARGS}}'
-      - '{{.STEP}} doctests -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo test --release --doc --workspace'
+      - '{{.NO_RECORD}} STITCHWORT_TIER=all {{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all {{.TIER_THREADS}} {{.CLI_ARGS}}'
+      - '{{.NO_RECORD}} STITCHWORT_TIER=all {{.STEP}} doctests -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo test --release --doc --workspace'
       - '{{.STEP}} verify-cache -- task test:verify-cache'
 
   test:all:heavy:
@@ -701,7 +695,6 @@ tasks:
       test's stderr only with --success-output): `tail -n1
       target/tier-progress/*.log` tells a slow test from a hung one.
     env:
-      STITCHWORT_TIER: all
       STITCHWORT_TEST_THREADS: '5'
       STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
     cmds:
@@ -711,12 +704,11 @@ tasks:
   test:all:heavy:steps:
     # The heavy set's steps, without the report around them.
     env:
-      STITCHWORT_TIER: all
       STITCHWORT_TEST_THREADS: '5'
       STITCHWORT_PROGRESS_DIR: '{{.ROOT_DIR}}/target/tier-progress'
     cmds:
       - '{{.STEP}} "nextest build" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all-heavy --no-run {{.CLI_ARGS}}'
-      - '{{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all-heavy {{.TIER_THREADS}} {{.CLI_ARGS}}'
+      - '{{.NO_RECORD}} STITCHWORT_TIER=all {{.STEP}} "nextest run" -- {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release --workspace --profile all-heavy {{.TIER_THREADS}} {{.CLI_ARGS}}'
 
   test:verify-cache:
     desc: "Fill aoc's and the roguelike's test caches, then run their tests afresh and compare (D2379; about 6 min)"
@@ -930,7 +922,7 @@ tasks:
       FUZZ_DUMP: '{{.DUMP}}'
       STITCHWORT_CHECK_TEST_LEVELS: '1'
     cmds:
-      - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release --workspace --no-capture -E ''binary(fuzz_elab)'' {{.CLI_ARGS}}'
+      - '{{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release --workspace --no-capture -E ''binary(fuzz_elab)'' {{.CLI_ARGS}}'
 
   fuzz:copies:
     desc: 'Array copies that no time charges, release (task fuzz:copies CASES=4000 SEED=0x2)'
@@ -955,7 +947,7 @@ tasks:
         if [ -n '{{.ONLY}}' ]; then export FUZZ_ONLY='{{.ONLY}}'; fi
         if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
         if [ -n '{{.KNOWN}}' ]; then export FUZZ_KNOWN='{{.KNOWN}}'; fi
-        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_copies --no-capture {{.CLI_ARGS}}
+        {{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_copies --no-capture {{.CLI_ARGS}}
 
   fuzz:soundness:
     desc: 'Soundness fuzzer, release, a few minutes (task fuzz:soundness MUTANTS=600 VOID=400 SEED=0x2 CORPUS=aoc,rogue)'
@@ -971,7 +963,7 @@ tasks:
       SOUND_CORPUS: '{{.CORPUS}}'
       STITCHWORT_CHECK_TEST_LEVELS: '1'
     cmds:
-      - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release --workspace --no-capture -E ''binary(soundness_fuzz)'' {{.CLI_ARGS}}'
+      - '{{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release --workspace --no-capture -E ''binary(soundness_fuzz)'' {{.CLI_ARGS}}'
 
   fuzz:syntax:
     desc: 'Lexer and parser fuzzer, release (task fuzz:syntax CASES=100000 SEED=0x1234; FUZZ_CASE=5 prints one case, FUZZ_DUMP=PATH saves each case before parsing)'
@@ -992,7 +984,7 @@ tasks:
         if [ -n '{{.SEED}}' ]; then export FUZZ_SEED='{{.SEED}}'; fi
         if [ -n '{{.CASE}}' ]; then export FUZZ_CASE='{{.CASE}}'; fi
         if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
-        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-syntax --no-capture -E 'package(stitchwort-syntax) & binary(it) & test(/^fuzz::/)' {{.CLI_ARGS}}
+        {{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-syntax --no-capture -E 'package(stitchwort-syntax) & binary(it) & test(/^fuzz::/)' {{.CLI_ARGS}}
 
   fuzz:fmt:
     desc: 'Formatter fuzzer, release (task fuzz:fmt CASES=5000 SEED=0x1234 COMMENTS=0.3; FUZZ_CASE=5 prints one case, FUZZ_ONLY=NAME mutates one example file, FUZZ_DUMP=PATH saves each case)'
@@ -1020,7 +1012,7 @@ tasks:
         if [ -n '{{.COMMENTS}}' ]; then export FUZZ_COMMENTS='{{.COMMENTS}}'; fi
         if [ -n '{{.CASE}}' ]; then export FUZZ_CASE='{{.CASE}}'; fi
         if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
-        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-fmt --no-capture -E 'package(stitchwort-fmt) & binary(it) & test(/^fuzz::/)' {{.CLI_ARGS}}
+        {{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-fmt --no-capture -E 'package(stitchwort-fmt) & binary(it) & test(/^fuzz::/)' {{.CLI_ARGS}}
 
   fuzz:kernel:
     desc: 'Kernel fuzzer, release (task fuzz:kernel CASES=20000 SEED=0x2)'
@@ -1030,7 +1022,7 @@ tasks:
       FUZZ_SEED: '{{.SEED}}'
       STITCHWORT_CHECK_TEST_LEVELS: '1'
     cmds:
-      - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release --workspace --no-capture -E ''package(stitchwort-core) & binary(it) & test(/^fuzz::/)'' {{.CLI_ARGS}}'
+      - '{{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release --workspace --no-capture -E ''package(stitchwort-core) & binary(it) & test(/^fuzz::/)'' {{.CLI_ARGS}}'
 
   # ------------------------------------------- snapshots and generated text
 
@@ -1063,18 +1055,13 @@ tasks:
       A snapshot naming no current example is listed and skipped.
       `UPDATE=1` re-records them with `INSTA_UPDATE=always` and lists the
       changed `.snap` files. docs/testing.md, "Snapshots and generated text".
-    env:
-      UPDATE: '{{.UPDATE}}'
     cmds:
-      - 'python3 -I dev/examples-mentioning {{.CLI_ARGS}}'
+      - 'UPDATE="{{.UPDATE}}" python3 -I dev/examples-mentioning {{.CLI_ARGS}}'
 
   snap:examples:
     desc: 'Update the examples'' error-message snapshots (NAME=part of a file name, or a comma-separated list; all if unset), then list them'
-    env:
-      STITCHWORT_TIER: all
-      EXAMPLES: '{{.NAME}}'
     cmds:
-      - 'INSTA_UPDATE=always {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-cli --test running --no-fail-fast examples::'
+      - 'INSTA_UPDATE=always STITCHWORT_TIER=all EXAMPLES="{{.NAME}}" {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-cli --test running --no-fail-fast examples::'
       - git status --short -- '*.snap'
 
   test:natives:
@@ -1102,9 +1089,9 @@ tasks:
         if: '[ -n "{{.LIST}}" ]'
       - cmd: cargo nextest list --release {{.IN}} --ignore-default-filter -E '{{.AGREE}}'
         if: '[ -n "{{.LIST}}" ]'
-      - cmd: "{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release {{.IN}} --ignore-default-filter --no-fail-fast -E '{{.PINS}}'"
+      - cmd: "{{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release {{.IN}} --ignore-default-filter --no-fail-fast -E '{{.PINS}}'"
         if: '[ -z "{{.LIST}}" ]'
-      - cmd: "{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release {{.IN}} --ignore-default-filter --no-fail-fast -E '{{.AGREE}}'"
+      - cmd: "{{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release {{.IN}} --ignore-default-filter --no-fail-fast -E '{{.AGREE}}'"
         if: '[ -z "{{.LIST}}" ]'
 
   pins:show:
@@ -1144,14 +1131,9 @@ tasks:
 
       TEST_BINARY=PATH runs the tests of a `library` test binary built in
       another checkout from the same Rust sources instead.
-    env:
-      STITCHWORT_TIER: all
-      EXAMPLES: '{{.NAME}}'
-      NAME: '{{.NAME}}'
-      PRELUDE: '{{.PRELUDE}}'
     cmds:
       - |
-        export INSTA_UPDATE=always
+        export INSTA_UPDATE=always STITCHWORT_TIER=all EXAMPLES='{{.NAME}}' NAME='{{.NAME}}' PRELUDE='{{.PRELUDE}}'
         if [ '{{.MOVED}}' = 1 ]; then
           {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- python3 dev/hash-run --moved {{if ne .LIST "1"}}--update{{end}} '{{.NAME}}' --compiler '{{.COMPILER}}' --std-dir '{{.STD_DIR}}' --cache-dir '{{.CACHE_DIR}}' --base '{{.BASE}}' --base-std '{{.BASE_STD}}'
           exit $?
@@ -1222,20 +1204,16 @@ tasks:
       STITCHWORT_TEST_THREADS and NEXTEST_TEST_THREADS pass through if set.
       `task snap:hashes NAME=…` updates instead (and `task snap:hashes
       PRELUDE=1` updates the prelude snapshot alone).
-    env:
-      STITCHWORT_TIER: all
-      EXAMPLES: '{{.NAME}}'
-      NAME: '{{.NAME}}'
-      ALL: '{{.ALL}}'
     cmds:
       - |
-        if [ -z "${NAME}" ] && [ "${ALL}" != "1" ]; then
+        if [ -z '{{.NAME}}' ] && [ '{{.ALL}}' != 1 ]; then
           echo "test:hashes: NAME=<part of an example file name, or a comma-separated list> is required." >&2
           echo "Checking every hash snapshot is the whole hash suite; set ALL=1 to run all of it." >&2
           exit 2
         fi
       - |
-        if [ -z "${NAME}" ]; then
+        export STITCHWORT_TIER=all EXAMPLES='{{.NAME}}'
+        if [ -z '{{.NAME}}' ]; then
           filter='test(/^hash_stability::/)'
         else
           if [ '{{.SOURCE}}' != 1 ]; then
@@ -1259,22 +1237,20 @@ tasks:
   snap:one:
     desc: "Update the snapshots of the tests matching a filter that names a package, then list them (task snap:one -- -E 'package(stitchwort-cli) & binary(server) & test(=search::what_closes_a_goal)')"
     summary: |
-      `task test:one` with INSTA_UPDATE=always, so it reads the filter as that
+      `task test:one` with UPDATE=1, so it reads the filter as that
       task does: it builds only the package and the test binary that the
       filter names, and refuses one with no `package(...)` unless WORKSPACE=1
       is set. BIN and DRY=1 are the same too. For the hashes or messages of an
       example, `task snap:hashes NAME=...` and `task snap:examples NAME=...`
       need no test binary.
     cmds:
-      - "INSTA_UPDATE=always task test:one BIN='{{.BIN}}' DRY='{{.DRY}}' -- {{.CLI_ARGS}}"
+      - "task test:one UPDATE=1 BIN='{{.BIN}}' DRY='{{.DRY}}' -- {{.CLI_ARGS}}"
       - git status --short -- '*.snap'
 
   guide:update:
     desc: Regenerate the language guide's quoted examples and compiler output (docs/guide)
-    env:
-      STITCHWORT_GUIDE_UPDATE: '1'
     cmds:
-      - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools guide::'
+      - 'INSTA_UPDATE=no STITCHWORT_GUIDE_UPDATE=1 {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools guide::'
 
   guide:one:
     desc: 'Check one language guide chapter''s quoted examples: CHAPTER is part of its file name (task guide:one CHAPTER=04-functions); UPDATE=1 re-records'
@@ -1286,12 +1262,9 @@ tasks:
       files and the compiler instead of comparing them; review the diff.
     requires:
       vars: [CHAPTER]
-    env:
-      STITCHWORT_GUIDE_CHAPTER: '{{.CHAPTER}}'
-      STITCHWORT_GUIDE_UPDATE: '{{if eq .UPDATE "1"}}1{{else}}{{end}}'
     cmds:
       - |
-        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_quotes_its_examples_and_the_compiler/)'
+        INSTA_UPDATE=no STITCHWORT_GUIDE_UPDATE={{if eq .UPDATE "1"}}1{{end}} STITCHWORT_GUIDE_CHAPTER='{{.CHAPTER}}' {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_quotes_its_examples_and_the_compiler/)'
 
   guide:refill:
     desc: 'Refill a language guide chapter''s snippets and output quotations without building anything: a diff, or WRITE=1 (task guide:refill CHAPTER=04-functions COMPILER=PATH)'
@@ -1324,11 +1297,9 @@ tasks:
       It fails when nothing matches.
     requires:
       vars: [FILE]
-    env:
-      STITCHWORT_GUIDE_EXAMPLE: '{{.FILE}}'
     cmds:
       - |
-        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_examples_check_and_pass_their_tests/)'
+        {{.NO_RECORD}} STITCHWORT_GUIDE_EXAMPLE='{{.FILE}}' {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_examples_check_and_pass_their_tests/)'
 
   bench:
     desc: 'Benchmarks against bench/baseline.toml: counts and time (about 4 minutes on a quiet machine, 80 s with -- --no-time; args after --)'

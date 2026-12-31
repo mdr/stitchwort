@@ -127,8 +127,8 @@ def main():
     env["EXAMPLES"] = names
     env["STITCHWORT_TEST_THREADS"] = "2"
     env["NEXTEST_TEST_THREADS"] = "2"
-    if update:
-        env["INSTA_UPDATE"] = "always"
+    # `no` also where the environment says otherwise: only UPDATE=1 records.
+    env["INSTA_UPDATE"] = "always" if update else "no"
 
     command = [
         "nice",

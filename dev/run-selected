@@ -17,7 +17,8 @@ main_checkout=0
 [ "$(git rev-parse --path-format=absolute --git-dir)" = "$(git rev-parse --path-format=absolute --git-common-dir)" ] && main_checkout=1
 [ "$main_checkout" = 0 ] || [ -e "$log" ] || printf 'date\tcommit\testimated_s\tactual_s\tresult\tfailed\texamples\tfilter\tstage\n' > "$log"
 est=${SELECTOR_ESTIMATE:-$(dev/test-inventory --estimate "$filter" | sed -n '1s/.*ESTIMATE \([0-9.]*\) s.*/\1/p')}
-export STITCHWORT_TIER=quick
+# Never records, whatever is exported (NO_RECORD in Taskfile.yml).
+export STITCHWORT_TIER=quick INSTA_UPDATE=no STITCHWORT_GUIDE_UPDATE= BLESS=
 out=$(mktemp)
 start=$(date +%s)
 "$root/dev/memguard" --cap-gb "${STITCHWORT_MEM_CAP_GB_SELECTED:-16}" -- cargo nextest run --release \
