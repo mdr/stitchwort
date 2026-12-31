@@ -1848,19 +1848,20 @@ fn operands(
     // A lent register lent at one position and moved to an owned one (`g x
     // x`, `g` borrowing its first parameter and owning its second): the
     // owned position gets a copy, and the loan stays backed by the owner
-    // further down the stack. In a tail call the copy is a new register
-    // (the frame ends, so the loan is passed on moved); otherwise the
+    // further down the stack. In a tail call the copy is a new register,
+    // one for each owned position, moved or not (the frame ends, so the
+    // loan is passed on moved, at a position that borrows); otherwise the
     // owned position reads the register without moving it, and the
     // register is forgotten after the call.
     let mut forget_after: Vec<Reg> = Vec::new();
     let both: Vec<Reg> = (0..a.len())
-        .filter(|&j| !lends_at(j) && a[j] & MOVE != 0 && lent(a[j] & !MOVE))
+        .filter(|&j| !lends_at(j) && (tail || a[j] & MOVE != 0) && lent(a[j] & !MOVE))
         .map(|j| a[j] & !MOVE)
         .filter(|r| (0..a.len()).any(|i| lends_at(i) && a[i] & !MOVE == *r))
         .collect();
     for r in both {
         for (j, x) in a.iter_mut().enumerate() {
-            if !lends_at(j) && *x == r | MOVE {
+            if !lends_at(j) && (*x == r | MOVE || tail && *x == r) {
                 if tail {
                     let t = fresh();
                     out.push(Instr::Lend { dst: t, src: r });
