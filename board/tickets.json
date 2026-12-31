@@ -101882,7 +101882,7 @@
     {
       "id": 9300,
       "title": "x |> f is refused in places where f x is accepted: a function piped into a larger or a named row, a performing lambda after the pipe, a list literal piped to a NonEmptyList inside an operand, .f after a call that gives a named computation, Quot.mk, a bare type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101900,7 +101900,7 @@
     {
       "id": 9301,
       "title": "Renaming misses some variables: a row variable e is known at one place only (the rename says so and writes nothing), the variable in cases c isn't in the index, and the prelude's not in a header is taken for a local",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101934,7 +101934,7 @@
     {
       "id": 9303,
       "title": "A local function with its type written is refused in a Partial function that it calls, though it is accepted without the type; hover shows a let that performs as {Fail} Nat, not Nat",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
