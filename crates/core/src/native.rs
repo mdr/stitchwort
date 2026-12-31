@@ -632,6 +632,59 @@ pub fn folds_mul(g: &Ev, id: DefId, spine: &[Elim]) -> bool {
     }
 }
 
+/// The least `k` for which `mul k (j + x)` is taken apart in one step
+/// ([`multiple_of_succ`]). Unfolding it `k` times keeps a frame pending for
+/// each, so from here on it goes past [`crate::budget::Limits::frames`] (2
+/// million by default) and has no value. Below, it has always had the value
+/// that its unfolding builds, `k·j + (x + (x + … + 0))`: the same number as
+/// the one here, but read back and printed otherwise, so those stay as they
+/// were.
+const UNFOLDED_MULTIPLES: u32 = 1 << 21;
+
+/// `mul k (j + x)`, for a number `k > 0`, a number `j > 0` and an `x` for
+/// which `mul k x` stays folded ([`folds_mul`]): `k·j + mul k x`, in one step
+/// (SW-9265). `None` for any other `n`.
+///
+/// It's what the definition computes, with `+`'s R1 to R4
+/// ([`crate::nat_add`]), by induction on `k`: `mul 0 n` is `0`, and
+/// `mul (Succ k) (j + x)` is `(j + x) + mul k (j + x)`, which is
+/// `(j + x) + (k·j + mul k x)`; R2 takes `j` off the first summand and R4
+/// `k·j` off the second, which leaves `(j + k·j) + (x + mul k x)`, and
+/// `x + mul k x` is `mul (Succ k) x`. Without R4 the inner `k·j` stays where
+/// it is, so this is off when the rule is.
+///
+/// The case tree looks at the head of `n` too: `add` does, of its first
+/// argument.
+fn multiple_of_succ(
+    g: &Ev,
+    id: DefId,
+    k: &BigUint,
+    n: &Value,
+    force: Force,
+) -> budget::Result<Option<Outcome>> {
+    if g.env.builtins().nat_add_rule.is_none() {
+        return Ok(None);
+    }
+    let (j, base) = view_with(g, n, force)?;
+    let Some(base) = base.filter(|_| !j.is_zero()) else {
+        return Ok(None);
+    };
+    let rest = vec![
+        Elim::App(nat_value(k.clone()), Icit::Explicit),
+        Elim::App(base, Icit::Explicit),
+    ];
+    if !folds_mul(g, id, &rest) {
+        return Ok(None);
+    }
+    g.machine
+        .budget
+        .number_words(|| number_words(Native::Mul, &[k.clone(), j.clone()]))?;
+    Ok(Some(Outcome::Done(from_view(
+        k * j,
+        Some(Value::Neutral(Head::Def(id), rest.into())),
+    ))))
+}
+
 /// Whether `value` is built from numbers: a number, `k + x`, `Zero` or `Succ`.
 pub fn nat_like(g: &Ev, value: &Value) -> bool {
     match value {
@@ -929,6 +982,9 @@ fn run_partial(
         // (the case tree then peels it one `Succ` a step).
         (Native::Mul, [m, n]) => {
             let starts_with_succ = match force(g, (*m).clone())? {
+                Value::Nat(k) if *k >= BigUint::from(UNFOLDED_MULTIPLES) => {
+                    return multiple_of_succ(g, id, &k, n, force);
+                }
                 Value::NatAdd(..) => true,
                 Value::Ctor(d, 1, _) => Some(d) == g.env.builtins().nat,
                 _ => false,

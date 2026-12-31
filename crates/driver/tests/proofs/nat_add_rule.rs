@@ -210,6 +210,53 @@ fn the_parallel_rule_is_reached() {
     });
 }
 
+/// `k * (j + x)` is `k·j + k * x`, the equation by which a `*` with a large
+/// `k` is taken apart in one step (`native::multiple_of_succ`, SW-9265): for
+/// small `k`, where nothing uses it, the definition computes it, with each
+/// evaluator, natives on and off. For a large one both evaluators give the
+/// right side, with `k * x` left as the call. The least `k` that is large is
+/// past the frames a check may have pending, so no smaller product changes
+/// its form.
+#[test]
+fn a_multiple_of_a_sum_is_the_sum_of_the_multiples() {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        let g = &mut session.elab.kernel;
+        let add = add_id(&g.ev());
+        let mul = (g.ev().env.registry().def(Builtin::Mul)).expect("`Nat.mul` is bound");
+        let plus = |a: Term, b: Term| Term::app(Term::app(Term::Def(add), a), b);
+        let times = |a: Term, b: Term| Term::app(Term::app(Term::Def(mul), a), b);
+        let x = || Term::Var(0);
+        let env = [Value::var(0)];
+        for k in 1..6 {
+            for j in 1..4 {
+                let product = times(num(k), plus(num(j), x()));
+                let sum = plus(num(k * j), times(num(k), x()));
+                in_every_mode(g, &env, 1, &[&product, &sum], |g, v, evaluator, natives| {
+                    assert!(
+                        conv(&g.ev(), 1, &v[0], &v[1], evaluator),
+                        "k = {k}, j = {j}, {evaluator:?}, natives {natives}"
+                    );
+                });
+            }
+        }
+        let least = 1 << 21;
+        assert!(least > stitchwort_core::Limits::default().frames);
+        for k in [least as u64, u64::MAX] {
+            let product = times(num(k), plus(num(3), x()));
+            for evaluator in [Evaluator::Machine, Evaluator::Reference] {
+                let value = eval(&g.ev(), &env, &product, evaluator);
+                let Value::NatAdd(known, rest) = &value else {
+                    panic!("k = {k}, {evaluator:?}: not a sum with a known part");
+                };
+                assert_eq!(**known, BigUint::from(k) * 3u32);
+                let call = eval(&g.ev(), &env, &times(num(k), x()), evaluator);
+                assert_eq!(shown(&g.ev(), 1, rest), shown(&g.ev(), 1, &call));
+            }
+        }
+    });
+}
+
 /// Sums stuck on their first argument compute on their second, to the same
 /// value with each evaluator, natives on and off; and a sum stuck on both
 /// stays stuck. `x` and `y` are variables (levels 0 and 1).
