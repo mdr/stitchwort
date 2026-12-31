@@ -16257,7 +16257,7 @@
     {
       "id": 3375,
       "title": "[Sonnet] Equations for a guarded arm with a hole body (size.eq1 in goals/text-patterns-prefix.sw) carry no guard hypothesis; check whether they should; and a small test for SW-3288's Walk::guard variable-count fix on a non-prefix guarded arm (SW-3288 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -16269,7 +16269,7 @@
       "epic": "proof-automation",
       "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a holed arm's equations can't be inspected while the goal is open",
       "created": "2026-11-15",
-      "updated": "2026-12-12",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -22226,7 +22226,7 @@
     {
       "id": 4517,
       "title": "[Opus] rewrite through the as-written matcher doesn't solve a rule's unknowns: rewrite etaTwo _ fails on a lambda the goal's unfolding computes away (def apply (g) := g 1 2; goal apply (x y => p x y) = apply p), and E-REWRITE-NOTHING renders the lambda left side as x y => _y instead of x y => _f x y (SW-4506)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -22236,10 +22236,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): rewrite etaTwo through as-written matcher Size M. Evidence: Inline def apply (g) example on ticket",
+      "body": "Triage (D3799, 2026-11-29): rewrite etaTwo through as-written matcher Size M. Evidence: Inline def apply (g) example on ticket\n\nThe rewrite worked already; the message names the rule's own unknowns now (729feb7517).",
       "created": "2026-11-21",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "729feb7517"
+      ]
     },
     {
       "id": 4518,
@@ -22331,7 +22333,7 @@
     {
       "id": 4532,
       "title": "[Opus] --expand-walk output for givesListItemsFrom doesn't check (E-TYPE-MISMATCH on Parse.givesDone's holds): the outermost nested bind's implicits aren't written, only inner ones (nest_implicits; SW-4512); also check whether a walk continuation lambda is elaborated twice (checked again once its expected type is known)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -22341,10 +22343,12 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): expand-walk output does not check Size M. Evidence: SW-4512 nest_implicits\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --expand-walk --stdout examples/accept/walk-nested-bind.sw` Saw: expanded output checks (checked /private/tmp/opencode/walkexp.sw) Expected: per ticket: givesListItemsFrom's expand-walk output fails to check Note: A nested-bind example expands to checking source; not the givesListItemsFrom shape.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: givesListItemsFrom lives in tools/fmt/src/Syntax/ParseWalk.sw:1078; needs a cold check of the tools/fmt dependency chain Note: Project-level check of tools/fmt not allowed; an orchestrator can run: cd tools/fmt; stitchwort check --expand-walk Syntax.ParseWalk",
+      "body": "Triage (D3799, 2026-11-29): expand-walk output does not check Size M. Evidence: SW-4512 nest_implicits\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --expand-walk --stdout examples/accept/walk-nested-bind.sw` Saw: expanded output checks (checked /private/tmp/opencode/walkexp.sw) Expected: per ticket: givesListItemsFrom's expand-walk output fails to check Note: A nested-bind example expands to checking source; not the givesListItemsFrom shape.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: givesListItemsFrom lives in tools/fmt/src/Syntax/ParseWalk.sw:1078; needs a cold check of the tools/fmt dependency chain Note: Project-level check of tools/fmt not allowed; an orchestrator can run: cd tools/fmt; stitchwort check --expand-walk Syntax.ParseWalk\n\nStill happened, also in givesTupleRest: three faults, all mended (9d9572db11); the expanded Syntax.ParseWalk checks. Printed expansions of nested binds are longer.",
       "created": "2026-11-21",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-31",
+      "commits": [
+        "9d9572db11"
+      ]
     },
     {
       "id": 4541,
@@ -35813,7 +35817,7 @@
     {
       "id": 5467,
       "title": "Self-hosted formatter lexer has no LeftArrow token while the Rust lexer and parser do: check whether a file using it is refused by tools/fmt the same way as other out-of-slice tokens, or lexed wrongly (formatters in sync, D3688)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -35822,10 +35826,12 @@
         "sev:minor"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-5431 stage 3's report, 1 Dec 2026.\n\nAnswered by Overmind, 31 Dec 2026 on b3b2d941c0 (task fmt:twin STAGE=text INPUTS=goldens): lexed wrongly, not refused like the others: the two let-arrow goldens stop with E-PARSE, unexpected character ←, exit 2, where 112 other files say 'outside slice 6a', exit 3. The mend: give the self-hosted lexer the token, so that the file is refused as out of its slices.",
+      "body": "From SW-5431 stage 3's report, 1 Dec 2026.\n\nAnswered by Overmind, 31 Dec 2026 on b3b2d941c0 (task fmt:twin STAGE=text INPUTS=goldens): lexed wrongly, not refused like the others: the two let-arrow goldens stop with E-PARSE, unexpected character ←, exit 2, where 112 other files say 'outside slice 6a', exit 3. The mend: give the self-hosted lexer the token, so that the file is refused as out of its slices.\n\n← is a token of the self-hosted lexer, so such a file is refused as outside slice 6a (6978c0e03f). No theorem statement changed.",
       "created": "2026-12-01",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "6978c0e03f"
+      ]
     },
     {
       "id": 5468,
@@ -100236,7 +100242,7 @@
     {
       "id": 9208,
       "title": "A list isn't widened where the clash is in another argument's type: [onlyZed, after ambText onlyZed] is refused",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -100246,7 +100252,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-8890's lane, 30 Dec 2026. No search is involved.",
       "created": "2026-12-30",
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -101496,7 +101502,7 @@
     {
       "id": 9279,
       "title": "A local definition lifted twice leaves its first copy in the environment under the same name, so lowering every definition of examples/accept/local-def-beside-hole.sw fails: two globals are named Main.unnamed.upBy",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101504,15 +101510,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: lower::every_example_lowers_part_1_of_32. Since 347bad8ca7 (SW-8384, 29 Dec): lift.rs drops the earlier copy from local_helpers only. No effect on users found: run, run --js and build --native answer rightly, as main reaches one copy. Look for a program that reaches both (native code declares a symbol per name). The mend belongs in the elaborator: the copy of an attempt that is given up shouldn't stay, or should be unreachable and marked so; not a rename in the lowering.\n\nLane lane/SW-9279 (on lane/SW-5244) with SW-4517, SW-5467, then SW-4532 if time, Opus, started 10:50 on 31 Dec 2026, est. 90 min.",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: lower::every_example_lowers_part_1_of_32. Since 347bad8ca7 (SW-8384, 29 Dec): lift.rs drops the earlier copy from local_helpers only. No effect on users found: run, run --js and build --native answer rightly, as main reaches one copy. Look for a program that reaches both (native code declares a symbol per name). The mend belongs in the elaborator: the copy of an attempt that is given up shouldn't stay, or should be unreachable and marked so; not a rename in the lowering.\n\nLane lane/SW-9279 (on lane/SW-5244) with SW-4517, SW-5467, then SW-4532 if time, Opus, started 10:50 on 31 Dec 2026, est. 90 min.\n\nBoth copies could be reachable after all: run --js failed with 'Identifier has already been declared' on such programs, and one shape was refused with E-MATCH-MOTIVE (examples/accept/local-def-once-late-match.sw). Helpers are lifted again within the attempt as long as that lets something waiting go on (74a363c11a); a failing attempt that did so is made once more the old way. Model result (four tickets): Opus, worked, 79 min (est. 90).",
       "created": "2026-12-31",
       "updated": "2026-12-31",
-      "commits": []
+      "commits": [
+        "74a363c11a"
+      ]
     },
     {
       "id": 9280,
       "title": "An arm ruled out by an order fact isn't left out: with corner.x ≤ point.x, the True arm of match point.x < corner.x must still be written",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101520,7 +101528,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-5246's lane, 31 Dec 2026: this is what that ticket's file hits (programs arm3.sw and arm2.sw in scratchpad keep-5244). A mend adds an order check to every case not covered, so measure its cost first.",
+      "body": "From SW-5246's lane, 31 Dec 2026: this is what that ticket's file hits (programs arm3.sw and arm2.sw in scratchpad keep-5244). A mend adds an order check to every case not covered, so measure its cost first.\n\nLane lane/SW-9280 (on batch-156) with SW-9208 and SW-3375, Opus, started 12:09 on 31 Dec 2026, est. 90 min.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
