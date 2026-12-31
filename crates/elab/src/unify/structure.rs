@@ -231,40 +231,14 @@ pub(super) fn unify_shapes(
         (Value::Lam(_, _, b1, _), Value::Lam(_, _, b2, _)) if same_closure_solved(g, b1, b2)? => {
             true
         }
-        (Value::Lam(_, _, b1, m1), Value::Lam(_, _, b2, m2)) => {
-            let fresh = Value::var_marked(level, m1.or(*m2));
-            work.push(Task::Values(
-                level + 1,
-                b1.apply(g, fresh.clone())?,
-                b2.apply(g, fresh)?,
-            ));
-            true
-        }
-        (Value::Lam(_, i, b, mark), other) | (other, Value::Lam(_, i, b, mark)) => {
-            let Some(other) = applicable(&g.ev, other)? else {
-                return Ok(false);
-            };
-            let fresh = Value::var_marked(level, *mark);
-            work.push(Task::Values(
-                level + 1,
-                b.apply(g, fresh.clone())?,
-                apply_icit(g, other, fresh, *i)?,
-            ));
-            true
-        }
+        (Value::Lam(..), _) | (_, Value::Lam(..)) => push_bodies(g, level, a, b, work)?,
         // Proof positions as in `conv`: a data type's proof parameters, and
         // a constructor's proof fields.
         (Value::Data(d1, a1), Value::Data(d2, a2)) => {
             if d1 != d2 || a1.len() != a2.len() {
                 return Ok(false);
             }
-            for (k, (x, y)) in a1.iter().zip(a2.iter()).enumerate().rev() {
-                work.push(if proof_param(g, *d1, k) {
-                    Task::Proof(level, x.clone(), y.clone())
-                } else {
-                    Task::Values(level, x.clone(), y.clone())
-                });
-            }
+            push_parts(level, a1, a2, &|k| proof_param(g, *d1, k), work);
             true
         }
         (Value::Ctor(d1, c1, a1), Value::Ctor(d2, c2, a2)) => {
@@ -275,13 +249,7 @@ pub(super) fn unify_shapes(
                 work.push(Task::Values(level, x, y));
                 return Ok(true);
             }
-            for (k, (x, y)) in a1.iter().zip(a2.iter()).enumerate().rev() {
-                work.push(if proof_field(g, *d1, *c1, k) {
-                    Task::Proof(level, x.clone(), y.clone())
-                } else {
-                    Task::Values(level, x.clone(), y.clone())
-                });
-            }
+            push_parts(level, a1, a2, &|k| proof_field(g, *d1, *c1, k), work);
             true
         }
         (Value::Eq(t1, x1, y1), Value::Eq(t2, x2, y2)) => {
@@ -407,44 +375,7 @@ pub(super) fn unify_shapes(
         (Value::Neutral(_, s1), Value::Neutral(_, s2))
             if cast_at(s1).is_some() && cast_at(s2).is_some() =>
         {
-            let (i, j) = (cast_at(s1).unwrap(), cast_at(s2).unwrap());
-            let (
-                Elim::J {
-                    motive: m1,
-                    base: b1,
-                    ends: Some(e1),
-                    ..
-                },
-                Elim::J {
-                    motive: m2,
-                    base: b2,
-                    ends: Some(e2),
-                    ..
-                },
-            ) = (&s1[i], &s2[j])
-            else {
-                unreachable!("found by cast_at")
-            };
-            match (s1.len() - i == s2.len() - j)
-                .then(|| spine_pairs(level, &s1[i + 1..], &s2[j + 1..]))
-                .flatten()
-            {
-                Some(rest) => {
-                    work.extend(rest.into_iter().rev());
-                    let pairs = [
-                        (&**b1, &**b2),
-                        (&**m1, &**m2),
-                        (&e1.y, &e2.y),
-                        (&e1.x, &e2.x),
-                        (&e1.ty, &e2.ty),
-                    ];
-                    for (x, y) in pairs {
-                        work.push(Task::Values(level, x.clone(), y.clone()));
-                    }
-                    true
-                }
-                None => false,
-            }
+            push_casts(level, s1, s2, work)
         }
         (Value::Neutral(h1, s1), Value::Neutral(h2, s2)) if h1 == h2 => {
             same_heads(g, level, (a, b), (h1, s1, s2), work)?
@@ -485,6 +416,97 @@ pub(super) fn unify_shapes(
         }
         _ => push_eta(&g.ev, level, a, b, work)?,
     })
+}
+
+/// [`unify_shapes`] where `a` or `b` is a lambda: their bodies, or its body and
+/// the other value applied, as a pair to unify.
+#[inline(never)]
+fn push_bodies(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<bool> {
+    let (x, y) = match (a, b) {
+        (Value::Lam(_, _, b1, m1), Value::Lam(_, _, b2, m2)) => {
+            let fresh = Value::var_marked(level, m1.or(*m2));
+            (b1.apply(g, fresh.clone())?, b2.apply(g, fresh)?)
+        }
+        (Value::Lam(_, i, b, mark), other) | (other, Value::Lam(_, i, b, mark)) => {
+            let Some(other) = applicable(&g.ev, other)? else {
+                return Ok(false);
+            };
+            let fresh = Value::var_marked(level, *mark);
+            (b.apply(g, fresh.clone())?, apply_icit(g, other, fresh, *i)?)
+        }
+        _ => unreachable!("one of them is a lambda"),
+    };
+    work.push(Task::Values(level + 1, x, y));
+    Ok(true)
+}
+
+/// The parameters of two types, or the fields of two constructors, as pairs to
+/// unify, the first first: a proof, by `is_proof` of its place, as one.
+#[inline(never)]
+fn push_parts(
+    level: usize,
+    xs: &[Value],
+    ys: &[Value],
+    is_proof: &dyn Fn(usize) -> bool,
+    work: &mut Vec<Task>,
+) {
+    for (k, (x, y)) in xs.iter().zip(ys).enumerate().rev() {
+        work.push(if is_proof(k) {
+            Task::Proof(level, x.clone(), y.clone())
+        } else {
+            Task::Values(level, x.clone(), y.clone())
+        });
+    }
+}
+
+/// The parts of the spines `s1` and `s2` of two stuck casts, as pairs to unify;
+/// `false` if more is applied to one than to the other.
+#[inline(never)]
+fn push_casts(level: usize, s1: &Spine, s2: &Spine, work: &mut Vec<Task>) -> bool {
+    let (i, j) = (cast_at(s1).unwrap(), cast_at(s2).unwrap());
+    let (
+        Elim::J {
+            motive: m1,
+            base: b1,
+            ends: Some(e1),
+            ..
+        },
+        Elim::J {
+            motive: m2,
+            base: b2,
+            ends: Some(e2),
+            ..
+        },
+    ) = (&s1[i], &s2[j])
+    else {
+        unreachable!("found by cast_at")
+    };
+    match (s1.len() - i == s2.len() - j)
+        .then(|| spine_pairs(level, &s1[i + 1..], &s2[j + 1..]))
+        .flatten()
+    {
+        Some(rest) => {
+            work.extend(rest.into_iter().rev());
+            let pairs = [
+                (&**b1, &**b2),
+                (&**m1, &**m2),
+                (&e1.y, &e2.y),
+                (&e1.x, &e2.x),
+                (&e1.ty, &e2.ty),
+            ];
+            for (x, y) in pairs {
+                work.push(Task::Values(level, x.clone(), y.clone()));
+            }
+            true
+        }
+        None => false,
+    }
 }
 
 /// The parts of two equations, `t1`, `x1`, `y1` of `x1 = y1` at `t1` and

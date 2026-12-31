@@ -450,9 +450,9 @@ fn nested_applications_stack_per_level_body() {
 /// nesting of its own and the depth is all the unifier's: it compares the
 /// calls by their arguments, one nested comparison a level.
 ///
-/// Measured in release: 100 levels pass, 105 run out; before SW-3172's
-/// smaller unifier frames 72 passed and 76 ran out. 88 is past the old
-/// limit and 12% under the new one.
+/// Measured in release (SW-9260): the 88 levels need 288 KiB of the guard's
+/// 320. They ran out before SW-3172's smaller unifier frames, where 72 levels
+/// passed.
 #[test]
 fn nested_calls_of_one_definition_unify_under_the_playground_guard() {
     isolated(
