@@ -1,5 +1,5 @@
 {
-  "next": 9269,
+  "next": 9272,
   "tickets": [
     {
       "id": 47,
@@ -94023,7 +94023,7 @@
     {
       "id": 8865,
       "title": "auto.rs (SW-8079) may mark a proof held back by a failed definition as failed itself, for a goal auto leaves stuck, and so cost other namespaces retries",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -94031,7 +94031,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-8848's lane, 27 Dec, by reading only: the same kind of note cost lowestKeeps a retry in the lane's own new code, mended there. The lane couldn't reach the older line with a program.",
+      "body": "From SW-8848's lane, 27 Dec, by reading only: the same kind of note cost lowestKeeps a retry in the lane's own new code, mended there. The lane couldn't reach the older line with a program.\n\n31 Dec 2026: a program that reaches the line was found (scratchpad keep-9263/w2); changing the line as suggested only adds a message with no position, and the same declarations are checked either way. Closed without a change. Left: in that project 'hereToo needs here' should name small, where the error is (goes with SW-9269's lane).",
       "created": "2026-12-27",
       "updated": "2026-12-31",
       "commits": []
@@ -99375,9 +99375,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9135, 29 Dec 2026. A kernel change: review and docs/core.md.",
+      "body": "Left by SW-9135, 29 Dec 2026. A kernel change: review and docs/core.md.\n\n31 Dec 2026: since SW-9265 a k of 2^21 or more times j + x is taken apart in one step; K * (n + m) and K * (n * m) for a huge K still end in E-RESOURCE, by reading.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2026-12-31",
       "commits": []
     },
     {
@@ -101192,7 +101192,7 @@
     {
       "id": 9263,
       "title": "E-TERMINATION for a call on a smaller part, in a match below a let, after an arm that overlaps (| Succ (Succ m) => … | Succ m => …)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101200,7 +101200,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/termination.sw. The function calls itself on m alone. Counted as known in crates/cli/tests/extraction/programs/mod.rs (KNOWN), whose entry goes with this; it matches any termination refusal of a generated function.\n\nLane lane/SW-9263 (on lane/SW-9258) with SW-9264, SW-9265 and SW-8865, then more random programs, Opus, started 06:08 on 31 Dec 2026, est. 110 min.",
+      "body": "Found by the random programs of SW-688, 31 Dec 2026: scratchpad lane-9263/programs/termination.sw. The function calls itself on m alone. Counted as known in crates/cli/tests/extraction/programs/mod.rs (KNOWN), whose entry goes with this; it matches any termination refusal of a generated function.\n\nLane lane/SW-9263 (on lane/SW-9258) with SW-9264, SW-9265 and SW-8865, then more random programs, Opus, started 06:08 on 31 Dec 2026, est. 110 min.\n\nModel result (four tickets and a crash found by fuzzing): Opus, worked, 107 min (est. 110). Its two commits in crates/core are being reviewed by Fable.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
@@ -101208,7 +101208,7 @@
     {
       "id": 9264,
       "title": "(v.map (x => x + 1)).reverse in a function given to State.modify is refused inside another function, and in State.gets: E-UNKNOWN-FIELD, a computation that hasn't been run",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101224,7 +101224,7 @@
     {
       "id": 9265,
       "title": "0 == 18446744073709551629 * n in an if under | Succ _ ends in E-RESOURCE; n * 1000003 == 0 is accepted",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101283,6 +101283,54 @@
       ],
       "epic": "test-infra",
       "body": "From SW-9266's lane, 31 Dec 2026: the compiler before it does the same on their programs. Likely SW-5311, since which a one-field record's order computes, so the programs no longer need the second check. Find out, then give the tests programs that do.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9269,
+      "title": "A match on records with or-patterns is very slow to check: five arms take 91 s, and the time grows with the size of the arms' bodies",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9263's lane, 31 Dec 2026, found by the runner fuzzer (batches 24 and 160 of seed 0x9263). Program: scratchpad keep-9263/find/slow-match.sw.\n\nLane lane/SW-9269 (on lane/SW-9263) with SW-9270 and SW-9271, Opus, started 07:57 on 31 Dec 2026, est. 100 min.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9270,
+      "title": "A well-typed program is refused: State.modify (g => ((x: Nat) => g n)) inside Fail.orElse 1 (() => …) gives E-TYPE-MISMATCH, and is accepted without the ': Nat'",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9263's lane, 31 Dec 2026: found by task fuzz:runners as case 449 of seed 0x9263, which will report it until it is mended. The unifier seems to compare ?r x with ?r n argument by argument, where ?r may ignore its argument. Program: scratchpad keep-9263/find/e1.sw.",
+      "created": "2026-12-31",
+      "updated": "2026-12-31",
+      "commits": []
+    },
+    {
+      "id": 9271,
+      "title": "task fuzz:runners doesn't say which case is running, and one slow program holds the whole run: a time limit for each case that prints its number",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From SW-9263's lane, 31 Dec 2026: 20 minutes lost to finding the slow program.",
       "created": "2026-12-31",
       "updated": "2026-12-31",
       "commits": []
