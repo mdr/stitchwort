@@ -551,16 +551,14 @@ refused); a computation inside data through a plain generic function
 
 ## 10. D4240, and proofs
 
-**D4240** (open since 26 December; the question above. It was first put as a warning, for a `let` that is never used and whose call
-performs; held on `lane/SW-9073-warning`). Its ticket's cases are `ignore
-[CALL]` and `ignore (Some CALL)` with a worked-out call: the list holds a
-computation that nothing runs. Under D4240 (1) the call runs there, so
-those cases no longer exist, and a held computation can only be a written
-`() =>`, which an ordinary unused-variable warning covers. What is left
-of D4240 is a different question: whether `let n := ask ()`, run for what
-it performs and never read, deserves a warning. It runs, visibly, as
-written; I would not warn, and would close D4240 with D4240. If D4240 is (2),
-D4240 is needed, and should cover D4214's kept computations too.
+**D4240** was first put as a warning (26 December; held on
+`lane/SW-9073-warning`), for `ignore [CALL]` and `ignore (Some CALL)` with a
+worked-out call: the list holds a computation that nothing runs. If such a
+call runs there, those cases no longer exist, and the warning isn't needed. If
+it stays stored, the warning is, and should cover the computations that a
+`let` keeps (D4214) too. Whether `let n := ask ()`, run for what it performs
+and never read, deserves a warning is another question: it runs, visibly, as
+written, and I would not warn.
 
 **Proofs.** Terms change only where a call's running changes: the cells
 that are faults, and the three kinds of section 9. A theorem about such a
