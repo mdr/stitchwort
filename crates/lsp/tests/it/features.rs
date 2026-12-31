@@ -1197,6 +1197,66 @@ fn a_library_file_has_the_outline_of_its_open_text() {
     });
 }
 
+/// SW-9277: a note that points into a library file is where the file's open
+/// text has the place: on its line further down, at the operation's name on
+/// a line that was edited, at the declaration's name where the operation is
+/// gone, and left out where the declaration is.
+#[test]
+fn a_note_into_a_library_file_is_placed_by_its_open_text() {
+    big_stack(|| {
+        // `args` is an operation of `IO`, so it stands for no type here.
+        let program = "namespace Demo\nimport Std (IO)\n\ntype Bare = { value: args }\n";
+        let mut s = Session::open(program);
+        let (uri, read) = library_file("core/IO.sw");
+        let noted = |s: &Session| -> Vec<(u64, u64)> {
+            let related = (s.diagnostics.iter())
+                .filter_map(|d| d["relatedInformation"].as_array())
+                .flatten()
+                .filter(|r| r["location"]["uri"] == uri.as_str());
+            let places: Vec<Value> = related.map(|r| r["location"].clone()).collect();
+            common::locations(&places.into())
+        };
+        let operation = "args: () → {IO} List Text";
+        let (line, column) = common::start_of(&read, operation, 0);
+        assert_eq!(noted(&s), [(line, column)], "{:?}", s.diagnostics);
+        s.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "stitchwort", "version": 1, "text": read}}),
+        );
+        // The program is edited each time, for its error to be published
+        // again.
+        let mut version = 1;
+        let mut with_library = |s: &mut Session, text: &str| {
+            version += 1;
+            s.notify(
+                "textDocument/didChange",
+                json!({"textDocument": {"uri": uri, "version": version},
+                       "contentChanges": [{"text": text}]}),
+            );
+            let edited = format!("{program}-- {version}\n");
+            s.notify(
+                "textDocument/didChange",
+                json!({"textDocument": {"uri": URI, "version": version},
+                       "contentChanges": [{"text": edited}]}),
+            );
+            s.settle();
+            assert!(!s.diagnostics.is_empty());
+            noted(s)
+        };
+        let down = format!("-- One line,\n-- and another.\n{read}");
+        assert_eq!(with_library(&mut s, &down), [(line + 2, column)]);
+        let edited = read.replacen(operation, "args: () → {IO} List (Text)", 1);
+        assert_eq!(with_library(&mut s, &edited), [(line, column)]);
+        let gone = read.replacen(operation, "arguments: () → {IO} List Text", 1);
+        let ability = common::start_of(&read, "ability IO", 0);
+        let ability = (ability.0, ability.1 + "ability ".len() as u64);
+        assert_eq!(with_library(&mut s, &gone), [ability]);
+        let all_gone = gone.replacen("ability IO", "ability Other", 1);
+        assert_eq!(with_library(&mut s, &all_gone), []);
+        assert_eq!(with_library(&mut s, &read), [(line, column)]);
+    });
+}
+
 /// The hover at the first `needle` of `text`, which must elaborate: a
 /// source with errors can give no hover at all, which would pass for a
 /// hover that finds nothing.

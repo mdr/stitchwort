@@ -230,6 +230,11 @@ pub struct Options {
     /// How many documents the checker has been told of and has yet to open,
     /// by the project they are in ([`Opening`]).
     opening: Arc<Mutex<BTreeMap<PathBuf, usize>>>,
+    /// The texts of the library files open in the editor, by path under
+    /// `std/`. The checker isn't told of them as edits, since it checks the
+    /// library as the server read it, but a note it publishes that points
+    /// into one is placed by them ([`library_text::noted`]).
+    open_library: Arc<library_text::OpenTexts>,
     /// Set when the server stops for good: a library load in progress ends.
     stop: Arc<AtomicBool>,
 }
@@ -740,6 +745,7 @@ impl Options {
             fills: Arc::default(),
             growing: Arc::default(),
             opening: Arc::default(),
+            open_library: Arc::default(),
             stop: Arc::default(),
         }
     }
@@ -950,6 +956,7 @@ pub fn serve_from(
         cancel,
         to_checker,
         texts: Default::default(),
+        open_library: options.open_library.clone(),
         library_outline: Default::default(),
         formatter_bugs: Default::default(),
         searches,
@@ -2058,6 +2065,8 @@ struct Main {
     to_checker: Sender<Edit>,
     /// The text of each open document, to trim a selection against.
     texts: std::cell::RefCell<HashMap<Url, String>>,
+    /// [`Options::open_library`].
+    open_library: Arc<library_text::OpenTexts>,
     /// The text of the library file whose outline was asked for last, and
     /// the outline: the editor asks for its symbols, folds and colours
     /// together ([`Main::library_outline`]).
@@ -3058,6 +3067,20 @@ impl Main {
         });
     }
 
+    /// The document `uri` has this text now, or was closed.
+    fn set_text(&self, uri: &Url, text: Option<&str>) {
+        fn set<K: std::hash::Hash + Eq>(texts: &mut HashMap<K, String>, k: K, text: Option<&str>) {
+            match text {
+                Some(text) => texts.insert(k, text.to_string()),
+                None => texts.remove(&k),
+            };
+        }
+        set(&mut self.texts.borrow_mut(), uri.clone(), text);
+        if let Some(std) = std_path(uri) {
+            set(&mut lock(&self.open_library), std, text);
+        }
+    }
+
     fn notified(&self, n: Notification) {
         // A file to check: not a library file, which is read-only here even
         // when the editor opens the real file (`library_uri`).
@@ -3075,9 +3098,7 @@ impl Main {
                 };
                 // A library file (`stitchwort-std:`, or the real file)
                 // is read-only: nothing to check.
-                self.texts
-                    .borrow_mut()
-                    .insert(p.text_document.uri.clone(), p.text_document.text.clone());
+                self.set_text(&p.text_document.uri, Some(&p.text_document.text));
                 self.document_moved(&p.text_document.uri, Some(p.text_document.version));
                 if let Some(path) = path(&p.text_document.uri) {
                     let opening = self.opening(&path);
@@ -3097,9 +3118,7 @@ impl Main {
                 };
                 // Full text sync: the last change is the whole text.
                 if let Some(change) = p.content_changes.last() {
-                    self.texts
-                        .borrow_mut()
-                        .insert(p.text_document.uri.clone(), change.text.clone());
+                    self.set_text(&p.text_document.uri, Some(&change.text));
                     self.document_moved(&p.text_document.uri, Some(p.text_document.version));
                 }
                 if let (Some(path), Some(change)) = (
@@ -3140,7 +3159,7 @@ impl Main {
                 else {
                     return;
                 };
-                self.texts.borrow_mut().remove(&p.text_document.uri);
+                self.set_text(&p.text_document.uri, None);
                 self.document_moved(&p.text_document.uri, None);
                 if let Some(path) = path(&p.text_document.uri) {
                     self.edit(Edit::Close { path });
@@ -6019,6 +6038,12 @@ impl Checker {
     /// which the client has yet to apply).
     fn publish_as(&mut self, key: &Path, project: bool, answers: Answers, versioned: bool) {
         let growing = self.work.get(key).is_some_and(Work::growing);
+        // Before the lock, which requests wait for: it reads files.
+        let moves = library_text::noted(
+            &self.options.open_library,
+            &*self.source,
+            answers.values().flat_map(|file| &file.diagnostics),
+        );
         let mut guard = self.nav.write().unwrap_or_else(|e| e.into_inner());
         let nav = &mut *guard;
         let nav_goals = &mut nav.goals;
@@ -6050,7 +6075,7 @@ impl Checker {
                 let mut diagnostics: Vec<lsp_types::Diagnostic> = file
                     .diagnostics
                     .iter()
-                    .map(|d| diagnostic(ws, key, d))
+                    .map(|d| diagnostic(ws, key, d, &moves))
                     .collect();
                 diagnostics.extend(file.goal_marks.iter().filter_map(goal_mark));
                 diagnostics.extend(rename::warnings_for(&self.warnings, &uri));
@@ -6729,6 +6754,7 @@ impl Inline {
             cancel,
             to_checker,
             texts: Default::default(),
+            open_library: options.open_library.clone(),
             library_outline: Default::default(),
             formatter_bugs: Default::default(),
             searches: Arc::default(),
@@ -7004,11 +7030,14 @@ fn relative(dir: &Path, path: &Path) -> Option<String> {
 
 /// A diagnostic for the client: the message, then the first label's
 /// explanation (unless it is the bare `here` most errors use) and the notes,
-/// one per line (as the extension showed them).
+/// one per line (as the extension showed them). A later label is a related
+/// place; one in a library file of `moves` is where that file has it now, and
+/// is left out if its declaration is gone.
 fn diagnostic(
     ws: &WorkspaceNav,
     root: &Path,
     d: &stitchwort_driver::live::LiveDiagnostic,
+    moves: &BTreeMap<String, library_text::Moves>,
 ) -> lsp_types::Diagnostic {
     let mut message = d.message.clone();
     if let Some((_, first)) = d.labels.first()
@@ -7028,8 +7057,14 @@ fn diagnostic(
         .iter()
         .skip(1)
         .filter_map(|(loc, message)| {
+            let mut location = ws.location(root, loc)?;
+            if let Place::Library(std) = &loc.place
+                && let Some(moves) = moves.get(std)
+            {
+                location.range = range(moves.note(loc.range)?);
+            }
             Some(DiagnosticRelatedInformation {
-                location: ws.location(root, loc)?,
+                location,
                 message: message.clone(),
             })
         })

@@ -6,18 +6,25 @@
 //! since. Whether it has is decided here ([`changed`]), and so is what is
 //! still said about such a file ([`of_open_text`]). A position is followed
 //! from one text to the other through the lines they share, and a
-//! declaration's name also through its lines being edited ([`Moves`]). The
-//! outline of a library file, changed or not, is read from its text
-//! ([`outline`]).
+//! declaration's name also through its lines being edited ([`Moves`]). A
+//! note of a published error that points into such a file is followed the same
+//! way, by the texts as they are when it is published. The outline of a
+//! library file, changed or not, is read from its text ([`outline`]).
 
 use std::cell::OnceCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
 use lsp_types::Position;
+use stitchwort_core::collections::HashMap;
 use stitchwort_driver::live::{
-    FileAnswers, LiveRef, Loc, OutlineItem, Place, shown_outline_of_library_text,
+    FileAnswers, LiveDiagnostic, LiveRef, Loc, OutlineItem, Place, shown_outline_of_library_text,
 };
 
-use super::OUTLINE_STACK;
+use super::source::Source;
+#[cfg(target_family = "wasm")]
+use super::wasm::FileUrl as _;
+use super::{OUTLINE_STACK, library_uri, lock};
 
 /// A range in no text.
 const NOWHERE: [u32; 4] = [u32::MAX; 4];
@@ -180,6 +187,33 @@ impl Outline {
     }
 }
 
+/// The texts of the library files open in the editor, by path under `std/`.
+pub(super) type OpenTexts = Mutex<HashMap<String, String>>;
+
+/// For each library file that a note of `diagnostics` points into and whose
+/// text, open or on disk, isn't the server's: how the texts differ.
+pub(super) fn noted<'d>(
+    open: &OpenTexts,
+    source: &dyn Source,
+    diagnostics: impl Iterator<Item = &'d LiveDiagnostic>,
+) -> BTreeMap<String, Moves> {
+    let files: BTreeSet<&str> = diagnostics
+        .flat_map(|d| d.labels.iter().skip(1))
+        .filter_map(|(at, _)| match &at.place {
+            Place::Library(std) => Some(std.as_str()),
+            Place::Program(_) => None,
+        })
+        .collect();
+    (files.into_iter())
+        .filter_map(|std| {
+            let open = lock(open).get(std).cloned();
+            let on_disk = || source.read(&library_uri(std)?.to_file_path().ok()?);
+            let moves = Moves::of(std, &open.or_else(on_disk)?)?;
+            Some((std.to_string(), moves))
+        })
+        .collect()
+}
+
 /// The outline of the text of a library file.
 pub(super) fn outline(text: &str) -> Vec<OutlineItem> {
     shown_outline_of_library_text(text, OUTLINE_STACK)
@@ -193,6 +227,20 @@ impl Moves {
             shared: Shared::between(before, now),
             before: Outline::of(before),
             now: Outline::of(now),
+        })
+    }
+
+    /// Where a note about `range` of the server's text points now: there
+    /// ([`Moves::range`]), or where its line has changed, at the name of the
+    /// declaration it is in, if that is still there.
+    pub(super) fn note(&self, range: [u32; 4]) -> Option<[u32; 4]> {
+        self.range(range).or_else(|| {
+            let [line, column, ..] = range;
+            let holds = |item: &&OutlineItem| {
+                let [l1, c1, l2, c2] = item.full_range;
+                item.parent.is_none() && (l1, c1) <= (line, column) && (line, column) < (l2, c2)
+            };
+            self.declaration_at(self.before.items().iter().find(holds)?.range)
         })
     }
 
