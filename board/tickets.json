@@ -507,7 +507,7 @@
     {
       "id": 688,
       "title": "Generated well-typed programs: a type-directed generator of random programs (data, functions, matches, effects) that must be accepted, run differentially on reference, rt, JS and native (run_reference/run_js harnesses) (27 Oct discussion)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101057,7 +101057,7 @@
     {
       "id": 9256,
       "title": "Array copies two calls deep, or of a state that a helper reads and hands back, aren't warned of; a line run for its effects has no place of its own",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101091,7 +101091,7 @@
     {
       "id": 9258,
       "title": "W-ARRAY-COPY warns of a copy that no longer happens since SW-9254: a value read and then handed over beside its holder",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
