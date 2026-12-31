@@ -6414,7 +6414,7 @@ impl Elaborator {
     ///
     /// The earlier run at the body, begun at `start`, is forgotten, what it
     /// admitted early with it: that has the row it was checked at.
-    fn retype_total(
+    pub(crate) fn retype_total(
         &mut self,
         signature: &Decl,
         id: DefId,

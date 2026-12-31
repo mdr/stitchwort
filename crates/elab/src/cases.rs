@@ -221,8 +221,8 @@ use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
-    Elim, Head, alike_values, body_seen, conv, eval, force, is_folded, quote_at_most,
-    quote_folded_at_most, unfold_folded,
+    Elim, Head, alike_values, body_seen, conv, eval, force, force_solved, is_folded, quote_at_most,
+    quote_folded_at_most, same_value, unfold_folded, unfold_once,
 };
 use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
@@ -4913,13 +4913,84 @@ pub(crate) fn close_by_hypotheses(cx: &mut Ctx, goal: &Value) -> Result<Option<T
 }
 
 fn by_computation(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
-    if let Value::Eq(_, l, r) = force(&cx.g(), goal.clone())?
-        && cx.conv_now(&l, &r)?
-    {
-        return Ok(Some(Term::Refl));
-    }
-    Ok(None)
+    let g = cx.g();
+    let Value::Eq(_, l, r) = force(&g, goal.clone())? else {
+        return Ok(None);
+    };
+    let budget = &g.machine.budget;
+    let before = budget.steps_so_far();
+    let same = match budget.limited(&mut { QUICK_COMPARISON }, || cx.conv_now(&l, &r))? {
+        Some(same) => same,
+        None => {
+            // What settled nothing is done over again, so it isn't counted:
+            // no `cases` that closes its goal runs out for having tried.
+            budget.set_apart(budget.steps_so_far() - before);
+            let (alike, steps) = budget
+                .apart(|| budget.limited(&mut { QUICK_COMPARISON }, || alike_opened(&g, &l, &r)));
+            match matches!(alike, Ok(Some(true))) {
+                true => {
+                    budget.take_in(steps)?;
+                    true
+                }
+                false => cx.conv_now(&l, &r)?,
+            }
+        }
+    };
+    Ok(same.then_some(Term::Refl))
 }
+
+/// The steps in which [`by_computation`] compares two sides whole before it
+/// asks whether they are [`alike_opened`], which gets as many: more than an
+/// ordinary goal takes, and few beside what a `cases` may take.
+const QUICK_COMPARISON: u64 = 20_000;
+
+/// Whether `l` and `r` are the same once a few calls at their heads, or at the
+/// heads of their constructors' fields, are opened: `pick True (grow 20 Leaf)`
+/// and `grow 20 Leaf`, where comparing the trees that both compute to takes a
+/// step for each of their two million nodes (SW-8568). `false` says nothing:
+/// it also gives up after a hundred parts.
+fn alike_opened(g: &Ev, l: &Value, r: &Value) -> Result<bool> {
+    let mut pending = vec![(l.clone(), r.clone())];
+    let mut parts = 0;
+    while let Some((l, r)) = pending.pop() {
+        parts += 1;
+        if parts > 100 {
+            return Ok(false);
+        }
+        let (l, r) = (force_solved(g, l)?, force_solved(g, r)?);
+        if same_value(&l, &r) {
+            continue;
+        }
+        if let (Value::Ctor(d, c, xs), Value::Ctor(e, k, ys)) = (&l, &r)
+            && (d, c, xs.len()) == (e, k, ys.len())
+        {
+            pending.extend(xs.iter().cloned().zip(ys.iter().cloned()));
+            continue;
+        }
+        if !opens_to(g, &l, &r)? && !opens_to(g, &r, &l)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether the call `from` is `to` after at most [`OPENED`] steps at its head.
+fn opens_to(g: &Ev, from: &Value, to: &Value) -> Result<bool> {
+    let mut value = from.clone();
+    for _ in 0..OPENED {
+        let Value::Call(id, spine, _) = &value else {
+            return Ok(false);
+        };
+        value = force_solved(g, unfold_once(g, *id, spine.clone())?)?;
+        if same_value(&value, to) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The calls that [`opens_to`] opens.
+const OPENED: usize = 8;
 
 /// A proof of `goal` by computing, by a hypothesis, or by a part of one
 /// (`parts`, taken apart once for every goal it is asked about): the

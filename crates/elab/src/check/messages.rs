@@ -1217,7 +1217,7 @@ impl<'e> Ctx<'e> {
         let f = quote(found)?;
         // Not renamed: a name of a binder is the reader's own.
         let (e, f) = pretty::in_one_form(&g, &e, &f, false).unwrap_or((e, f));
-        let (e, f) = pretty::elide_agreeing(&e, &f);
+        let (e, f) = pretty::elide_agreeing(&g, &e, &f);
         let show = |t: &Term| {
             if full_bool {
                 self.show_term_full_bool(t)

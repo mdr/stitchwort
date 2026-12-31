@@ -648,6 +648,11 @@ pub struct Budget {
     tightened: Cell<Option<u64>>,
     /// The lowest stack address the operation may reach: 0 outside one.
     stack_floor: Cell<usize>,
+    /// The highest stack address an outermost operation started at, on the
+    /// one thread a budget is used on, and the most stack one was given: 0
+    /// before the first ([`Budget::if_idle`]).
+    top_start: Cell<usize>,
+    most_stack: Cell<usize>,
     /// `usize::MAX` outside an operation.
     frame_limit: Cell<usize>,
     limits: Cell<Option<Limits>>,
@@ -729,6 +734,8 @@ impl Default for Budget {
             limit: Cell::new(u64::MAX),
             tightened: Cell::new(None),
             stack_floor: Cell::new(0),
+            top_start: Cell::new(0),
+            most_stack: Cell::new(0),
             frame_limit: Cell::new(usize::MAX),
             limits: Cell::new(None),
             exhausted: Cell::new(None),
@@ -943,6 +950,31 @@ impl Budget {
     /// Whether an operation is running: a guard outside one can't fire.
     pub fn is_running(&self) -> bool {
         self.limits.get().is_some()
+    }
+
+    /// Whether [`Budget::if_idle`] starts an operation.
+    #[inline]
+    pub(crate) fn is_idle(&self) -> bool {
+        !self.is_running() && self.most_stack.get() != 0
+    }
+
+    /// Where no operation is running, one bounded by the stack alone, so that
+    /// a value forced between operations stops at the guard rather than
+    /// overflowing the thread's stack (SW-9148). It may go as deep as the
+    /// session's own operations may from where the shallowest of them
+    /// started, which leaves what their limits keep in reserve
+    /// ([`Limits::for_stack`]: a quarter of the thread's stack). Not simply
+    /// the lowest floor any had: one that started deep in the stack has its
+    /// floor in the reserve. `None` inside an operation, and before the
+    /// first, when nothing has said how large the thread's stack is.
+    pub(crate) fn if_idle(&self) -> Option<Operation<'_>> {
+        if !self.is_idle() {
+            return None;
+        }
+        let most = self.most_stack.get();
+        let floor = self.top_start.get().saturating_sub(most);
+        let left = stack_position().saturating_sub(floor);
+        Some(self.operation(Limits::stack_only(left.min(most))))
     }
 
     /// Starts an operation with fresh counters, measuring stack use from here.
@@ -1188,7 +1220,13 @@ impl Budget {
         // thread: measured only from here, `limits.stack` bytes could run
         // past the thread's real stack.
         let outer = self.stack_floor.get();
-        let floor = stack_position().saturating_sub(limits.stack).max(outer);
+        let here = stack_position();
+        let floor = here.saturating_sub(limits.stack).max(outer);
+        // One with no floor (`stack: usize::MAX`) says nothing of the thread.
+        if floor != 0 && outer == 0 {
+            self.top_start.set(self.top_start.get().max(here));
+            self.most_stack.set(self.most_stack.get().max(limits.stack));
+        }
         // The counted total drops while an operation runs inside another
         // (the outer one's steps are set aside), so phase charging brackets
         // that.
@@ -2146,6 +2184,45 @@ mod tests {
         assert_eq!(take(100), Ok(()));
         assert_eq!(budget.tentative(|| take(1000)), Err(ResourceError::Work));
         assert_eq!(budget.exhausted(), Some(ResourceError::Work));
+    }
+
+    /// Between operations, the guard stops where a session's operation
+    /// started from the top of the stack would (SW-9148): not lower for one
+    /// that started deep in it, nor higher for one given little. There is
+    /// none inside an operation, or before the first.
+    #[test]
+    fn between_operations_the_guard_stops_where_a_session_s_operation_would() {
+        /// `f`, some `bytes` of stack further down.
+        fn deeper<T>(bytes: usize, from: usize, f: &mut dyn FnMut() -> T) -> T {
+            let frame = std::hint::black_box([0u8; 1024]);
+            let result = match from - stack_position() < bytes {
+                true => deeper(bytes, from, f),
+                false => f(),
+            };
+            std::hint::black_box(&frame);
+            result
+        }
+        const KIB: usize = 1024;
+        const SLACK: usize = 16 * KIB;
+        let budget = Budget::default();
+        assert!(budget.if_idle().is_none());
+        let here = stack_position();
+        drop(budget.operation(Limits::stack_only(512 * KIB)));
+        let idle_floor = || {
+            let _idle = budget.if_idle().expect("none is running");
+            assert!(budget.if_idle().is_none());
+            budget.stack_floor.get()
+        };
+        let near = |floor: usize| floor.abs_diff(here - 512 * KIB) < SLACK;
+        assert!(near(idle_floor()));
+        deeper(256 * KIB, here, &mut || {
+            drop(budget.operation(Limits::stack_only(512 * KIB)));
+            assert!(near(idle_floor()));
+        });
+        assert!(near(idle_floor()));
+        drop(budget.operation(Limits::stack_only(KIB)));
+        assert!(near(idle_floor()));
+        assert!(!budget.is_running());
     }
 
     /// Each resource error becomes an `E-RESOURCE` diagnostic of its own
