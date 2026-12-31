@@ -1526,7 +1526,8 @@ cache.
    pass elaborates itself; and if one of those follows a namespace that was left out, the
    pass starts again with everything loaded (`project.rs:357-361`, `:289-296`), because an
    error's text can name any loaded namespace. That rule is what makes invariant I1's
-   weakness for errors (section 8.1) harmless, and it is today's code.
+   weakness for errors (section 8.1) harmless. (Gone since SW-9267: an error's text no
+   longer depends on what is loaded.)
 2. **Entries and hashes.** Each entry is written by `elaborate_namespace_cached` in a
    session that holds the namespace's closure by replay. Its key is the same in every
    session: text, modes, and each dependency's digest (`namespace_cache_key`,

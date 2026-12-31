@@ -230,7 +230,7 @@ pub fn note_errors<'d>(
         let (after, resources) = match IN_REPORT.with_borrow(Clone::clone) {
             InReport::Yes => (Some(Arc::default()), true),
             InReport::OncePassed(after) => (Some(after), false),
-            InReport::No | InReport::Hidden(_) => (None, false),
+            InReport::Hidden(_) => (None, false),
         };
         if let Some(after) = after {
             let lasting =
@@ -248,7 +248,6 @@ pub enum InReport {
     /// This check is the one that reports, after all the namespace uses.
     #[default]
     Yes,
-    No,
     /// The namespace of this name uses one with a syntax error, so what it
     /// finds is mostly a consequence and is counted rather than shown, but
     /// for `E-USES-FAILED`, which leads back to the syntax error.

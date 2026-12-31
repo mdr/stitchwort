@@ -177,8 +177,6 @@ fn check_as(
                 watch: None,
             },
         );
-        // As `check` does: everything loaded if the fill left a namespace.
-        let load = fill.load_after(load);
         let result = session.load_project_for(files, project, target, load);
         let diagnostics = match &result {
             Ok(_) => session.warnings.clone(),
@@ -815,9 +813,7 @@ fn a_failure_is_reported_as_with_one_job_and_the_rest_is_filled() {
             "{what}: the entries differ"
         );
         // `Par.Left` is elaborated once by a worker (unless it has a syntax
-        // error, which no worker is given) and once after the fill: not
-        // twice after it, left out unloaded and then all again after the
-        // error (SW-4719's review, F1).
+        // error, which no worker is given) and once after the fill.
         let elaborated = timings::rows_labelled("Par.Left") - before;
         let expected = if what == "a syntax error" { 1 } else { 2 };
         assert_eq!(elaborated, expected, "{what}: Par.Left elaborated");
@@ -1779,7 +1775,6 @@ fn statements_first_a_digest_mismatch_costs_a_recheck_and_is_counted() {
     let fill = &parallel.fill;
     assert_eq!(fill.mismatches, 1, "{fill:?}");
     assert_eq!(fill.left, 2, "Par.Uses and Par.Top: {fill:?}");
-    assert_eq!(fill.load_after(Load::Diagnostics), Load::Everything);
     assert!(entries(&one) == entries(&dir), "the entries differ");
     let _ = std::fs::remove_dir_all(&one);
     let _ = std::fs::remove_dir_all(&dir);
