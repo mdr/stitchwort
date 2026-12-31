@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TERMINATION] Error: can't show that `never` terminates
+    ╭─[ soundness/termination-part-of-two-matches.sw:10:13 ]
+    │
+ 10 │   | _, _ => never (Succ Zero) Zero
+    │             ───────────┬──────────  
+    │                        ╰──────────── this recursive call might not terminate: the 1st argument, `1`, isn't seen as smaller than `n`; the 2nd argument, `0`, stays the same
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │           p = 0
+    │         `False = True` is false at those values:
+    │           left:  False
+    │           right: True
+    │ 
+    │ Note 2: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
+    │ 
+    │ Note 3: non-terminating definitions are rejected. In order of preference: a `decreasing` measure; a `fuel: Nat` argument computed from a real bound, with a proof it is enough; fuel that fails explicitly when it runs out; `{Partial}` in the result type only for a process meant to go on indefinitely or whose termination can't be proved
+────╯
+[L-BOOL-FALSE-PROP] Hint: `False` here is the `Bool`, read as `False = True`: write `Void`
+    ╭─[ soundness/termination-part-of-two-matches.sw:12:17 ]
+    │
+ 12 │ theorem absurd: False := never 1 0
+    │                 ──┬──  
+    │                   ╰──── a proposition is expected, so this is `False = True`
+    │ 
+    │ Note: `Void` is the empty proposition. The quick fix writes it; the statement's term changes, so `stitchwort lint --fix=bool-false-prop` applies it, and only where the check afterwards is clean. Allow it with `@[allow "bool-false-prop"]` where the `Bool` is meant
+────╯

@@ -195,7 +195,114 @@ fn accepts_calls_that_keep_an_argument_while_another_gets_smaller() {
     assert!(id.is_ok(), "{id:?}");
 }
 
+/// `f n p = case n of Zero → 0; Succ m → case m of Succ _ → 0;
+/// Zero → case p of Succ _ → 0; Zero → f first second`, with `m` the variable
+/// 0 there: the innermost match that `Zero` rebuilds is the one on `p`.
+fn call_where_both_are_zero(
+    p: &mut Prelude,
+    name: &str,
+    arguments: impl FnOnce(DataId) -> [Term; 2],
+) -> Result<DefId, stitchwort_syntax::Diagnostic> {
+    let ty = nats_to_nat(p, 2);
+    let (nat, z) = (p.nat, zero(p));
+    define_rec(p, name, ty, |f| {
+        let on_p = case(
+            1,
+            nat,
+            vec![(vec![], app(f, arguments(nat))), (vec!["p'"], z.clone())],
+        );
+        let on_m = case(0, nat, vec![(vec![], on_p), (vec!["m'"], z.clone())]);
+        lam(
+            "n",
+            lam("p", case(1, nat, vec![(vec![], z), (vec!["m"], on_m)])),
+        )
+    })
+}
+
+/// `Zero` is the part `m` of `n`, as well as `p`, which a match nearer the
+/// call took apart (SW-9263). One constructor further in, too.
+#[test]
+fn accepts_a_constructor_without_fields_rebuilt_from_an_outer_match() {
+    let mut p = Prelude::new();
+    let z = zero(&p);
+    let r = call_where_both_are_zero(&mut p, "part", |_| [z.clone(), v(1)]);
+    assert!(r.is_ok(), "{r:?}");
+    // f n p = case n of Succ m → case m of Succ k → case k of Zero →
+    //   case p of Zero → f (Succ Zero) p: `Succ Zero` is `m`.
+    let ty = nats_to_nat(&p, 2);
+    let nat = p.nat;
+    let r = define_rec(&mut p, "partOfTwo", ty, |f| {
+        let one = Term::ctor(nat, 1, vec![z.clone()]);
+        let on_p = case(
+            2,
+            nat,
+            vec![(vec![], app(f, [one, v(2)])), (vec!["p'"], z.clone())],
+        );
+        let on_k = case(0, nat, vec![(vec![], on_p), (vec!["k'"], z.clone())]);
+        let on_m = case(0, nat, vec![(vec![], z.clone()), (vec!["k"], on_k)]);
+        lam(
+            "n",
+            lam(
+                "p",
+                case(1, nat, vec![(vec![], z.clone()), (vec!["m"], on_m)]),
+            ),
+        )
+    });
+    assert!(r.is_ok(), "{r:?}");
+}
+
 // Must reject
+
+/// Near [`accepts_a_constructor_without_fields_rebuilt_from_an_outer_match`],
+/// with `n` one and `p` zero: `f (Succ Zero) p` and `f (Succ Zero) Zero` are
+/// the call that is running, `f p (Succ Zero)` is `f 0 1`, which ends, but
+/// only by the values, and in `turn` each call makes one argument smaller and
+/// the other larger.
+#[test]
+fn rejects_a_constructor_without_fields_where_nothing_gets_smaller() {
+    let mut p = Prelude::new();
+    let z = zero(&p);
+    let one = |nat| Term::ctor(nat, 1, vec![Term::ctor(nat, 0, vec![])]);
+    let r = call_where_both_are_zero(&mut p, "same", |nat| [one(nat), v(1)]);
+    assert_eq!(code(r), "E-TERMINATION");
+    let r = call_where_both_are_zero(&mut p, "written", |nat| [one(nat), z.clone()]);
+    assert_eq!(code(r), "E-TERMINATION");
+    // turn n p = case n of
+    //   Zero → case p of Zero → 0; Succ q → case q of Zero → turn (Succ Zero) Zero; _ → 0
+    //   Succ m → case m of Zero → (case p of Zero → turn Zero (Succ Zero); _ → 0); _ → 0
+    // `turn 1 0` calls `turn 0 1`, which calls `turn 1 0`. In both calls the
+    // `Zero` is a part of the parameter in its own position.
+    let ty = nats_to_nat(&p, 2);
+    let nat = p.nat;
+    let r = define_rec(&mut p, "turn", ty, |f| {
+        let on_q = case(
+            0,
+            nat,
+            vec![
+                (vec![], app(f.clone(), [one(nat), z.clone()])),
+                (vec!["q'"], z.clone()),
+            ],
+        );
+        let n_zero = case(0, nat, vec![(vec![], z.clone()), (vec!["q"], on_q)]);
+        let on_p = case(
+            1,
+            nat,
+            vec![
+                (vec![], app(f, [z.clone(), one(nat)])),
+                (vec!["p'"], z.clone()),
+            ],
+        );
+        let n_succ = case(0, nat, vec![(vec![], on_p), (vec!["m'"], z.clone())]);
+        lam(
+            "n",
+            lam(
+                "p",
+                case(1, nat, vec![(vec![], n_zero), (vec!["m"], n_succ)]),
+            ),
+        )
+    });
+    assert_eq!(code(r), "E-TERMINATION");
+}
 
 #[test]
 fn rejects_alternating_growth() {

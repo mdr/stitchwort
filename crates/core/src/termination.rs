@@ -44,8 +44,21 @@
 //!   functions' results, `J` (transport never yields a part) and numbers.
 //!   A `NumCase` binds nothing, so it adds no evidence.
 //!
-//! Each argument is related to at most one parameter, the one it was matched
-//! out of, so each graph has at most one arc into each position.
+//! **One arc an argument.** A graph has at most one arc into each position.
+//! An argument is mostly related to one parameter, the one it was matched out
+//! of. But a rebuilt constructor can be what several matches took apart: in a
+//! branch where `m`, a part of `n`, and the first part of `p` are both `Zero`,
+//! the argument `Zero` is each of them, smaller than `n` and than `p`. The
+//! elaborator writes such a `Zero` for `m` in a lifted `match`. Each relation
+//! holds on its own, by the rule above for its own match, and a graph with any
+//! one of them says less than is true, never more: which one is kept decides
+//! only whether the recursion is seen to end. So a graph is first given the
+//! innermost match's, and if the calls aren't seen to end with those, they are
+//! decided once more with each call of a member to itself given, where there
+//! is one, the relation to the parameter in the argument's own position
+//! ([`Call::own`]). Both times, every call is in the analysis with one graph,
+//! so either answer that they end is right. The two are never mixed into one
+//! closure, nor is a call left out of one.
 //!
 //! **The invariant** (docs/proposals/nested-data-types.md §6.4,
 //! recursion-through-map.md §4): `<` relates two values only when, in every
@@ -338,14 +351,25 @@ fn check_members(
         matched_params.push(walker.matched_params);
     }
 
-    let mut group = sct::Group::new(infos.iter().map(|m| m.params.len()).collect());
-    for call in &calls {
-        group
-            .call(call.from, call.to, &call.arcs)
-            .expect("internal error: a call's arcs are within the arities");
-    }
-    match group.check(&g.machine.budget, max_graphs) {
+    let decide = |arcs: fn(&Call) -> &[(usize, usize, Label)]| {
+        let mut group = sct::Group::new(infos.iter().map(|m| m.params.len()).collect());
+        for call in &calls {
+            group
+                .call(call.from, call.to, arcs(call))
+                .expect("internal error: a call's arcs are within the arities");
+        }
+        group.check(&g.machine.budget, max_graphs)
+    };
+    match decide(|call| &call.arcs) {
         Ok(Outcome::Terminates) => Ok(()),
+        // The same calls with other arcs that hold ("One arc an argument").
+        // Running out here leaves the first answer.
+        Ok(Outcome::NoDescent { .. })
+            if calls.iter().any(|call| call.own != call.arcs)
+                && matches!(decide(|call| &call.own), Ok(Outcome::Terminates)) =>
+        {
+            Ok(())
+        }
         Ok(Outcome::NoDescent { path, graph }) => Err(no_descent(
             g,
             &infos,
@@ -410,6 +434,10 @@ struct Call {
     from: usize,
     to: usize,
     arcs: Vec<(usize, usize, Label)>,
+    /// `arcs`, but where an argument rebuilds several matched values, the
+    /// arc from the parameter in its own position, if one of them gives it.
+    /// Each arc holds, as those in `arcs` do.
+    own: Vec<(usize, usize, Label)>,
     span: Span,
     /// The arguments given for the callee's parameters, and the names in
     /// scope, for the error.
@@ -716,15 +744,28 @@ impl Walker<'_> {
         if self.inlined[to] {
             return self.inline(to, args);
         }
-        let arcs = args
+        let arcs: Vec<(usize, usize, Label)> = args
             .iter()
             .enumerate()
             .filter_map(|(j, arg)| self.relate(arg).map(|(i, label)| (i, j, label)))
+            .collect();
+        // Of another member, position `j` is no more this one's than any other.
+        let own = (0..arity)
+            .filter_map(|j| {
+                let first = arcs.iter().copied().find(|(_, to, _)| *to == j);
+                let own = (to == self.from).then(|| self.relate_to(args[j], j));
+                match (own.flatten(), first) {
+                    (Some(own), Some((i, _, first))) if i == j => Some((j, j, own.max(first))),
+                    (Some(own), _) => Some((j, j, own)),
+                    (None, first) => first,
+                }
+            })
             .collect();
         self.calls.push(Call {
             from: self.from,
             to,
             arcs,
+            own,
             span: self.span,
             args: args.iter().map(|a| (*a).clone()).collect(),
             names: self.vars.iter().map(|info| info.name.clone()).collect(),
@@ -803,6 +844,25 @@ impl Walker<'_> {
                 .or_else(|| self.wrapped(arg)),
             _ => None,
         }
+    }
+
+    /// How `arg`, a constructor rebuilding matched values, is related to
+    /// parameter `i`, if one of those is it or a part of it: the strongest
+    /// relation, whichever match it comes from.
+    fn relate_to(&self, arg: &Term, i: usize) -> Option<Label> {
+        if !matches!(arg.strip_loc(), Term::Ctor(..)) {
+            return None;
+        }
+        (self.rebuilt_as(arg, true).iter())
+            .filter_map(|(level, _)| {
+                let info = &self.vars[*level];
+                match (info.param, info.smaller_than) {
+                    (Some(p), _) => (p == i).then_some(Label::Le),
+                    (None, Some(p)) => (p == i).then_some(Label::Lt),
+                    (None, None) => None,
+                }
+            })
+            .max()
     }
 
     /// A one-field constructor around a strict part (rule 3,
@@ -905,21 +965,31 @@ impl Walker<'_> {
     /// if its result's indices don't depend on the parameters (which come
     /// from wherever it's used), and its parameters not at all.
     fn rebuilt(&self, term: &Term) -> Option<(usize, Pins)> {
+        self.rebuilt_as(term, false).first().copied()
+    }
+
+    /// The variables `term` is equal to, by the rule of [`Walker::rebuilt`]:
+    /// the one of the innermost match that fits, at every constructor in
+    /// `term`, or if `all`, those of every match. A constructor without
+    /// fields is what each match on it took apart: in the branch where `m`
+    /// and the first part of `p` are both `Zero`, `Zero` is either.
+    fn rebuilt_as(&self, term: &Term, all: bool) -> Vec<(usize, Pins)> {
         let resolve = |level: usize| self.vars[level].alias.map_or(level, |(l, _)| l);
         match term.strip_loc() {
-            Term::Var(ix) => {
-                let level = self.vars.len().checked_sub(ix + 1)?;
-                Some(self.vars[level].alias.unwrap_or((level, Pins::All)))
-            }
+            Term::Var(ix) => (self.vars.len().checked_sub(ix + 1))
+                .map(|level| self.vars[level].alias.unwrap_or((level, Pins::All)))
+                .into_iter()
+                .collect(),
             Term::Ctor(d, c, args) => {
                 let data = self.g.data(*d);
                 let ctor = &data.ctors[*c];
-                let fields: Vec<Option<(usize, Pins)>> =
-                    args.iter().map(|a| self.rebuilt(a)).collect();
-                let m = self.matched.iter().rev().find(|m| {
-                    let field = |j: usize| match fields[j] {
-                        Some((level, pins)) if level == resolve(m.fields.start + j) => Some(pins),
-                        _ => None,
+                let fields: Vec<Vec<(usize, Pins)>> =
+                    args.iter().map(|a| self.rebuilt_as(a, all)).collect();
+                let fits = |m: &&Matched| {
+                    let field = |j: usize| {
+                        let matched = resolve(m.fields.start + j);
+                        (fields[j].iter())
+                            .find_map(|(level, pins)| (*level == matched).then_some(*pins))
                     };
                     m.data == *d
                         && m.ctor == *c
@@ -932,7 +1002,7 @@ impl Walker<'_> {
                                     })
                                 })
                         })
-                })?;
+                };
                 let n = ctor.fields.len();
                 let free_of_params = ctor
                     .result
@@ -943,9 +1013,19 @@ impl Walker<'_> {
                 } else {
                     Pins::Nothing
                 };
-                Some((resolve(m.scrutinee), pins))
+                let mut found: Vec<(usize, Pins)> = Vec::new();
+                for m in self.matched.iter().rev().filter(fits) {
+                    let level = resolve(m.scrutinee);
+                    if found.iter().all(|(l, _)| *l != level) {
+                        found.push((level, pins));
+                    }
+                    if !all {
+                        break;
+                    }
+                }
+                found
             }
-            _ => None,
+            _ => Vec::new(),
         }
     }
 
