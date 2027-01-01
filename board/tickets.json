@@ -1,5 +1,5 @@
 {
-  "next": 9324,
+  "next": 9325,
   "tickets": [
     {
       "id": 47,
@@ -101766,7 +101766,7 @@
     {
       "id": 9293,
       "title": "The counterexample search finds nothing once a type holds a proof about its text: the ledger's wrong sign lost its example when Currency came in",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101774,10 +101774,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Trial 19 (SW-9283), finding 7: the cause is a guess (it can't make a Currency). Confirm first. See SW-1063 (custom generators, undecided).",
+      "body": "Trial 19 (SW-9283), finding 7: the cause is a guess (it can't make a Currency). Confirm first. See SW-1063 (custom generators, undecided).\n\nA proof field that doesn't compute to equations is decided by its Decidable instance, and listing values has at most a fifth of the steps, so that the inputs are run. The ledger's wrong sign has its example again. Few-texts types: SW-9324.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
-      "commits": []
+      "updated": "2027-01-01",
+      "commits": [
+        "695cdce7f2"
+      ]
     },
     {
       "id": 9294,
@@ -101822,9 +101824,9 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Trial 19 (SW-9283), friction; no cause known. Reproduce first; a limit on the fallback, said in the output, may be enough.",
+      "body": "Trial 19 (SW-9283), friction; no cause known. Reproduce first; a limit on the fallback, said in the output, may be enough.\n\nNot reproduced by SW-9317's lane, 1 Jan 2027: three searches comparing every declaration took 2 to 3 s each, one at a time. Not tried: several in one command, the trial's own patterns. Plain search sets no deadline; the engine supports one.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -102174,7 +102176,7 @@
     {
       "id": 9317,
       "title": "stitchwort eval and the REPL don't run a call in a let whose function is worked out: (let n := (if True then whole 3 else whole 2) 4; True) gives True",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102182,15 +102184,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "The kind of SW-9309 (mended for tests in crates/elab/src/test_body.rs), found by its lane, 31 Dec 2026. With a type on the let it is refused.",
+      "body": "The kind of SW-9309 (mended for tests in crates/elab/src/test_body.rs), found by its lane, 31 Dec 2026. With a type on the let it is refused.\n\nWhat eval and the REPL are given is looked over for calls that nothing runs, as a test is (crates/elab/src/unrun.rs), and refused with E-ABILITY or E-PARTIAL, as the call written directly is. Still there: () => (let n := (if c then f else g) 4; True) has type () → Bool and never runs the call; that is D4267. Model result (three tickets): Opus, worked, about 55 min awake (est. 80).",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
-      "commits": []
+      "updated": "2027-01-01",
+      "commits": [
+        "3d0c49718f"
+      ]
     },
     {
       "id": 9318,
       "title": "A theorem that needs a declaration with an error still runs its first cases in full (11.5 s each in the mistyped cases-beside-too-large): stop at the first failure that shows it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102198,15 +102202,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9308, 31 Dec 2026: the mistyped program takes 37 s against 11 s for the right one (was 91). The tries are spread over five functions in cases.rs. Also: bodies that use a definition with a type error, which has a stand-in, are still checked twice or more, since the second check can succeed. scratchpad keep-9308/case1970.sw.",
+      "body": "Left by SW-9308, 31 Dec 2026: the mistyped program takes 37 s against 11 s for the right one (was 91). The tries are spread over five functions in cases.rs. Also: bodies that use a definition with a type error, which has a stand-in, are still checked twice or more, since the second check can succeed. scratchpad keep-9308/case1970.sw.\n\nOne check at the door of cases: a goal that mentions a declaration with an error gets one try that stops early. The file: 34.8 s to 2.1 s. Errors of another namespace aren't covered.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
-      "commits": []
+      "updated": "2027-01-01",
+      "commits": [
+        "9dcdeeaea2"
+      ]
     },
     {
       "id": 9319,
       "title": "Some (xs != []) = Some True is silently read as an equation between propositions, not between Bools",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102222,7 +102228,7 @@
     {
       "id": 9320,
       "title": "(xs != [1]) = True is accepted in a statement and (xs != []) = True is not",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102279,6 +102285,22 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Case of seed 8 (SW-9314's lane, 1 Jan 2027).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9324,
+      "title": "The counterexample search takes no text literals from the program: a type that few texts fit (code == EUR || code == GBP) has no values, and check --counterexamples says none in 221 cases (sizes up to 0), which reads as evidence",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9293, 1 Jan 2027. Numbers in the program are taken as values already (Inputs::with_constants in crates/elab/src/counterexample/inputs.rs); do the same for texts. And where a type had no values the line must say so, not count cases.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
