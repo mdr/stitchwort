@@ -503,6 +503,11 @@ fn one_for_the_file(d: &Diagnostic) -> Option<(FileId, String)> {
     Some((span.file, d.message.clone()))
 }
 
+/// The advice where a value was too large to write out, as the warning
+/// `W-REWRITE-UNCONFIRMED` gives it.
+const LARGE_ARGUMENT: &str = "to keep it small, make the large argument a variable: state a lemma \
+                              for any value of it, and use the lemma here";
+
 impl Elaborator {
     /// Elaborates and checks every declaration of one file, continuing past
     /// errors. Declarations may refer to each other in any order.
@@ -1470,6 +1475,7 @@ impl Elaborator {
         let size = kind == ErrorKind::Resource(Limit::Size);
         if size {
             notes.extend(self.too_large_notes(component, too_large));
+            notes.push(LARGE_ARGUMENT.to_string());
         }
         // A value too large to write out was being computed by the
         // definition last unfolded: worth naming unless the note above

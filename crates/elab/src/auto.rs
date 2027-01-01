@@ -4135,6 +4135,9 @@ fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
         )
         .with_kind(Kind::NoInstance)
         .with_generic_note("supply a proof by name, or write a decision procedure: an `instance` returning `Decidable …`");
+    if let Some(test) = crate::membership::test_of_quantified(cx, prop) {
+        error = error.with_note(test);
+    }
     if mentions_match(cx, prop) {
         error = error.with_note(
             "the `match` is checked where it's written: hold it in a small helper definition, \

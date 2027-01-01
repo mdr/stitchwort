@@ -228,6 +228,36 @@ pub(crate) fn check_member(
     check(cx, &expr, expected).map_err(|e| range_note(cx, container, e))
 }
 
+/// How to write `prop`, `∀ (x ∈ xs) => P` or `∃ (x ∈ xs) => P` over a list, as a
+/// test, for the error that nothing decides it.
+pub(crate) fn test_of_quantified(cx: &Ctx, prop: &Value) -> Option<&'static str> {
+    let registry = cx.g().env.registry();
+    let is_member = |term: &Term| stitchwort_core::pretty::is_list_membership(&cx.g(), term);
+    let prop = cx.quote_folded(prop).ok()?;
+    match prop.strip_loc() {
+        Term::Pi(_, Icit::Explicit, _, after, _) => match after.strip_loc() {
+            Term::Pi(_, Icit::Explicit, premise, ..) if is_member(premise) => Some(
+                "to test every element of a list, write `xs.all (x => …)`, a `Bool`, for \
+                 `∀ (x ∈ xs) => …`",
+            ),
+            _ => None,
+        },
+        Term::Data(d, args) if registry.loaded_data(Builtin::Exists) == Some(*d) => {
+            let Term::Lam(_, _, body, _) = args.last()?.strip_loc() else {
+                return None;
+            };
+            match body.strip_loc() {
+                Term::Data(_, parts) if parts.first().is_some_and(|p| is_member(p)) => Some(
+                    "to test whether some element of a list passes, write `xs.any (x => …)`, a \
+                     `Bool`, for `∃ (x ∈ xs) => …`",
+                ),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
     Ok(matches!(force(&cx.g(), ty.clone())?,
         Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::Bool, d)))

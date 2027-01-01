@@ -2270,6 +2270,12 @@ fn form_against(
             arithmetic_against(cx, expr, &expected)
         }
         (Expr::Neg(..), _) => arithmetic_against(cx, expr, &expected),
+        (Expr::Binary(_, a, b, _), Value::Pi(..))
+            if matches!(**a, Expr::Hole(_)) || matches!(**b, Expr::Hole(_)) =>
+        {
+            fallback_named(cx, expr, &expected, named)
+                .map_err(|e| crate::numbers::hole_compared_note(expr, e))
+        }
         (Expr::Reify { .. }, _) => crate::reify::check_reify(cx, expr, &expected),
         (Expr::Induct { .. }, _) => crate::induct_match::check_induct(cx, expr, &expected),
         (Expr::Calc { .. }, _) => crate::calc::check_calc(cx, expr, &expected),

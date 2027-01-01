@@ -2806,8 +2806,8 @@ fn unknown_member_worded(
     if last == TyHead::Eq && field.text == "impossible" {
         d = d.with_note(
             "`impossible` is for a proof of `Void` or `Empty`, and this proves an equation. If \
-             its two sides can never be equal, give it a name (`let clash := …`) and prove the \
-             goal by `cases`",
+             its two sides can never be equal, have it in scope under a name (`let clash := …`) \
+             and write `cases` alone, without the name, for the proof",
         );
     }
     if field.text == "ext"

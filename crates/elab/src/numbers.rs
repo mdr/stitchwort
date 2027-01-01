@@ -1839,6 +1839,36 @@ fn prepare<'a>(
     Ok((g, top, sides))
 }
 
+/// A comparison with a `_` for a side where a function is expected, in which
+/// `_` may have been meant for its argument (`xs.any (_ == path)`): `e`, its
+/// type mismatch, with the section that says it.
+pub(crate) fn hole_compared_note(expr: &Expr, e: Diagnostic) -> Diagnostic {
+    let Expr::Binary(op, a, b, _) = expr else {
+        return e;
+    };
+    // An error inside a side is about that, not about the comparison.
+    if e.is_resource() || e.primary_span() != Some(expr.span()) {
+        return e;
+    }
+    let op = op_text(*op);
+    let (section, body) = match (&**a, &**b) {
+        (Expr::Hole(_), Expr::Hole(_)) => return e,
+        (Expr::Hole(_), other) => {
+            let other = crate::queue::syntax(other);
+            (format!("({op} {other})"), format!("x {op} {other}"))
+        }
+        (other, Expr::Hole(_)) => {
+            let other = crate::queue::syntax(other);
+            (format!("({other} {op})"), format!("{other} {op} x"))
+        }
+        _ => return e,
+    };
+    e.with_note(format!(
+        "a `_` stands for a value that the compiler is to work out, not for a function's \
+         argument: leave it out, `{section}`, or name the argument, `x => {body}`"
+    ))
+}
+
 /// For `_ + 1` where a function is expected, as if `_` were its parameter.
 const HOLE_AS_PARAMETER: &str = "a `_` stands for a value that the compiler is to work out, not \
                                  for a function's argument: name the argument, as in `n => n + 1`";
