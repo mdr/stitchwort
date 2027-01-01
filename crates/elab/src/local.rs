@@ -166,8 +166,12 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
             .push((key.clone(), name.span));
         keys.push(key);
     }
-    for component in components(defs) {
-        self::component(cx, defs, &keys, &methods, &component)?;
+    for members in components(defs) {
+        let (_, ty, ..) = signature(&defs[members[0]]);
+        let elaborate = |cx: &mut Ctx| component(cx, defs, &keys, &methods, &members);
+        // One that performs `Partial` stands alone: of several that call each
+        // other, `component` refuses it.
+        crate::effects::allowing_own_calls(cx, ty, elaborate, elaborate)?;
     }
     Ok(())
 }

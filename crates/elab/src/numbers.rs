@@ -2904,9 +2904,10 @@ impl crate::queue::ErrorFrame for LeafFrame {
 /// `leaf` isn't a proposition, but the group is on propositions because
 /// another side, `decided` (with its operator), is `x != y`, which in a
 /// statement is `Not (x = y)`: the error is reported at that `!=`, saying
-/// how to get the `Bool` instead.
+/// how to get the `Bool` instead, unless `leaf` isn't a `Bool` either, which
+/// the `Bool` would be no better beside.
 fn prop_not_equal(
-    cx: &Ctx,
+    cx: &mut Ctx,
     e: &Diagnostic,
     leaf: &Expr,
     t: &Value,
@@ -2928,25 +2929,43 @@ fn prop_not_equal(
         NeForm::Ascii => "!=",
         NeForm::Unicode => "≠",
     };
-    Some(
-        Diagnostic::error(
-            "E-NOT-A-TYPE",
-            format!("in a statement, `{written}` is the proposition, not a `Bool`"),
-        )
-        .with_label(
-            decided.span(),
-            format!(
-                "this `{written}` is `Not (… = …)`, a proposition, so this `{}` compares \
-                 propositions",
-                op
-            ),
-        )
-        .with_label(leaf.span(), "but this isn't a proposition")
-        .with_note(format!(
-            "for the `Bool` that `{written}` computes, ascribe it: `((x {written} y): Bool)`; \
-             or compare with `==` instead, as `(x == y) = False`"
-        )),
+    let said = Diagnostic::error(
+        "E-NOT-A-TYPE",
+        format!("in a statement, `{written}` is the proposition, not a `Bool`"),
     )
+    .with_label(
+        decided.span(),
+        format!(
+            "this `{written}` is `Not (… = …)`, a proposition, so this `{op}` compares \
+             propositions"
+        ),
+    );
+    if let Some(ty) = type_but_bool(cx, leaf) {
+        return Some(said.with_label(leaf.span(), format!("but this has type `{ty}`")));
+    }
+    Some(
+        said.with_label(leaf.span(), "but this isn't a proposition")
+            .with_note(format!(
+                "for the `Bool` that `{written}` computes, ascribe it: `((x {written} y): \
+                 Bool)`; or compare with `==` instead, as `(x == y) = False`"
+            )),
+    )
+}
+
+/// The type of `expr`, as shown, if it is known and isn't `Bool`. Only for a
+/// message: nothing of the look is kept.
+fn type_but_bool(cx: &mut Ctx, expr: &Expr) -> Option<String> {
+    crate::matching::near::unnoticed(cx, |cx| {
+        crate::matching::near::aside(cx, |cx| {
+            let (term, ty) = infer(cx, expr)?;
+            let (_, ty) = insert(cx, term, ty)?;
+            let known = match force(&cx.g(), ty.clone())? {
+                Value::Data(..) => !crate::membership::is_bool(cx, &ty)?,
+                _ => false,
+            };
+            Ok(known.then(|| cx.show(&ty)))
+        })
+    })
 }
 
 /// Leaf `i`, of type `found`, isn't the group's type `t`.

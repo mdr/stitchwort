@@ -17,6 +17,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
+use stitchwort_core::budget::Instant;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::{DataId, Ev};
 use stitchwort_elab::LibraryIndex;
@@ -47,6 +48,9 @@ pub struct Options {
     pub limit: usize,
     /// Only declarations in these namespaces (`--in`, SW-993); none: all.
     pub within: Vec<String>,
+    /// How long comparing may take: then what was found so far is the answer,
+    /// with a warning. `None`: until every declaration is compared.
+    pub time: Option<std::time::Duration>,
 }
 
 impl Default for Options {
@@ -57,6 +61,7 @@ impl Default for Options {
             all: false,
             limit: 10,
             within: Vec::new(),
+            time: None,
         }
     }
 }
@@ -1109,8 +1114,7 @@ pub struct Budget {
     pub out_of_budget: usize,
     /// More matched than `--limit` shows.
     pub truncated: bool,
-    /// Every candidate was compared (stage 1 has no whole-search time
-    /// limit, so always true).
+    /// Every candidate was compared: false after [`Options::time`].
     pub exhausted: bool,
     /// Comparisons that failed with an internal error, each taken as no
     /// match. Should be 0.
@@ -1239,7 +1243,7 @@ impl Session {
             anywhere: !query.conclusion_only,
             iff,
             filter: true,
-            deadline: None,
+            deadline: options.time.map(|time| Instant::now() + time),
         };
         let mut warnings: Vec<String> = within_warning.into_iter().collect();
         // Each reading of the pattern's overloaded operators that
@@ -1442,13 +1446,29 @@ impl Session {
                  to search for it in names, quote it: `search '\"{name}\"'`"
             ));
         }
+        if found.stats.stopped
+            && let Some(time) = options.time
+        {
+            warnings.push(format!(
+                "the search stopped after {time:?}, before it had compared every declaration, so \
+                 there may be more matches: to narrow it, add a name that the type must mention \
+                 (`, List.length`) or a namespace (`--in Std.List`); `--time` lets it go on for \
+                 longer"
+            ));
+        }
+        let every = if found.stats.stopped {
+            "the search went on to every declaration"
+        } else {
+            "every declaration was compared"
+        };
         match tier {
-            Some(SearchTier::Relaxed) => warnings.push(
-                "nothing that names everything the pattern names matched, so every declaration was compared (the relaxed pass): read these as weaker".to_string(),
-            ),
-            Some(SearchTier::Unfiltered) => warnings.push(
-                "the pattern names no definition or type to narrow the search by, so every declaration was compared".to_string(),
-            ),
+            Some(SearchTier::Relaxed) => warnings.push(format!(
+                "nothing that names everything the pattern names matched, so {every} (the relaxed \
+                 pass): read these as weaker"
+            )),
+            Some(SearchTier::Unfiltered) => warnings.push(format!(
+                "the pattern names no definition or type to narrow the search by, so {every}"
+            )),
             _ => {}
         }
         let mut unprinted = Vec::new();
@@ -1504,7 +1524,7 @@ impl Session {
                 compared: found.stats.compared,
                 out_of_budget: found.stats.out_of_budget,
                 truncated: found.hits.len() > options.limit,
-                exhausted: true,
+                exhausted: !found.stats.stopped,
                 internal_errors: found.stats.internal_errors,
             },
             warnings,
@@ -1851,6 +1871,7 @@ fn merge(g: &Ev, mut runs: Vec<Found>) -> Found {
         stats.candidates = stats.candidates.max(run.stats.candidates);
         stats.compared += run.stats.compared;
         stats.unifications += run.stats.unifications;
+        stats.stopped |= run.stats.stopped;
         stats.out_of_budget += run.stats.out_of_budget;
         (stats.out_of_budget_items).extend(run.stats.out_of_budget_items.iter().copied());
         stats.upgraded += run.stats.upgraded;

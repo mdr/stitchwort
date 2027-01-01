@@ -83,7 +83,7 @@ fn of_version(
         .map_or(Vec::new(), |(_, diagnostics)| diagnostics.clone())
 }
 
-fn send(
+pub(super) fn send(
     sender: &Sender<Message>,
     uri: Url,
     version: Option<i32>,
