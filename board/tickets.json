@@ -101989,7 +101989,7 @@
     {
       "id": 9306,
       "title": "A rewrite that finds nothing is searched again in full by each retry around it: the ledger's date proof spends its whole budget 8 times",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101999,13 +101999,13 @@
       "epic": "elaborator-kernel",
       "body": "From SW-9292, 31 Dec 2026: scratchpad keep-9292/date-word-not-found.sw, 144 M steps and 15 s; 78 s in the trial. Each try walks about 1.1 M parts of the computed date text, then spends 1,000,000 steps on one comparison. Remembering that a rule found nothing in the same goal would do.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
       "id": 9307,
       "title": "An array copy after State.get that isn't warned of, where the old state is put back in a match arm and read by a local function: the fourth such miss this week",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102015,7 +102015,7 @@
       "epic": "diagnostics",
       "body": "Overmind, 31 Dec 2026, on b3b2d941c0: task fuzz:copies STATES=4000 SEED=0x6b36779c, case 2774 (3 copies, 2 warned), 1 program of 4,000; scratchpad keep-9307/case2774.sw.txt. Earlier: SW-9240, SW-9246, SW-9256. Before mending: why does the analysis (crates/elab/src/consume.rs) keep missing a second holder of the old state; is there one rule that covers them (what State.get gave is held by whatever mentions it, a local function too, until its last use)? A missing warning only: the program's answer is right.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -102238,7 +102238,7 @@
     {
       "id": 9321,
       "title": "A match with several scrutinees on a let-bound value can take over 250 million steps (70 s)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
