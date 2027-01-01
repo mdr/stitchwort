@@ -1,5 +1,5 @@
 {
-  "next": 9349,
+  "next": 9351,
   "tickets": [
     {
       "id": 47,
@@ -102497,7 +102497,7 @@
     {
       "id": 9334,
       "title": "Library laws: xs.all (!= c) gives c ∉ xs; a zero-padded number reads back; a set rebuilt from its toList is the same set; Set.containsFromListIff's doc says that it also serves foldLeft insert",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102651,7 +102651,7 @@
     {
       "id": 9343,
       "title": "Messages from trial 20: byComputing after let (a, b) := (x, y) doesn't name the pattern let; .read advised where .read is and .read.read works; rewrite repeatedly rule without brackets says unknown name repeatedly; a type named like its namespace can't get a function from a child namespace and the advice makes another function",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102659,15 +102659,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Findings 3, 5, 6, 7; the if of finding 10.",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Findings 3, 5, 6, 7; the if of finding 10.\n\nlet (a, b) := (x, y) in a proof: the names stand for the parts (tried first, the match after). fact.read reads on to the first layer that takes an argument. Notes for repeatedly without brackets, a type named like its namespace, .read on a negation, an if that a hypothesis settles. Model result (three tickets): Opus, worked, 58 min (est. 80).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "8bc517bd33"
+      ]
     },
     {
       "id": 9344,
       "title": "A parser's error at a mark (Parse.ensureAt) picks up what another alternative expected, so users read: there is no function called 'summ'; expected '(', got 's'; it depends on the alternatives' order",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102675,15 +102677,19 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 4: ensure-neighbours.sw. Also Parse.optional call followed by a number.",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 4: ensure-neighbours.sw. Also Parse.optional call followed by a number.\n\nA parser's own message wins over expectations at its point, whatever the order of alternatives; new Problem case MessageAt. It was also lost after a repetition. No law changed.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "4841aecc69",
+        "37bcf71034",
+        "9ab0cd3153"
+      ]
     },
     {
       "id": 9345,
       "title": "Library: Map.removeSmaller, Parse.Runs law for ensureAt, pieces of splitOn don't hold the separator, one argument order for Map.getInsertOther and Map.getRemoveOther",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102699,7 +102705,7 @@
     {
       "id": 9346,
       "title": "Guide: a relation defined by cases (type Reaches ...: (from to: Nat) -> Prop) and the way to the Parse.Runs laws are missing",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102731,7 +102737,7 @@
     {
       "id": 9348,
       "title": "Decisions made by printed text: reify_offer reads a row from the printed type (a named result type gets no note), unfold n in byWalking matches by the end of a name (could take the wrong definition), omega/explain.rs:447; and a scan rule that refuses them",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102739,7 +102745,42 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9340's lane, 1 Jan 2027. Seen, not judged: lift.rs:1193 and 4456, auto.rs:2281, closing.rs:723, matching.rs:6630, autobind.rs:468; wording only: interfaces.rs:1525, infer.rs:106, arrow_bind.rs:335, if_line.rs:194, 282. Fourth of the kind: the scan rule is what ends it.",
+      "body": "From SW-9340's lane, 1 Jan 2027. Seen, not judged: lift.rs:1193 and 4456, auto.rs:2281, closing.rs:723, matching.rs:6630, autobind.rs:468; wording only: interfaces.rs:1525, infer.rs:106, arrow_bind.rs:335, if_line.rs:194, 282. Fourth of the kind: the scan rule is what ends it.\n\nunfold step in a walk unfolded any function whose name ends in .step: a correct proof failed (walk-unfold-same-end.sw). A plain bug (D4261, orchestrator's call): a name in scope means what it means there. reify_offer asks the type. A scan rule refuses decisions on show(...) text, 15 exceptions listed. Left: SW-9350.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "2c7448ca94",
+        "4fab21de07"
+      ]
+    },
+    {
+      "id": 9349,
+      "title": "With import Board (Board as Grid), Board.Board works in a def's type but is unknown in a test, and the note suggests Grid.Board; def Board.double could be accepted if imports were placed before qualified names are registered",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9343's lane, 1 Jan 2027.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9350,
+      "title": "closing.rs:723: a suggested argument that holds a text with a question mark is written as _ (read from the code, not reproduced)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9348's lane, 1 Jan 2027.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
