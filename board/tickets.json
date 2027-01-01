@@ -90664,7 +90664,7 @@
     {
       "id": 8686,
       "title": "A numeric goal under a ∀ (… .length > 0, with a record of seven lists) still ends in E-CASES-BUDGET: the hypotheses' lists are split before the goal's own test",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -90674,7 +90674,7 @@
       "epic": "proof-automation",
       "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -102906,7 +102906,7 @@
     {
       "id": 9357,
       "title": "cases splits what has nothing to do with the goal: 18 to 73 s to refuse, and a right proof 22 s (225 M steps) that is quick with less in scope",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
