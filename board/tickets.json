@@ -33245,7 +33245,7 @@
     {
       "id": 5333,
       "title": "Std: Map.isEmpty has no lemmas relating it to size or get; add a small set (isEmpty ↔ size = 0 ↔ ∀ k, get k = None)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102814,7 +102814,7 @@
     {
       "id": 9351,
       "title": "Map.getInsert takes key, value, map and Set.containsInsert key, set, where getRemove and the ...Other laws take the collection first; a match | with its arms on the following lines is a parse error that could say to drop the bar",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102866,7 +102866,7 @@
     {
       "id": 9354,
       "title": "An error below rewrite h at fact, inside match h: f x with, is reported at the rewrite, which is right: rewrite found no f x (any type error below, not an unknown name)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102884,7 +102884,7 @@
     {
       "id": 9355,
       "title": "byComputing on a handler's own law (options.flatMap resume) is refused with both sides printed the same, and the note names no way on: Effect.translateNoOp proves it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102902,7 +102902,7 @@
     {
       "id": 9356,
       "title": "match h: f x leaves f x in the goal and says nothing where f x computes to a pair; a proof broke so when a parser got an optional word",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102957,7 +102957,7 @@
     {
       "id": 9359,
       "title": "Small misleading messages of trial 21: one mistake in an ability makes every use an error; an arm taken by an inner match is called a qualified name; a proof field is called data; byComputing as a pattern quietly is a variable; no lambda suggested for a record proposition partly applied; importing an operation doesn't say where it is",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102975,7 +102975,7 @@
     {
       "id": 9360,
       "title": "Library: when ++, filterMap and flatMap give an empty list; two different members of a list are in pairs one way round or the other",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103057,7 +103057,7 @@
     {
       "id": 9365,
       "title": "Design review: a wrong proof is checked in up to 24 passes, mended case by case in 33 sections of error-retry-cost.md; what design would bound the cost of refusing by a small multiple of the right proof",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
