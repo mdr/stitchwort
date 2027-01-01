@@ -1726,11 +1726,11 @@ pub(crate) struct LibraryState {
     pub times_asked: Vec<(DefId, bool)>,
     /// The files loaded so far, in order.
     pub order: Vec<usize>,
-    /// Those of them that have errors. Their errors were given to whoever
-    /// loaded them first, and nobody after that is told, so nothing checked
-    /// with one of them may be kept as checked
+    /// Those of them that have errors, with what loading each gave, which
+    /// every later request for it gives again. A file that needs one isn't
+    /// loaded, and nothing checked with one of them may be kept as checked
     /// ([`Elaborator::broken_library_file`]).
-    pub failed: BTreeSet<usize>,
+    pub failed: BTreeMap<usize, Vec<Diagnostic>>,
     /// What the core declared, for making its equations in its own scope.
     pub core: scope::CoreExtent,
     /// The cache keys of the files worked out so far (`cache::Elaborator::
@@ -1746,6 +1746,13 @@ pub(crate) struct LibraryState {
     /// tests, and one written over a file that has them wouldn't be what a
     /// session without them gives.
     pub uncached: BTreeSet<usize>,
+}
+
+impl LibraryState {
+    /// Whether file `f` is loaded and has no errors.
+    fn is_ready(&self, f: usize) -> bool {
+        self.state[f] == LoadState::Loaded && !self.failed.contains_key(&f)
+    }
 }
 
 /// Library file keys already worked out, by the modes they were made under:
@@ -1821,7 +1828,7 @@ impl Elaborator {
             elaborating_from: None,
             times_asked: Vec::new(),
             order: Vec::new(),
-            failed: BTreeSet::new(),
+            failed: BTreeMap::new(),
             core: scope::CoreExtent {
                 defs: self.kernel.env.def_count(),
                 datas: self.kernel.env.data_count(),
@@ -2337,7 +2344,7 @@ impl Elaborator {
             return self.load_needs(needs);
         };
         let roots: BTreeSet<usize> = (reach.iter().copied())
-            .filter(|&f| lib.state[f] != LoadState::Loaded)
+            .filter(|&f| !lib.is_ready(f))
             .collect();
         if !roots.is_empty() {
             self.load_libraries(&roots)?;
@@ -2353,9 +2360,7 @@ impl Elaborator {
         let Some(lib) = &self.session.library else {
             return Ok(());
         };
-        let roots = lib
-            .index
-            .resolve_needs(needs, &|f| lib.state[f] == LoadState::Loaded);
+        let roots = lib.index.resolve_needs(needs, &|f| lib.is_ready(f));
         if !roots.is_empty() {
             self.load_libraries(&roots)?;
         }
@@ -2448,7 +2453,8 @@ impl Elaborator {
         }
     }
 
-    /// Loads `needs` and what they need, in canonical order.
+    /// Loads `needs` and what they need, in canonical order. One that has
+    /// errors gives them each time it is asked for.
     pub(crate) fn load_libraries(
         &mut self,
         needs: &BTreeSet<usize>,
@@ -2458,7 +2464,7 @@ impl Elaborator {
         };
         let index = lib.index.clone();
         let order = index
-            .load_order(needs, &|f| lib.state[f] == LoadState::Loaded)
+            .load_order(needs, &|f| lib.is_ready(f))
             .map_err(|cycle| vec![file_cycle(index.cycle_message(&cycle))])?;
         crate::library_wait::needs(&order);
         for f in order {
@@ -2568,7 +2574,7 @@ impl Elaborator {
             return None;
         }
         let needed = lib.index.closure(&files.into_iter().collect(), &|_| false);
-        let f = needed.intersection(&lib.failed).next()?;
+        let f = lib.failed.keys().find(|f| needed.contains(f))?;
         Some(&lib.index.files[*f].path)
     }
 
@@ -2849,7 +2855,7 @@ impl Elaborator {
             .expect("a library is installed");
         let index = lib.index.clone();
         match lib.state[f] {
-            LoadState::Loaded => return Ok(()),
+            LoadState::Loaded => return lib.failed.get(&f).cloned().map_or(Ok(()), Err),
             LoadState::Loading => {
                 let by = lib.stack.last().copied().unwrap_or(f);
                 return Err(vec![file_cycle(index.cycle_message(&[by, f]))]);
@@ -3013,20 +3019,20 @@ impl Elaborator {
             lib.times_asked = outer_asked;
         }
         if !ok {
-            if let Some(lib) = &mut self.session.library {
-                lib.failed.insert(f);
-            }
             // Running out of resources isn't a bug in the file: it's the
             // answer for the program that needed it, as for the core.
             // Nor is a syntax error in a library file being edited.
-            if diagnostics.iter().any(crate::undo::fatal) || !file.parse_errors.is_empty() {
-                return Err(diagnostics);
+            if !diagnostics.iter().any(crate::undo::fatal) && file.parse_errors.is_empty() {
+                let broken = broken(format!(
+                    "the library file `{name}` doesn't check: fix it in the standard library's \
+                     source"
+                ));
+                diagnostics.insert(0, broken);
             }
-            let mut all = vec![broken(format!(
-                "the library file `{name}` doesn't check: fix it in the standard library's source"
-            ))];
-            all.extend(diagnostics);
-            return Err(all);
+            if let Some(lib) = &mut self.session.library {
+                lib.failed.insert(f, diagnostics.clone());
+            }
+            return Err(diagnostics);
         }
         self.drop_unconfirmed(f);
         Ok(())
