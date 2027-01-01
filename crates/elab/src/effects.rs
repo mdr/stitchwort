@@ -309,7 +309,7 @@ impl Row {
         }
     }
 
-    fn position(&self, ability: usize) -> Option<usize> {
+    pub(crate) fn position(&self, ability: usize) -> Option<usize> {
         self.labels.iter().position(|l| l.ability == ability)
     }
 }
@@ -1358,6 +1358,23 @@ pub(crate) fn not_allowed_in_test(mut d: Diagnostic) -> Diagnostic {
 /// How [`not_allowed`]'s message reads around the ability's name, so
 /// [`passed_not_allowed`] can tell which ability it was.
 const NOT_ALLOWED: (&str, &str) = ("this may perform `", "`, which isn't allowed here");
+
+/// The error for `label`, performed where nothing may be.
+pub(crate) fn performs_in_pure(cx: &Ctx, label: &Label) -> Diagnostic {
+    let nothing = Row {
+        labels: Vec::new(),
+        tail: None,
+        partial: false,
+        div: None,
+    };
+    not_allowed(cx, label, &nothing)
+}
+
+/// The error for partial code, whose function is worked out, where nothing may
+/// be performed.
+pub(crate) fn partial_in_pure(cx: &Ctx) -> Diagnostic {
+    partial_in_total(cx, &Term::Refl)
+}
 
 /// The error for `label`, performed where the row `to` has no room for it.
 fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
