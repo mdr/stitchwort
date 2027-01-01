@@ -318,6 +318,11 @@ pub fn core_files_named(target: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// Whether the full name `name` is `target` or under it.
+fn is_under(name: &str, target: &str) -> bool {
+    (name.strip_prefix(target)).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
 /// The namespace of the built-in equality's dot calls (`dot.rs`).
 const EQ_NAMESPACE: &str = "Std.Eq";
 
@@ -703,11 +708,8 @@ impl LibraryIndex {
     /// The files, but for the core, that may declare a full name that is
     /// `target` or starts with it and a dot.
     pub fn files_under(&self, target: &str) -> BTreeSet<usize> {
-        let under = |name: &str| {
-            (name.strip_prefix(target)).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-        };
         (self.names())
-            .filter(|(name, _)| under(name))
+            .filter(|(name, _)| is_under(name, target))
             .map(|(_, f)| f)
             .chain(self.owner_of_path(target))
             .filter(|&f| f != 0)
@@ -1970,6 +1972,34 @@ impl Elaborator {
     pub fn library_declares(&self, path: &str) -> bool {
         self.library_index()
             .is_some_and(|index| index.owner(path).is_some())
+    }
+
+    /// Whether the library declares something named `target` or under it: a
+    /// declaration or a namespace, loaded or not.
+    pub fn library_has(&self, target: &str) -> bool {
+        self.library_index()
+            .is_some_and(|index| index.names().any(|(name, _)| is_under(name, target)))
+    }
+
+    /// Whether `path` is a library definition's time function or is named after
+    /// it (`Std.List.map.time`). One is made when something asks for it, which
+    /// may be in another file than the definition.
+    pub fn library_may_time(&self, path: &str) -> bool {
+        let Some(index) = self.library_index() else {
+            return false;
+        };
+        let ends = path.match_indices('.').map(|(at, _)| at);
+        ends.chain([path.len()]).any(|end| {
+            crate::time::owner_path(&path[..end])
+                .is_some_and(|(owner, _)| index.owner(owner).is_some())
+        })
+    }
+
+    /// The library's name that `path` is likely a misspelling of.
+    pub fn nearest_library_name(&self, path: &str) -> Option<String> {
+        let index = self.library_index()?;
+        let names = index.names().map(|(name, _)| name.to_string());
+        crate::project::nearest_theorem(names, path)
     }
 
     /// The full name of the library declaration written `name`, in full or

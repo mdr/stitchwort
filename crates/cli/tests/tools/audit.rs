@@ -664,6 +664,53 @@ fn an_unknown_theorem_is_an_error() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("there's no theorem `nope`"));
 }
 
+/// A name that the library doesn't have, alone, beside one it has, or several
+/// in one argument, is an error, and found without loading the whole library:
+/// it was "audited 0 theorems", a pass (SW-9333). A namespace of it that has no
+/// theorems is still only noted.
+#[test]
+fn a_name_the_library_does_not_have_is_an_error() {
+    let dir = folder("unknown-library-name");
+    let good = "Std.Bool.orOfNotTrue";
+    let joined = "Std.Bool.orOfNotTrue Std.Bool.andTrue";
+    for (names, missing, note) in [
+        (&["Std.Bool.orOfNotTru"][..], "Std.Bool.orOfNotTru", good),
+        (
+            &[good, "Std.Bool.orOfNotTru"],
+            "Std.Bool.orOfNotTru",
+            "did you mean",
+        ),
+        (&["Std.Nope.nothing"], "Std.Nope.nothing", ""),
+        (
+            &[joined],
+            joined,
+            "give each name as an argument of its own",
+        ),
+    ] {
+        let args: Vec<&str> = ["audit"].iter().chain(names).copied().collect();
+        let output = stitchwort(&dir, &args);
+        let err = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{names:?}: {err}");
+        let said = format!("error: there's no `{missing}` in the standard library");
+        assert!(
+            err.contains(&said) && err.contains(note),
+            "{names:?}: {err}"
+        );
+        assert!(output.stdout.is_empty(), "{names:?}: {output:?}");
+    }
+}
+
+/// A misspelt theorem of a project or a file is told the nearest one.
+#[test]
+fn a_misspelt_theorem_is_told_the_nearest() {
+    let dir = folder("misspelt-theorem");
+    std::fs::write(dir.join("a.sw"), CLEAN).unwrap();
+    let output = stitchwort(&dir, &["audit", "a.sw", "cleann"]);
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{err}");
+    assert!(err.contains("did you mean `clean`?"), "{err}");
+}
+
 /// T2: `check --counterexamples` prints a theorem that checked though no
 /// input made its hypotheses true, without `--verbose`, and counts it
 /// apart; it still succeeds.

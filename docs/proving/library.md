@@ -30,6 +30,10 @@ checkout's library is found from the binary, so they run from any folder;
   audited 1 theorem: 0 failed, 0 with warnings, 1 passed
   ```
 
+  Only the files that the lemma needs are read, so this takes seconds. Give
+  several names as several arguments. One that the library doesn't have is an
+  error.
+
 - **Run its tests** with `stitchwort test --std Float/Theory.sw` (or a
   folder, or `Std.Float.Theory`). `check --std` checks a test's body but
   doesn't run it. `--only NAME` runs one test. The results aren't cached, and

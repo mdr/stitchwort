@@ -49,7 +49,7 @@
 //! | `closed_arms` | the body as far as a `match` that leaves cases out, once it has failed for good, to say which of them `arithmetic` proves; it always "fails" (`closed_arms.rs`, SW-9285) |
 //! | `dot_notation` | a method call by dot notation, after its prefix form failed (`dot.rs`, `as_dot_notation`); a call that then waits for an unknown has no outcome |
 //! | `pipe_as_call` | `x \|> f y` as the call `f x y`, after it failed with `x` elaborated before anything said what `f` takes (`pipe::again_as_call`, SW-9300) |
-//! | `own_calls_in_rows` | a `let` that writes a `{Partial}` type, in a partial recursive definition, with the definition's own calls allowed in that row (`effects::with_own_calls`, SW-9303) |
+//! | `own_calls_in_rows` | a value or a local definition with its type written, in a partial recursive definition, with the definition's own calls allowed in the `{Partial}` rows written there; then in those that a name there stands for too (`effects::allowing_own_calls`, SW-9303, SW-9315, SW-9331) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -251,6 +251,12 @@ pub(crate) struct Fired {
 }
 
 impl Site {
+    /// Whether an error of this kind is what the second way is for, so that it
+    /// is no error there, and says nothing of a program that fails both ways.
+    fn mends(self, kind: Kind) -> bool {
+        matches!((self, kind), (Site::OwnCallsInRows, Kind::OwnCallEscapes))
+    }
+
     /// Whether what the first way failed with says something about the
     /// program, so that it is reported, and not `E-RESOURCE`, where the second
     /// way runs out ([`ran_out_after`]). Not where the first way lacked
@@ -261,7 +267,7 @@ impl Site {
             // The lambda's type, or the literal's, had unknowns.
             Site::LambdaLate | Site::LateLiterals => false,
             // The row, or what is in it, wasn't worked out.
-            Site::LambdaRow | Site::RetypeTotal => false,
+            Site::LambdaRow | Site::RetypeTotal | Site::OwnCallsInRows => false,
             // A helper, or a time function, wasn't there yet.
             Site::LocalRetries | Site::CostTimes => false,
             // A refusal of the `match` as written, which the second way isn't
@@ -304,8 +310,7 @@ impl Site {
             | Site::SaidWhere
             | Site::BothBranches
             | Site::ClosedArms
-            | Site::PipeAsCall
-            | Site::OwnCallsInRows => true,
+            | Site::PipeAsCall => true,
         }
     }
 }
@@ -512,7 +517,8 @@ pub(crate) const WHERE: &str = "it happened while checking ";
 /// `switch` on meanwhile, which says how: where it is on already, the caller
 /// goes that way at once, so that attempts inside each other add up and don't
 /// multiply. If `again` fails too the error is `failed`, about the program as
-/// the first attempt reads it.
+/// the first attempt reads it; but where that was only for what `again` allows
+/// ([`Site::mends`]), it is what `again` met once it was allowed.
 pub(crate) fn once_more<'e, T>(
     cx: &mut Ctx<'e>,
     (site, at): (Site, Span),
@@ -528,6 +534,9 @@ pub(crate) fn once_more<'e, T>(
     switch(&cx.e.decl).set(outer);
     match fired.finish(again) {
         Err(e) if !crate::undo::fatal(&e) => {
+            if site.mends(failed.kind) && !site.mends(e.kind) {
+                return Err(before.restore_saying(cx).again_with(cx, e));
+            }
             let second = before.restore_saying(cx).with(e);
             Err(said.again_after(cx, failed, &second))
         }

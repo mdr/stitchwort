@@ -47,6 +47,10 @@
 //!   (SW-9128). In an earlier check such a call is taken for one that performs
 //!   nothing, which most are. So is what a lambda or section gives with the
 //!   arguments after its parameters, `(b => b.checked) box 4` (SW-9143);
+//! - a call in a computation whose first arguments are in brackets, `(compose
+//!   double) parse t`, is one call with all of them (SW-9316). In an earlier
+//!   check the part in brackets is finished first, and a row that only a later
+//!   argument says is then the empty one;
 //! - a method section applied where it is written takes its receiver first, as
 //!   the lambda it stands for does (SW-9143);
 //! - a tuple pattern on a proof whose proposition isn't known fails, also where
