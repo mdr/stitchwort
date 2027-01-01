@@ -315,6 +315,8 @@ struct Function {
     /// Whether the first parameter counts the calls left, so must be small.
     counts: bool,
     result: Ty,
+    /// Whether a call performs, being of a function in a [`Row`].
+    performs: bool,
 }
 
 /// The abilities of an effectful function: `State` of a type, `Fail`, and
@@ -338,13 +340,19 @@ impl Row {
 #[derive(Clone, Default)]
 struct Scope {
     vars: Vec<(String, Ty)>,
-    /// Those that stand for another expression: bound by a `let`, or matched
-    /// already. A `match` on several values refuses one that is part of
-    /// another (`E-MATCH-MOTIVE`), so these are matched alone.
-    known: Vec<String>,
     /// The function being defined and the parts of its first argument that
     /// it may call itself on.
     own: Option<(Function, Vec<String>)>,
+}
+
+impl Scope {
+    /// The scope where nothing may be performed: in a condition after a
+    /// pattern, or a function whose type is `Nat → Nat`.
+    fn pure(&self) -> Scope {
+        let mut scope = self.clone();
+        scope.own.take_if(|(own, _)| own.performs);
+        scope
+    }
 }
 
 struct Maker {
@@ -748,7 +756,7 @@ impl Maker {
                 // Its parameter's type is written: where the place says none,
                 // as in `State.eval (x => 3)`, it is asked for.
                 let name = self.fresh();
-                let mut inside = scope.clone();
+                let mut inside = scope.pure();
                 inside.vars.push((name.clone(), Nat));
                 let body = self.expr(&inside, Nat, d);
                 return Node::of(Fun, &format!("(({name}: Nat) => #)"), vec![body]);
@@ -896,7 +904,7 @@ impl Maker {
         let mut types = Vec::new();
         let mut matched: Vec<String> = Vec::new();
         let mut free: Vec<(String, Ty)> = (scope.vars.iter())
-            .filter(|(name, of)| !scope.known.contains(name) && !matches!(of, Arr | Fun | Unit))
+            .filter(|(_, of)| !matches!(of, Arr | Fun | Unit))
             .cloned()
             .collect();
         if count > 1 && free.len() >= count {
@@ -928,12 +936,11 @@ impl Maker {
                 });
                 inside.vars.extend(binds);
             }
-            inside.known.extend(matched.iter().cloned());
             parts.push(Part::Line(2));
             parts.push(Part::Text(format!("| {}", patterns.join(", "))));
             if i < arms && self.percent(20) {
                 parts.push(Part::Text(" if ".into()));
-                parts.push(Part::Child(0, self.expr(&inside, Bool, 2)));
+                parts.push(Part::Child(0, self.expr(&inside.pure(), Bool, 2)));
             }
             parts.push(Part::Text(" =>".into()));
             parts.push(Part::Line(4));
@@ -963,7 +970,6 @@ impl Maker {
             parts.push(Part::Text(format!("let {name}: {} := ", of.text())));
             parts.push(Part::Child(4, value));
             parts.push(Part::Line(0));
-            inside.known.push(name.clone());
             inside.vars.push((name, of));
         }
         let last = if depth > 0 && self.percent(55) {
@@ -1017,6 +1023,7 @@ impl Maker {
             params: params.clone(),
             counts: on == Some(Nat),
             result: self.rng.pick(&VALUES),
+            performs: false,
         };
         let mut scope = Scope::default();
         let mut header = format!("def {name}");
@@ -1104,7 +1111,6 @@ impl Maker {
             };
             let mut inside = scope.clone();
             inside.vars.extend(binds);
-            inside.known.push(scope.vars[0].0.clone());
             inside.own = (!smaller.is_empty()).then(|| (function.clone(), smaller));
             parts.push(Part::Line(2));
             parts.push(Part::Text(format!("| {pattern} =>")));
@@ -1219,7 +1225,6 @@ impl Maker {
             if let Some(of) = binds {
                 let name = self.fresh();
                 statement.push(Part::Text(format!("let {name}: {} := ", of.text())));
-                inside.known.push(name.clone());
                 inside.vars.push((name, of));
             }
             let mut children = children.into_iter();
@@ -1267,6 +1272,7 @@ impl Maker {
             params: vec![Nat, extra],
             counts: true,
             result: ty,
+            performs: true,
         };
         let mut scope = Scope::default();
         let (count, other) = (self.fresh(), self.fresh());

@@ -3,13 +3,13 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MATCH-MOTIVE] Error: `n` is matched twice in this `match`
-   ╭─[ reject/match-same-variable.sw:3:32 ]
+   ╭─[ reject/match-same-variable.sw:5:38 ]
    │
- 3 │ ╭─▶ def twice (n: Nat): Nat := 1 + match n, n with
+ 5 │ ╭─▶ theorem twice (n: Nat): 0 + n = n := match n, n with
    ┆ ┆   
- 5 │ ├─▶   | Succ k, _ => k
-   │ │                        
-   │ ╰──────────────────────── this `match`
+ 7 │ ├─▶   | Succ k, _ => byComputing
+   │ │                                  
+   │ ╰────────────────────────────────── this `match`
    │     
    │     Note: a top-level helper with a written signature can always do what this `match` would: define one and call it
 ───╯

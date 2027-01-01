@@ -63,8 +63,13 @@ enum Fault {
 
 /// Refusals of well-typed programs that are known, as a part of the message:
 /// they are counted, and don't fail the test. Each row's comment is a small
-/// program with the fault; a row goes when that is accepted. None now.
-const KNOWN: &[&str] = &[];
+/// program with the fault; a row goes when that is accepted.
+const KNOWN: &[&str] = &[
+    // An honest limit (`E-MATCH-SIZE`), met by a guarded arm over three values
+    // whose or-patterns multiply:
+    // `| (Dot | Line 3 _), (0 | 7), ([_, 2] | [4, _, ..]) if c => …`.
+    "conditions would copy its arms too many times",
+];
 
 enum Outcome {
     Agreed,
