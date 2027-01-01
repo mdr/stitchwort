@@ -1,0 +1,11 @@
+--- a/src/Rota/Checked.sw
++++ b/src/Rota/Checked.sw
+@@ -110,7 +110,7 @@
+                 let fine :=
+                   (guardsNone3 _ _ _ _).forward
+                     ((filterMapEmpty _ _).forward k (other, one) pair)
+-                    (Eq.flipped same)
++                    (rewrite same)
+                     (is => differ (rewrite is))
+                 restedSym _ _ _ ((restedIff other.shift one.shift problem.rules.restHours).forward fine.read),
+           nights = person =>
