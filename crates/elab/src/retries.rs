@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Forty-two sites do:
+//! last, came out in a form to improve. Forty-three sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -39,8 +39,9 @@
 //! | `last_check` | the whole body, once it has failed for good, with what the checks before only noted: a type that had to be left unchecked was refused (SW-8922), or a scrutinee is where only its equation reaches, with fields taken (SW-8921); or a `match` waited to the end for what its own alternatives say (SW-929); or a lambda failed with its type not known yet, which then waits for what says it (SW-3437, SW-3901, SW-3309, SW-3673); and once more after it, for two types that differ only in what an unknown is applied to (SW-9270), and for a comparison with an argument written `_` in it that failed, made by the arguments of the two calls (SW-9289, SW-9290) (`last_check.rs`) |
 //! | `no_early_looks` | a theorem from its body, once it has failed after an early look inside calls proved a `cases`, without such looks (`cases_followed.rs`, SW-8870) |
 //! | `no_fields_taken` | a theorem from its body, once it has failed after a `match` found its scrutinee by taking the fields of written-out records, without that search (`cases_followed.rs`, `matching/fields.rs`, SW-8915) |
-//! | `test_partial` | a test, checked as a `Bool`, as a partial computation of one, if its error is that it isn't total (`Kind::Partial`; `lib.rs`, D1183; not counted) |
-//! | `test_fallible` | a test, as a computation that may fail or give up, if its error is that an ability isn't allowed (`Kind::Ability`; `lib.rs`, D4044, D4045; not counted) |
+//! | `test_partial` | a test, checked as a `Bool`, as a partial computation of one, if its error is that it isn't total (`Kind::Partial`; `test_body.rs`, D1183; not counted) |
+//! | `test_fallible` | a test, as a computation that may fail or give up, if its error is that an ability isn't allowed (`Kind::Ability`; `test_body.rs`, D4044, D4045; not counted) |
+//! | `test_performs` | the same after any other error, which may be that a call in it wasn't run (`test_body.rs`, SW-9309) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
 //! | `tactic_afresh` | a tactic on its goal computed again, after it failed on one made before an unknown in it was solved (`queue::again_afresh`, SW-1844) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
@@ -137,6 +138,7 @@ pub(crate) enum Site {
     LastCheck,
     NoEarlyLooks,
     NoFieldsTaken,
+    TestPerforms,
     LoopMoved,
     TacticAfresh,
     SaidWhere,
@@ -147,7 +149,7 @@ pub(crate) enum Site {
     OwnCallsInRows,
 }
 
-const N: usize = 42;
+const N: usize = 43;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -184,6 +186,7 @@ const NAMES: [&str; N] = [
     "last_check",
     "no_early_looks",
     "no_fields_taken",
+    "test_performs",
     "loop_moved",
     "tactic_afresh",
     "said_where",
@@ -295,6 +298,7 @@ impl Site {
             | Site::LastCheck
             | Site::NoEarlyLooks
             | Site::NoFieldsTaken
+            | Site::TestPerforms
             | Site::LoopMoved
             | Site::TacticAfresh
             | Site::SaidWhere

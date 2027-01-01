@@ -1,0 +1,636 @@
+# A place is a paragraph: its name, its lines, and below `---` what they mean.
+# `@` is the call, and `#` the call in brackets where an operator would take it
+# apart; `PLAIN` is `let v: Nat := whole 3 4`. REFUSED: no call that performs may
+# stand there. FAILS: the lines are a test's, whose calls fail with `call` instead
+# of emitting it. The quick tier tries every way in the places marked `*`.
+
+## *let, unused
+let n := @
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "after"
+1
+## let, used once
+let n := @
+Emit.emit "after"
+n + 1
+---
+PLAIN
+Emit.emit "after"
+v + 1
+## *let, used twice
+let n := @
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## let of a type, unused
+let n: Nat := @
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "after"
+1
+## let of a type, used once
+let n: Nat := @
+Emit.emit "after"
+n + 1
+---
+PLAIN
+Emit.emit "after"
+v + 1
+## *let of a type, used twice
+let n: Nat := @
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## let of a block
+let n :=
+  Emit.emit "in"
+  @
+Emit.emit "after"
+n + n
+---
+Emit.emit "in"
+PLAIN
+Emit.emit "after"
+v + v
+## let _
+let _ := @
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "after"
+1
+## *line
+@
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "after"
+1
+## *last line
+@
+---
+PLAIN
+v
+## sequence, first
+let n := (@; after ())
+n + n
+---
+PLAIN
+let n: Nat := after ()
+n + n
+## sequence, last
+let n := (Emit.emit "in"; @)
+Emit.emit "after"
+n + n
+---
+Emit.emit "in"
+PLAIN
+Emit.emit "after"
+v + v
+## *argument, first
+add (@) (after ())
+---
+PLAIN
+let w: Nat := after ()
+add v w
+## argument, last
+add (after ()) (@)
+---
+let w: Nat := after ()
+PLAIN
+add w v
+## argument, in a let
+let n := add (@) 1
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + 1 + (v + 1)
+## argument, by name
+add (b := @) (a := after ())
+---
+PLAIN
+let w: Nat := after ()
+add w v
+## argument, beside a default
+let n := addOr (@)
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + 1 + (v + 1)
+## argument, of a function that performs
+let n := noted (@) (after ())
+n + n
+---
+PLAIN
+let w: Nat := after ()
+let n: Nat := noted v w
+n + n
+## argument, of any type
+let n := first (@) (after ())
+n + n
+---
+PLAIN
+let w: Nat := after ()
+v + v
+## constructor
+let wrap := MkWrap (@) (after ())
+wrap.sum + wrap.sum
+---
+PLAIN
+let w: Nat := after ()
+v + w + (v + w)
+## constructor, of any type
+let some := Some (@)
+Emit.emit "after"
+some.getOr 0 + some.getOr 0
+---
+PLAIN
+Emit.emit "after"
+v + v
+## record
+let both: Both := { left = @, right = after () }
+both.sum + both.sum
+---
+PLAIN
+let w: Nat := after ()
+v + w + (v + w)
+## record update
+let both: Both := { left = 1, right = 2 }
+let new := { both | right = @ }
+Emit.emit "after"
+new.sum + new.sum
+---
+PLAIN
+Emit.emit "after"
+v + v + 2
+## tuple
+let pair := (@, after ())
+pair.fst + pair.fst + pair.snd
+---
+PLAIN
+let w: Nat := after ()
+v + v + w
+## tuple of a type
+let pair: Pair Nat Nat := (@, after ())
+pair.fst + pair.fst + pair.snd
+---
+PLAIN
+let w: Nat := after ()
+v + v + w
+## list, first item
+let list := [@, after ()]
+list.sum + list.sum
+---
+PLAIN
+let w: Nat := after ()
+v + w + (v + w)
+## list, last item
+let list := [after (), @]
+list.sum + list.sum
+---
+let w: Nat := after ()
+PLAIN
+v + w + (v + w)
+## *list, only item
+let list := [@]
+Emit.emit "after"
+list.sum + list.sum
+---
+PLAIN
+Emit.emit "after"
+v + v
+## list of a type
+let list: List Nat := [@]
+Emit.emit "after"
+list.sum + list.sum
+---
+PLAIN
+Emit.emit "after"
+v + v
+## comprehension
+let list := [for x in [1, 2] => @]
+Emit.emit "after"
+list.sum
+---
+PLAIN
+let w: Nat := whole 3 4
+Emit.emit "after"
+v + w
+## *operand, left
+let n := # + after ()
+n + n
+---
+PLAIN
+let w: Nat := after ()
+v + w + (v + w)
+## operand, right
+let n := after () + #
+n + n
+---
+let w: Nat := after ()
+PLAIN
+v + w + (v + w)
+## operand, both, last line
+# * #
+---
+PLAIN
+let w: Nat := whole 3 4
+v * w
+## operand of ==
+let same := # == after ()
+if same then 1 else 2
+---
+PLAIN
+let w: Nat := after ()
+if v == w then 1 else 2
+## operand of &&
+let both := after () == 1 && # == 14
+if both then 1 else 2
+---
+let w: Nat := after ()
+PLAIN
+if w == 1 && v == 14 then 1 else 2
+## *text
+Emit.emit "${@}"
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "${v}"
+Emit.emit "after"
+1
+## text, in a let
+let text := "is ${@}"
+Emit.emit "after"
+text.length + text.length
+---
+PLAIN
+Emit.emit "after"
+let text := "is ${v}"
+text.length + text.length
+## receiver
+let n := (@).add (after ())
+n + n
+---
+PLAIN
+let w: Nat := after ()
+v + w + (v + w)
+## piped
+let n := @ |> add (after ())
+n + n
+---
+PLAIN
+let w: Nat := after ()
+v + w + (v + w)
+## condition
+if # == 14 then after () else 2
+---
+PLAIN
+if v == 14 then after () else 2
+## condition, in a let
+let n := if # == 14 then 1 else 2
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+if v == 14 then 2 else 4
+## scrutinee
+match @ with
+  | 14 => after ()
+  | _ => 2
+---
+PLAIN
+if v == 14 then after () else 2
+## scrutinee, named
+let n := match @ with
+  | n => n + after () + n
+n + n
+---
+PLAIN
+let w: Nat := after ()
+(v + w + v) * 2
+## scrutinee, second
+match after (), @ with
+  | 1, 14 => 1
+  | _, _ => 2
+---
+let w: Nat := after ()
+PLAIN
+if w == 1 && v == 14 then 1 else 2
+## guard
+match 5 with
+  | k if # == 14 => k
+  | _ => 2
+---
+REFUSED
+## end of then
+if after () == 1 then @ else 2
+---
+let w: Nat := after ()
+PLAIN
+v
+## end of else
+if quiet then 2 else @
+---
+PLAIN
+v
+## *end of a branch, let
+let n := if quiet then 2 else @
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## end of a branch, let of a type
+let n: Nat := if quiet then 2 else @
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## end of a branch, line
+if quiet then 2 else @
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "after"
+1
+## if line
+if quiet == False then
+  let n := @
+  Emit.emit "in ${n}"
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "in 14"
+Emit.emit "after"
+1
+## if line, condition
+if # == 14 then Emit.emit "in"
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "in"
+Emit.emit "after"
+1
+## let else
+let 14 := @ else 0
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "after"
+1
+## let arrow
+let list :=
+  let n <- [1, 2]
+  [n + (@)]
+Emit.emit "after"
+list.sum
+---
+PLAIN
+let w: Nat := whole 3 4
+Emit.emit "after"
+v + w + 3
+## guarded item
+let list := [1, if quiet == False => @]
+Emit.emit "after"
+list.sum + list.sum
+---
+PLAIN
+Emit.emit "after"
+v + v + 2
+## body of a generic function
+let n := withAny (x => @) 1
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## argument, of any type, unused
+Emit.emit "in"
+let () := first () (@)
+Emit.emit "after"
+1
+---
+Emit.emit "in"
+PLAIN
+Emit.emit "after"
+1
+## end of an arm
+match quiet with
+  | True => 2
+  | False => @
+---
+PLAIN
+v
+## end of an arm, let
+let n := match quiet with
+  | True => 2
+  | False =>
+    Emit.emit "in"
+    @
+Emit.emit "after"
+n + n
+---
+Emit.emit "in"
+PLAIN
+Emit.emit "after"
+v + v
+## end of an arm, line
+match quiet with
+  | True => 2
+  | False => @
+Emit.emit "after"
+1
+---
+PLAIN
+Emit.emit "after"
+1
+## callback
+let list := [1, 2].map (x => @)
+Emit.emit "after"
+list.sum
+---
+PLAIN
+let w: Nat := whole 3 4
+Emit.emit "after"
+v + w
+## *callback of lines
+let list := [1].map (x =>
+  Emit.emit "in"
+  @)
+Emit.emit "after"
+list.sum
+---
+Emit.emit "in"
+PLAIN
+Emit.emit "after"
+v
+## callback, let in it
+let list := [1].map (x =>
+  let n := @
+  Emit.emit "in"
+  n + n)
+Emit.emit "after"
+list.sum
+---
+PLAIN
+Emit.emit "in"
+Emit.emit "after"
+v + v
+## thunk
+let n := thunked (() => @)
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## thunk under a handler
+let n := Fail.orElse 0 (() => @)
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## handled
+handle @ with
+  | return x => x + after ()
+  | roll n, k => (Emit.emit "call"; k (n * 3 + 2))
+---
+PLAIN
+v + after ()
+## return clause
+handle after () with
+  | return x => @
+  | roll n, k => k 1
+---
+let w: Nat := after ()
+PLAIN
+v
+## clause
+handle roll 1 with
+  | return x => x + after ()
+  | roll n, k => k (@)
+---
+PLAIN
+v + after ()
+## end of a clause
+handle roll 1 with
+  | return x => x + after ()
+  | roll n, k => @
+---
+PLAIN
+v
+## local definition
+def go (x: Nat): {Roll, Emit Text} Nat := @
+let n := go 1
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## lambda called in place
+let n := (x => @) 1
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## annotated
+let n := (@: Nat)
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## end of an arm with a name
+let n := match Some 3 with
+  | Some k => @
+  | None => 2
+Emit.emit "after"
+n + n
+---
+PLAIN
+Emit.emit "after"
+v + v
+## callback, end of an arm with a name
+let list := [1].map (x => match Some 3 with | Some k => @ | None => 2)
+Emit.emit "after"
+list.sum
+---
+PLAIN
+Emit.emit "after"
+v
+## clause lambda
+let list := [quiet].map (match | True => 2 | False => @)
+Emit.emit "after"
+list.sum
+---
+PLAIN
+Emit.emit "after"
+v
+## clause lambda, match some
+let list := [quiet].filterMap (match some | False => @)
+Emit.emit "after"
+list.sum
+---
+PLAIN
+Emit.emit "after"
+v
+## test, let
+let n := @
+True
+---
+FAILS
+## test, let of a type
+let n: Nat := @
+True
+---
+FAILS
+## test, line
+@
+True
+---
+FAILS
+## test, last line
+# == 14
+---
+FAILS
+## test, end of a branch
+if quiet then True else # == 14
+---
+FAILS
+## test, callback
+[1].map (x => @) == [14]
+---
+FAILS

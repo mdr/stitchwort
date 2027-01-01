@@ -160,6 +160,16 @@ select = [
 ]
 
 [[rule]]
+id = "elab-calls"
+extra = true
+rank = 1
+paths = ["crates/elab/src/effects.rs", "crates/elab/src/effects/**", "crates/elab/src/performs_memo.rs", "crates/elab/src/bound_names.rs", "crates/elab/src/left_out.rs", "crates/elab/src/further.rs", "crates/elab/src/last_check.rs", "crates/elab/src/dot.rs"]
+why = "whether a call performs is judged from its shape, and a call judged wrongly isn't run"
+select = [
+  { package = "cli", binary = "running", test = "^calls::" },
+]
+
+[[rule]]
 id = "elab-rewrite"
 rank = 1
 paths = ["crates/elab/src/rewrite*", "crates/elab/src/rewrite/**", "crates/elab/src/calc.rs", "crates/elab/src/congruence.rs", "crates/elab/src/ring.rs"]

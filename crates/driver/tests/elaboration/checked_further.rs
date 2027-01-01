@@ -88,6 +88,30 @@ fn the_first_errors_are_reported_when_both_checks_fail() {
     assert_eq!(further, ["fired", "failed again"]);
 }
 
+/// `waits` and `broken` with it wait for `table`, so no other way is looked for
+/// to check them (SW-9308). Where the error is `broken`'s own, `waits` may check
+/// with nothing but its type, and is given a second check.
+#[test]
+fn what_waits_for_a_declaration_with_an_error_is_checked_once() {
+    let waits = |broken: &str| {
+        load(&format!(
+            "import Std (Bool, Fail, Nat, Option)\n\n\
+             def whole (by n: Nat): {{Fail}} Nat := Option.orFail (Some (by * n)) \"none\"\n\n\
+             def table: Nonsense := 3\n\n\
+             def broken (n: Nat): Nat := {broken}\n\n\
+             def waits (u: ()): {{Fail}} Nat :=\n  \
+             let n: Nat := (if True then whole else whole) 3 4\n  \
+             let p: broken 2 = 3 := byComputing\n  n\n"
+        ))
+    };
+    let (errors, further) = waits("table + n");
+    assert_eq!(errors, ["E-UNKNOWN-NAME"]);
+    assert_eq!(further, [""; 0]);
+    let (errors, further) = waits("\"text\"");
+    assert_eq!(errors, ["E-UNKNOWN-NAME", "E-TYPE-MISMATCH"]);
+    assert!(further.contains(&"fired".to_string()), "{further:?}");
+}
+
 /// The first check stops at the `byFacts`, which the second closes: the
 /// error is what else is wrong.
 #[test]

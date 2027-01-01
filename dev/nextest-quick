@@ -39,6 +39,9 @@ EXTRAS = [
     # went unseen for ten hours (SW-8192; about 7 s).
     "(package(stitchwort-driver) & binary(resources) & test(/without_using_the_stack$|^proofs_about_long_values_check$/))",
     "(package(stitchwort-cli) & binary(extraction) & test(=extract::generated_code_is_stable))",
+    # Every way to call a function that performs, in the places that tell most:
+    # a call of a new shape that isn't run gives no error (SW-9305; about 12 s).
+    "(package(stitchwort-cli) & binary(running) & test(=calls::every_way_to_call_runs_once_where_it_is_written))",
     # Every std tail-recursive definition still compiles to a JS loop, so a
     # regression like SW-5464's is caught the same day (about 46 s).
     "(package(stitchwort-cli) & binary(running) & test(=run_js::every_std_tailrec_definition_loops_in_javascript))",

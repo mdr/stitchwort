@@ -1,0 +1,269 @@
+# group|setup|call: `setup` is a line above the place, `call` is what stands in it.
+# The quick tier tries those marked `*` in every place.
+#
+# worked out: the function is worked out by an expression, as docs/syntax.md, "Blocks", has it.
+
+*name||whole 3 4
+name||(whole 3 4)
+name||(whole) 3 4
+name||(whole 3) 4
+name||staged 3 4
+name||(staged 3) 4
+name||still
+name||(still)
+name||now ()
+name||(now) ()
+
+default||wholeOr 3 4
+default||wholeOr 3 4 (plus := 2)
+default||wholeOr (plus := 2) 3 4
+default||(wholeOr 3) 4
+default||(wholeOr) 3 4
+*default||(stagedOr 3) 4
+default||((stagedOr 3) 4)
+default||(stagedOr 3 (plus := 2)) 4
+default||stagedOr 3 (plus := 2) 4
+
+named||whole (n := 4) (by := 3)
+named||whole 3 (n := 4)
+named||(whole (n := 4)) 3
+named||box.whole (n := 4) (by := 3)
+named||(box.whole (n := 4)) 3
+
+early||early 3 4
+early||(early 3) 4
+early||(earlyOr 3) 4
+early||earlyOr 3 (plus := 2) 4
+early||box.early 3 4
+early||(box.early 3) 4
+early||(box.earlyOr 3) 4
+early||(Box.earlyOr box 3) 4
+
+dot||box.whole 3 4
+dot||(box.whole 3) 4
+dot||(box.whole) 3 4
+dot||box.staged 3 4
+dot||(box.staged 3) 4
+dot||box.now
+dot||(box.now)
+
+dot default||box.wholeOr 3 4
+dot default||box.wholeOr 3 4 (plus := 2)
+dot default||(box.wholeOr 3) 4
+dot default||(box.stagedOr 3) 4
+dot default||((box.stagedOr 3) 4)
+dot default||(box.stagedOr 3 (plus := 2)) 4
+dot default||box.stagedOr 3 (plus := 2) 4
+
+qualified||Box.whole box 3 4
+qualified||(Box.whole box) 3 4
+qualified||(Box.whole box 3) 4
+qualified||Box.now box
+
+qualified default||Box.wholeOr box 3 4
+qualified default||(Box.stagedOr box 3) 4
+
+pipe||4 |> whole 3
+pipe||4 |> staged 3
+pipe||4 |> (whole 3)
+pipe||4 |> wholeOr 3
+pipe||4 |> n => whole 3 n
+*pipe||box |> .whole 3 4
+pipe||box |> .now
+pipe||box |> Box.whole 3 4
+pipe||(box |> .whole 3) 4
+pipe||(box |> .stagedOr 3) 4
+
+worked out||(3 |> whole) 4
+worked out||(3 |> stagedOr) 4
+worked out||(box |> Box.stagedOr 3) 4
+worked out||(if quiet then whole else staged) 3 4
+worked out||(if quiet then whole 3 else staged 3) 4
+worked out||((if quiet then whole else staged) 3) 4
+worked out||(match quiet with | True => whole 3 | False => staged 3) 4
+worked out||4 |> (if quiet then given else held.act)
+*worked out||(if quiet then given else held.act) 4
+worked out||same (whole 3) 4
+worked out||(same (whole 3)) 4
+worked out||(None.getOr given) 4
+worked out||None.getOr given 4
+worked out|let f := [whole 3]|(f.head.getOr given) 4
+worked out||(n => (box.stagedOr 3) n) 4
+worked out||(b => b.stagedOr 3) box 4
+worked out||((b => b.stagedOr 3) box) 4
+*worked out||slot.inside 4
+worked out||(slot.inside) 4
+worked out||Slot.inside slot 4
+worked out||4 |> slot.inside
+worked out||slot |> .inside 4
+worked out|let pair := (whole 3, 1)|pair.fst 4
+worked out|let pair: Pair Step Nat := (whole 3, 1)|pair.fst 4
+
+field||held.act 4
+field||(held.act) 4
+field||held.make 3 4
+field||(held.make 3) 4
+field||Held.act held 4
+field||4 |> held.act
+field||held |> .act 4
+
+returned||chosen quiet 3 4
+returned||(chosen quiet) 3 4
+returned||(chosen quiet 3) 4
+
+local|let f := whole 3|f 4
+local|let f := whole|f 3 4
+local|let f := whole|(f 3) 4
+local|let f := staged 3|f 4
+*local|let f := stagedOr 3|f 4
+local|let f := box.whole 3|f 4
+local|let f := box.stagedOr 3|f 4
+local|let f := box.whole|(f 3) 4
+local|let f := held.act|f 4
+local|let f := given|f 4
+local|let f := n => whole 3 n|f 4
+local|let f := (n: Nat) => whole 3 n|f 4
+local|let f := () => whole 3 4|f ()
+local|let f := if quiet then whole else staged|f 3 4
+local|let f := if quiet then whole else staged|(f 3) 4
+local|let f := same whole|f 3 4
+local|let (f, _) := (whole 3, 1)|f 4
+
+local typed|let f: Nat → {Emit Text} Nat := whole 3|f 4
+local typed|let f: Nat → Nat → {Emit Text} Nat := whole|(f 3) 4
+local typed|let f: Nat → {Emit Text} Nat := box.stagedOr 3|f 4
+
+local def|def f (n: Nat): {Emit Text} Nat := whole 3 n|f 4
+local def|def f (n: Nat) (plus: Nat := 0): {Emit Text} Nat := whole 3 (n + plus)|f 4
+local def|def f (by: Nat) (plus: Nat := 0): Nat → {Emit Text} Nat := n => whole by (n + plus)|(f 3) 4
+
+parameter||given 4
+parameter||(given) 4
+parameter||givenTwo 3 4
+parameter||(givenTwo 3) 4
+
+lambda||(n => whole 3 n) 4
+lambda||((n: Nat) => whole 3 n) 4
+lambda||(by n => whole by n) 3 4
+lambda||((by n => whole by n) 3) 4
+lambda||(b => b.whole 3 4) box
+*lambda||(b => b.whole 3) box 4
+lambda||((b => b.whole 3) box) 4
+lambda||(() => whole 3 4) ()
+lambda||(f => f 4) (whole 3)
+
+*section||(.whole 3 4) box
+section||(.whole 3) box 4
+section||((.whole 3) box) 4
+section||((.stagedOr 3) box) 4
+section||(.now) box
+section||(.act) held 4
+
+composed||(whole 3 ∘ same) 4
+composed||(same ∘ whole 3) 4
+composed||(same >> whole 3) 4
+
+interface||Caller.callOn box 4
+interface||(Caller.callOn box) 4
+
+*generic||withAny (whole 3) 4
+generic||(withAny (whole 3)) 4
+generic||withAny (n => whole 3 n) 4
+generic||withAnyOr (whole 3) 4
+generic||(withAnyOr (whole 3)) 4
+generic||(stagedAnyOr (whole 3)) 4
+generic||box.withAny (whole 3) 4
+generic||(box.withAny (whole 3)) 4
+generic||(box.stagedAnyOr (whole 3)) 4
+generic||thunked (() => whole 3 4)
+generic||whole 3 |> withAny 4
+
+operation||roll 4
+operation||(roll) 4
+operation||Roll.roll 4
+operation||4 |> roll
+
+form||(whole 3 4: Nat)
+form||(if quiet then 14 else whole 3 4)
+form||(match quiet with | True => 14 | False => whole 3 4)
+form||(let n := whole 3 4; n)
+form||(let f := whole 3; f 4)
+form||((); whole 3 4)
+form||(if whole 3 4 == 14 then 14 else 0)
+form||(match whole 3 4 with | n => n)
+form||(handle whole 3 4 with | return x => x | roll n, k => k n)
+form||(whole 3 4 + 0)
+form||thunked (() => (stagedOr 3) 4)
+
+*receiver||(same box).now
+*receiver||(same box).whole 3 4
+receiver||((same box).whole 3) 4
+receiver||(boxes.getOr 0 box).now
+receiver||(None.getOr box).now
+*receiver||{ note = 1 }.now
+receiver||(box: Box).now
+receiver||(if quiet then box else box).now
+receiver||(if quiet then box else box).whole 3 4
+receiver||(match quiet with | _ => box).now
+receiver||(let b := box; b).now
+receiver||(box, 1).fst.now
+receiver||{ inside = box }.inside.now
+receiver||same box |> .now
+receiver|let b := same box|b.now
+receiver|let b := if quiet then box else box|b.now
+receiver|let (b, _) := (box, 1)|b.now
+receiver|let b := boxes.getOr 0 box|(b.stagedOr 3) 4
+
+argument||whole 3 (four ())
+argument||(whole 3) (four ())
+argument||staged 3 (four ())
+argument||(stagedOr 3) (four ())
+argument||(box.stagedOr 3) (four ())
+argument||box.whole 3 (four ())
+argument||(if quiet then whole else staged) 3 (four ())
+argument||four () |> whole 3
+argument||four () |> held.act
+argument||given (four ())
+argument||(n => whole 3 n) (four ())
+*argument||(.whole 3) box (four ())
+argument||same given (four ())
+
+synonym||stepper 3 4
+synonym||(stepper 3) 4
+synonym||(stepperOr 3) 4
+synonym||box.act 4
+synonym||(box.act) 4
+synonym|let f: Step := whole 3|f 4
+synonym|let f := stepper 3|f 4
+
+all defaults||nowOr
+all defaults||(nowOr)
+all defaults||nowOr (by := 3)
+all defaults||box.nowOr
+all defaults||(box.nowOr)
+all defaults||Box.nowOr box
+all defaults||box.nowOr (by := 3)
+all defaults||box |> .nowOr
+all defaults||(same box).nowOr
+
+held in data||(whole 3, 1).fst 4
+held in data||{ inside = whole 3 }.inside 4
+held in data|let some := { inside = whole }|some.inside 3 4
+held in data||(match Some given with | Some f => f 4 | None => 14)
+
+section in a let|let f := .whole 3 4|f box
+section in a let|let f := .now|f box
+section in a let|let f := .act|f held 4
+section in a let|let f := .staged 3|f box 4
+
+update||{ box | note = 1 }.now
+update||{ box | note = 1 }.whole 3 4
+
+generic||thunked (() => stagedOr 3) 4
+generic||(thunked (() => stagedOr 3)) 4
+generic||withAny (stagedOr 3) 4
+
+arm||(match quiet with | False => whole 3 4 | True => 14)
+arm||(match Some 3 with | Some by => whole by 4 | None => 14)
+arm||(match Some 3 with | Some by => (stagedOr by) 4 | None => 14)
+arm||(match box with | { note } => whole 3 (note * 4))
