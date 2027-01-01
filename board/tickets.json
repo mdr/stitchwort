@@ -101766,7 +101766,7 @@
     {
       "id": 9293,
       "title": "The counterexample search finds nothing once a type holds a proof about its text: the ledger's wrong sign lost its example when Currency came in",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102182,7 +102182,7 @@
     {
       "id": 9317,
       "title": "stitchwort eval and the REPL don't run a call in a let whose function is worked out: (let n := (if True then whole 3 else whole 2) 4; True) gives True",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102200,7 +102200,7 @@
     {
       "id": 9318,
       "title": "A theorem that needs a declaration with an error still runs its first cases in full (11.5 s each in the mistyped cases-beside-too-large): stop at the first failure that shows it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
