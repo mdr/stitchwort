@@ -640,6 +640,94 @@ fn rows_and_cases_use_their_variables() {
     }
 }
 
+/// A name that several cases of one arm bind is one variable, wherever they
+/// are written (SW-9314): in a `match induct`, in a `match` and in a
+/// definition's own arms. A rename changes them all, with the uses in the
+/// body, and leaves the arm above alone.
+#[test]
+fn cases_that_share_an_arm_bind_one_variable() {
+    let source = "import Std (List, Nat, Result)\n\n\
+                  def countAbove (k: Nat): List Nat → Nat\n\
+                  \x20 | [] => 0\n\
+                  \x20 | [y, ..ys] => if Nat.leq k y then Succ (countAbove k ys) else countAbove k ys\n\n\
+                  theorem few ∀ (k: Nat) (xs: List Nat): countAbove k xs ≤ xs.length := match induct (countAbove k xs) with\n\
+                  \x20 | eq1 => arithmetic\n\
+                  \x20 | eq2IfTrue shared ys h ih | eq2IfFalse shared ys h ih =>\n\
+                  \x20   let same: shared = shared := byComputing\n\
+                  \x20   arithmetic\n\n\
+                  def matched (r: Result Nat Nat): Nat := match r with\n\
+                  \x20 | Ok other | Err other => other + 1\n\n\
+                  def clauses: List Nat → Nat\n\
+                  \x20 | [third] | [_, third, .._] => third + 1\n\
+                  \x20 | _ => 0\n";
+    let mut session = Session::navigable();
+    session.load("one.sw", source).expect("checks");
+    let index = index_of(&session);
+    let all = lines(&session, &index, "one.sw");
+    let binder = |offset: usize| {
+        (index.refs.iter())
+            .find(|r| {
+                r.span.file.index() == session.elab.std_file_count()
+                    && r.span.start as usize == offset
+            })
+            .and_then(|r| match &r.target {
+                NavTarget::Binder { span, .. } if r.ty.as_deref() == Some("Nat") => {
+                    Some(span.start as usize)
+                }
+                _ => None,
+            })
+    };
+    // How many times each name is written for the variable of its first place.
+    for (name, uses) in [("shared", 4), ("other", 3), ("third", 3)] {
+        let written: Vec<usize> = source.match_indices(name).map(|(i, _)| i).collect();
+        for &at in &written[..uses] {
+            assert_eq!(binder(at), Some(written[0]), "`{name}` at {at} in\n{all}");
+        }
+        if let Some(&next) = written.get(uses) {
+            assert_eq!(binder(next), Some(next), "`{name}` at {next} in\n{all}");
+        }
+    }
+}
+
+/// A field given to a function that takes one of any record type, `.id`, is
+/// shown with its type, without which it reads back as nothing (SW-9302); one
+/// after an argument that says which record type it is of is shown bare. The
+/// type shown is accepted in its own place, and shown the same.
+#[test]
+fn a_field_of_any_record_type_is_shown_with_its_type() {
+    let shown = |body: &str| {
+        let source = format!(
+            "import Std (FieldOf, List, Nat)\n\n\
+             type Guest = {{ id: Nat, visits: Nat }}\n\n\
+             def steps (of: FieldOf row a): Nat := of.steps.length\n\n\
+             def among (rows: List row) (of: FieldOf row a): Nat := rows.length + of.steps.length\n\n\
+             def stated (guests: List Guest) (h: {body}): Nat :=\n\
+             \x20 let given := h\n\
+             \x20 0\n"
+        );
+        let mut session = Session::navigable();
+        if let Err(errors) = session.load("one.sw", &source) {
+            panic!("{body}: {errors:#?}");
+        }
+        let at = source.find("given").expect("the local");
+        let index = index_of(&session);
+        let held = (index.refs.iter()).find(|r| {
+            r.span.file.index() == session.elab.std_file_count() && r.span.start as usize == at
+        });
+        held.and_then(|r| r.ty.clone()).expect("a type on hover")
+    };
+    for (body, expected) in [
+        (
+            "steps (.id: FieldOf Guest Nat) = 1",
+            "steps (.id: FieldOf Guest Nat) = 1",
+        ),
+        ("among guests .id = 1", "among guests (.id) = 1"),
+    ] {
+        assert_eq!(shown(body), expected, "showing {body}");
+        assert_eq!(shown(expected), expected, "reading {expected} back");
+    }
+}
+
 /// Every name in a rewrite list refers to its own declaration, whatever its
 /// position, direction or `in` target (SW-2586): a term the rewrite
 /// generates (the closing `byComputing`) must not take a written name's place.

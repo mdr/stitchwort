@@ -3944,8 +3944,8 @@ A scrutinee that performs abilities runs once, in order from left to right, befo
 
 The first version has limits. Each one is `E-MATCH-MOTIVE`, and the message says how to get round it:
 
-- the same variable is matched twice (`match n, n with …`);
-- one scrutinee is part of another (`match n, Succ n with …`);
+- the same variable is matched twice (`match n, n with …`), and the goal or a hypothesis mentions it;
+- one scrutinee is part of another (`match f n, f (f n) with …`), and the goal or a hypothesis mentions either (where nothing does, as in most programs, each is a value for the arms to take apart, and the arms aren't told that one is part of the other: `examples/accept/match-overlapping.sw`);
 - the type of one expression scrutinee mentions another expression scrutinee;
   (not a hypothesis that is only carried along: a `let`-bound name, as `rewrite … at h then` rebinds `h`, whose pattern in every alternative is `_` or its own name tests nothing, so the `match` is checked without it, and the name has its refined type in each alternative as every hypothesis in scope does: `examples/accept/match-carries-rewritten-hypothesis.sw`)
 - generalising a scrutinee makes the type of something else ill-formed.

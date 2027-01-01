@@ -28,7 +28,7 @@ expression: output
       │ │                                                                                                                
       │ ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────── this `match`
       │     
-      │     Note 1: expected: (match (match Sql.Table.setRefusal Jobs.table [Sql.to (.done) True] with …) with …).Keeps (shop => Sound shop) (left _ => Sound left)
+      │     Note 1: expected: (match (match Sql.Table.setRefusal Jobs.table [Sql.to (.done: Std.FieldOf Job Bool) True] with …) with …).Keeps (shop => Sound shop) (left _ => Sound left)
       │                found: Sound shop
       │     
       │     Note 2: `(match …)` is the `match` marked "this `match`" above, inside `Sql.Table.setThat` and `Sql.piecesFrom`, library definitions: source has no name for it. Prove this from the library's theorems about them (`stitchwort search Sql.Table.setThat` finds some), rather than by computing into the definition
