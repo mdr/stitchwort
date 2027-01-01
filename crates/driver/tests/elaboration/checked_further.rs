@@ -112,6 +112,39 @@ fn what_waits_for_a_declaration_with_an_error_is_checked_once() {
     assert!(further.contains(&"fired".to_string()), "{further:?}");
 }
 
+/// A call of a function with an error is an unknown program to `cases`, which
+/// splits it without end: 32 million steps. Nothing it proves of one is accepted,
+/// so it has one try, which stops early (SW-9318). What is written after one that
+/// closes its goal is still checked.
+#[test]
+fn cases_tries_once_on_what_has_an_error() {
+    let source = "import Std (Effect, Nat, State)\n\n\
+        def table: Nonsense := 3\n\n\
+        def step (n: Nat): {State Nat} Nat :=\n  \
+        let before := State.get ()\n  before + table + n\n\n\
+        theorem small ∀ (n: Nat): Effect.Always (m => m < 9) (step n) := cases\n\n\
+        theorem after ∀ (n: Nat): step n = step n :=\n  \
+        let same: step n = step n := cases\n  missing same\n";
+    let (errors, steps) = std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(move || {
+            let mut session = Session::for_stack(STACK);
+            // So that the library's files aren't counted.
+            let library = "import Std (Effect, State)\n\n\
+                theorem kept ∀ (n: Nat): Effect.Always (m => m = n) (State.runPure n n) := cases\n";
+            let _ = session.load("library.sw", library);
+            let before = session.elab.kernel.machine.budget.total_work();
+            let errors = session.load("test.sw", source).err().unwrap_or_default();
+            let steps = session.elab.kernel.machine.budget.total_work() - before;
+            (error_codes(&errors), steps)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_eq!(errors, ["E-UNKNOWN-NAME", "E-UNKNOWN-NAME"]);
+    assert!(steps < 15_000_000, "{steps} steps");
+}
+
 /// The first check stops at the `byFacts`, which the second closes: the
 /// error is what else is wrong.
 #[test]
