@@ -41,7 +41,7 @@ test "show" :=
 
 -- What `get` says after `insert`, from the library's theorems, for any map.
 theorem afterTwo ∀ (m: Map Nat Text): (m |> Map.insert 1 "a" |> Map.insert 2 "b" |> Map.get 1) = Some "a" :=
-  Eq.trans (Map.getInsertOther (Map.insert m 1 "a") 2 "b" 1 (Nat.equalFalse 1 2 byComputing)) (Map.getInsert 1 "a" m)
+  Eq.trans (Map.getInsertOther (Map.insert m 1 "a") 2 "b" 1 (Nat.equalFalse 1 2 byComputing)) (Map.getInsert m 1 "a")
 
 -- The ordering is part of the type (§7.5).
 

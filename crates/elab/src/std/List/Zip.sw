@@ -796,6 +796,11 @@ theorem List.eqNilOfIsEmpty ∀ (xs: List a) (empty: xs.isEmpty = True): xs = []
 theorem List.notEmptyOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): xs.isEmpty = False := match xs with
   | [y, ..rest] => byComputing
 
+--| A join is empty just when both its parts are. With `rewrite`, a fact that a
+--| join is empty gives each part: `rewrite List.isEmptyAppend at h then h.left`.
+theorem List.isEmptyAppend ∀ (xs ys: List a): (xs ++ ys).isEmpty = (xs.isEmpty && ys.isEmpty) := match xs with
+  | [] | [_, .._] => byComputing
+
 --| A list with an element after the front is not empty.
 theorem List.isEmptyAppendCons ∀ (xs: List a) (y: a) (ys: List a): (xs ++ [y, ..ys]).isEmpty = False := match xs with
   | [] | [_, .._] => byComputing

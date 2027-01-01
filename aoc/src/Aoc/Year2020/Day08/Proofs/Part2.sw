@@ -16,7 +16,7 @@ theorem repairedHolds ∀ (program: Program) (index: Nat) (instruction: Instruct
   Both (Eq.flipped (List.lengthSet program.instructions index instruction)) (position =>
     match d: position == index with
       | True =>
-        rewrite d.read, Map.getInsert index instruction program.code.byPosition then
+        rewrite d.read, Map.getInsert program.code.byPosition index instruction then
           Eq.flipped (List.getSet program.instructions index instruction below)
       | False =>
         let differ: position ≠ index := same => d.read same

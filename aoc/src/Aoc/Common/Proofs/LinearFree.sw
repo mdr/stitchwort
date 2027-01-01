@@ -162,7 +162,7 @@ theorem otherTerm ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Map v k) 
         | Some c => Eq.cong Some one
         | None => Void.impossible (Field.zeroNeOne one)
       let single: terms = Map.empty.insert x Mul.one := Map.ext terms (Map.empty.insert x Mul.one) (key =>
-        if same: key = x then rewrite same, atX, Map.getInsert x Mul.one Map.empty
+        if same: key = x then rewrite same, atX, Map.getInsert Map.empty x Mul.one
         else
           rewrite Map.getInsertOther Map.empty x Mul.one key same, Map.getEmpty key then
             match g: terms.get key with
@@ -185,10 +185,10 @@ theorem fixEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
     (unsolved: ∀ (row: LinearEquation v k d) => rows.get x = Some row → row.terms.toList ≠ [(x, Mul.one)]) (value: d):
     ∃ (y: v) (c: k) => (reduceStep rows (fixAt x value) x Mul.one).terms.get y = Some c ∧ c ≠ Add.zero :=
   match g: rows.get x with
-    | None => (x, Mul.one, Both (Map.getInsert x Mul.one Map.empty) (zero => Field.zeroNeOne zero.flipped))
+    | None => (x, Mul.one, Both (Map.getInsert Map.empty x Mul.one) (zero => Field.zeroNeOne zero.flipped))
     | Some row =>
       let fix: LinearEquation v k d := fixAt x value
-      let factor: (fix.terms.get x).getOrElse Add.zero = Mul.one := rewrite Map.getInsert x Mul.one Map.empty
+      let factor: (fix.terms.get x).getOrElse Add.zero = Mul.one := rewrite Map.getInsert Map.empty x Mul.one
       let (y, c, Both got apart) := otherTerm row.terms x (reduced x row g).left (unsolved row g)
       let difference := fix.minus Mul.one row
       let atY: coef difference.terms y + Mul.one * c = Add.zero := calc coef difference.terms y + Mul.one * c
@@ -297,7 +297,7 @@ theorem Linear.solveFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: 
       let w := constants after
       let atX: valueOr w x = value := calc valueOr w x
         _ = space.scale Mul.one (valueOr w x) := (space.scaleOne _).flipped
-        _ = space.scale (coef fix.terms x) (valueOr w x) := rewrite Map.getInsert x Mul.one Map.empty
+        _ = space.scale (coef fix.terms x) (valueOr w x) := rewrite Map.getInsert Map.empty x Mul.one
         _ = total w fix.terms :=
           (totalSingle w x fix.terms (y apart =>
             rewrite Map.getInsertOther Map.empty x Mul.one y apart then VectorSpace.scaleZeroLeft _)).flipped

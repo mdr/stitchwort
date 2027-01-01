@@ -25,9 +25,9 @@ theorem lineAfterAdd ∀ (lines: Map Nat (Set Nat)) (line item key other: Nat):
       = ((key == line && other == item) || other ∈ lines.getOr key Set.empty) :=
   match onLine: key == line with
     | True =>
-      rewrite onLine.read, Map.getInsert line (lines.getOr line Set.empty |> .insert item) lines then
+      rewrite onLine.read, Map.getInsert lines line (lines.getOr line Set.empty |> .insert item) then
         match isItem: other == item with
-          | True => rewrite isItem.read, Set.containsInsert item (lines.getOr line Set.empty)
+          | True => rewrite isItem.read, Set.containsInsert (lines.getOr line Set.empty) item
           | False => rewrite Set.containsInsertOther (lines.getOr line Set.empty) item other isItem.read
     | False => rewrite Map.getInsertOther lines line (lines.getOr line Set.empty |> .insert item) key onLine.read
 
@@ -486,7 +486,7 @@ theorem sightlinesSimulate ∀ (lab: Lab) (sightlines: Sightlines)
 theorem insertContains ∀ (obstructions: Set Position) (added position: Position):
     (isAt added.row added.column position || position ∈ obstructions) = (position ∈ obstructions.insert added) :=
   match here: isAt added.row added.column position with
-    | True => rewrite isAtSound added position here then Eq.flipped (Set.containsInsert added obstructions)
+    | True => rewrite isAtSound added position here then Eq.flipped (Set.containsInsert obstructions added)
     | False =>
       let other: position ≠ added := same =>
         Bool.falseNotTrue (Eq.trans here.flipped (rewrite same then isAtSelf added))

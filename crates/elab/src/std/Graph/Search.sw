@@ -276,7 +276,7 @@ def Graph.mapCosts [auto ord: Ord v]: Graph.Costs v (Map v Nat) := {
   get = table vertex => table.get vertex,
   set = table vertex cost => table.insert vertex cost,
   getEmpty = vertex => Map.getEmpty vertex,
-  getSet = table vertex cost => Map.getInsert vertex cost table,
+  getSet = table vertex cost => Map.getInsert table vertex cost,
   getSetOther = table vertex cost other apart => Map.getInsertOther table vertex cost other apart
 }
 
@@ -482,7 +482,7 @@ theorem Numbering.Table.getSetAt ∀ [auto ord: Ord v] (numbering: Numbering v)
     | Some i =>
       rewrite numbered,
           Array.getOrSet table.cells i (cost + 1) 0 (rewrite table.sized then numbering.below vertex i numbered)
-    | None => rewrite numbered then Map.getInsert vertex cost table.rest
+    | None => rewrite numbered then Map.getInsert table.rest vertex cost
 
 --| Setting one vertex's cost leaves every other vertex's as it was.
 theorem Numbering.Table.getSetAtOther ∀ [auto ord: Ord v] (numbering: Numbering v)
@@ -801,7 +801,7 @@ theorem Graph.relaxBest ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: Na
                       Graph.relaxKeeps costs cost rest more
                         (costs.set best next (cost + weight))
                         (cost + weight, next)
-                        (Set.containsInsert (cost + weight, next) queue))
+                        (Set.containsInsert queue (cost + weight, next)))
 
 --| Relaxing edges never raises a cost `best` has.
 theorem Graph.relaxLowers ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: Nat) (edges: List (v, Nat))
@@ -1073,7 +1073,7 @@ theorem Graph.Cells.setOf ∀ (cells: Array Nat) (i cost: Nat)
 theorem Graph.Cells.getSet ∀ (table: Graph.Cells) (i cost: Nat): (table.set i cost).get i = Some cost :=
   if inside: i < table.cells.size then
     rewrite inside, Array.sizeSet table.cells i (cost + 1), inside, Array.getOrSet table.cells i (cost + 1) 0 inside
-  else rewrite Bool.falseOfNotTrue _ inside, Bool.falseOfNotTrue _ inside then Map.getInsert i cost table.beyond
+  else rewrite Bool.falseOfNotTrue _ inside, Bool.falseOfNotTrue _ inside then Map.getInsert table.beyond i cost
 
 --| Setting one number's cost leaves every other number's as it was.
 theorem Graph.Cells.getSetOther ∀ (table: Graph.Cells) (i cost j: Nat)
@@ -1880,7 +1880,7 @@ theorem Graph.visitAdded ∀ [auto ord: Ord v] (depth: Nat) (edges: List (v, Nat
                         [target, ..next]
                         target
                         depth
-                        (Map.getInsert target depth settled))
+                        (Map.getInsert settled target depth))
                       (Witness weight (Inl byComputing))))
             | Inl (Inr old) => Inl old
             | Inr (Both fresh (Both got (Witness found edge))) =>

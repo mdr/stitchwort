@@ -514,7 +514,7 @@ theorem Network.wakeQueues ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network: P
         match other.wake with
           | WhenNarrowed => Aoc.Common.Proofs.Agenda.addKeepsQueued acc other variable watcher.key member
           | WhenSettled => Aoc.Common.Proofs.Agenda.addIfKeepsQueued acc other variable watcher.key _ member)
-      (acc => rewrite narrowing then match acc with | { queue, changed } => Set.containsInsert watcher.key queue)
+      (acc => rewrite narrowing then match acc with | { queue, changed } => Set.containsInsert queue watcher.key)
 
 --| Waking for the variables a run narrowed queues every watcher of one of them that wakes on any
 --| narrowing.
