@@ -2,5 +2,5 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
-Main.same c4999c53b64f46ff555ffcf7139718b817933d80345a1cb65f81bfd519a95fa9
-Main.givesSameBound 6eee2e0dec6a186b6eb1367794a993ff0019283b21664fcc792ae59c416aeb58
+Main.same 097581b88ff5325af88f0784090a4590a18e1c62b3918896ef13b5f8f354e75a
+Main.givesSameBound 852a2d4e08e0a46b3830c03fdd5622551235d3a6eba93f4ee3ec47164b185779
