@@ -252,6 +252,20 @@ fn a_rule_after_a_rewrites_target_says_so_in_brackets_too() {
     }
 }
 
+/// A parameter isn't written as a bounded `∀` is, though `search` shows it so.
+#[test]
+fn a_parameter_that_is_a_member_says_how_it_is_written() {
+    for text in [
+        "theorem t (xs: List Nat) (x ∈ xs): x = x := p\n",
+        "theorem t ∀ (xs: List Nat) (x in xs): x = x := p\n",
+    ] {
+        let file = SourceMap::new().next_id();
+        let error = parse_module(file, text).expect_err(text).remove(0);
+        assert_eq!(error.message, "a parameter needs a type", "{text}");
+        assert!(error.notes[0].contains("`(isIn: x ∈ …)`"), "{error:?}");
+    }
+}
+
 /// `cases` takes names, and what is written after it when that is an
 /// expression is put in the advice.
 #[test]
@@ -263,6 +277,11 @@ fn a_cases_of_an_expression_says_what_splits_one() {
         ("cases f x then t", "f x", true),
         ("cases (x == y) then t", "(x == y)", true),
         ("cases z, r.x then t", "r.x", true),
+        // One value in brackets, as a list of names is written elsewhere.
+        ("cases [f x] then t", "f x", true),
+        ("cases [f [x, y]] then t", "f [x, y]", true),
+        ("cases [f x, y] then t", "[f x, y]", true),
+        ("cases [..xs] then t", "[..xs]", true),
         ("cases r.x", "r.x", false),
         ("cases r.x, y then t", "r.x", false),
     ] {

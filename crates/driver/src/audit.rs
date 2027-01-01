@@ -470,6 +470,11 @@ impl Session {
                 witness = self.witness_of(id);
                 if witness.is_none() {
                     let rejecting = rejecting(log);
+                    let unmade = log.no_values_of.as_ref().map(|ty| {
+                        format!(
+                            "; no value of `{ty}` was found, so only inputs without one were tried"
+                        )
+                    });
                     // A list made at random is seldom what a filter leaves.
                     let list = rejecting
                         .and_then(|(index, _)| self.elab.list_made_from_a_parameter(id, index));
@@ -487,7 +492,7 @@ impl Session {
                                 "; if they don't, try stating it for any list in place of `{}`, \
                                  and giving it that one where you use it",
                                 stitchwort_elab::shown::cut(&list)
-                            )),
+                            )) + &unmade.unwrap_or_default(),
                         ),
                     });
                 }

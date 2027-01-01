@@ -226,6 +226,11 @@ pub fn is_evident_proposition(g: &Ev, names: &[Name], ty: &Term) -> bool {
     with_operation(g, || Printer::new(g, None).is_proposition(names, ty))
 }
 
+/// Whether `prop` says that a list has an element, and is printed `x ∈ xs`.
+pub fn is_list_membership(g: &Ev, prop: &Term) -> bool {
+    Printer::new(g, None).membership(prop).is_some()
+}
+
 /// [`term`], with names as `scope` writes them.
 pub fn term_in(g: &Ev, scope: &dyn NameScope, names: &[Name], term: &Term) -> String {
     with_operation(g, || {

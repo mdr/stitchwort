@@ -3629,7 +3629,14 @@ fn named_kind(cx: &Ctx, target: &ast::Name, targets: &[ast::Name]) -> Result<()>
             if depends_on_target(cx, level, targets)? {
                 return Ok(());
             }
-            Err(unsplittable(target, &why))
+            let error = unsplittable(target, &why);
+            Err(match force(&cx.g(), cx.types[level].clone())? {
+                Value::Eq(..) => error.with_note(
+                    "an equation isn't split: where its sides can never be equal, `cases` alone, \
+                     without a name, proves the goal from it",
+                ),
+                _ => error,
+            })
         }
     }
 }

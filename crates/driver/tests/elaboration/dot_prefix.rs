@@ -112,6 +112,29 @@ fn a_misspelt_name_deep_inside_calls_is_cheap() {
     }
 }
 
+/// A comparison inside a side of an equation waits for the other side, and is
+/// read again if that doesn't decide. In equations inside equations only the
+/// innermost few do, so the time doesn't double with each (SW-9319).
+#[test]
+fn equations_inside_equations_are_cheap() {
+    let mut session = Session::new();
+    let mut steps = |levels: usize| {
+        let (before, after) = ("Some (".repeat(levels), ") = Some p".repeat(levels));
+        let program = format!(
+            "theorem t{levels} ∀ (a b: Nat) (p: Prop) (h: {before}a < b{after}): True = True := \
+             byComputing\n"
+        );
+        let before = session.elab.kernel.machine.budget.total_work();
+        assert!(session.load("nested.sw", &program).is_ok(), "{program}");
+        session.elab.kernel.machine.budget.total_work() - before
+    };
+    let [_, eight, sixteen] = [1, 8, 16].map(&mut steps);
+    assert!(
+        sixteen <= 5 * eight,
+        "8 levels {eight} steps, 16 levels {sixteen}"
+    );
+}
+
 /// So is an argument of the wrong type, and a name misspelt in a lambda, in
 /// steps that grow about as the nesting does, or for an `if`, whose branches
 /// are compared again further out, as its square (SW-8725).

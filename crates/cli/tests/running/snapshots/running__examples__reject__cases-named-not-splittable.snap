@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 869
 expression: output
 ---
 [E-CASES] Error: `h` can't be split: its type `n = 3` isn't data, an `∨` or a `Bool`
@@ -10,5 +9,7 @@ expression: output
    │                                                           ┬  
    │                                                           ╰── named here
    │ 
-   │ Note: `cases x then t` splits data into its constructors (a `Bool` into `True` and `False`) and an `∨` hypothesis into its two sides
+   │ Note 1: `cases x then t` splits data into its constructors (a `Bool` into `True` and `False`) and an `∨` hypothesis into its two sides
+   │ 
+   │ Note 2: an equation isn't split: where its sides can never be equal, `cases` alone, without a name, proves the goal from it
 ───╯

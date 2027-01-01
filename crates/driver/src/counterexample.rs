@@ -85,6 +85,14 @@ impl TheoremSearch {
             );
         }
         let held = log.tried - log.discarded - log.out_of_steps;
+        if log.tried == 0
+            && let Some(ty) = &log.no_values_of
+        {
+            return (
+                Verdict::Inconclusive,
+                format!("inconclusive (no value of `{ty}` was found, so no input was tried)"),
+            );
+        }
         if log.tried == 0 {
             return (
                 Verdict::Inconclusive,
@@ -114,6 +122,18 @@ impl TheoremSearch {
                 ),
             );
         }
+        if held == 0
+            && let Some(ty) = &log.no_values_of
+        {
+            return (
+                Verdict::NeverHeld,
+                format!(
+                    "gave up: the hypotheses held in 0 of {} cases, but no value of `{ty}` was \
+                     found, so only inputs without one were tried",
+                    log.tried
+                ),
+            );
+        }
         if held == 0 {
             return (
                 Verdict::NeverHeld,
@@ -132,6 +152,15 @@ impl TheoremSearch {
         }
         let plural = if log.tried == 1 { "" } else { "s" };
         let none = format!("none in {} case{plural}", log.tried);
+        if let Some(ty) = &log.no_values_of {
+            return (
+                Verdict::NoneFound,
+                format!(
+                    "{none} (evidence, not a proof), but no value of `{ty}` was found, so only \
+                     inputs without one were tried: weak evidence, unless it has none"
+                ),
+            );
+        }
         if let Some(weak) = self.weak_evidence() {
             let held = match weak {
                 Weak::Size { held, made } => format!("up to size {held} of the {made} made"),
@@ -156,6 +185,12 @@ impl TheoremSearch {
             Verdict::NoneFound,
             format!("{none} ({sizes}; evidence, not a proof)"),
         )
+    }
+
+    /// Whether finding no counterexample says little: no value was found of a
+    /// type in the inputs, or [`TheoremSearch::weak_evidence`].
+    pub fn is_weak(&self) -> bool {
+        self.log.no_values_of.is_some() || self.weak_evidence().is_some()
     }
 
     /// Whether the hypotheses held only for inputs far smaller than those

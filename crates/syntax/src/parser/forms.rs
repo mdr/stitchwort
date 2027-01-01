@@ -534,7 +534,19 @@ impl<'t> Parser<'t> {
         let span = self.tokens[first]
             .span
             .to(self.tokens[after.checked_sub(1)?].span);
-        let written = self.written_on_one_line(first, after).unwrap_or("…");
+        // `cases [f x]`: one value in brackets is that value, not a list of it.
+        let listed = self.tokens[first].tok == Tok::LBracket
+            && self.matching[first] as usize + 1 == after
+            && first + 2 < after
+            && !(first + 1..after - 1).any(|i| {
+                self.depth_before[i] == self.depth_before[first + 1]
+                    && matches!(self.tokens[i].tok, Tok::Comma | Tok::DotDot | Tok::KwFor)
+            });
+        let (from, to) = match listed {
+            true => (first + 1, after - 1),
+            false => (first, after),
+        };
+        let written = self.written_on_one_line(from, to).unwrap_or("…");
         let diagnostic =
             Diagnostic::error("E-PARSE", "`cases` splits names, and this is an expression")
                 .with_label(span, "not a name")
