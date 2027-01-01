@@ -102515,7 +102515,7 @@
     {
       "id": 9335,
       "title": "Renaming a definition that is {Partial} and calls itself is refused: the kernel holds down.Request and the rest without their namespace, the rename map uses full names",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102533,7 +102533,7 @@
     {
       "id": 9336,
       "title": "The index of names misses a local definition's method (shape.fits with def Shape.fits inside), a name after a dot in an attempt that was given up, and names given to byWalking",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102585,7 +102585,7 @@
     {
       "id": 9339,
       "title": "stitchwort test FILE with no tests in it says 0 test(s) and exits 0, and test A B says nothing when B has none, though --help calls a target that matches no tests a failure; audit --coverage Std.Nope loads the whole library before it fails",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102603,7 +102603,7 @@
     {
       "id": 9340,
       "title": "E-PARTIAL-CALLBACK says that a parameter of type Step must finish when Step stands for a {Partial} arrow: partial_callback looks for a brace in the printed type; apply.rs also compares the text E-PARTIAL-ESCAPE (now Kind::OwnCallEscapes)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102657,7 +102657,7 @@
     {
       "id": 9343,
       "title": "Messages from trial 20: byComputing after let (a, b) := (x, y) doesn't name the pattern let; .read advised where .read is and .read.read works; rewrite repeatedly rule without brackets says unknown name repeatedly; a type named like its namespace can't get a function from a child namespace and the advice makes another function",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102675,7 +102675,7 @@
     {
       "id": 9344,
       "title": "A parser's error at a mark (Parse.ensureAt) picks up what another alternative expected, so users read: there is no function called 'summ'; expected '(', got 's'; it depends on the alternatives' order",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102749,7 +102749,7 @@
     {
       "id": 9348,
       "title": "Decisions made by printed text: reify_offer reads a row from the printed type (a named result type gets no note), unfold n in byWalking matches by the end of a name (could take the wrong definition), omega/explain.rs:447; and a scan rule that refuses them",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
