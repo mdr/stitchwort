@@ -1,5 +1,5 @@
 {
-  "next": 9370,
+  "next": 9373,
   "tickets": [
     {
       "id": 47,
@@ -90666,7 +90666,7 @@
     {
       "id": 8686,
       "title": "A numeric goal under a ∀ (… .length > 0, with a record of seven lists) still ends in E-CASES-BUDGET: the hypotheses' lists are split before the goal's own test",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90674,10 +90674,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.",
+      "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.\n\nDone by SW-9357's near try (docs/proposals/cases-order.md).",
       "created": "2026-12-26",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "e1bf890842"
+      ]
     },
     {
       "id": 8687,
@@ -102916,7 +102918,7 @@
     {
       "id": 9357,
       "title": "cases splits what has nothing to do with the goal: 18 to 73 s to refuse, and a right proof 22 s (225 M steps) that is quick with less in scope",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102924,10 +102926,13 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Trial 21, finding 3: docs/reviews/SW-9352-probes/cases-wanders.sw, cases-right.sw, slow-right-cases.patch. Kin: SW-8818 (done), SW-8686 (open).",
+      "body": "Trial 21, finding 3: docs/reviews/SW-9352-probes/cases-wanders.sw, cases-right.sw, slow-right-cases.patch. Kin: SW-8818 (done), SW-8686 (open).\n\ncases first tries what is near the goal: what the goal waits for, then only facts that share a variable with it (crates/elab/src/cases/near.rs), 1 M steps at most; where that fails every old try is made in full. skilled: refused at 168 M, now proved in 0.45 M; linesGrow 225 to 10.8 M; noted 52.4 to 2.3 M. Cost: 8.6 % more steps over 113 examples that mostly strain cases; a failing cases up to 3 M more. Orchestrator's call: accepted. Result: Opus, worked, 79 min (est. 100).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "e1bf890842",
+        "1bdc60df9a"
+      ]
     },
     {
       "id": 9358,
@@ -103116,7 +103121,7 @@
     {
       "id": 9369,
       "title": "Kept parts of proofs, stage 0: for a failing proof, count per pass the steps in parts that succeeded, in the one that failed and in the code that joins them (docs/proposals/refusal-cost-design.md 5.5)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103125,6 +103130,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Counting only, nothing changes for a user. Stop if joining code is over half the steps on most of the eight repros. With it: a line at the top of error-retry-cost.md that its sections 2 to 6 describe what was not built, and retries.rs's 'at most six' (it lists seven). Building stages 1 and 2 is Matt's to decide, with the counts.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9370,
+      "title": "cases on a false goal goes on to 20 M steps though its first open case shows at 1.5 M: what later cases say decides which tries follow",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (1).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9371,
+      "title": "cases: the try 'last, with the hypotheses' equations' often repeats the first try almost step for step",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (2).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9372,
+      "title": "cases makes no near try in definitions and mutual groups, which can't be checked again without it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (3).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
