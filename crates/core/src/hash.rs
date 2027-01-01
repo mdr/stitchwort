@@ -62,6 +62,7 @@
 //! admitted before the refusal, and they still mention it. It forgets the
 //! hashes made of them before.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 
 use crate::budget::Result;
@@ -315,10 +316,21 @@ impl<'r> Mode<'r> {
     }
 
     /// A data type's full name as hashed.
-    fn data_path(self, path: &'r str) -> &'r str {
+    fn data_path<'a>(self, path: &'a str) -> Cow<'a, str>
+    where
+        'r: 'a,
+    {
         match self {
-            Mode::Renamed(r) => r.types.get(path).map_or(path, String::as_str),
-            _ => path,
+            Mode::Renamed(r) => r.data_path(path),
+            _ => Cow::Borrowed(path),
+        }
+    }
+
+    /// A definition's full name, where the order of a group goes by it.
+    fn def_path<'a>(self, path: &'a str) -> Cow<'a, str> {
+        match self {
+            Mode::Renamed(r) => r.under(path).map_or(Cow::Borrowed(path), Cow::Owned),
+            _ => Cow::Borrowed(path),
         }
     }
 }
@@ -328,12 +340,20 @@ impl<'r> Mode<'r> {
 /// since data types are nominal) can be checked to change nothing else:
 /// the project after the rename, hashed with its new names mapped to the
 /// old, has the hashes it had before (docs/proposals/refactoring.md §3.2,
-/// R7). The other names aren't hashed, so need no map. Hashes computed
-/// this way are kept here, apart from the content hashes.
+/// R7). A definition's name isn't hashed, but the request type of a partial
+/// one is named after it, and definitions of one shape that call each other
+/// are ordered by theirs. Hashes computed this way are kept here, apart from
+/// the content hashes.
 #[derive(Default)]
 pub struct Renaming {
     /// Data types' full names, new to old.
     types: crate::collections::HashMap<String, String>,
+    /// Declarations' and namespaces' full names, new to old, for what is
+    /// named under them.
+    owners: Vec<(String, String)>,
+    /// Parameters: the full name of the definition they are in, and their
+    /// names, new and old.
+    params: Vec<(String, String, String)>,
     /// Constructors (and ability operations), by their data type's new full
     /// name and their new name, to their old name.
     ctors: crate::collections::HashMap<(String, String), String>,
@@ -356,6 +376,94 @@ impl Renaming {
     /// Hashes data type `new` (its full name) as `old`.
     pub fn data_type(&mut self, new: &str, old: &str) {
         self.types.insert(new.to_string(), old.to_string());
+    }
+
+    /// Hashes what is named under `new`, a declaration's or a namespace's
+    /// full name, as named under `old`.
+    pub fn owner(&mut self, new: &str, old: &str) {
+        self.owners.push((new.to_string(), old.to_string()));
+    }
+
+    /// Hashes the fields called `new` in the requests of definition `owner`,
+    /// and of those in it, as `old`: they are named as its parameters.
+    pub fn param(&mut self, owner: &str, new: &str, old: &str) {
+        (self.params).push((owner.to_string(), new.to_string(), old.to_string()));
+    }
+
+    /// The full name of constructor `name` of `data`, if it is named after a
+    /// definition, as a request is: `down.request`.
+    fn request(data: &Data, name: &str) -> Option<String> {
+        let root = data.path.strip_suffix(&*data.name)?;
+        name.contains('.').then(|| format!("{root}{name}"))
+    }
+
+    /// Field `name` of constructor `ctor` of `data`, as hashed, if its name
+    /// is another then.
+    fn field_name(&self, data: &Data, ctor: &str, name: &str) -> Option<String> {
+        if let Some(old) = Self::member(&self.fields, &data.path, name) {
+            return Some(old);
+        }
+        if self.params.is_empty() {
+            return None;
+        }
+        let request = Self::request(data, ctor)?;
+        (self.params.iter())
+            .find(|(owner, new, _)| {
+                new == name
+                    && (request.strip_prefix(owner.as_str()))
+                        .is_some_and(|rest| rest.starts_with('.'))
+            })
+            .map(|(.., old)| old.clone())
+    }
+
+    /// Whether anything of `env` may be hashed with another name. That of a
+    /// parameter is in few programs, and hashing all of one again costs.
+    pub fn is_of(&self, env: &crate::env::Env) -> bool {
+        let named = |data: &Data| {
+            (data.ctors.iter()).any(|ctor| {
+                ctor.name.contains('.')
+                    && (ctor.fields.iter())
+                        .any(|(field, _)| self.field_name(data, &ctor.name, field).is_some())
+            })
+        };
+        !self.types.is_empty()
+            || !self.owners.is_empty()
+            || !self.ctors.is_empty()
+            || !self.fields.is_empty()
+            || env.datas().iter().any(named)
+    }
+
+    fn data_path<'a>(&'a self, path: &'a str) -> Cow<'a, str> {
+        match self.types.get(path) {
+            Some(old) => Cow::Borrowed(old),
+            // A type that is renamed itself is in `types`.
+            None if self.owners.iter().any(|(new, _)| new == path) => Cow::Borrowed(path),
+            None => self.under(path).map_or(Cow::Borrowed(path), Cow::Owned),
+        }
+    }
+
+    /// The old name of `path`, if it is one of the [`Renaming::owners`]' or
+    /// is under one: the longest.
+    fn under(&self, path: &str) -> Option<String> {
+        (self.owners.iter())
+            .filter_map(|(new, old)| {
+                let rest = path.strip_prefix(new.as_str())?;
+                (rest.is_empty() || rest.starts_with(['.', '%'])).then_some((new.len(), old, rest))
+            })
+            .max_by_key(|(length, ..)| *length)
+            .map(|(_, old, rest)| format!("{old}{rest}"))
+    }
+
+    /// Constructor `name` of `data`, as hashed, if its name is another then.
+    /// A request type's constructor is named after the definition it is a
+    /// call of, `down.request`, from the same root as the type is.
+    fn ctor_name(&self, data: &Data, name: &str) -> Option<String> {
+        if let Some(old) = Self::member(&self.ctors, &data.path, name) {
+            return Some(old);
+        }
+        let root = data.path.strip_suffix(&*data.name)?;
+        let old = self.under(&Self::request(data, name)?)?;
+        Some(old.strip_prefix(root).unwrap_or(&old).to_string())
     }
 
     /// Hashes constructor `new` of data type `data` (its new full name) as
@@ -387,7 +495,11 @@ impl Renaming {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.types.is_empty() && self.ctors.is_empty() && self.fields.is_empty()
+        self.types.is_empty()
+            && self.owners.is_empty()
+            && self.params.is_empty()
+            && self.ctors.is_empty()
+            && self.fields.is_empty()
     }
 
     /// `name`, a member of data type `data` (its new full name), as hashed:
@@ -762,7 +874,7 @@ fn walk_data(g: &Ev, id: DataId, refs: &Refs<'_>) -> Result<Option<ContentHash>>
     }
     let mut h = Hasher::new(g, Itself::Data(id), refs);
     h.tag("data");
-    h.str(mode.data_path(&data.path));
+    h.str(&mode.data_path(&data.path));
     h.sort(data.sort);
     h.usize(data.params.len());
     for (_, ty) in &data.params {
@@ -806,8 +918,8 @@ fn walk_group(g: &Ev, members: &[DefId], refs: &Refs<'_>) -> Result<()> {
         shapes[a]
             .cmp(&shapes[b])
             .then_with(|| {
-                let (pa, pb) = (&g.def(members[a]).path, &g.def(members[b]).path);
-                (**pa).cmp(&**pb)
+                let name = |m: usize| refs.mode.def_path(&g.def(members[m]).path);
+                name(a).cmp(&name(b))
             })
             .then(a.cmp(&b))
     });
@@ -843,7 +955,7 @@ fn walk_data_group(g: &Ev, members: &[DataId], refs: &Refs<'_>) -> Result<()> {
     let mut order: Vec<usize> = (0..members.len()).collect();
     order.sort_by(|&a, &b| {
         let name = |m: usize| mode.data_path(&g.data(members[m]).path);
-        name(a).cmp(name(b)).then(a.cmp(&b))
+        name(a).cmp(&name(b)).then(a.cmp(&b))
     });
     let first = g.data(members[0]);
     let mut h = Hasher::new(
@@ -866,7 +978,7 @@ fn walk_data_group(g: &Ev, members: &[DataId], refs: &Refs<'_>) -> Result<()> {
     for &m in &order {
         let data = g.data(members[m]);
         h.tag("data");
-        h.str(mode.data_path(&data.path));
+        h.str(&mode.data_path(&data.path));
         h.no_eta(data);
         h.indices(data)?;
         h.ctors(data)?;
@@ -1012,13 +1124,13 @@ impl<'g> Hasher<'g> {
             _ => None,
         };
         for ctor in &data.ctors {
-            match renaming.and_then(|r| Renaming::member(&r.ctors, &data.path, &ctor.name)) {
+            match renaming.and_then(|r| r.ctor_name(data, &ctor.name)) {
                 Some(old) => self.str(&old),
                 None => self.str(&ctor.name),
             }
             self.usize(ctor.fields.len());
             for (name, ty) in &ctor.fields {
-                match renaming.and_then(|r| Renaming::member(&r.fields, &data.path, name)) {
+                match renaming.and_then(|r| r.field_name(data, &ctor.name, name)) {
                     Some(old) => self.str(&old),
                     None => self.str(name),
                 }

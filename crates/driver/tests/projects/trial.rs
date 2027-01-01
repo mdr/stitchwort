@@ -1473,6 +1473,117 @@ def Pretty.both [auto p: Pretty a] (x y: a): Text := pretty x ++ pretty y
     });
 }
 
+/// A rename of `target`, a full name or the place of the variable first
+/// written so, is accepted and changes nothing that `source` means.
+fn renames_alone(source: &str, target: &str, new: &str) {
+    let target = match target.contains('.') {
+        true => Target::Name(target.to_string()),
+        false => {
+            let [line, column, ..] = at(source, target, 0);
+            Target::At {
+                path: "src/one.sw".to_string(),
+                line,
+                column,
+            }
+        }
+    };
+    let mut session = Session::navigable_for_stack(STACK);
+    session.use_test_std_cache();
+    let files = BTreeMap::from([("src/one.sw".to_string(), source.to_string())]);
+    let config = Some("sources: [src]\n".to_string());
+    let mut live = LiveProject::new_loading_on_demand(session, "one", config, files);
+    live.skip_library_answers();
+    finish(&mut live);
+    let plan = live
+        .rename_plan(&target, new)
+        .unwrap_or_else(|e| panic!("{new}: {e:?}"));
+    assert!(plan.caveats.is_empty(), "{new}: {:?}", plan.caveats);
+    let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+    assert_eq!(trial.problems, Problems::default(), "{new}");
+}
+
+/// The types of a partial definition's requests and answers are named after
+/// it, and a type's name is in its hash (SW-9335). So is which comes first of
+/// two definitions that call each other and are otherwise the same, which
+/// their names decide: `ping` and `pong`.
+#[test]
+fn a_definition_that_calls_itself_is_renamed() {
+    const SOURCE: &str = "\
+namespace Loose
+
+def down (first: Nat): {Partial} Nat := down first
+
+type Tree = | Leaf | Node (left: Tree) (right: Tree)
+
+def Tree.size (tree: Tree): {Partial} Nat := match tree with
+  | Leaf => 1
+  | Node left right => left.size + right.size
+
+def even (n: Nat): {Partial} Bool := if n == 0 then True else odd (n - 1)
+
+def odd (n: Nat): {Partial} Bool := if n == 0 then False else even (n - 1)
+
+def user (n: Nat): {Partial} Nat := down n + Tree.size Leaf
+
+theorem same: down = down := byComputing
+
+def ping (n: Nat): Nat := match n with | Zero => 0 | Succ m => pong m
+
+def pong (n: Nat): Nat := match n with | Zero => 0 | Succ m => ping m
+";
+    run(|| {
+        for (target, new) in [
+            ("Loose.down", "descend"),
+            ("Loose.even", "zeven"),
+            ("Loose.odd", "another"),
+            ("Loose.Tree", "Wood"),
+            ("Loose.Tree.size", "count"),
+            ("Loose.ping", "zing"),
+            // Its parameters are the names of a request's fields.
+            ("first", "initial"),
+        ] {
+            renames_alone(SOURCE, target, new);
+        }
+    });
+}
+
+/// A local definition is renamed, in another one too and in an arm that is
+/// checked once for each case. A local method is renamed where a dot finds it
+/// and where its whole name is written, and its type in both (SW-9336).
+#[test]
+fn a_local_definition_is_renamed() {
+    const SOURCE: &str = "\
+namespace Local
+
+import Std (List)
+
+type Shape = { side: Nat }
+
+def count (shapes: List Shape) (most: Nat): Nat :=
+  def Shape.fits (shape: Shape): Bool := shape.side <= most
+  def Shape.both (shape: Shape): Bool := shape.fits && Shape.fits shape
+  (shapes.filter (.both)).length + (shapes.filter Shape.fits).length
+
+type Colour = | Red | Green | Blue
+
+def mixed (colour: Colour) (n: Nat): {Partial} Nat := match colour with
+  | Red => 0
+  | _ =>
+    def outer (rank: Nat): {Partial} Nat :=
+      def inner (j: Nat): Nat := j + n
+      if rank == 0 then inner rank else outer (rank - 1)
+    outer 3
+";
+    run(|| {
+        renames_alone(SOURCE, "fits", "suits");
+        renames_alone(SOURCE, "both", "twice");
+        renames_alone(SOURCE, "Local.Shape", "Form");
+        renames_alone(SOURCE, "outer", "zone");
+        renames_alone(SOURCE, "inner", "zest");
+        renames_alone(SOURCE, "rank", "level");
+    });
+}
+
 /// `stitchwort dev rename-library` plans over the library's answers and a
 /// project's as one program's: the declaration is edited in the library's
 /// file and the use in the project's.

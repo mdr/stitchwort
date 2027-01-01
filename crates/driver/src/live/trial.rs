@@ -59,7 +59,8 @@ pub enum Promise {
     /// Every declaration keeps its content hash. Declarations are matched
     /// by position in their namespace, and their names through `renames`
     /// (full names, old to new; a declaration generated from a renamed one,
-    /// `f.eq1` or `f.induct`, follows it).
+    /// `f.eq1` or `f.induct`, follows it). What is hashed with such a name,
+    /// a partial definition's `f.Request`, is hashed with the old one put back.
     SameMeaning { renames: BTreeMap<String, String> },
     /// As `SameMeaning`, for a rename of data types, constructors, fields
     /// or ability operations, whose names are hashed (data types are
@@ -209,10 +210,29 @@ impl Promise {
     /// The name map to hash the edited project with, if the promise has
     /// one: by the declarations' names after the edit.
     pub fn renaming(&self) -> Option<Renaming> {
-        let Promise::SameMeaningRenamed { names, .. } = self else {
-            return None;
+        let owners = |renames: &BTreeMap<String, String>| {
+            let mut renaming = Renaming::default();
+            for (old, new) in renames {
+                // `span.stop%default` stands for the parameter `stop`.
+                let param = |name: &str| {
+                    let (owner, param) = name.strip_suffix("%default")?.rsplit_once('.')?;
+                    Some((owner.to_string(), param.to_string()))
+                };
+                match (param(old), param(new)) {
+                    (Some((_, old)), Some((owner, new))) => renaming.param(&owner, &new, &old),
+                    _ => renaming.owner(new, old),
+                }
+            }
+            renaming
         };
-        let mut renaming = Renaming::default();
+        let (mut renaming, names) = match self {
+            Promise::SameMeaningRenamed { renames, names } => (owners(renames), names),
+            Promise::SameMeaning { renames } => {
+                let renaming = owners(renames);
+                return (!renaming.is_empty()).then_some(renaming);
+            }
+            _ => return None,
+        };
         for (old, new) in &names.types {
             renaming.data_type(new, old);
         }
@@ -251,13 +271,14 @@ impl Promise {
         };
         let old = member.as_deref().unwrap_or(old);
         let renames = self.renames();
-        // The longest renamed name that `old` is or is under.
+        // The longest renamed name that `old` is or is under, or is a copy of
+        // (`f.step%2`, a local definition in an arm checked in two cases).
         let mut best: Option<(&String, &String)> = None;
         for (from, to) in renames {
             let under = old == from
                 || old
                     .strip_prefix(from.as_str())
-                    .is_some_and(|rest| rest.starts_with('.'));
+                    .is_some_and(|rest| rest.starts_with(['.', '%']));
             if under && best.is_none_or(|(b, _)| from.len() > b.len()) {
                 best = Some((from, to));
             }
@@ -1326,7 +1347,7 @@ impl LiveProject {
         before: &BTreeMap<String, Hashed>,
         promise: &Promise,
     ) -> (Vec<ChangedMeaning>, Accepted) {
-        let renaming = promise.renaming();
+        let renaming = (promise.renaming()).filter(|r| r.is_of(self.session.elab.ev().env));
         let now = self.hashes(
             |_, name| {
                 before.contains_key(name) || before.keys().any(|k| promise.renamed(k) == name)

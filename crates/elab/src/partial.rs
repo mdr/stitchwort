@@ -60,7 +60,12 @@ struct Param {
 /// A member's signature, split up.
 struct Member {
     id: DefId,
+    /// As written.
     name: String,
+    /// The kernel's, which has the namespace: what is made for the member is
+    /// named after it. A request type's name is hashed, so without the
+    /// namespace those of two `down`s would be taken for one.
+    full: Name,
     span: Span,
     params: Vec<Param>,
     /// The operations and results of its row, and its result type: the
@@ -405,7 +410,7 @@ impl Elaborator {
 
         // The request type, and what each request is answered with.
         self.unit.module.phase = Phase::Body;
-        let req_name: Name = format!("{}.Request", first.name).into();
+        let req_name: Name = format!("{}.Request", first.full).into();
         let req = kernel::declare_data_group(
             &mut self.kernel,
             fixed_params
@@ -418,7 +423,7 @@ impl Elaborator {
         let ctors = infos
             .iter()
             .map(|m| kernel::CtorDecl {
-                name: format!("{}.request", m.name).into(),
+                name: format!("{}.request", m.full).into(),
                 fields: m.params[f..]
                     .iter()
                     .map(|p| (p.name.clone(), p.ty.clone(), m.span))
@@ -467,7 +472,7 @@ impl Elaborator {
                 &mut self.kernel,
                 &self.tables,
                 &self.unit,
-                &format!("{}.Response", first.name).into(),
+                &format!("{}.Response", first.full).into(),
                 &ty,
                 false,
                 false,
@@ -553,7 +558,7 @@ impl Elaborator {
                 &mut self.kernel,
                 &self.tables,
                 &self.unit,
-                &format!("{}.recur", m.name).into(),
+                &format!("{}.recur", m.full).into(),
                 &ty,
                 false,
                 false,
@@ -565,7 +570,7 @@ impl Elaborator {
                 &mut self.kernel,
                 &self.tables,
                 &self.unit,
-                &format!("{}.description", m.name).into(),
+                &format!("{}.description", m.full).into(),
                 &ty,
                 false,
                 false,
@@ -713,7 +718,7 @@ impl Elaborator {
                 &mut self.kernel,
                 &self.tables,
                 &self.unit,
-                &format!("{}.body", first.name).into(),
+                &format!("{}.body", first.full).into(),
                 &ty,
                 false,
                 false,
@@ -796,6 +801,7 @@ impl Elaborator {
         Ok(Member {
             id,
             name: name.text.clone(),
+            full: g.def(id).name().clone(),
             span: name.span,
             params,
             ops: arg(0)?,
