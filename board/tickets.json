@@ -1,5 +1,5 @@
 {
-  "next": 9364,
+  "next": 9365,
   "tickets": [
     {
       "id": 47,
@@ -102858,7 +102858,7 @@
     {
       "id": 9354,
       "title": "An error below rewrite h at fact, inside match h: f x with, is reported at the rewrite, which is right: rewrite found no f x (any type error below, not an unknown name)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102866,15 +102866,17 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 21, finding 1: docs/reviews/SW-9352-probes/masked-small.sw, masked-error.sw; fine in masked-plain-at.sw, masked-in-goal.sw, masked-unknown-name.sw. Reproduced 1 Jan 2027.",
+      "body": "Trial 21, finding 1: docs/reviews/SW-9352-probes/masked-small.sw, masked-error.sw; fine in masked-plain-at.sw, masked-in-goal.sw, masked-unknown-name.sw. Reproduced 1 Jan 2027.\n\nWhen a match or a rewrite failed, it was tried again with the goal computed further, and the second try's error was told. Now errors that the first try got past are left untold, and what it failed at further on is told (further.rs WayTried). 131 related examples compared: none worse. Untried: rewrite f.unfold at for a recursive f. Model result (five tickets): Opus, worked, one measured only (SW-9358), 67 min (est. 90).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "f6ce1b900e"
+      ]
     },
     {
       "id": 9355,
       "title": "byComputing on a handler's own law (options.flatMap resume) is refused with both sides printed the same, and the note names no way on: Effect.translateNoOp proves it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102882,15 +102884,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 21, finding 2: docs/reviews/SW-9352-probes/handler-law.sw, handler-law-once.sw, handler-law-twice.sw. Also the guide (chapter 8 or 10) and docs/syntax.md don't name it. Reproduced 1 Jan 2027.",
+      "body": "Trial 21, finding 2: docs/reviews/SW-9352-probes/handler-law.sw, handler-law-once.sw, handler-law-twice.sw. Also the guide (chapter 8 or 10) and docs/syntax.md don't name it. Reproduced 1 Jan 2027.\n\nThe note names Effect.translateNoOp through a library-only mark, @[moved.pure] (provisional); guide chapter 10 and docs/syntax.md have the law. SW-9364 is byComputing doing it itself.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "8b090b99c2"
+      ]
     },
     {
       "id": 9356,
       "title": "match h: f x leaves f x in the goal and says nothing where f x computes to a pair; a proof broke so when a parser got an optional word",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102898,10 +102902,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 21, finding 4: docs/reviews/SW-9352-probes/match-keeps-goal.sw, match-replaces-goal.sw, match-no-longer-replaces.patch. Kin: SW-8419, SW-8742, SW-8884 (W-MATCH-NOT-FOUND). First find out what the match should do; the warning is the least.",
+      "body": "Trial 21, finding 4: docs/reviews/SW-9352-probes/match-keeps-goal.sw, match-replaces-goal.sw, match-no-longer-replaces.patch. Kin: SW-8419, SW-8742, SW-8884 (W-MATCH-NOT-FOUND). First find out what the match should do; the warning is the least.\n\ndocs/syntax.md says such a match replaces nothing, and accepted proofs rely on it: so a warning beside an arm that is still ?, and a note of byComputing's error, both with the rewrite to write.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "f6ce1b900e"
+      ]
     },
     {
       "id": 9357,
@@ -102922,7 +102928,7 @@
     {
       "id": 9358,
       "title": "A wrong step in the middle of a proof takes 37 to 49 s to refuse, the right proof 4.5 s: measure again with SW-9341's mend",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -102930,15 +102936,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 21, finding 5: docs/reviews/SW-9352-probes/slow-wrong-step.patch on docs/reviews/SW-9352-rota.",
+      "body": "Trial 21, finding 5: docs/reviews/SW-9352-probes/slow-wrong-step.patch on docs/reviews/SW-9352-rota.\n\nMeasured on lane/SW-9354, with SW-9341's mend: 46.7 s, 415 M steps (right: the namespace in 13.6 s). 18 passes, and about 8 checks of the innermost arm in each, one for each pattern let on a proof. Where to start: docs/proposals/error-retry-cost.md section 33. Back to the backlog.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "988387bb85"
+      ]
     },
     {
       "id": 9359,
       "title": "Small misleading messages of trial 21: one mistake in an ability makes every use an error; an arm taken by an inner match is called a qualified name; a proof field is called data; byComputing as a pattern quietly is a variable; no lambda suggested for a record proposition partly applied; importing an operation doesn't say where it is",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102946,10 +102954,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 21, finding 6: docs/reviews/SW-9352-probes/ability-cascade.sw, dangling-arm.sw.txt, prop-elim.sw, pattern-by-computing.sw, partial-record-prop.sw.",
+      "body": "Trial 21, finding 6: docs/reviews/SW-9352-probes/ability-cascade.sw, dangling-arm.sw.txt, prop-elim.sw, pattern-by-computing.sw, partial-record-prop.sw.\n\nAll six: a failed ability's uses wait for its error; an arm read by the inner match; a proof field; W-PATTERN-PROOF-WORD for byComputing in a pattern; a lambda for a partly applied type; where an imported operation is.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "bcfe3f7be7"
+      ]
     },
     {
       "id": 9360,
@@ -103011,6 +103021,22 @@
       ],
       "epic": "editor-playground",
       "body": "Left by SW-9337 and SW-9347, 1 Jan 2027. rename-library itself was not run after SW-9347's second half.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9364,
+      "title": "byComputing proves the law of one's own handler itself where the two sides differ only in how a program that performs nothing was moved: after a failure apply the theorem marked @[moved.pure] and try once more, as loop.moved does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-9355, 1 Jan 2027. Accepts more, an ordinary proof term, no kernel change. The message names the rewrite until then.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
