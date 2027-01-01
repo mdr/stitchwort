@@ -1,0 +1,96 @@
+# 30 people, 60 shifts
+person P00: nurse, doctor, porter; away Tue; wishes Fri
+person P01: nurse; away Sat; wishes Fri
+person P02: nurse, porter
+person P03: nurse, doctor
+person P04: nurse, porter; away Mon, Wed
+person P05: nurse; away Mon, Fri
+person P06: nurse, doctor, porter
+person P07: nurse
+person P08: nurse, porter; wishes Sat
+person P09: nurse, doctor; away Thu
+person P10: nurse, porter
+person P11: nurse
+person P12: nurse, doctor, porter
+person P13: nurse; away Mon, Thu; wishes Sat
+person P14: nurse, porter; away Mon, Tue; wishes Fri
+person P15: nurse, doctor; away Fri, Sat; wishes Mon
+person P16: nurse, porter
+person P17: nurse; away Thu, Fri; wishes Sun
+person P18: nurse, doctor, porter
+person P19: nurse; wishes Sun
+person P20: nurse, porter; wishes Sun
+person P21: nurse, doctor; away Tue, Sun; wishes Fri
+person P22: nurse, porter; away Thu
+person P23: nurse
+person P24: nurse, doctor, porter; away Mon, Fri
+person P25: nurse; away Fri
+person P26: nurse, porter; away Mon, Tue; wishes Sun
+person P27: nurse, doctor; away Fri, Sat
+person P28: nurse, porter
+person P29: nurse; away Mon; wishes Wed
+shift Mon 07:00-15:00 nurse 3
+shift Tue 07:00-15:00 nurse 3
+shift Wed 07:00-15:00 nurse 3
+shift Thu 07:00-15:00 nurse 3
+shift Fri 07:00-15:00 nurse 3
+shift Sat 07:00-15:00 nurse 3
+shift Sun 07:00-15:00 nurse 3
+shift Mon 15:00-23:00 nurse 3
+shift Tue 15:00-23:00 nurse 3
+shift Wed 15:00-23:00 nurse 3
+shift Thu 15:00-23:00 nurse 3
+shift Fri 15:00-23:00 nurse 3
+shift Sat 15:00-23:00 nurse 3
+shift Sun 15:00-23:00 nurse 3
+shift Mon 23:00-07:00 nurse 2
+shift Tue 23:00-07:00 nurse 2
+shift Wed 23:00-07:00 nurse 2
+shift Thu 23:00-07:00 nurse 2
+shift Fri 23:00-07:00 nurse 2
+shift Sat 23:00-07:00 nurse 2
+shift Sun 23:00-07:00 nurse 2
+shift Mon 08:00-16:00 doctor 2
+shift Tue 08:00-16:00 doctor 2
+shift Wed 08:00-16:00 doctor 2
+shift Thu 08:00-16:00 doctor 2
+shift Fri 08:00-16:00 doctor 2
+shift Sat 08:00-16:00 doctor 2
+shift Sun 08:00-16:00 doctor 2
+shift Mon 16:00-00:30 doctor 1
+shift Tue 16:00-00:30 doctor 1
+shift Wed 16:00-00:30 doctor 1
+shift Thu 16:00-00:30 doctor 1
+shift Fri 16:00-00:30 doctor 1
+shift Sat 16:00-00:30 doctor 1
+shift Sun 16:00-00:30 doctor 1
+shift Mon 09:00-17:00 porter 2
+shift Tue 09:00-17:00 porter 2
+shift Wed 09:00-17:00 porter 2
+shift Thu 09:00-17:00 porter 2
+shift Fri 09:00-17:00 porter 2
+shift Sat 09:00-17:00 porter 2
+shift Sun 09:00-17:00 porter 2
+shift Mon 06:00-10:00 porter 1
+shift Tue 06:00-10:00 porter 1
+shift Wed 06:00-10:00 porter 1
+shift Thu 06:00-10:00 porter 1
+shift Fri 06:00-10:00 porter 1
+shift Sat 06:00-10:00 porter 1
+shift Sun 06:00-10:00 porter 1
+shift Mon 12:00-20:00 nurse 1
+shift Tue 12:00-20:00 nurse 1
+shift Wed 12:00-20:00 nurse 1
+shift Thu 12:00-20:00 nurse 1
+shift Fri 12:00-20:00 nurse 1
+shift Sat 12:00-20:00 nurse 1
+shift Sun 12:00-20:00 nurse 1
+shift Mon 22:00-06:00 doctor 1
+shift Tue 22:00-06:00 doctor 1
+shift Wed 22:00-06:00 doctor 1
+shift Thu 22:00-06:00 doctor 1
+at most 5 shifts a week
+at least 11 hours between shifts
+at most 2 nights in a row
+apart P01 P02
+apart P03 P06

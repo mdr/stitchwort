@@ -1,0 +1,6 @@
+person Ada: nurse; wishes Mon
+person Bo: nurse; away Tue; wishes Mon, Wed
+person Cy: nurse
+shift Mon 07:00-15:00 nurse 1
+shift Tue 07:00-15:00 nurse 1
+shift Wed 07:00-15:00 nurse 3
