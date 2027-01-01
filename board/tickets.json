@@ -1,5 +1,5 @@
 {
-  "next": 9341,
+  "next": 9347,
   "tickets": [
     {
       "id": 47,
@@ -102561,7 +102561,7 @@
     {
       "id": 9338,
       "title": "Trial 20: a small spreadsheet (formulas parsed, cells worked out in order of what they use, circles reported) written by a newcomer from the guide alone, its rules proved",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102569,10 +102569,12 @@
         "impact:high"
       ],
       "epic": "docs-tutorials",
-      "body": "An ordinary program of another kind than trials 1 to 19: recursive data, a graph, termination.",
+      "body": "An ordinary program of another kind than trials 1 to 19: recursive data, a graph, termination.\n\nProgram in 15 min, all five proofs finished, 73 min in all. No wrong answer, no crash. Findings: SW-9341 to SW-9346. Model result: Opus, worked, 73 min (est. 150).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "debee6d141"
+      ]
     },
     {
       "id": 9339,
@@ -102602,6 +102604,102 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9333's lane, 1 Jan 2027: crates/elab/src/check/apply.rs, about line 2635. Look for other decisions made by printed text or error code.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9341,
+      "title": "A wrong last step of a chain of proof steps is refused ever more slowly with each step before it: 7, 11, 17, 31 s, where the right one takes 1 s",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 1: slow-rewrite-all.sw, slow-1-more.sw to slow-3-more.sw, slow-no-rewrite.sw. Seen where two values that differ have a number's text in them. Of the kind of SW-8074, SW-8816, SW-8740.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9342,
+      "title": "rewrite List.appendNil at whole runs out of budget (E-REWRITE-BUDGET) though the rule with its list given works at once, and its two notes print the same expression",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 2: rewrite-budget.patch on SW-9338-sheet.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9343,
+      "title": "Messages from trial 20: byComputing after let (a, b) := (x, y) doesn't name the pattern let; .read advised where .read is and .read.read works; rewrite repeatedly rule without brackets says unknown name repeatedly; a type named like its namespace can't get a function from a child namespace and the advice makes another function",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Findings 3, 5, 6, 7; the if of finding 10.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9344,
+      "title": "A parser's error at a mark (Parse.ensureAt) picks up what another alternative expected, so users read: there is no function called 'summ'; expected '(', got 's'; it depends on the alternatives' order",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 4: ensure-neighbours.sw. Also Parse.optional call followed by a number.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9345,
+      "title": "Library: Map.removeSmaller, Parse.Runs law for ensureAt, pieces of splitOn don't hold the separator, one argument order for Map.getInsertOther and Map.getRemoveOther",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 8. With SW-9334.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9346,
+      "title": "Guide: a relation defined by cases (type Reaches ...: (from to: Nat) -> Prop) and the way to the Parse.Runs laws are missing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 9: ind.sw.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
