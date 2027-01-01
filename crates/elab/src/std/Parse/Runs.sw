@@ -1044,6 +1044,24 @@ theorem Parse.runsFromMark ∀ (state: Parse.State t) (k: Parse.Mark t → {Pars
       | Witness m (Both ran others) =>
         Witness m (Both (Eq.trans (Parse.runFromMark state (before => (k before, Parse.mark()))) ran) others)
 
+--| A parser that takes a mark, `j (Parse.mark())`, runs on `input` as `j`
+--| does from every mark that has `input` left. The mark reads nothing; which
+--| mark it is depends on what was read before, so the proof of `j` is for any.
+theorem Parse.runsOnMark ∀ [j: Parse.Mark t → {Parse t} a] [input rest: List t] [value: a]
+    (each: ∀ (mark: Parse.Mark t) => mark.rest = input → Parse.RunsOn (() => j mark) input rest value):
+    Parse.RunsOn (() => j (Parse.mark())) input rest value :=
+  state starts honest => each state.at starts state starts honest
+
+--| `peek` reads nothing and gives the next item, `None` at the end of the
+--| input. Use it as a step: `Parse.runsOnThen (Parse.runsOnPeek _) next`,
+--| where `next` proves the run of what follows with `input.head`.
+theorem Parse.runsOnPeek ∀ (input: List t): Parse.RunsOn (() => Parse.peek()) input input input.head :=
+  state starts honest =>
+    Witness state.at (Both (rewrite <- starts) (Both starts (Both (rewrite starts at honest then honest) byComputing)))
+
+--| [`Parse.runsOnPeek`] as a [`Parse.Runs`]: `peek` reads no items.
+theorem Parse.runsPeek ∀ (rest: List t): Parse.Runs (() => Parse.peek()) [] rest rest.head := Parse.runsOnPeek rest
+
 --| What the steps of a repetition read, one after another.
 def Parse.joinReads: (steps: List (List t, a)) → List t
   | [] => []
