@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MATCH-MOTIVE] Error: `n` is matched twice in this `match`
-   ╭─[ reject/match-same-variable.sw:5:38 ]
+   ╭─[ reject/match-same-variable.sw:5:40 ]
    │
- 5 │ ╭─▶ theorem twice (n: Nat): 0 + n = n := match n, n with
+ 5 │ ╭─▶ theorem twice ∀ (n: Nat): 0 + n = n := match n, n with
    ┆ ┆   
  7 │ ├─▶   | Succ k, _ => byComputing
    │ │                                  

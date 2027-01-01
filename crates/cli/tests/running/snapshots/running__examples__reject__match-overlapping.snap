@@ -5,18 +5,13 @@ expression: output
 [E-MATCH-MOTIVE] Error: one scrutinee of this `match` is part of another, which this version can't generalise
    ╭─[ reject/match-overlapping.sw:6:61 ]
    │
- 6 │ ╭─▶ theorem overlap ∀ (f: Nat → Nat) (n: Nat): f n + 0 = f n := match f n, f (f n) with
- 7 │ ├─▶   | _, _ => byComputing
-   │ │                             
-   │ ╰───────────────────────────── this `match`
-   │
-   ├─[ reject/match-overlapping.sw:6:61 ]
-   │
- 6 │ theorem overlap ∀ (f: Nat → Nat) (n: Nat): f n + 0 = f n := match f n, f (f n) with
-   │                                                                   ─┬─  ───┬──  
-   │                                                                    ╰─────────── this is part of
-   │                                                                           │    
-   │                                                                           ╰──── this
+ 6 │ theorem overlap ∀ (f: Nat → Nat) (n: Nat): f n + 0 = f n := match f n, f (f n) with | _, _ => byComputing
+   │                                                             ───────┬──────┬───────┬──────────────────────  
+   │                                                                    ╰─────────────────────────────────────── this is part of
+   │                                                                           │       │                        
+   │                                                                           ╰──────────────────────────────── this
+   │                                                                                   │                        
+   │                                                                                   ╰──────────────────────── this `match`
    │ 
    │ Note: a top-level helper with a written signature can always do what this `match` would: define one and call it
 ───╯
