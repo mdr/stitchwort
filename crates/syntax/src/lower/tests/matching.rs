@@ -148,6 +148,44 @@ fn parses_match_expressions() {
     assert_eq!(match_parts(r).1.len(), 2);
 }
 
+/// A `|` at the end of a line with the arms' own below it is an error that
+/// says which to drop, and without it the text parses (SW-9367).
+#[test]
+fn a_bar_before_arms_on_the_lines_below_is_one_to_drop() {
+    for (before, after) in [
+        (
+            "def f: Nat → Nat := match",
+            "| Zero => 0\n  | Succ k => k\n",
+        ),
+        (
+            "def f (n: Nat): Nat := match n with",
+            "| Zero => 0\n  | Succ k => k\n",
+        ),
+        ("def f: Nat → Bool := matches", "| 1\n  | 2\n"),
+        (
+            "def f: Option Nat → Option Nat := match some",
+            "| n => n\n  | 2 => 3\n",
+        ),
+        (
+            "def f: List Nat := handle g() with",
+            "| return x => [x]\n  | ask b, go => []\n",
+        ),
+    ] {
+        let twice = format!("{before} |\n  {after}");
+        let e = rhs_of(&twice).unwrap_err().into_data();
+        assert!(
+            e.message.ends_with("but found a second `|`"),
+            "{twice}{e:?}"
+        );
+        assert_eq!(
+            e.notes,
+            ["drop that one: each line below starts with its own `|`"]
+        );
+        let once = format!("{before}\n  {after}");
+        assert!(rhs_of(&once).is_ok(), "{once}{:?}", rhs_of(&once));
+    }
+}
+
 #[test]
 fn nested_match_alternatives_line_up_by_column() {
     let e = rhs(
