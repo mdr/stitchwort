@@ -192,6 +192,40 @@ fn foreign_namespace() {
     assert_eq!(codes(&found), ["E-FOREIGN-NAMESPACE"]);
 }
 
+/// A function for a type named as its namespace is: `Board.double` means the
+/// namespace even where the type is imported, and the note's way round it, a
+/// second name for the type, checks (SW-9343).
+#[test]
+fn a_function_for_a_type_named_as_its_namespace() {
+    let board = "namespace Board\n\ntype Board = { size: Nat }\n";
+    let show = |import: &str, def: &str, ty: &str| {
+        let show = format!(
+            "namespace Board.Show\n\n{import}\n\ndef {def} (board: {ty}): Nat := \
+             board.size * 2\n\ntest \"double\" := ({{ size = 2 }}: {ty}).double == 4\n"
+        );
+        [("board.sw", board.to_string()), ("show.sw", show)]
+    };
+    for (import, def) in [
+        ("import Board (Board)", "Board.double"),
+        ("", "Board.double"),
+        ("", "Board.Board.double"),
+    ] {
+        let files = show(import, def, "Board.Board");
+        let files: Vec<(&str, &str)> = files.iter().map(|(f, s)| (*f, s.as_str())).collect();
+        let found = errors(&files);
+        let foreign = found.iter().find(|d| d.code == "E-FOREIGN-NAMESPACE");
+        let notes = &foreign.expect("refused").notes;
+        assert!(
+            notes[0].contains("`import Board (Board as BoardType)`, and write `BoardType.double`"),
+            "{def}: {notes:#?}"
+        );
+    }
+    let import = "import Board (Board as BoardType)";
+    let files = show(import, "BoardType.double", "BoardType");
+    let files: Vec<(&str, &str)> = files.iter().map(|(f, s)| (*f, s.as_str())).collect();
+    passes(&load(&files));
+}
+
 #[test]
 fn a_failed_declaration_stops_only_what_uses_it() {
     let lib = "namespace Lib\n\ndef f: Nat := True\n\ndef k: Nat := 1\n";

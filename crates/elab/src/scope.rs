@@ -140,6 +140,16 @@ pub enum Resolved<'a> {
     Missing,
 }
 
+/// How to add `f` to the type `key` of namespace `owner`, where its short
+/// name `ty` starts a namespace of the project, which `ty.f` would mean.
+fn renamed_extension(key: &str, owner: &str, ty: &str, f: &str) -> String {
+    format!(
+        "`{ty}.{f}` means the namespace `{ty}` even where the type is imported: to add `{f}` to \
+         the type `{key}`, import it under another name, `import {owner} ({ty} as {ty}Type)`, and \
+         write `{ty}Type.{f}`"
+    )
+}
+
 /// Positions in the logs of the scope's tables keyed by name
 /// ([`Scope::names_at`]).
 #[derive(Clone, Copy)]
@@ -2452,7 +2462,7 @@ impl Elaborator {
                         name.span,
                         format!("`{first}` here means the namespace `{first}`"),
                     )
-                    .with_note(self.unqualified_advice(written, rest)));
+                    .with_note(self.unqualified_advice(written, first, rest)));
                 }
                 _ => {}
             }
@@ -2483,8 +2493,18 @@ impl Elaborator {
     /// on a type, the type's short name and the function's (imported first
     /// if this file doesn't see the type by that name); otherwise without
     /// the namespace.
-    fn unqualified_advice(&self, written: &str, rest: &str) -> String {
+    fn unqualified_advice(&self, written: &str, first: &str, rest: &str) -> String {
         let Some((within, last)) = rest.rsplit_once('.') else {
+            // A type named like its namespace is meant as often as not.
+            let ty = format!("{first}.{}", short(first));
+            if self.current_namespace() != Some(first)
+                && matches!(self.scope.get(&ty), Some((global, _)) if self.is_type_former(global))
+            {
+                return format!(
+                    "{}; for a function of this file's own namespace, write `{rest}`",
+                    renamed_extension(&ty, first, short(first), rest)
+                );
+            }
             return format!("declarations go in the file's own namespace: write `{rest}`");
         };
         let ty_written = &written[..written.len() - last.len() - 1];
@@ -2501,6 +2521,12 @@ impl Elaborator {
                 Resolved::Found { key: k, .. } if k == key
             );
             return match owner {
+                Some(owner)
+                    if self.session.project.is_prefix(ty)
+                        && owner.as_str() != self.current_namespace().unwrap_or("") =>
+                {
+                    renamed_extension(key, &owner, ty, last)
+                }
                 Some(owner)
                     if !sees && owner.as_str() != self.current_namespace().unwrap_or("") =>
                 {

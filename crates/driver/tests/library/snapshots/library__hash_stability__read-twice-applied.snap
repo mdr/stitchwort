@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.differs 4457ca1a78e38bcf00bf2a88e9329e6434930790634f28593e57160f8032125e
+Main.differsNot ff1b47fb9de51f9512616615425a3a3c90ba5d1df763a026ebf878a4d6507ffa
+Main.byLayers 4457ca1a78e38bcf00bf2a88e9329e6434930790634f28593e57160f8032125e

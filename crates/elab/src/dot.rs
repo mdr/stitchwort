@@ -2963,6 +2963,18 @@ fn apply_first(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Option<
              `{call}.time`"
         )));
     }
+    // `¬((a == b) = True)`: what it takes is a test fact, built from a proof
+    // of what that reads as, so there is nothing to `.read`.
+    if field.text == "read"
+        && let Value::Pi(_, _, domain, _, _) = &value
+        && crate::reading::test_fact(cx, domain)?.is_some()
+    {
+        return Ok(Some(format!(
+            "{whole} takes a proof of `{}`, and a proof of what that says will do: apply it \
+             without the `.read`, `{call} proof`",
+            cx.show(domain)
+        )));
+    }
     // Not `cases::is_proposition`, which says yes where it can't tell, as of
     // `x => []`, whose type isn't all known.
     let proof = crate::patlet::proposition(cx, &value)?

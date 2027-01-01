@@ -1960,6 +1960,35 @@ fn means_the_same_in(cx: &Ctx, hole: &crate::state::LoggedHole) -> Result<bool> 
     Ok(!(0..level - shared).any(|ix| hole.hole.mentions(ix) || ty.mentions(ix)))
 }
 
+/// `d`, a rule's own error, with a note where it is that nothing is called
+/// `repeatedly` and the rule is a call of it: `rewrite repeatedly rule`, whose
+/// rules need brackets. A rule that is called `repeatedly` has no such error.
+fn without_brackets_note(rule: &RewriteRule, d: Diagnostic) -> Diagnostic {
+    let mut head = &rule.proof;
+    let mut argument = None;
+    while let Expr::App(f, x) = head {
+        (head, argument) = (f, Some(x));
+    }
+    let Expr::Var(name) = head else {
+        return d;
+    };
+    if name.text != "repeatedly"
+        || d.kind != stitchwort_syntax::Kind::UnknownName
+        || d.primary_span() != Some(name.span)
+    {
+        return d;
+    }
+    // A rule with arguments, `repeatedly (f x)` or `repeatedly f x`, is
+    // left for the writer to put in.
+    let one = matches!(&rule.proof, Expr::App(f, _) if matches!(**f, Expr::Var(_)));
+    let shown = (argument.filter(|_| one))
+        .and_then(|x| plain_call(x))
+        .unwrap_or_else(|| "rule, …".to_string());
+    d.with_note(format!(
+        "the rules of `rewrite repeatedly` go in brackets: `rewrite repeatedly [{shown}]`"
+    ))
+}
+
 /// [`elaborate_rule`]'s work.
 fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equation> {
     if rule.unfold {
@@ -1971,7 +2000,7 @@ fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Resul
     let queued = cx.e.attempt.queue.len();
     let inferred = infer(cx, &rule.proof).and_then(|(proof, ty)| insert(cx, proof, ty));
     let logged = cx.e.decl.hole_log.replace(outer).unwrap_or_default();
-    let (mut proof, mut ty) = inferred?;
+    let (mut proof, mut ty) = inferred.map_err(|d| without_brackets_note(rule, d))?;
     // What the rule itself left waiting (a record literal whose type only
     // its field names say) is settled first, defaults included, scoped to
     // the rule: the search can't wait for its own pattern (invariant 7,

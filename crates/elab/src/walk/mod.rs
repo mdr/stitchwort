@@ -85,9 +85,10 @@ use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern, Walk};
 use stitchwort_syntax::{Diagnostic, Span};
 
-use crate::Elaborator;
 use crate::check::{Ctx, Result, check, infer};
+use crate::scope::Resolved;
 use crate::undo::{Snapshot, fatal};
+use crate::{Elaborator, Global};
 
 use expand::*;
 pub use expand::{Piece, WalkExpansion, expand_file, trace_line};
@@ -150,7 +151,10 @@ struct CallInfo {
 #[derive(Clone)]
 enum Item {
     Lemma(Expr),
-    Unfold(String),
+    /// `unfold f`: the name as written, and the definition it means, `None`
+    /// where it means none in scope (a local function, or one the file
+    /// doesn't import).
+    Unfold(String, Option<DefId>),
 }
 
 #[derive(Clone)]
@@ -358,7 +362,15 @@ fn start(cx: &mut Ctx, walk: &Walk, expected: &Value) -> Result<Term> {
             {
                 let Expr::Var(n) = &**x else { unreachable!() };
                 cx.e.note_name(n);
-                Item::Unfold(n.text.clone())
+                let meant = match cx.e.resolve(&n.text) {
+                    Resolved::Found {
+                        global: Global::Def(id),
+                        rest,
+                        ..
+                    } if rest.is_empty() => Some(id),
+                    _ => None,
+                };
+                Item::Unfold(n.text.clone(), meant)
             }
             other => Item::Lemma(other.clone()),
         })
@@ -1265,11 +1277,22 @@ fn step(
     }
 }
 
+/// Whether an item of the walk is `unfold f`. A local function, which no name
+/// in scope means, is named by the end of its own (`owner.go`), and so is a
+/// function the file doesn't import; a name that means another definition
+/// isn't taken for one of those with the same end.
 fn unfolds(cx: &Ctx, call: usize, f: DefId) -> bool {
     let name = written_name(cx, f);
+    let local = || {
+        let owner = name.rsplit_once('.').map(|(owner, _)| owner);
+        owner.is_some_and(|owner| cx.e.lookup_def(owner).is_some())
+    };
     let walks = cx.e.session.walks.borrow();
     walks.calls[call].items.iter().any(|i| match i {
-        Item::Unfold(n) => *n == name || name.ends_with(&format!(".{n}")),
+        Item::Unfold(_, Some(meant)) if *meant == f => true,
+        Item::Unfold(n, meant) => {
+            (*n == name || name.ends_with(&format!(".{n}"))) && (meant.is_none() || local())
+        }
         Item::Lemma(_) => false,
     })
 }

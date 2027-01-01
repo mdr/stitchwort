@@ -4709,6 +4709,32 @@ pub(crate) fn comp_parts_aside(cx: &Ctx, ty: &Value) -> Option<(Row, Value)> {
     look_aside(cx, || comp_parts(cx, ty)).flatten()
 }
 
+/// For the words of an error ([`look_aside`]), a definition of type `ty`:
+/// the names of its explicit parameters, up to its first stage, and the row
+/// that stage performs. `None` for one that performs nothing.
+pub(crate) fn stage_performed(cx: &Ctx, ty: &Value) -> Option<(Vec<Name>, Row)> {
+    look_aside(cx, || {
+        let g = cx.g();
+        let mut ty = ty.clone();
+        let mut level = cx.level();
+        let mut explicit = Vec::new();
+        loop {
+            if let Some((row, _)) = comp_parts_at(cx, level, &ty)? {
+                return Ok(Some((explicit, row)));
+            }
+            let Value::Pi(name, icit, dom, cod, _) = force(&g, ty)? else {
+                return Ok(None);
+            };
+            if icit == Icit::Explicit {
+                explicit.push(name);
+            }
+            ty = cod.apply(&g, cx.var_at(level, &dom))?;
+            level += 1;
+        }
+    })
+    .flatten()
+}
+
 /// A parameter of a call's head, for [`param_types`].
 pub(crate) struct ParamSlot {
     pub(crate) name: Name,

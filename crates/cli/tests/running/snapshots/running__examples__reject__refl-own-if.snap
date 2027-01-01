@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/refl-own-if.sw:9:24 ]
+   │
+ 9 │   if small: n < 2 then byComputing else (small isSmall).impossible
+   │                        ─────┬─────  
+   │                             ╰─────── `plain n` and `0` aren't equal
+   │ 
+   │ Note 1: computing the left side gives `if n ≤ 1 then 0 else 1`
+   │ 
+   │ Note 2: `small` settles the `if` on `n ≤ 1`, but computing uses no hypothesis, and a proof's own `if` doesn't decide the program's: write `cases` here, which uses `small`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/refl-own-if.sw:12:78 ]
+    │
+ 12 │ theorem differ ∀ (x y: Nat) (apart: x ≠ y): (if x == y then 1 else 2) = 2 := byComputing
+    │                                                                              ─────┬─────  
+    │                                                                                   ╰─────── `if x == y then 1 else 2` and `2` aren't equal
+    │ 
+    │ Note 1: computing the left side gives `if x.equal y then 1 else 2`
+    │ 
+    │ Note 2: `apart` settles the `if` on `x == y`, but computing uses no hypothesis, and a proof's own `if` doesn't decide the program's: write `cases` here, which uses `apart`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
+────╯

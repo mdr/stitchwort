@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `repeatedly`
+   ╭─[ reject/rewrite-repeatedly-no-brackets.sw:6:87 ]
+   │
+ 6 │ theorem three ∀ (a b c: List Nat): ((a ++ b) ++ c) ++ a = a ++ b ++ c ++ a := rewrite repeatedly List.appendAssoc
+   │                                                                                       ─────┬────  
+   │                                                                                            ╰────── not in scope
+   │ 
+   │ Note: the rules of `rewrite repeatedly` go in brackets: `rewrite repeatedly [List.appendAssoc]`
+───╯
