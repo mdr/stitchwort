@@ -640,6 +640,100 @@ fn rows_and_cases_use_their_variables() {
     }
 }
 
+/// Names that `names::every_written_name_is_known` found unknown (SW-2631):
+/// those that a constructor or a local definition binds by using them, such a
+/// name given by `:=`, and a lemma that `cases` tried and didn't need.
+#[test]
+fn implicitly_bound_and_tried_names_are_known() {
+    let source = "import Std (Array)\n\n\
+                  type Row: Nat → Type = | Nil2: Row 0 | Cons2 (cells: Array Nat) (rest: Row wide): Row (Succ wide)\n\n\
+                  def one: Row 1 := Cons2 [wide := 0] (Array.fromList [1]) Nil2\n\n\
+                  type Dial (highest: Nat) = { at: Nat }\n\n\
+                  def size (d: Dial high): Nat := high\n\n\
+                  def four (d: Dial 4): Nat := size [high := 4] d\n\n\
+                  def outer (d: Dial 2): Nat :=\n  def top (e: Dial most): Nat := most + most\n  top d\n\n\
+                  theorem spare ∀ [k: Nat] (b: Bool) (h: k = 5): (b ∧ True) = b := cases\n\n\
+                  theorem tried ∀ (b: Bool): (b ∧ True) = b := cases then spare b cases\n";
+    let mut session = Session::navigable();
+    session.load("one.sw", source).expect("checks");
+    let index = index_of(&session);
+    let all = lines(&session, &index, "one.sw");
+    let target = |offset: usize| {
+        let mut here = index.refs.iter().filter(|r| {
+            r.span.file.index() == session.elab.std_file_count() && r.span.start as usize == offset
+        });
+        match (here.next(), here.next()) {
+            (Some(one), None) => &one.target,
+            _ => panic!("not one reference at {offset} in\n{all}"),
+        }
+    };
+    for name in ["wide", "high :", "most"] {
+        let word = name.trim_end_matches(" :");
+        let binder = source.find(&format!("{word})")).expect("bound in a header");
+        for (offset, _) in source.match_indices(name) {
+            assert!(
+                matches!(target(offset), NavTarget::Binder { span, .. } if span.start as usize == binder),
+                "{word} at {offset} isn't the one at {binder} in\n{all}"
+            );
+        }
+    }
+    let spare = source.rfind("spare").expect("tried");
+    assert!(
+        matches!(target(spare), NavTarget::Symbol(i) if index.symbols[*i].name == "Main.spare"),
+        "{all}"
+    );
+}
+
+/// More of them: a field that another's default uses, a constructor whose
+/// method is called, and a definition before its equation's name.
+#[test]
+fn names_within_names_and_defaults_are_known() {
+    let source = "import Std (Fin)\n\n\
+                  type Twice = { x: Nat, twice: Nat := x + x }\n\n\
+                  type Hue = | Red | Green\n\n\
+                  def Hue.back (h: Hue): Nat := 1\n\n\
+                  def one: Nat := Green.back\n\n\
+                  def next: Hue → Hue\n  | Red => Green\n  | Green => Red\n\n\
+                  def same (first: Hue): Prop := match next first with\n  \
+                    | Red => Unit\n  | Green => Void\n\n\
+                  theorem atGreen: same Green = Unit := same.eq.red Green byComputing\n\n\
+                  test \"index\" := Hue.Green.index == 1 && Hue.count == 2\n\n\
+                  type Slot: (size: Nat) → Fin size → Type = | MkSlot (n: Nat) [i: Fin n]: Slot n i\n\n\
+                  def big: List Nat → Nat\n  | [] => 0\n  | [x, ..rest] => if 4 ≤ x then x else big rest\n\n\
+                  theorem bigHit (x: Nat) (rest: List Nat) (h: 3 < x): big [x, ..rest] = x := big.eq2.ifTrue x rest h\n\n\
+                  def nested (n: Nat): Nat :=\n  def go: Nat → Nat\n    | 0 => 0\n    | Succ m => go m\n  go n\n\n\
+                  test \"time\" := nested.go.time 2 == 3\n";
+    let mut session = Session::navigable();
+    session.load("one.sw", source).expect("checks");
+    let index = index_of(&session);
+    let all = lines(&session, &index, "one.sw");
+    for (place, word, name) in [
+        ("x + x", "x", "Main.Twice.x"),
+        ("x }", "x", "Main.Twice.x"),
+        ("Green.back", "Green", "Main.Hue.Green"),
+        ("back\n", "back", "Main.Hue.back"),
+        ("same.eq", "same", "Main.same"),
+        ("big.eq2", "big", "Main.big"),
+        ("nested.go.time", "nested", "Main.nested"),
+        // Two that the compiler makes from one type, at the same place.
+        ("index ==", "index", "Main.Hue.index"),
+        ("Hue.count", "Hue.count", "Hue.count"),
+        // An index's name, which a later one's type uses.
+        ("size →", "size", "size"),
+    ] {
+        let start = source.find(place).expect("written");
+        let found: Vec<&str> = (index.refs.iter())
+            .filter(|r| r.span.file.index() == session.elab.std_file_count())
+            .filter(|r| r.span.range() == (start..start + word.len()))
+            .map(|r| match &r.target {
+                NavTarget::Symbol(i) => index.symbols[*i].name.as_str(),
+                NavTarget::Binder { name, .. } => name,
+            })
+            .collect();
+        assert_eq!(found, [name], "`{word}` of `{place}` in\n{all}");
+    }
+}
+
 /// Every name in a rewrite list refers to its own declaration, whatever its
 /// position, direction or `in` target (SW-2586): a term the rewrite
 /// generates (the closing `byComputing`) must not take a written name's place.

@@ -223,7 +223,7 @@ impl Promise {
         for m in &names.ctors {
             let owner = self.renamed(&m.owner);
             renaming.ctor(&owner, &m.new, &m.old);
-            renaming.literal(&format!("{owner}.%show"), &m.new, &m.old);
+            renaming.shown(&owner, &m.new, &m.old);
         }
         for m in &names.ops {
             let owner = self.renamed(&m.owner);
@@ -233,8 +233,8 @@ impl Promise {
             let owner = self.renamed(&m.owner);
             renaming.field(&owner, &m.new, &m.old);
             for open in ["{ ", " { ", ", "] {
-                renaming.literal(
-                    &format!("{owner}.%show"),
+                renaming.shown(
+                    &owner,
                     &format!("{open}{} = ", m.new),
                     &format!("{open}{} = ", m.old),
                 );
@@ -324,6 +324,20 @@ impl NameMap {
             else {
                 continue;
             };
+            // `Holder.size.update.name`, what an update of one field leaves of
+            // another.
+            let mut parts: Vec<&str> = rest.split('.').collect();
+            if field && parts.len() > 2 && parts[1] == "update" {
+                if parts[0] != m.old && parts[2] != m.old {
+                    continue;
+                }
+                for part in [0, 2] {
+                    if parts[part] == m.old {
+                        parts[part] = &m.new;
+                    }
+                }
+                return Some(format!("{}.{}", m.owner, parts.join(".")));
+            }
             let (component, after) = match rest.find('.') {
                 Some(dot) => rest.split_at(dot),
                 None => (rest, ""),

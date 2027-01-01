@@ -555,9 +555,9 @@ fn dot_or_block_knowing(
         }
         cx.e.note_dot(field, id);
         // `f.eq2`: the `f` is a use of the definition, which renaming it
-        // must find.
+        // must find. So is that of `f.eq.stops`.
         if let Some((written, _)) = dotted(recv) {
-            cx.e.note_name(&AstName {
+            cx.e.note_longest(&AstName {
                 text: written,
                 span: recv.span(),
             });
@@ -4037,6 +4037,9 @@ pub(crate) fn method_name(cx: &Ctx, name: &AstName) -> Option<(Expr, AstName)> {
     let runs = matches!(global, Global::Def(id)
         if matches!(crate::effects::def_performs_after(cx, id, 0), Ok(true)));
     let found = runs || matches!(target(cx, &receiver, &field), Ok(Some(_)));
+    if found {
+        (cx.e).note_parts_of(name, name.text.matches('.').count());
+    }
     found.then_some((receiver, field))
 }
 

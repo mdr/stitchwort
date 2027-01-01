@@ -2405,7 +2405,9 @@ pub(super) fn as_fields(cx: &Ctx, name: &AstName) -> Option<Expr> {
                 return None;
             }
             crate::scope::Resolved::Found { rest, .. } if !rest.is_empty() => {
-                parts.len() - rest.len()
+                let taken = parts.len() - rest.len();
+                cx.e.note_parts_of(name, taken);
+                taken
             }
             _ => return None,
         }
