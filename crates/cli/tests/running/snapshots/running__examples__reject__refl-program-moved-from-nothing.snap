@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/refl-program-moved-from-nothing.sw:18:3 ]
+    │
+ 18 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `answers (_ => rest (Choose.pick options))` and `options.flatMap (option => answers (_ => rest option))` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `options.flatMap (y => Effect.runPure (handle rest y with …))` and `options.flatMap (option => Effect.runPure (handle rest option with …))`
+    │ 
+    │ Note 2: `(handle rest y with …)` is written for `{}`, and moved to other abilities in different ways, which aren't printed: on the left straight to `{}`; on the right not at all. A call that isn't known yet can't be compared across different moves: it performs nothing, so moved or not it is its result, which `rewrite Effect.translateNoOp` puts in its place; or state this for a known call
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯

@@ -92,6 +92,7 @@ fn plain_theorem(signature: &Decl) -> bool {
         name == crate::attributes::READING
             || name == crate::attributes::LOOP_MOVED
             || name == crate::attributes::THUNK_ETA
+            || name == crate::attributes::MOVED_PURE
             || [
                 crate::walk::WALK,
                 crate::walk::WALK_BIND,

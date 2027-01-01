@@ -3,6 +3,7 @@ import Std (
   CommutativeRing,
   Char,
   Cost,
+  Effect,
   Eq,
   Exists,
   Fail,
@@ -477,6 +478,20 @@ theorem visitsCountAtMostOne ∀ (count: Nat) (token: Option Text): (visit count
       | Ok name => arithmetic
       | Err refusal => arithmetic
 -- end reify-law
+
+-- begin handler-law
+ability Choose where
+  oneOf: List Nat → {Choose} Nat
+
+def answers (prog: () → {Choose} a): List a :=
+  handle prog() with
+    | return answer => [answer]
+    | oneOf options, resume => options.flatMap resume
+
+theorem answersEach ∀ (options: List Nat) (rest: Nat → {Choose} a):
+    answers (() => rest (Choose.oneOf options)) = options.flatMap (option => answers (() => rest option)) :=
+  rewrite Effect.translateNoOp
+-- end handler-law
 
 -- begin walk
 def nextNumber(): {Parse Nat} Option Nat := Parse.next (n => True)
