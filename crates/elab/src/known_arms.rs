@@ -180,10 +180,12 @@ pub(crate) enum Pool {
     Early,
     /// Those that split a value in a long range before its numbers.
     Ranges,
+    /// Those that split only what is near the goal.
+    Near,
 }
 
 /// How many [`Pool`]s there are.
-const POOLS: usize = 5;
+const POOLS: usize = 6;
 
 /// The evaluation steps that the tries of `cases` which split what a program
 /// tests whole ([`crate::cases`]) and fail may take between them in one

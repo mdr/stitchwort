@@ -2293,6 +2293,12 @@ pub(crate) fn hidden_name_note(shown: &str) -> Option<String> {
 /// test, not the proofs. (`cases`' decision closer writes it too,
 /// `cases.rs`.)
 pub(crate) fn from_yes(cx: &mut Ctx, goal: &Value, decision: Term) -> Result<Term> {
+    from_test(cx, goal, decision, Term::Refl)
+}
+
+/// `Decidable.sound [p := goal] decision fact`, where `fact` proves that the
+/// decision's test is `True`.
+pub(crate) fn from_test(cx: &mut Ctx, goal: &Value, decision: Term, fact: Term) -> Result<Term> {
     let sound = crate::check::decidable_field(cx, 1)?;
     let goal_term = cx.quote_folded(goal)?;
     Ok(Term::app(
@@ -2300,7 +2306,7 @@ pub(crate) fn from_yes(cx: &mut Ctx, goal: &Value, decision: Term) -> Result<Ter
             Term::app_icit(Term::Def(sound), goal_term, Icit::Implicit),
             decision,
         ),
-        Term::Refl,
+        fact,
     ))
 }
 
@@ -2310,16 +2316,21 @@ pub(crate) fn verdict(cx: &mut Ctx, decision: &Term) -> Result<Option<bool>> {
     crate::trace::decide_verdict(cx, |cx| run_decision(cx, decision))
 }
 
-#[inline(always)]
-fn run_decision(cx: &mut Ctx, decision: &Term) -> Result<Option<bool>> {
+/// The test of a decision, if the decision computes to one.
+pub(crate) fn test_of(cx: &Ctx, decision: &Term) -> Result<Option<Value>> {
     let Value::Ctor(_, 0, fields) = force(&cx.g(), cx.eval(decision)?)? else {
         return Ok(None);
     };
-    let Some(holds) = fields.first() else {
+    Ok(fields.first().cloned())
+}
+
+#[inline(always)]
+fn run_decision(cx: &mut Ctx, decision: &Term) -> Result<Option<bool>> {
+    let Some(holds) = test_of(cx, decision)? else {
         return Ok(None);
     };
     let (bool, true_) = builtin_ctor(cx, Builtin::True)?;
-    Ok(match force(&cx.g(), holds.clone())? {
+    Ok(match force(&cx.g(), holds)? {
         Value::Ctor(d, c, _) if d == bool => Some(c == true_),
         _ => None,
     })

@@ -42,6 +42,8 @@ use crate::check::{Ctx, Result};
 pub(crate) struct Failures {
     unprovable: RefCell<Option<Diagnostic>>,
     ran_out_open: RefCell<Option<Diagnostic>>,
+    /// What the near try left open, as the message of a note.
+    near: RefCell<Option<Diagnostic>>,
 }
 
 impl Failures {
@@ -53,6 +55,14 @@ impl Failures {
             _ => return,
         };
         first.borrow_mut().get_or_insert_with(|| error.clone());
+    }
+
+    /// The near try failed with `error`: where it left a case open, that is a
+    /// note on an error that says little else.
+    pub(crate) fn note_near(&self, error: Diagnostic) {
+        if error.cases_failure() == Some(CasesFailure::Open) {
+            *self.near.borrow_mut() = Some(error);
+        }
     }
 
     /// The error to report where the tries came to `error`.
@@ -70,7 +80,10 @@ impl Failures {
                 crate::trace::error_replaced(&telling, &error);
                 telling.with_kind(error.kind)
             }
-            None => error,
+            None => match self.near.take().filter(|_| says_little) {
+                Some(near) => error.with_note(near.message.clone()),
+                None => error,
+            },
         }
     }
 }
