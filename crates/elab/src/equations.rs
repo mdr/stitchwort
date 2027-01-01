@@ -2593,28 +2593,13 @@ impl Elaborator {
             let paths = self.session.paths.borrow();
             let g = &self.ev();
             // By path, a read of the definition found: a search of every
-            // definition's name would be a scan on the read list.
-            let by_path = |suffix: &str| {
-                let name = format!("{}.{suffix}", crate::scope::display(&key));
-                let id = DefId(paths.last_def(&self.unit.path(&name.into()))?);
+            // definition's name would be a scan on the read list, and could
+            // find those of another module's `f`.
+            let generated = |suffix: &str| {
+                let path = format!("{}.{suffix}", g.def(f).path());
+                let id = DefId(paths.last_def(&path)?);
                 g.def(id);
                 Some(id)
-            };
-            // Generated for another module's definition (`key` from outside
-            // this unit), they have that module's path: searched by name.
-            let by_name = |suffix: &str| {
-                let name = format!("{}.{suffix}", crate::scope::display(&key));
-                (g.env.def_ids())
-                    .rev()
-                    .find(|id| &**g.def(*id).name() == name.as_str())
-            };
-            let foreign = by_path("%step").is_none();
-            let generated = |suffix: &str| {
-                if foreign {
-                    by_name(suffix)
-                } else {
-                    by_path(suffix)
-                }
             };
             let Some(step) = generated("%step") else {
                 return Ok(());

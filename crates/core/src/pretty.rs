@@ -2304,17 +2304,22 @@ impl<'g> Printer<'g> {
         full
     }
 
-    /// The owner of a generated declaration (`T` of `T.%instOrd`), as
+    /// The owner of the generated definition `of` (`T` of `T.%instOrd`), as
     /// [`Printer::short_name`] writes it; as given if it names no
-    /// declaration.
-    fn owner_name(&self, names: &[Name], owner: &str) -> String {
+    /// declaration. Found by its path: a program's type may have the name of
+    /// one of the library's.
+    fn owner_name(&self, names: &[Name], owner: &str, of: DefId) -> String {
         if self.scope.is_none() {
             return owner.to_string();
         }
-        if let Some(d) = self.g.find_data(owner) {
-            return self.short_name(names, owner, Declaration::Data(d));
+        let def = self.g.def(of);
+        let generated = def.name.strip_prefix(owner).unwrap_or_default();
+        let path = def.path.strip_suffix(generated).unwrap_or(&def.path);
+        let env = self.g.env;
+        if let Some(d) = env.datas().iter().position(|d| &*d.path == path) {
+            return self.short_name(names, owner, Declaration::Data(DataId(d)));
         }
-        match self.g.env.defs().iter().position(|d| &*d.name == owner) {
+        match env.defs().iter().position(|d| &*d.path == path) {
             Some(i) => self.short_name(names, owner, Declaration::Def(DefId(i))),
             None => owner.to_string(),
         }
@@ -2324,7 +2329,7 @@ impl<'g> Printer<'g> {
     fn def_name(&self, names: &[Name], id: DefId) -> String {
         let name = &self.g.def(id).name;
         if name.contains('%') {
-            return def_display(name, &|owner| self.owner_name(names, owner));
+            return def_display(name, &|owner| self.owner_name(names, owner, id));
         }
         self.short_name(names, name, Declaration::Def(id))
     }
