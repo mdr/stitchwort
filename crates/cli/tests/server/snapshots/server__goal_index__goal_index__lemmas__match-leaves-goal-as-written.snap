@@ -1,0 +1,8 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+2 lemmas, 0 goals without one
+
+match-leaves-goal-as-written goal 1: theorem keptGoal1 (items: List Nat) (first: List Nat) (second: List Nat) (both: numbered items = (first, second)): (numbered items).snd.length = items.length := ?
+match-leaves-goal-as-written goal 2: theorem replacedGoal1 (items: List Nat) (first: List Nat) (second: List Nat) (both: numbered items = (first, second)): (first, second).snd.length = items.length := ?

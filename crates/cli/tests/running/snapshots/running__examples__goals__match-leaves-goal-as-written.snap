@@ -1,0 +1,42 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+   ╭─[ goals/match-leaves-goal-as-written.sw:8:93 ]
+   │
+ 8 │ theorem kept ∀ (items: List Nat): (numbered items).snd.length = items.length := match both: numbered items with
+   │                                                                                             ───────┬──────  
+   │                                                                                                    ╰──────── looked for `numbered items`
+   │ 
+   │ Note 1: in the goal `(numbered items).snd.length = items.length`
+   │ 
+   │ Note 2: computed, the expression is `(items, items.map (item => Succ item))` and the goal `(items.map (item => Succ item)).length = items.length`, which doesn't contain it
+   │ 
+   │ Note 3: `both` says what it is in each arm: `rewrite both` there puts that in its place
+   │ 
+   │ Note 4: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+───╯
+[GOAL] Goal: in `kept`
+   ╭─[ goals/match-leaves-goal-as-written.sw:9:24 ]
+   │
+ 9 │   | (first, second) => ?
+   │                        ┬  
+   │                        ╰── items: List Nat
+   │                            first: List Nat
+   │                            second: List Nat
+   │                            both: numbered items = (first, second)
+   │                            ⊢ (numbered items).snd.length = items.length
+───╯
+[GOAL] Goal: in `replaced`
+    ╭─[ goals/match-leaves-goal-as-written.sw:13:42 ]
+    │
+ 13 │   | (first, second) => rewrite both then ?
+    │                                          ┬  
+    │                                          ╰── items: List Nat
+    │                                              first: List Nat
+    │                                              second: List Nat
+    │                                              both: numbered items = (first, second)
+    │                                              ⊢ (first, second).snd.length = items.length
+    │                                                computes to second.length = items.length
+────╯
