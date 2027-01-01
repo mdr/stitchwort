@@ -1083,3 +1083,57 @@ theorem particular ∀ (keep: Nat → Bool) (zero: keep 0 = True) (one: keep 1 =
         "no function or property tried made its hypotheses true"
     );
 }
+
+/// A type whose proof field computes to something other than equations has the
+/// inputs for which an instance decides that it holds (SW-9293).
+#[test]
+fn a_proof_field_is_decided() {
+    let text = "import Std (List, Nat, Text)\n\n\
+        type Currency = { code: Text, coded: code == \"\" || code.length == 3 }\n\n\
+        type Named = { name: Text, named: name ≠ \"\" }\n\n\
+        type Posting = { amount: Nat, currency: Currency }\n\n\
+        theorem coded ∀ (c: Currency): c.code.length = 0 ∨ c.code.length = 3 := byComputing\n\n\
+        theorem ones ∀ (ps: List Posting): ps.length = ps.sumBy .amount := byComputing\n\n\
+        theorem short ∀ (n: Named): n.name.length = 1 := byComputing\n";
+    let (_, log) = search_source("decided", text.to_string(), true);
+    let of = |name: &str| log.iter().find(|l| l.theorem == name).expect("searched");
+    let coded = of("coded");
+    assert!(
+        coded.found.is_none() && coded.out_of_scope.is_none(),
+        "{coded:?}"
+    );
+    assert!(coded.tried > 1 && coded.discarded == 0, "{coded:?}");
+    assert_eq!(
+        found(of("ones")),
+        ["ps = [{ amount = 0, currency = { code = \"\", coded = Std.byDecision } }]"]
+    );
+    assert_eq!(
+        found(of("short")),
+        ["n = { name = \"aa\", named = Std.byDecision }"]
+    );
+}
+
+/// Few texts are a `Currency`, so listing its values takes many steps. Enough
+/// are left to run the inputs, with as many inputs as `check --counterexamples`
+/// has too (SW-9293).
+#[test]
+fn a_rare_proof_field_leaves_steps_to_run_the_inputs() {
+    let text = "import Std (Int, List, Nat, Option, Text)\n\n\
+        type Currency = { code: Text, coded: code == \"\" || code.length == 3 }\n\n\
+        type Path = { parts: List Text, some: parts ≠ [] }\n\n\
+        type Draft = { path: Path, amount: Option (Int, Currency) }\n\n\
+        def signed (drafts: List Draft): List Int := drafts.map (draft =>\n  \
+        match draft.amount with\n    | Some (amount, _) => amount\n    | None => 0)\n\n\
+        theorem zero ∀ (drafts: List Draft) (one: drafts.count (.amount.isNone) = 1)\n    \
+        (_currency: Currency):\n    \
+        (signed drafts).sumBy (n => n) = 0 :=\n  byComputing\n";
+    let (_, log) = search_source("rare", text.to_string(), true);
+    assert!(log[0].found.is_some(), "{log:?}");
+    with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        let _ = session.load("rare", text);
+        let searched = session.search_theorems(ON_REQUEST, &|_| true);
+        assert_eq!(searched.len(), 1);
+        assert!(searched[0].note.is_some(), "{:?}", searched[0].log);
+    });
+}

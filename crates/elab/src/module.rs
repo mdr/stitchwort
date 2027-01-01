@@ -1724,21 +1724,25 @@ impl Elaborator {
     /// declaration's place ([`Self::stand_in_for_failed`]), since what uses that
     /// can check.
     pub(crate) fn only_waits(&self, error: &Diagnostic) -> bool {
+        self.decl.failed_mentioned.get() && may_be_fallout(error) && self.uses_failed_declaration()
+    }
+
+    /// Whether the declaration being checked surely uses one of this module that
+    /// has an error and no stand-in.
+    pub(crate) fn uses_failed_declaration(&self) -> bool {
         let module = &self.unit.module;
         let stands_in = |item: usize| {
             let named = (module.item_keys.get(&item)).and_then(|key| self.scope.stored(key));
             matches!(named, Some((Global::Def(id), _)) if self.is_error_stand_in(*id))
         };
         let used = module.item.and_then(|item| module.items.get(item));
-        self.decl.failed_mentioned.get()
-            && may_be_fallout(error)
-            && used.is_some_and(|item| {
-                (item.deps.iter()).any(|d| {
-                    d.speculative.is_none()
-                        && module.items[d.item].status.failed()
-                        && !stands_in(d.item)
-                })
+        used.is_some_and(|item| {
+            (item.deps.iter()).any(|d| {
+                d.speculative.is_none()
+                    && module.items[d.item].status.failed()
+                    && !stands_in(d.item)
             })
+        })
     }
 
     /// The declaration of this module, outside `component`, that wasn't

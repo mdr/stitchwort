@@ -16,7 +16,7 @@
 //! places, but not where whether it performs shows only once it is elaborated
 //! (`(if quick then f else g) 4`): the value of a `let`, or a line, is then the
 //! computation, which nothing runs. So the first way that is accepted is taken
-//! only if it leaves nothing unrun ([`Checked::unrun`]) that another way runs.
+//! only if it leaves nothing unrun ([`crate::unrun`]) that another way runs.
 //! And whatever the error of a way is, the next is tried: that the call wasn't
 //! run may show as an error of another kind, such as a mismatch with the type
 //! that a `let` is given.
@@ -30,13 +30,13 @@
 
 use stitchwort_core::globals::KernelMark;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::eval;
-use stitchwort_core::{Name, Term, Value};
+use stitchwort_core::{Term, Value};
 use stitchwort_syntax::ast::{self, Expr};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::cases_followed::{BodyBefore, Ways};
 use crate::check::{self, Ctx, Result};
+use crate::unrun::{Unrun, runs_more, unrun};
 use crate::{
     Elaborator, Probe, SidesCapture, effects, logic, probe, retries, test_outcome_call, undo,
 };
@@ -65,19 +65,11 @@ pub(crate) struct Checked {
     unrun: Vec<Unrun>,
 }
 
-/// A `let`, or a line, whose value is a computation that nothing there runs.
-struct Unrun {
-    name: Name,
-    at: Option<Span>,
-    /// What running it performs.
-    way: Way,
-}
-
 impl Way {
     /// This way with what running `unrun` performs, if that is more.
     fn running(self, unrun: &[Unrun]) -> Option<Way> {
-        let fallible = self.fallible || unrun.iter().any(|u| u.way.fallible);
-        let partial = self.partial || unrun.iter().any(|u| u.way.partial);
+        let fallible = self.fallible || unrun.iter().any(|u| !u.row.labels.is_empty());
+        let partial = self.partial || unrun.iter().any(|u| u.row.partial);
         (fallible != self.fallible || partial != self.partial).then_some(Way { fallible, partial })
     }
 
@@ -100,14 +92,6 @@ impl Way {
             fallible: true,
             ..self
         })
-    }
-}
-
-impl Checked {
-    /// Whether this runs something that `before` leaves unrun.
-    fn runs_more(&self, before: &Checked) -> bool {
-        (before.unrun.iter())
-            .any(|u| !(self.unrun.iter()).any(|here| (&here.name, here.at) == (&u.name, u.at)))
     }
 }
 
@@ -208,7 +192,7 @@ impl Elaborator {
         self.load_for_test(more)?;
         let start = self.kernel.mark();
         match self.test_checked(body, more) {
-            Ok(ran) if ran.runs_more(&checked) => return Ok(ran),
+            Ok(ran) if runs_more(&ran.unrun, &checked.unrun) => return Ok(ran),
             // Its declaration's time or stack ended.
             Err(e) if undo::fatal(&e) && self.kernel.machine.budget.exhausted().is_some() => {
                 return Err(e);
@@ -332,38 +316,4 @@ fn test_term(cx: &mut Ctx, expr: &Expr, way: Way) -> Result<(Term, Term)> {
         false => check::check(cx, expr, &ty)?,
     };
     Ok((term, cx.quote_folded(&ty)?))
-}
-
-/// The computations bound by a `let`, or on a line, in `body` and in the
-/// `match`es lifted from it, which were declared since `start`.
-fn unrun(e: &mut Elaborator, body: &Term, start: &KernelMark, span: Span) -> Result<Vec<Unrun>> {
-    let lifted: Vec<_> = (e.kernel.env.defs()[start.defs()..].iter())
-        .filter_map(|def| def.body().cloned())
-        .collect();
-    let cx = Ctx::new(e, span);
-    let mut found = Vec::new();
-    for term in std::iter::once(body).chain(lifted.iter().map(|body| &**body)) {
-        for (term, depth) in term.subterms() {
-            let Term::Let(name, ty, value, ..) = term else {
-                continue;
-            };
-            let scope: Vec<Value> = (0..depth).map(Value::var_unmarked).collect();
-            let ty = eval(&cx.g(), &scope, ty)?;
-            let Some((row, _)) = effects::comp_parts_at(&cx, depth, &ty)? else {
-                continue;
-            };
-            found.push(Unrun {
-                name: name.clone(),
-                at: match &**value {
-                    Term::Loc(at, _) => Some(*at),
-                    _ => None,
-                },
-                way: Way {
-                    fallible: !row.labels.is_empty(),
-                    partial: row.partial,
-                },
-            });
-        }
-    }
-    Ok(found)
 }

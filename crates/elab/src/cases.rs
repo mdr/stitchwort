@@ -218,6 +218,7 @@ use stitchwort_core::Ev;
 use stitchwort_core::ProofMark;
 
 use stitchwort_core::collections::HashMap;
+use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
@@ -920,6 +921,9 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     {
         return followed(cx, expr, expected);
     }
+    if let Some(failed) = failed_in_goal(cx, expected)? {
+        return waiting_try(cx, expr, expected, failed);
+    }
     let wants = Wants::default();
     let said = Failures::default();
     let result = match sealed_tries(cx, expr, expected, &wants, &said) {
@@ -938,6 +942,66 @@ fn cases_start(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     {
         let costly = || crate::spared_facts::to_spare(cx, &visible(cx));
         cx.e.decl.cases_followed.note(*span, costly);
+    }
+    result
+}
+
+/// A definition in `goal` that has an error and no stand-in, if the declaration
+/// being checked uses such a one. The kernel accepts nothing that mentions it.
+#[inline(never)]
+fn failed_in_goal(cx: &Ctx, goal: &Value) -> Result<Option<DefId>> {
+    if !cx.e.uses_failed_declaration() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let goal = cx.quote_folded(goal)?;
+    let mut parts = goal.subterms();
+    Ok(parts.find_map(|(part, _)| match part {
+        Term::Def(id) if g.def(*id).state() == State::Failed => Some(*id),
+        _ => None,
+    }))
+}
+
+/// The only try of a `cases` whose goal has `failed` in it, a definition with an
+/// error. Whatever `cases` proves of it, all that is said of the declaration is
+/// that it waits for that one (`Elaborator::only_waits`). So this is for what is
+/// written after the `cases` and in its `t`, which may have mistakes of its own:
+/// it closes what is closed quickly, and stops where the first try does for a
+/// look inside ([`inside_early`]). The others would each take all their steps, as
+/// a call of `failed` is an unknown program to them (SW-9318).
+#[inline(never)]
+fn waiting_try(cx: &mut Ctx, expr: &Expr, expected: &Value, failed: DefId) -> Result<Term> {
+    let Expr::Cases {
+        targets,
+        body,
+        span,
+    } = expr
+    else {
+        unreachable!("only called on `cases`")
+    };
+    let way = Way {
+        thrifty: false,
+        or_first: targets.is_empty(),
+        last: Last::No,
+        manner: Manner {
+            reads: Reads::Inside,
+            seals: Seals::InFull,
+            large: false,
+            binders: false,
+            ranges: false,
+            spares: Spares::None,
+        },
+        early: Early::Stops,
+    };
+    for target in targets {
+        named_kind(cx, target, targets)?;
+    }
+    let unused = Cell::new(false);
+    let (wants, said) = (Wants::default(), Failures::default());
+    let told = (&unused, &unused, &wants, &said);
+    let result = attempt(cx, targets, body, *span, expected, way, told);
+    if matches!(&result, Err(e) if !crate::undo::fatal(e)) {
+        stitchwort_core::Shown::note_failed_mentioned(cx.e, failed);
     }
     result
 }

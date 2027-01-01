@@ -237,7 +237,7 @@ impl Elaborator {
                 self.computations(&args, depth)
             }
             data => {
-                let mut inputs = Inputs::new(g, VALUES);
+                let mut inputs = Inputs::new(self, g, VALUES);
                 let plan = inputs.plan(&data)?;
                 let made = inputs.enumerate(&[plan], VALUES).0.into_iter().flatten();
                 let show = |term: Term| Made {
