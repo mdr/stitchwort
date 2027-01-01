@@ -1,5 +1,5 @@
 {
-  "next": 9328,
+  "next": 9331,
   "tickets": [
     {
       "id": 47,
@@ -101606,7 +101606,7 @@
     {
       "id": 9284,
       "title": "A note already shown in the editor that points into a library file moves only when its error is published again, not when only the library file is edited",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101616,7 +101616,7 @@
       "epic": "editor-playground",
       "body": "Left by SW-9277, 31 Dec 2026.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -101818,7 +101818,7 @@
     {
       "id": 9296,
       "title": "stitchwort search can fall back to comparing every declaration and take minutes: four searches in one command passed 170 s, similar ones later took 4 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101993,7 +101993,7 @@
     {
       "id": 9306,
       "title": "A rewrite that finds nothing is searched again in full by each retry around it: the ledger's date proof spends its whole budget 8 times",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102001,15 +102001,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9292, 31 Dec 2026: scratchpad keep-9292/date-word-not-found.sw, 144 M steps and 15 s; 78 s in the trial. Each try walks about 1.1 M parts of the computed date text, then spends 1,000,000 steps on one comparison. Remembering that a rule found nothing in the same goal would do.",
+      "body": "From SW-9292, 31 Dec 2026: scratchpad keep-9292/date-word-not-found.sw, 144 M steps and 15 s; 78 s in the trial. Each try walks about 1.1 M parts of the computed date text, then spends 1,000,000 steps on one comparison. Remembering that a rule found nothing in the same goal would do.\n\nA rule that found nothing is kept for the attempt at the body where everything it reads is the same: 144.3 M to 115.0 M steps. Less than hoped: most of what is left is the match reading the goal again in each way.",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "d1148f9c11"
+      ]
     },
     {
       "id": 9307,
       "title": "An array copy after State.get that isn't warned of, where the old state is put back in a match arm and read by a local function: the fourth such miss this week",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102017,10 +102019,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: task fuzz:copies STATES=4000 SEED=0x6b36779c, case 2774 (3 copies, 2 warned), 1 program of 4,000; scratchpad keep-9307/case2774.sw.txt. Earlier: SW-9240, SW-9246, SW-9256. Before mending: why does the analysis (crates/elab/src/consume.rs) keep missing a second holder of the old state; is there one rule that covers them (what State.get gave is held by whatever mentions it, a local function too, until its last use)? A missing warning only: the program's answer is right.",
+      "body": "Overmind, 31 Dec 2026, on b3b2d941c0: task fuzz:copies STATES=4000 SEED=0x6b36779c, case 2774 (3 copies, 2 warned), 1 program of 4,000; scratchpad keep-9307/case2774.sw.txt. Earlier: SW-9240, SW-9246, SW-9256. Before mending: why does the analysis (crates/elab/src/consume.rs) keep missing a second holder of the old state; is there one rule that covers them (what State.get gave is held by whatever mentions it, a local function too, until its last use)? A missing warning only: the program's answer is right.\n\nOne rule: a body that is looked into is told both what holds the old state and which parts are new, and what it leaves is taken over whole. Case 2774: 3 of 3 warned. 3,000 random states: false counts 1,461 to 1,433, nothing new missed. Left: SW-9328, in the runtime. Model result (four tickets): Opus, worked, 76 min (est. 90).",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "e99f97024a"
+      ]
     },
     {
       "id": 9308,
@@ -102146,7 +102150,7 @@
     {
       "id": 9315,
       "title": "In a Partial definition, a local def next (m: Nat): {Partial} Nat that calls it is refused, and so is a lambda with its type in brackets, where a let with that type is accepted",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102156,7 +102160,7 @@
       "epic": "elaborator-kernel",
       "body": "Left by SW-9303, 31 Dec 2026: scratchpad keep-9300/typed-helper-local-def-and-ascription.sw, localDef and bracketed.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -102250,7 +102254,7 @@
     {
       "id": 9321,
       "title": "A match with several scrutinees on a let-bound value can take over 250 million steps (70 s)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102258,10 +102262,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by fuzz:runners after SW-9313, 1 Jan 2027; the same before it. scratchpad keep-9313/slow.sw; cases 11 and 75 of seed 9313 take over 60 s too.",
+      "body": "Found by fuzz:runners after SW-9313, 1 Jan 2027; the same before it. scratchpad keep-9313/slow.sw; cases 11 and 75 of seed 9313 take over 60 s too.\n\nNot the match: each numeral in a text waits for its type, and each default taken asked all the others again, with an error written and thrown away. 461.9 M steps to 55.7 M, 62 s to 22 s; 400 lines of let x: Text := \"${1}\" from 5.7 s to 0.65 s. Rest: SW-9329.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "dd8de5a59f"
+      ]
     },
     {
       "id": 9322,
@@ -102282,7 +102288,7 @@
     {
       "id": 9323,
       "title": "fuzz:rewrites, kind local: renaming a lambda's variable may end its own W-LAMBDA-SHADOW warning, which is no difference",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102290,10 +102296,12 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Case of seed 8 (SW-9314's lane, 1 Jan 2027).",
+      "body": "Case of seed 8 (SW-9314's lane, 1 Jan 2027).\n\nA renamed variable may end its own W-LAMBDA-SHADOW; another's may not go or come.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "eddb4493d9"
+      ]
     },
     {
       "id": 9324,
@@ -102357,6 +102365,54 @@
       ],
       "epic": "test-infra",
       "body": "From SW-9324's lane, 1 Jan 2027. A check that compares nothing must not look like one that found nothing.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9328,
+      "title": "An old state lent to a match is held through an arm that never reads it, so its array is copied with no W-ARRAY-COPY: fuzz:copies cases 673 and 2133 of seed 0x93071",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-9307's lane, 1 Jan 2027: the same before it. The lending rule is in crates/rt/src/borrow.rs: the caller holds what it lends to a lifted match for the whole call. 2133 looks the same and wasn't confirmed. fuzz:copies fails on that seed until this is mended. A change in rt: wants Overmind's checks.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9329,
+      "title": "Lifting many helpers passes over every queued fill for each one (specialise_fills): a third of the 22 s that a match of 324 leaves still takes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-9321's lane, 1 Jan 2027; scratchpad keep-9313/slow.sw. Each arm is also still checked once per leaf.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9330,
+      "title": "fuzz:rewrites, kind local: byWalking … then small found uses a name from the program, so renaming that changes the meaning; the fuzzer must leave it alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Seed 8, case 87 of 150 (walk.sw); SW-9323's lane, 1 Jan 2027.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
