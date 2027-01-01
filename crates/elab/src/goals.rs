@@ -2780,20 +2780,10 @@ impl Elaborator {
         if !hypotheses.iter().all(|h| is_identifier(&h.name)) {
             return Err("unwritable hypothesis name");
         }
-        // `%` before a name: a compiler-made one (`n % 2` is fine).
-        let unwritable = |text: &str| {
-            text.contains(['✝', '?', '…', '\n'])
-                || text.contains("(body of ")
-                || text.contains("(step of ")
-                || text
-                    .split('%')
-                    .skip(1)
-                    .any(|after| after.starts_with(|c: char| c.is_alphanumeric() || c == '_'))
-        };
-        if unwritable(target)
-            || hypotheses.iter().any(|h| unwritable(&h.ty))
-            || facts.iter().any(|f| unwritable(f))
-        {
+        let mut texts = (hypotheses.iter().map(|h| h.ty.as_str()))
+            .chain(facts.iter().map(String::as_str))
+            .chain([target]);
+        if !texts.all(crate::shown::is_writable) {
             return Err("unwritable text");
         }
         // Every variable the goal mentions is one it shows, a hypothesis's
@@ -2903,7 +2893,7 @@ impl Elaborator {
                 if target == written {
                     return Ok((keyword, lemma_rest(hypotheses, facts, &result(target))));
                 }
-                if target != format!("{a} = {b}") || unwritable(&ty) {
+                if target != format!("{a} = {b}") || !crate::shown::is_writable(&ty) {
                     return Err("equation with an open type that can't be ascribed");
                 }
                 Some(written)
