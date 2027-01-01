@@ -964,6 +964,74 @@ theorem List.memPairsEitherWay ∀ (one other: a) (xs: List a)
 theorem List.memPairsConsExample: (1, 3) ∈ List.pairs [1, 2, 3] :=
   (List.memPairsCons 1 3 1 [2, 3]).backward (Inl (Both byComputing (Inr (Inl byComputing))))
 
+--| In a list without repeats, the two parts of a pair of `List.pairs` are different
+--| ([`List.distinctOfPairs`] is the converse).
+theorem List.neOfMemPairs ∀ (xs: List a) (distinct: xs.Distinct) (one other: a)
+    (pair: (one, other) ∈ xs.pairs):
+    one ≠ other :=
+  match xs with
+    | [x, ..rest] =>
+      match (List.memPairsCons one other x rest).forward pair with
+        | Inl (is, later) => same => distinct.left (rewrite <- is, same then later)
+        | Inr further => List.neOfMemPairs rest distinct.right one other further
+
+--| A list has no repeats if the two parts of each of its pairs are different
+--| ([`List.neOfMemPairs`] is the converse).
+theorem List.distinctOfPairs ∀ (xs: List a)
+    (differ: ∀ (one other: a) => (one, other) ∈ xs.pairs → one ≠ other):
+    xs.Distinct :=
+  match xs with
+    | [] => ()
+    | [x, ..rest] =>
+      Both
+        (again => differ x x ((List.memPairsCons x x x rest).backward (Inl (Both byComputing again))) byComputing)
+        (List.distinctOfPairs rest (one other pair =>
+          differ one other ((List.memPairsCons one other x rest).backward (Inr pair))))
+
+--| The pairs of `xs.filterMap f` are what `f` gives on both parts of a pair of `xs`: the
+--| order is kept. ([`List.pairsMap`] is the equation for `map`.)
+--|
+--| Proof idea: follow the list. A pair starts either at the first element, if `f` keeps it, and
+--| ends in what `filterMap` keeps of the rest ([`List.memFilterMap`]), or lies wholly in the rest.
+theorem List.memPairsFilterMap ∀ (xs: List a) (f: a → Option b) (one other: b):
+    ((one, other) ∈ (xs.filterMap f).pairs) ↔ (∃ (x y: a) => (x, y) ∈ xs.pairs ∧ f x = Some one ∧ f y = Some other) :=
+  match xs with
+    | [] => {
+      forward = .impossible,
+      backward = found =>
+        let (_, _, among, _) := found
+        among.impossible
+    }
+    | [x, ..rest] => {
+      forward = pair =>
+        match is: f x with
+          | None =>
+            let (p, q, among, facts) := (List.memPairsFilterMap rest f one other).forward pair
+            (p, q, (List.memPairsCons p q x rest).backward (Inr among), facts)
+          | Some first =>
+            match (List.memPairsCons one other first (rest.filterMap f)).forward pair with
+              | Inl (same, later) =>
+                let (y, isIn, gives) := (List.memFilterMap f other rest).forward later
+                let among := (List.memPairsCons x y x rest).backward (Inl (Both byComputing isIn))
+                (x, y, among, (rewrite same then is), gives)
+              | Inr further =>
+                let (p, q, among, facts) := (List.memPairsFilterMap rest f one other).forward further
+                (p, q, (List.memPairsCons p q x rest).backward (Inr among), facts),
+      backward = found =>
+        let (p, q, among, givesOne, givesOther) := found
+        match (List.memPairsCons p q x rest).forward among with
+          | Inl (same, later) =>
+            let gives: f x = Some one := rewrite <- same then givesOne
+            let there := List.memFilterMapIntro f q other rest later givesOther
+            rewrite gives then
+              (List.memPairsCons one other one (rest.filterMap f)).backward (Inl (Both byComputing there))
+          | Inr further =>
+            let there := (List.memPairsFilterMap rest f one other).backward (p, q, further, givesOne, givesOther)
+            match is: f x with
+              | None => there
+              | Some first => (List.memPairsCons one other first (rest.filterMap f)).backward (Inr there)
+    }
+
 --| The last element, if there is one, is an element.
 theorem List.lastMem ∀ (xs: List a) (x: a) (h: List.last xs = Some x): x ∈ xs := match xs with
   | [y] => Inl (Option.someInjective h)

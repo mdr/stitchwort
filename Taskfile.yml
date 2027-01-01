@@ -758,9 +758,9 @@ tasks:
       - node --test "editors/vscode/test/*.test.js"
 
   test:colour:
-    desc: The playground page's unit tests, its tokenizer's colours and its links with a line (node --test; no browser)
+    desc: The playground page's unit tests, its tokenizer's colours, its links with a line and the local server (node --test; no browser)
     cmds:
-      - node --test web/tests/colour.test.mjs web/tests/line-links.test.mjs
+      - node --test web/tests/colour.test.mjs web/tests/line-links.test.mjs web/tests/serve.test.mjs
 
   test:postgres:
     desc: "Std.Sql against a real PostgreSQL: each statement's answer compared with the model's (about a minute and a half; SEED=1 COUNT=40)"
@@ -1967,7 +1967,8 @@ tasks:
     desc: 'Build the playground, then serve web/ at http://127.0.0.1:8000 (PORT=…; -- --no-build to skip the build)'
     interactive: true
     cmds:
-      - ./web/serve.sh {{.CLI_ARGS}}
+      # `task web:serve PORT=…` makes a variable of task's, which the script doesn't see by itself.
+      - PORT='{{.PORT}}' ./web/serve.sh {{.CLI_ARGS}}
 
   board:serve:
     desc: 'Serve the task board at http://127.0.0.1:8020 (PORT=… for another port)'

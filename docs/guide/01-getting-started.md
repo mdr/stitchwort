@@ -186,6 +186,7 @@ The playground is a browser page with an editor, the compiler (built to WebAssem
 
 ```sh
 ./web/serve.sh          # builds it, then serves web/ at http://127.0.0.1:8000
+                        # (PORT=9000 ./web/serve.sh for another port)
 ```
 
 Its tabs check the code, run its tests (on a click of Run tests; cached results show at once), evaluate an expression, show the generated JavaScript and TypeScript, and run `main` with input you type.

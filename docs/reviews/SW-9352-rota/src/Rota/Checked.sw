@@ -8,40 +8,6 @@ import Rota.Proofs (..)
 import Rota.Spec (..)
 import Std (Eq, List, Nat)
 
--- Two different members are a pair, one way round or the other.
-theorem pairOf ∀ (xs: List a) (one other: a)
-    (oneIn: one ∈ xs)
-    (otherIn: other ∈ xs)
-    (differ: one ≠ other):
-    (one, other) ∈ xs.pairs ∨ (other, one) ∈ xs.pairs :=
-  match xs with
-    | [x, ..rest] =>
-      match oneIn, otherIn with
-        | Inl a, Inl b => (differ (rewrite <- a, <- b)).impossible
-        | Inl a, Inr b => Inl ((List.memPairsCons _ _ _ _).backward (Inl (Eq.flipped a, b)))
-        | Inr a, Inl b => Inr ((List.memPairsCons _ _ _ _).backward (Inl (Eq.flipped b, a)))
-        | Inr a, Inr b =>
-          match pairOf rest one other a b differ with
-            | Inl pair => Inl ((List.memPairsCons _ _ _ _).backward (Inr pair))
-            | Inr pair => Inr ((List.memPairsCons _ _ _ _).backward (Inr pair))
-
-theorem pairsDiffer ∀ (xs: List a) (once: xs.Distinct) (one other: a) (pair: (one, other) ∈ xs.pairs): one ≠ other :=
-  match xs with
-    | [x, ..rest] =>
-      match (List.memPairsCons _ _ _ _).forward pair with
-        | Inl (is, later) => same => once.left (rewrite <- is, same then later)
-        | Inr further => pairsDiffer rest once.right one other further
-
-theorem distinctOfPairs ∀ (xs: List a)
-    (differ: ∀ (one other: a) => (one, other) ∈ xs.pairs → one ≠ other):
-    xs.Distinct :=
-  match xs with
-    | [] => ()
-    | [x, ..rest] =>
-      Both
-        (again => differ x x ((List.memPairsCons _ _ _ _).backward (Inl (byComputing, again))) byComputing)
-        (distinctOfPairs rest (one other pair => differ one other ((List.memPairsCons _ _ _ _).backward (Inr pair))))
-
 theorem guardNone ∀ (c: Bool) (x: a): (if c then Some x else None) = None ↔ c = False := cases c
 
 theorem guardsNone3 ∀ (c d e: Bool) (x: a):
@@ -92,7 +58,7 @@ theorem checkExact ∀ (problem: Problem) (rota: Rota)
         filled = shift isIn => ((guardNone _ _).forward ((filterMapEmpty _ _).forward a shift isIn)).read,
         allowed = {
           known,
-          once = distinctOfPairs rota (one other pair =>
+          once = List.distinctOfPairs rota (one other pair =>
             ((guardNone _ _).forward ((filterMapEmpty _ _).forward c (one, other) pair)).read),
           skilled = duty isIn => ((guardNone _ _).forward ((filterMapEmpty _ _).forward e duty isIn)).read,
           present = duty isIn => ((guardNone _ _).forward ((filterMapEmpty _ _).forward g duty isIn)).read,
@@ -102,7 +68,7 @@ theorem checkExact ∀ (problem: Problem) (rota: Rota)
               fine
             else (rewrite idle person isIn then arithmetic),
           rested = one oneIn other otherIn same differ =>
-            match pairOf rota one other oneIn otherIn (is => differ (rewrite is)) with
+            match List.memPairsEitherWay one other rota oneIn otherIn (is => differ (rewrite is)) with
               | Inl pair =>
                 let fine := (guardsNone3 _ _ _ _).forward ((filterMapEmpty _ _).forward k (one, other) pair) same differ
                 (restedIff one.shift other.shift problem.rules.restHours).forward fine.read
@@ -120,7 +86,7 @@ theorem checkExact ∀ (problem: Problem) (rota: Rota)
             (nightsIff _ rota person).forward few,
           apart = one oneIn other otherIn differ overlap =>
             apart =>
-              match pairOf rota one other oneIn otherIn differ with
+              match List.memPairsEitherWay one other rota oneIn otherIn differ with
                 | Inl pair =>
                   let fine :=
                     (guardsNone _ _ _).forward
@@ -147,7 +113,7 @@ theorem checkExact ∀ (problem: Problem) (rota: Rota)
             (Both
               ((filterMapEmpty _ _).backward (match
                 | (one, other) => pair =>
-                  (guardNone _ _).backward (notTrue (same => pairsDiffer rota ok.once one other pair same.read))))
+                  (guardNone _ _).backward (notTrue (same => List.neOfMemPairs rota ok.once one other pair same.read))))
               ((emptyParts _ _).backward
                 (Both
                   ((filterMapEmpty _ _).backward (duty isIn =>
@@ -179,7 +145,7 @@ theorem checkExact ∀ (problem: Problem) (rota: Rota)
                                         notTrue (apart =>
                                           let (oneIn, otherIn) := List.memPairs _ _ pair
                                           ok.apart one oneIn other otherIn
-                                            (pairsDiffer rota ok.once one other pair)
+                                            (List.neOfMemPairs rota ok.once one other pair)
                                             ((overlapIff one.shift other.shift).forward overlap)
                                             ((apartIff problem.rules one.person other.person).forward
                                                 apart))))))))))))))))))
