@@ -17,7 +17,7 @@
 //! | `unused` | adds a definition nothing uses | |
 //! | `import` | writes one `import` line as two | |
 //! | `let` | binds an argument first, in the body of a definition | something performs or recurses by a measure; a theorem mentions the definition; or the argument takes its type from its place |
-//! | `type` | writes the type of a `let`, as the compiler prints it | it prints something that can't be written, or means something else in a type; or it is a function's and a call names its arguments |
+//! | `type` | writes the type of a `let`, as the compiler prints it | it prints something that can't be written, as a row given to a type or a function the compiler made; or it is a function's and a call names its arguments |
 //! | `arms` | swaps two arms with different constructors in front | one has a condition, or the file calls an equation by its number or does induction on a function |
 //!
 //! **What stays equal.** For every rewrite: the program is accepted, each of

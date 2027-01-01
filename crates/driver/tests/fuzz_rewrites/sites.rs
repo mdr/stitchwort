@@ -749,15 +749,16 @@ impl Program<'_> {
             let ty = (self.nav.refs.iter())
                 .filter(|r| r.span.file == self.file && r.span.range() == at)
                 .find_map(|r| r.ty.as_ref());
-            // What the compiler can't write is no type to write. `!=` in a type
-            // is the proposition; a lambda or section may have lost the type
-            // its parameter was given; and a function's type doesn't name its
-            // parameters, which a call by name needs.
+            // What the compiler can't write is no type to write, nor is what has
+            // no syntax: a row given to a type, `Host {Fail}`, and a function
+            // the compiler made, `(helper 1 of Tree.size)`. A lambda may have
+            // lost the type its parameter was given; and a function's type
+            // doesn't name its parameters, which a call by name needs.
             let Some(ty) = ty.filter(|ty| {
                 !ty.contains(['_', '…', '%', '\n', '?'])
-                    && !ty.contains("(.")
+                    && !gives_a_row(ty)
+                    && !ty.contains("(helper ")
                     && !ty.contains("=>")
-                    && !ty.contains("!=")
                     && !(named && ty.contains('→'))
             }) else {
                 continue;
@@ -842,6 +843,16 @@ impl Program<'_> {
         }
         out
     }
+}
+
+/// Whether `ty`, as printed, has a row as a type's argument: `Host {Fail}`, or
+/// `Host Empty` with none.
+fn gives_a_row(ty: &str) -> bool {
+    let after_a_name = |i: usize| {
+        let before = ty[..i].trim_end();
+        before.len() < i && before.ends_with(|c: char| c.is_alphanumeric() || c == '}')
+    };
+    (ty.match_indices('{').chain(ty.match_indices("Empty"))).any(|(i, _)| after_a_name(i))
 }
 
 /// The nodes of `kind`, those of one parent together, in order.

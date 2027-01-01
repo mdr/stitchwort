@@ -689,6 +689,45 @@ fn cases_that_share_an_arm_bind_one_variable() {
     }
 }
 
+/// A field given to a function that takes one of any record type, `.id`, is
+/// shown with its type, without which it reads back as nothing (SW-9302); one
+/// after an argument that says which record type it is of is shown bare. The
+/// type shown is accepted in its own place, and shown the same.
+#[test]
+fn a_field_of_any_record_type_is_shown_with_its_type() {
+    let shown = |body: &str| {
+        let source = format!(
+            "import Std (FieldOf, List, Nat)\n\n\
+             type Guest = {{ id: Nat, visits: Nat }}\n\n\
+             def steps (of: FieldOf row a): Nat := of.steps.length\n\n\
+             def among (rows: List row) (of: FieldOf row a): Nat := rows.length + of.steps.length\n\n\
+             def stated (guests: List Guest) (h: {body}): Nat :=\n\
+             \x20 let given := h\n\
+             \x20 0\n"
+        );
+        let mut session = Session::navigable();
+        if let Err(errors) = session.load("one.sw", &source) {
+            panic!("{body}: {errors:#?}");
+        }
+        let at = source.find("given").expect("the local");
+        let index = index_of(&session);
+        let held = (index.refs.iter()).find(|r| {
+            r.span.file.index() == session.elab.std_file_count() && r.span.start as usize == at
+        });
+        held.and_then(|r| r.ty.clone()).expect("a type on hover")
+    };
+    for (body, expected) in [
+        (
+            "steps (.id: FieldOf Guest Nat) = 1",
+            "steps (.id: FieldOf Guest Nat) = 1",
+        ),
+        ("among guests .id = 1", "among guests (.id) = 1"),
+    ] {
+        assert_eq!(shown(body), expected, "showing {body}");
+        assert_eq!(shown(expected), expected, "reading {expected} back");
+    }
+}
+
 /// Every name in a rewrite list refers to its own declaration, whatever its
 /// position, direction or `in` target (SW-2586): a term the rewrite
 /// generates (the closing `byComputing`) must not take a written name's place.

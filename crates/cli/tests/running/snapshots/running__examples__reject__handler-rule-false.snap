@@ -9,7 +9,7 @@ expression: output
     │                         ───┬──  
     │                            ╰──── this has the `found` type below
     │ 
-    │ Note 1: expected: shop.jobs.map (r => if ((Sql.is id).on (.id)).holds r then Sql.Change.all [Sql.to (.pence) pence] r else r) = first.jobs
+    │ Note 1: expected: shop.jobs.map (r => if ((Sql.is id).on (.id)).holds r then Sql.Change.all [Sql.to (.pence: Std.FieldOf Job Nat) pence] r else r) = first.jobs
     │            found: Same first shop
     │ 
     │ Note 2: `Same first shop` is `shop.jobs = first.jobs`
