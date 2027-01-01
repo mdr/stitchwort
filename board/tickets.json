@@ -101968,7 +101968,7 @@
     {
       "id": 9305,
       "title": "Whether a call runs where it is written is judged from its shape before its type is known: a table of every shape in every place, checked by what it prints and when, and a design note on judging it by the type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101978,7 +101978,7 @@
       "epic": "elaborator-kernel",
       "body": "Matt, 31 Dec 2026: when we find bugs, consider the root cause, similar faults undiscovered, and how to prevent them. SW-9303 is at least the ninth of its kind since 24 Dec: SW-8056, SW-8531, SW-8815, SW-7909, SW-8151, SW-8121, SW-9143, SW-9166. may_perform and computed_head (crates/elab/src/effects.rs) judge a call before it is elaborated. First: a test that writes each way to call (by name, by dot, a pipe, brackets, a default left out or given, a field, an if, a match, a section, a lambda in place) in each place (a let with and without a type, a line, an argument, the end of a branch, a callback, an operand) and compares what is printed, how often and in what order, with the plain call whose let has a type. Then the note: can it be judged from the type after checking? See D4240 (warn of a call that isn't run).\n\nD4265 yes (Matt, 31 Dec 2026): the rule for every bug (root cause, similar faults, prevention) is in CLAUDE.md.\n\nLane lane/SW-9305 (on lane/SW-9292): the table first, Opus, started 16:19 on 31 Dec 2026, est. 75 min. The design note follows from what it finds.\n\nThe table is built (0acbabd76d on lane/SW-9305): 233 ways in 82 places, 19,082 cells, 2,053 faults (467 silent, 1,586 refusals of what the plain call is accepted for) in twelve groups: SW-9303, SW-9309 to SW-9312. Quick tier 12 s, broad 55-90 s. Model result: Opus, worked, 25 min (est. 75). The design note comes next, on Fable.\n\nDesign note: docs/proposals/calls-run-by-type.md (Fable, 11 min, est. 60; its programs were run again by the orchestrator). A call runs once where it is written, decided from its type, with an internal check first. Waits for D4240 (now asks run or warn), D4214, D4266 and D4267.\n\nSW-9309's new ticket for the fuzzer's refusals may add cases: a guard and a lambda in place said to perform.\n\nThe table with both mends in: 1,907 cells differ (2,281 at first), none got worse. Also seen: in a Bool function, a let of a worked-out call that performs IO is never run and nothing says so: that is D4214.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": [
         "0acbabd76d",
         "829bc8c773"
@@ -102019,7 +102019,7 @@
     {
       "id": 9308,
       "title": "The elaborator's fuzzer calls 12 programs hangs that take 1 to 8 s: its 60 s limit covers checking up to 145 library files from cold; and a declaration mistyped as def Owners.table= … is refused with E-PARSE only after 3 min",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102029,7 +102029,7 @@
       "epic": "audit-fuzzing",
       "body": "Overmind, 31 Dec 2026, on b3b2d941c0: fuzz_elab, 2,000 cases, seed 1798731676: 15 over the watchdog, no other find among the 10 whose reason is logged. Give the library its time before the clock starts (warm it, or count a case's own time), and log every case's reason, not the first 10. Case 1970: accept/cases-beside-too-large.sw with line 14 mistyped, 195 and 221 s against 32 s for the example: see what is still checked after the parse error, and why it is dearer. Two others are slow as their examples are: SW-9191 (reject/sql-only-reads-writes.sw, now 192 s on Overmind) and accept/law-for-a-moved-loop.sw (76 s).\n\nThe program: accept/cases-beside-too-large.sw with line 14 as def Owners.table= Sql.table .owners (key := .id); scratchpad keep-9308/case1970.sw (without the case's extra blank line). Overmind times both alone.\n\nOvermind, alone, b3b2d941c0: mistyped 132.5 s with the library saved, 262.9 s with --no-cache; the example 21.6 and 149.4 s. The three theorems that need Owners.table are tried in full (25 s and more each), then listed as waiting for it.\n\nWhat waits for a declaration with an error and no stand-in is checked once: 91 s to 37 s with the library cached. The fuzzer's clock starts again at each library file and every failure is printed. The rest is SW-9318.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": [
         "a4105a9af2"
       ]
@@ -102037,7 +102037,7 @@
     {
       "id": 9309,
       "title": "A test passes without running a call in it: let n := (if c then f else g) 4 in a test's body whose value isn't used, or as a dropped line, though the call fails",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102047,7 +102047,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-9305's table, 31 Dec 2026: 189 cells, 50 ways, the 6 test places; confirmed by hand on a55f382b93 (scratchpad keep-9305/13-test-passes.sw). Elaborator::test in crates/elab/src/lib.rs checks the body as a pure Bool and tries again as one that may Fail only after an E-ABILITY; a dropped computation raises nothing, a let of a written type raises another error, and tests have no second or last check.\n\nA test accepted as a Bool is looked over for computations that nothing runs and then checked as one that may fail; a refused one is tried the other way whatever its error's code; tests have the last check too (test_body.rs). 143 example files' tests end as before. Tests of aoc, rogue and tools: Overmind's rolling check. Model result (both tickets, and the table settled): Opus, worked, 80 min (est. 80, 20 added).",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": [
         "8354dab4f2"
       ]
