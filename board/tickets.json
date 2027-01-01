@@ -1,5 +1,5 @@
 {
-  "next": 9366,
+  "next": 9369,
   "tickets": [
     {
       "id": 47,
@@ -33245,7 +33245,7 @@
     {
       "id": 5333,
       "title": "Std: Map.isEmpty has no lemmas relating it to size or get; add a small set (isEmpty ↔ size = 0 ↔ ∀ k, get k = None)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -33253,10 +33253,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-5325 (30 Nov 2026), which stated emptiness as m.size = 0 for want of them.",
+      "body": "From SW-5325 (30 Nov 2026), which stated emptiness as m.size = 0 for want of them.\n\nMap.isEmptyEmpty, isEmptyIffSize, isEmptyIffNotMem, isEmptyIffGet, notEmptyOfMem, missingOfIsEmpty.",
       "created": "2026-11-30",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "e90c742892"
+      ]
     },
     {
       "id": 5334,
@@ -102808,7 +102810,7 @@
     {
       "id": 9351,
       "title": "Map.getInsert takes key, value, map and Set.containsInsert key, set, where getRemove and the ...Other laws take the collection first; a match | with its arms on the following lines is a parse error that could say to drop the bar",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102816,10 +102818,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-9345's lane, 1 Jan 2027.",
+      "body": "From SW-9345's lane, 1 Jan 2027.\n\nThe collection first in Map.getInsert, getOrInsertAll, insertInsert, removeInsert and Set.containsInsert. The parse error's text is a ticket of its own, SW-9367.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "f1548b0e0e"
+      ]
     },
     {
       "id": 9352,
@@ -102964,7 +102968,7 @@
     {
       "id": 9360,
       "title": "Library: when ++, filterMap and flatMap give an empty list; two different members of a list are in pairs one way round or the other",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102972,10 +102976,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Trial 21, finding 7.",
+      "body": "Trial 21, finding 7.\n\nisEmpty of ++, filterMap, filter, flatMap and concatMap; List.memPairsEitherWay. Trial 21's project 79 lines shorter with them. 17 theorems audited; 24 hashes new, 99 moved (the argument order). Model result (three tickets): Sonnet, worked, 17 min (est. 30).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "d3068a711f"
+      ]
     },
     {
       "id": 9361,
@@ -103053,6 +103059,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "A reading lane (Fable, no builds), after SW-9341 and SW-9358. By D4265 the design is questioned at the third bug of a kind.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9366,
+      "title": "rewrite repeatedly [List.isEmptyAppend] then (one, two, three) warns W-REWRITE-REPEATEDLY-UNSTATED, though showing a join of several parts empty so is natural",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9360's lane, 1 Jan 2027, seen in a copy of docs/reviews/SW-9352-rota.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9367,
+      "title": "A match | with its arms on the following lines is a parse error that could say to drop the bar",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "The other half of SW-9351, from SW-9345's lane.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9368,
+      "title": "Library: Set.isEmpty has no twins of Map's new laws (isEmptyEmpty, iff size, iff no member); pairsDiffer with distinctOfPairs (Distinct is no pair is equal) and pairsFilterMap, which trial 21 proved for itself",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-9360's lane, 1 Jan 2027.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
