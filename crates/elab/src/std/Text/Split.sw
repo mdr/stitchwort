@@ -31,6 +31,16 @@ theorem Text.joinSplit ∀ (t: Text) (s: Char): Text.join (Text.split t s).toLis
       _ = MkText (Text.joinPair s (Text.splitChars s cs)) := Text.joinSplitTexts s (Text.splitChars s cs)
       _ = MkText cs := Eq.cong MkText (Text.joinSplitChars s cs)
 
+--| Splitting joined pieces, none with the separator, gives the pieces back:
+--| the converse of [`Text.joinSplit`]. For a list, [`Text.splitListJoin`].
+theorem Text.splitJoin ∀ (texts: NonEmptyList Text) (separator: Char)
+    (absent: ∀ (text ∈ texts.toList) => separator ∉ text.toList):
+    Text.split (Text.join texts.toList separator) separator = texts :=
+  NonEmptyList.toListInjective _ _
+    (Eq.trans
+      (Text.splitToList (Text.join texts.toList separator) separator)
+      (Text.splitListJoin texts.toList separator texts.toListNotNil absent))
+
 --| The loop of `Text.splitOn`, reading the characters. `cur` is the current
 --| piece's characters, newest first, `acc` the finished pieces, newest first,
 --| and `skip` how many more characters of a separator just found are still to

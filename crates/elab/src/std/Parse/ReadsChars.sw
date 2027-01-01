@@ -111,6 +111,15 @@ theorem Text.toNatDigits ∀ (chars: List Char):
       rewrite List.allCong [char, ..rest] Parse.isDigit (.digitValue.isSome) Char.isAsciiDigitDigitValue then
         Text.readDigitsValue 0 [char, ..rest]
 
+--| A text that `toNat` reads is digits, at least one.
+theorem Text.toNatSomeDigits ∀ (text: Text) (number: Nat)
+    (reads: text.toNat = Some number):
+    text.toList ≠ [] ∧ text.toList.all Parse.isDigit :=
+  let known: (Text.fromList text.toList).toNat = Some number := reads
+  rewrite Text.toNatDigits at known then
+    match digits: (text.toList ≠ [] ∧ text.toList.all Parse.isDigit: Bool) with
+      | True => Both digits.read.left.read.read digits.read.right
+
 --| `digit` reads one digit and gives its value.
 theorem Parse.readsDigit [inv: Parse.Invariant Char]:
     Parse.ReadsIn inv Parse.digit (read d => ∃ (char: Char) => read = [char] ∧ char.toDigit = Some d) :=

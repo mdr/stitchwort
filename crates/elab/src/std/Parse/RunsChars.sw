@@ -671,6 +671,22 @@ theorem Parse.declinesNewline ∀ (input: List Char)
         (Eq.trans (Parse.stripPrefixBySameChar input ['\r', '\n']) noCrlf))
       (Parse.declinesExpected "a line break" input))
 
+--| `takeWhile passes` on a run of characters that pass, with `rest` not
+--| starting with another: it reads the run, which may be empty, and gives it
+--| as text.
+theorem Parse.runsTakeWhile ∀ (passes: Char → Bool) (taken rest: List Char)
+    (all: taken.all passes = True)
+    (stops: rest.takeWhile passes = []):
+    Parse.Runs (() => Parse.takeWhile passes) taken rest (Text.fromList taken) :=
+  Parse.runsMap (() => Parse.span passes) Text.fromList taken rest taken (Parse.runsSpan passes taken rest all stops)
+
+--| [`Parse.runsTakeWhile`] as a [`Parse.RunsOn`], on the run and what follows it.
+theorem Parse.runsOnTakeWhile ∀ (passes: Char → Bool) (taken rest: List Char)
+    (all: taken.all passes = True)
+    (stops: rest.takeWhile passes = []):
+    Parse.RunsOn (() => Parse.takeWhile passes) (taken ++ rest) rest (Text.fromList taken) :=
+  Parse.runsTakeWhile passes taken rest all stops
+
 --| `takeWhile1 what passes` on a non-empty run of characters that pass, with
 --| `rest` not starting with another: it reads the run and gives it as text.
 theorem Parse.runsTakeWhile1 ∀ (what: Text) (passes: Char → Bool) (taken rest: List Char)
