@@ -1,5 +1,5 @@
 {
-  "next": 9339,
+  "next": 9341,
   "tickets": [
     {
       "id": 47,
@@ -102181,7 +102181,7 @@
     {
       "id": 9316,
       "title": "(compose double) parse t is refused where compose double parse t is accepted: brackets round the pure first argument settle the row as empty, so a performing second one doesn't fit",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102189,10 +102189,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by fuzz:rewrites, kind curry, 31 Dec 2026, in examples/accept/pure-function-in-open-row.sw; the same on a55f382b93. scratchpad keep-curry/1-15.sw. compose (g: b → {e} c) (f: a → {e} b): the row e is left open in one call (the example says why) but not in a bracketed part of it. The fuzzer now draws its examples so that a new one doesn't change every case.",
+      "body": "Found by fuzz:rewrites, kind curry, 31 Dec 2026, in examples/accept/pure-function-in-open-row.sw; the same on a55f382b93. scratchpad keep-curry/1-15.sw. compose (g: b → {e} c) (f: a → {e} b): the row e is left open in one call (the example says why) but not in a bracketed part of it. The fuzzer now draws its examples so that a new one doesn't change every case.\n\nIn a declaration's last check a bracketed first part is read as one call with the rest. When a row settles is unchanged.",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "674b082cfd"
+      ]
     },
     {
       "id": 9317,
@@ -102441,7 +102443,7 @@
     {
       "id": 9331,
       "title": "In a Partial definition, a let typed Option (Nat → {Partial} Nat), or by a named type that is such an arrow, is refused where its value calls the definition: ends_partial reads only written arrows",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102449,15 +102451,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9315's lane, 1 Jan 2027. Third of the kind (SW-9303, SW-9315): a test that puts each written type in each place it can stand would catch it.",
+      "body": "From SW-9315's lane, 1 Jan 2027. Third of the kind (SW-9303, SW-9315): a test that puts each written type in each place it can stand would catch it.\n\nOwn calls are allowed in every {Partial} row written in the type, then in those its names stand for; both second tries. own_calls.rs: 14 forms of type in 6 places. Not in a field that a record declares.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "ef5ad53f53"
+      ]
     },
     {
       "id": 9332,
       "title": "A local helper that calls its definition and also has the wrong result type is told that it can't escape its definition, not about the type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102465,15 +102469,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9315's lane, 1 Jan 2027; the let form does it too.",
+      "body": "From SW-9315's lane, 1 Jan 2027; the let form does it too.\n\nWhere the first error was only the escape, which the second try allows, the second try's error is told.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "ef5ad53f53"
+      ]
     },
     {
       "id": 9333,
       "title": "stitchwort audit with a name that doesn't exist (or several names in one argument) says audited 0 theorems and exits 0: it should be an error that names it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102481,10 +102487,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9295's lane, 1 Jan 2027: a check that checked nothing looked like a pass. Look at the other commands that take names for the same fault (lint, hash, steps:compare was SW-9327). Also: audit by name prepares every std file first, about 3 minutes; say so in library.md or prepare only what the names need.",
+      "body": "From SW-9295's lane, 1 Jan 2027: a check that checked nothing looked like a pass. Look at the other commands that take names for the same fault (lint, hash, steps:compare was SW-9327). Also: audit by name prepares every std file first, about 3 minutes; say so in library.md or prepare only what the names need.\n\nA name that isn't there fails in 1.5 s with the nearest one (it loaded the whole library, 3 min, and passed). Mended too: uses --unused with an unknown namespace, fmt and the dev commands on a folder without .sw files, outputs-compare. Left: SW-9339. Model result (four tickets): Opus, worked, 60 min (est. 75).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "af53d801f8"
+      ]
     },
     {
       "id": 9334,
@@ -102505,7 +102513,7 @@
     {
       "id": 9335,
       "title": "Renaming a definition that is {Partial} and calls itself is refused: the kernel holds down.Request and the rest without their namespace, the rename map uses full names",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102521,7 +102529,7 @@
     {
       "id": 9336,
       "title": "The index of names misses a local definition's method (shape.fits with def Shape.fits inside), a name after a dot in an attempt that was given up, and names given to byWalking",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102562,6 +102570,38 @@
       ],
       "epic": "docs-tutorials",
       "body": "An ordinary program of another kind than trials 1 to 19: recursive data, a graph, termination.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9339,
+      "title": "stitchwort test FILE with no tests in it says 0 test(s) and exits 0, and test A B says nothing when B has none, though --help calls a target that matches no tests a failure; audit --coverage Std.Nope loads the whole library before it fails",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9333's lane, 1 Jan 2027. The example runner may rely on the first: look there. One step 'resolve these names or fail' for every command that takes names would prevent the kind.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9340,
+      "title": "E-PARTIAL-CALLBACK says that a parameter of type Step must finish when Step stands for a {Partial} arrow: partial_callback looks for a brace in the printed type; apply.rs also compares the text E-PARTIAL-ESCAPE (now Kind::OwnCallEscapes)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9333's lane, 1 Jan 2027: crates/elab/src/check/apply.rs, about line 2635. Look for other decisions made by printed text or error code.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
