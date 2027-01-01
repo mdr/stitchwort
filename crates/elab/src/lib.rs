@@ -253,6 +253,7 @@ mod unify;
 #[cfg(test)]
 mod unify_conv_tests;
 mod unrolled_literal;
+mod unrun;
 mod update_lemmas;
 
 use crate::derive::Derivation;
@@ -2344,7 +2345,8 @@ impl Elaborator {
         self.session.standalone_inputs += 1;
         let key = format!("<input {}>", self.session.standalone_inputs);
         goals::take_used_unfinished();
-        let term = self.stated_further(|e| e.input_term(expr, &key))?;
+        let start = self.kernel.mark();
+        let term = self.stated_further(|e| e.input_term(expr, &key, None))?;
         self.clear_metas();
         // A `?` typed in is never shown as a goal; and nothing unfinished
         // runs, except what relies only on goals standing for data, which
@@ -2359,18 +2361,33 @@ impl Elaborator {
             self.note_unfinished_in(&term);
             return Err(goals::uses_unfinished(Some(expr.span())));
         }
+        if usage != ExprUse::Run {
+            self.runs_what_it_calls(expr, &term, &key, &start)?;
+        }
         kernel::without_glue(&self.ev(), || {
             kernel::infer_closed(&self.ev(), &term, expr.span())
         })
     }
 
-    /// The expression typed in, elaborated and finished under `key`.
-    fn input_term(&mut self, expr: &Expr, key: &str) -> Result<Term> {
+    /// The expression typed in, elaborated and finished under `key`: as one that
+    /// performs nothing, or as the body of a function that may perform `row`.
+    pub(crate) fn input_term(
+        &mut self,
+        expr: &Expr,
+        key: &str,
+        row: Option<&effects::Row>,
+    ) -> Result<Term> {
         self.clear_metas();
         *self.decl.owner.borrow_mut() = vec![key.to_string()];
         self.attempt.local_keys.borrow_mut().clear();
         let elaborated = (|| -> Result<(Term, Term)> {
             let mut cx = Ctx::new(self, expr.span());
+            if let Some(row) = row {
+                let result = cx.eval(&cx.fresh_meta())?;
+                let ty = effects::comp_type(&cx, row, result)?;
+                let term = check::check(&mut cx, expr, &ty)?;
+                return Ok((term, cx.quote_folded(&ty)?));
+            }
             let (mut term, mut ty) = infer(&mut cx, expr)?;
             // A call gets its trailing implicit and auto arguments too (so
             // `div 7 2` gets its proof); a bare name like `length` keeps its

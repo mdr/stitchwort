@@ -8,18 +8,21 @@
 //! `Fin n` (`Fin.ofNatLt n i byComputing`) and a `Map` (`Map.fromList xs`), which are
 //! built by the library's own functions, so a map's invariant holds by
 //! construction (§5.3). A proof field (`(ok: lo <= hi)`, a `Char`'s
-//! `valid`) is `byComputing`, and only when its proposition computes, at the fields
+//! `valid`) is `byComputing` where its proposition computes, at the fields
 //! made, to an equation whose sides are the same (or a conjunction of
-//! such): a value whose proof field doesn't hold is never made (§5.4).
+//! such), and `byDecision` where it computes to something else (`A ∨ B`,
+//! `name ≠ ""`) and an instance decides, at those fields, that it holds: a
+//! value whose proof field doesn't hold is never made (§5.4).
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::check::quote_internal;
+use crate::Elaborator;
+use crate::check::{Ctx, quote_internal};
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{conv, eval, force, same_term};
-use stitchwort_core::{BigUint, DataId, DefId, Ev, Icit, Sort, Term, Value};
+use stitchwort_core::value::{apply, conv, eval, force, same_term};
+use stitchwort_core::{BigUint, DataId, DefId, Ev, Icit, Name, ProofMark, Sort, Term, Value};
 
 /// The largest total input size enumerated.
 const MAX_SIZE: usize = 100;
@@ -109,7 +112,13 @@ enum Field {
     Data(usize),
     /// A proof, of this type (in the context of the data type's parameters
     /// and the fields before it).
-    Proof(Term),
+    Proof {
+        prop: Term,
+        /// Where `prop` doesn't compute to equations ([`Inputs::decidable`]): a
+        /// function of the fields before it, 1 where it holds and 0 where it
+        /// doesn't.
+        decision: Option<Value>,
+    },
 }
 
 /// How the values of one type are made.
@@ -212,6 +221,7 @@ fn nat_of(term: &Term) -> Option<&BigUint> {
 
 /// Makes the inputs of the types it's given plans for.
 pub struct Inputs<'g> {
+    e: &'g Elaborator,
     g: &'g Ev<'g>,
     plans: Vec<Plan>,
     /// By the type's identity ([`Inputs::identity`]): the printed form
@@ -232,8 +242,9 @@ pub struct Inputs<'g> {
 const CONSTANT_ODDS: u64 = 3;
 
 impl<'g> Inputs<'g> {
-    pub fn new(g: &'g Ev<'g>, tier_cap: usize) -> Self {
+    pub fn new(e: &'g Elaborator, g: &'g Ev<'g>, tier_cap: usize) -> Self {
         Inputs {
+            e,
             g,
             plans: Vec::new(),
             keys: HashMap::default(),
@@ -389,12 +400,7 @@ impl<'g> Inputs<'g> {
             .position(|(_, t)| is(t, &|t| matches!(t, Term::Data(x, _) if *x == d)))?;
         let head = (0..3).find(|i| *i != length && *i != tail)?;
         let elem = self.plan(a)?;
-        let from_list = g
-            .env
-            .defs()
-            .iter()
-            .position(|def| def.path().to_string() == "Std.Vec.fromList")
-            .map(DefId);
+        let from_list = self.declared("Std.Vec.fromList");
         Some(Plan::Vec {
             vec: d,
             elem,
@@ -465,11 +471,18 @@ impl<'g> Inputs<'g> {
             {
                 if *erased {
                     // A proof field: one whose proposition computes to
-                    // equations (§5.4). A type field: none.
-                    if *sort != Sort::Prop || !self.decidable(&env, field_ty) {
+                    // equations, or that is decided (§5.4). A type field: none.
+                    if *sort != Sort::Prop {
                         return None;
                     }
-                    fields.push(Field::Proof(field_ty.clone()));
+                    let decision = match self.decidable(&env, field_ty) {
+                        true => None,
+                        false => Some(self.decision(d, args, &ctor.fields[..=j])?),
+                    };
+                    fields.push(Field::Proof {
+                        prop: field_ty.clone(),
+                        decision,
+                    });
                 } else {
                     // A field whose type depends on an earlier field.
                     if (0..j).any(|ix| field_ty.mentions(ix)) {
@@ -521,6 +534,48 @@ impl<'g> Inputs<'g> {
         }
     }
 
+    /// What decides the proposition that is the last of `fields`, those of a
+    /// constructor of a data type at `args` up to a proof field
+    /// ([`Field::Proof`]), if an instance does.
+    fn decision(&self, d: DataId, args: &[Value], fields: &[(Name, Term)]) -> Option<Value> {
+        let g = self.g;
+        let (prop, before) = fields.split_last()?;
+        let mut cx = Ctx::new(self.e, g.data(d).span());
+        let mut env = args.to_vec();
+        for (name, ty) in before {
+            cx.bind(name, eval(g, &env, ty).ok()?);
+            env.push(cx.last_var());
+        }
+        let prop = quote_internal(g, cx.level(), &eval(g, &env, &prop.1).ok()?).ok()?;
+        let nat = Term::Data(g.env.registry().data(Builtin::Nat)?, Vec::new());
+        let lam = |name: Name, body: Term| {
+            Term::Lam(name, Icit::Explicit, Rc::new(body), ProofMark::Unknown)
+        };
+        let decided = crate::undo::attempt(&mut cx, |cx| {
+            let decision = crate::bind::decide(cx, &prop)?.term(cx)?;
+            let says = |n: u32| lam("_".into(), number(n));
+            let decided = super::by_deciding(cx, prop.clone(), nat, decision, says(1), says(0))?;
+            let decided =
+                (before.iter().rev()).fold(decided, |body, (name, _)| lam(name.clone(), body));
+            cx.e.finish(&decided, 0)
+        });
+        eval(g, &[], &decided.ok()??).ok()
+    }
+
+    /// Whether `decision` ([`Inputs::decision`]) says that its proposition holds
+    /// at `fields`, the values of those before it.
+    fn holds(&self, decision: &Value, fields: &[Value]) -> Option<bool> {
+        let g = self.g;
+        let mut said = decision.clone();
+        for field in fields {
+            said = apply(g, said, field.clone()).ok()?;
+        }
+        match force(g, said).ok()? {
+            Value::Nat(n) => Some(*n == BigUint::from(1u32)),
+            _ => None,
+        }
+    }
+
     /// A proof of `prop` (closed, a value), if it holds by computation: an
     /// equation whose sides are the same is `byComputing`, a conjunction the pair of
     /// its proofs.
@@ -567,8 +622,15 @@ impl<'g> Inputs<'g> {
                     env.push(eval(g, &[], &part).ok()?);
                     out.push(part);
                 }
-                Field::Proof(prop) => {
-                    let proof = self.proof(eval(g, &env, prop).ok()?, 0)?;
+                Field::Proof { prop, decision } => {
+                    let proof = match decision {
+                        None => self.proof(eval(g, &env, prop).ok()?, 0)?,
+                        // Only ever a proof, which running doesn't look at.
+                        Some(decision) => {
+                            let holds = self.holds(decision, &env[args.len()..])?;
+                            holds.then_some(Term::Refl)?
+                        }
+                    };
                     env.push(stitchwort_core::erase::erased());
                     out.push(proof);
                 }
@@ -584,7 +646,7 @@ impl<'g> Inputs<'g> {
                 .iter()
                 .filter_map(|f| match f {
                     Field::Data(p) => Some(*p),
-                    Field::Proof(_) => None,
+                    Field::Proof { .. } => None,
                 })
                 .collect(),
             _ => Vec::new(),
@@ -1106,7 +1168,7 @@ impl<'g> Inputs<'g> {
                     .zip(fields)
                     .filter_map(|(kind, field)| match kind {
                         Field::Data(plan) => Some((*plan, (**field).clone())),
-                        Field::Proof(_) => None,
+                        Field::Proof { .. } => None,
                     })
                     .collect(),
                 _ => Vec::new(),
@@ -1143,7 +1205,7 @@ impl<'g> Inputs<'g> {
             Plan::Data { ctors, .. } => (ctors.iter().flatten())
                 .filter_map(|field| match field {
                     Field::Data(plan) => Some(*plan),
-                    Field::Proof(_) => None,
+                    Field::Proof { .. } => None,
                 })
                 .collect(),
             _ => Vec::new(),
@@ -1228,7 +1290,7 @@ impl<'g> Inputs<'g> {
                     .zip(fields)
                     .filter_map(|(k, f)| match k {
                         Field::Data(p) => Some(self.size(*p, f)),
-                        Field::Proof(_) => None,
+                        Field::Proof { .. } => None,
                     })
                     .peekable();
                 if parts.peek().is_none() {
@@ -1383,7 +1445,7 @@ impl<'g> Inputs<'g> {
                     .zip(fields)
                     .filter_map(|(k, f)| match k {
                         Field::Data(p) => Some((*p, (**f).clone())),
-                        Field::Proof(_) => None,
+                        Field::Proof { .. } => None,
                     })
                     .collect();
                 let mut out = Vec::new();
@@ -1446,12 +1508,25 @@ impl<'g> Inputs<'g> {
                     let Some(kinds) = ctors.get(*c) else {
                         return value.clone();
                     };
+                    let decided = kinds.iter().any(|k| {
+                        matches!(
+                            k,
+                            Field::Proof {
+                                decision: Some(_),
+                                ..
+                            }
+                        )
+                    });
+                    let by_decision = decided.then(|| self.declared("Std.byDecision")).flatten();
                     let fields = kinds
                         .iter()
                         .zip(fields)
                         .map(|(k, f)| match k {
                             Field::Data(p) => self.shown(*p, f),
-                            Field::Proof(_) => (**f).clone(),
+                            Field::Proof { decision, .. } => match (decision, by_decision) {
+                                (Some(_), Some(id)) => Term::Def(id),
+                                _ => (**f).clone(),
+                            },
                         })
                         .collect();
                     let whole = Term::ctor(*d, *c, fields);
@@ -1486,12 +1561,15 @@ impl<'g> Inputs<'g> {
             items.push((**entry.first()?).clone());
             rest = parts.get(1)?.strip_loc();
         }
-        let from_list = (self.g.env.defs().iter())
-            .position(|def| def.path().to_string() == "Std.Set.fromList")?;
-        Some(Term::app(
-            Term::Def(DefId(from_list)),
-            list_term(list, items),
-        ))
+        let from_list = self.declared("Std.Set.fromList")?;
+        Some(Term::app(Term::Def(from_list), list_term(list, items)))
+    }
+
+    /// The library's definition at `path`, if it is loaded.
+    fn declared(&self, path: &str) -> Option<DefId> {
+        let mut defs = self.g.env.defs().iter();
+        defs.position(|def| def.path().to_string() == path)
+            .map(DefId)
     }
 
     /// Whether plan `plan`'s values are shown as terms rather than values
@@ -1501,9 +1579,10 @@ impl<'g> Inputs<'g> {
     pub fn shown_as_term(&self, plan: usize) -> bool {
         self.reaches(plan, &|p| match p {
             Plan::Fin { .. } | Plan::Map { .. } | Plan::Vec { .. } => true,
-            Plan::Data { ctors, .. } => {
-                ctors.iter().flatten().any(|f| matches!(f, Field::Proof(_)))
-            }
+            Plan::Data { ctors, .. } => ctors
+                .iter()
+                .flatten()
+                .any(|f| matches!(f, Field::Proof { .. })),
             _ => false,
         })
     }
@@ -1535,7 +1614,7 @@ impl<'g> Inputs<'g> {
                 Plan::Data { ctors, .. } => {
                     pending.extend(ctors.iter().flatten().filter_map(|f| match f {
                         Field::Data(p) => Some(*p),
-                        Field::Proof(_) => None,
+                        Field::Proof { .. } => None,
                     }));
                 }
                 _ => {}
@@ -1877,7 +1956,7 @@ mod tests {
         };
         let packet = data("Packet");
         let list = g.env.registry().data(Builtin::List).expect("List");
-        let mut inputs = Inputs::new(g, 1000);
+        let mut inputs = Inputs::new(&e, g, 1000);
         let plans: Vec<usize> = [
             data("Rose"),
             Value::Data(list, vec![packet.clone()].into()),

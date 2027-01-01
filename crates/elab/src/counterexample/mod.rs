@@ -184,10 +184,13 @@ fn statement_part(cx: &Ctx, value: &Value) -> Result<Term, String> {
 /// The evaluation steps a search may spend making its inputs (deciding how a
 /// type's values are made, and the proof fields of each), for each input it
 /// may try ([`Budget::inputs`]), all of them together: two million on a
-/// failing proof. The search is for a note on an error, so it may not cost
-/// what a declaration may. A proof field that takes long to compute
-/// (`ok: slow 30000000 = True`) uses them up; the search then goes on with
-/// the inputs it has (SW-7876).
+/// failing proof for those it lists, and as many for those it draws. The search
+/// is for a note on an error, so it may not cost what a declaration may. A proof
+/// field that takes long to compute (`ok: slow 30000000 = True`) uses them up;
+/// the search then goes on with the inputs it has (SW-7876). They are of
+/// [`Budget::steps`] too, and no more than a fifth of those for the ones it
+/// lists: else a search with many inputs would spend its first share on making
+/// them, and run none (SW-9293).
 const MAKING_STEPS: u64 = 1000;
 
 /// What a search has left of its [`MAKING_STEPS`].
@@ -197,8 +200,18 @@ struct Making<'e> {
 }
 
 impl<'e> Making<'e> {
-    fn new(e: &'e Elaborator, budget: Budget) -> Self {
-        let steps = MAKING_STEPS * budget.inputs as u64;
+    /// The inputs listed.
+    fn listing(e: &'e Elaborator, budget: Budget) -> Self {
+        let steps = (MAKING_STEPS * budget.inputs as u64).min(budget.steps / 5);
+        Self::within(e, steps)
+    }
+
+    /// The inputs drawn at random, and smaller ones made from one.
+    fn drawing(e: &'e Elaborator, budget: Budget) -> Self {
+        Self::within(e, MAKING_STEPS * budget.inputs as u64)
+    }
+
+    fn within(e: &'e Elaborator, steps: u64) -> Self {
         Making {
             e,
             left: Cell::new(e.options.limits.work.min(steps)),
@@ -1105,7 +1118,7 @@ impl Elaborator {
         let built = built.and_then(|checker| {
             let g = &self.ev();
             let _op = g.machine.budget.operation(self.options.limits);
-            let mut inputs = Inputs::new(g, 4 * MAX_INPUTS);
+            let mut inputs = Inputs::new(self, g, 4 * MAX_INPUTS);
             for (name, ty) in checker.generated.iter().map(|&p| &checker.params[p]) {
                 if inputs.plan(ty).is_none() {
                     return Err(format!("no inputs for `{name}`"));
@@ -1642,10 +1655,11 @@ impl Elaborator {
         log.hypotheses = checker.shown_hypotheses.clone();
         log.rejected_by = vec![0; checker.hypotheses];
         let mut inputs =
-            Inputs::new(g, 4 * budget.inputs).with_constants(checker.constants.clone());
+            Inputs::new(self, g, 4 * budget.inputs).with_constants(checker.constants.clone());
         let mut plans = Vec::new();
         let mut taken = Vec::new();
-        let making = Making::new(self, budget);
+        let making = Making::listing(self, budget);
+        let drawing = Making::drawing(self, budget);
         let planned = making.run(|| {
             for (name, ty) in checker.generated.iter().map(|&p| &checker.params[p]) {
                 match inputs.plan(ty) {
@@ -1731,12 +1745,12 @@ impl Elaborator {
             )));
             let before = log.tried;
             let mut drawn_so_far = 0;
-            while drawn_so_far < more && !making.used_up() && !spent.past(4) {
+            while drawn_so_far < more && !drawing.used_up() && !spent.past(4) {
                 // Drawing them counts toward the same budget as running them:
                 // past it, the batch would run none of them anyway (SW-900).
                 // Each with the size it was drawn at.
                 let chunk = RANDOM_CHUNK.min(more - drawn_so_far);
-                let (random, drawn): (Vec<Vec<Term>>, Vec<usize>) = making.run(|| {
+                let (random, drawn): (Vec<Vec<Term>>, Vec<usize>) = drawing.run(|| {
                     (drawn_so_far..drawn_so_far + chunk)
                         .take_while(|_| !spent.past(4))
                         .filter_map(|i| {
@@ -1800,7 +1814,7 @@ impl Elaborator {
                     log.cut_short = true;
                     break;
                 }
-                let candidates: Vec<Vec<Term>> = making.run(|| {
+                let candidates: Vec<Vec<Term>> = drawing.run(|| {
                     let smaller = inputs.shrink_tuple(&plans, &input).into_iter();
                     smaller
                         .flat_map(|new| {
@@ -2292,7 +2306,7 @@ impl Elaborator {
             work: steps,
             ..self.options.limits
         });
-        let mut inputs = Inputs::new(g, MAX_INPUTS);
+        let mut inputs = Inputs::new(self, g, MAX_INPUTS);
         types.iter().enumerate().all(|(level, ty)| {
             let closed =
                 quote_internal(g, level, ty).is_ok_and(|ty| !(0..level).any(|ix| ty.mentions(ix)));

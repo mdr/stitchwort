@@ -810,7 +810,8 @@ as stage 1's are.
   only with `lo <= hi` (`Nat.LessEq` is `Nat.leq m n = True`); `a_proof_field_is_kept_true`
   checks that the true statement about it is never falsified and no input is discarded. A
   proof field whose proposition doesn't compute to equations at all (with the fields as
-  variables) leaves the type without inputs. `Char` (`valid: Char.isScalar code = True`) and
+  variables) is decided by the instance that `if` would use, and shown as `byDecision`
+  (SW-9293: `A ∨ B`, `name ≠ ""`); one that nothing decides leaves the type without inputs. `Char` (`valid: Char.isScalar code = True`) and
   `Float` (`valid: Float.isValid bits = True`) come in through this rule, with their own
   enumeration and random values; `Text` is then `MkText` of a list of `Char`s by the ordinary
   rule, so `""`, `"a"`, `"b"`, … `"ab"` are enumerated.
@@ -893,10 +894,10 @@ on another.
 
 **Differences from the note.**
 
-- *Proof fields are decided by computing them*, not by the decision search §5.4 describes:
+- *Proof fields are decided by computing them* where that gives equations, and only else by
+  the decision search §5.4 describes:
   `rfl` is a proof exactly when the sides are convertible, so this is sound by construction,
-  and it covers `<=`, `<`, `=` on data and conjunctions of them; a proof field that needs a
-  decision procedure (`List.Sorted`) leaves the type out.
+  and it covers `<=`, `<`, `=` on data and conjunctions of them.
 - *`Float`s enumerated* are `0.0`, then `1.0` and `-1.0`, then `0.5`, `2.0`, `-0.5`, `-2.0`.
 - *`Vec` up to length 64*, and found by name (above).
 - *The LSP* still runs the search inside the namespace's check (stage 1's difference); stage 2

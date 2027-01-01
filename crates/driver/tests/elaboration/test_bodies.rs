@@ -51,3 +51,47 @@ fn a_test_that_performs_nothing_is_a_bool() {
         [(false, Ok(false)), (false, Ok(false)), (true, Ok(true))]
     );
 }
+
+/// An expression typed in (`eval`, the REPL, the Playground) may perform
+/// nothing, and a call in it that a function would run is refused where whether
+/// it performs shows only once it is elaborated too (SW-9317).
+#[test]
+fn an_expression_typed_in_leaves_no_call_unrun() {
+    let mut session = Session::new();
+    let source = "import Std (Fail, IO, Nat, Text)\n\n\
+        def whole (n: Nat): {Fail} Nat := Fail.fail \"no\"\n\n\
+        def say (n: Nat): {IO} Nat :=\n  IO.print \"said\"\n  n\n\n\
+        def loop (n: Nat): {Partial} Nat := loop (n + 1)\n";
+    assert!(session.load("typed.sw", source).is_ok());
+    let mut typed = |text: &str, type_only: bool| {
+        let expr = session.parse_expression("<input>", text).expect("parses");
+        let result = match type_only {
+            true => (session.elab.infer_expr_type_only(&expr)).map(|_| String::new()),
+            false => session.elab.eval_expr(&expr).map(|(value, _)| value),
+        };
+        result.map_err(|error| error.code)
+    };
+    for (function, code) in [
+        ("whole", "E-ABILITY"),
+        ("say", "E-ABILITY"),
+        ("loop", "E-PARTIAL"),
+    ] {
+        let call = format!("(if True then {function} else {function}) 4");
+        for text in [
+            format!("(let n := {call}; True)"),
+            format!("({call}; True)"),
+        ] {
+            assert_eq!(typed(&text, false), Err(code), "{text}");
+            assert_eq!(typed(&text, true), Err(code), ":t {text}");
+        }
+        // Nothing runs these in a function either.
+        for text in [
+            format!("(let _ := {call}; True)"),
+            format!("(let later := (() => {function} 4); True)"),
+        ] {
+            assert_eq!(typed(&text, false), Ok("True".to_string()), "{text}");
+        }
+    }
+    let handled = "(let r := Fail.toResult (() => (if True then whole else whole) 4); r)";
+    assert_eq!(typed(handled, false), Ok("Err \"no\"".to_string()));
+}
