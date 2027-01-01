@@ -1150,12 +1150,13 @@ pub(super) fn infer_if(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 /// [`infer_value`] of `(e : T)`.
 #[inline(never)]
 pub(super) fn infer_annotated(cx: &mut Ctx, e: &Expr, written: &Expr) -> Result<(Term, Value)> {
-    let ty = crate::Elaborator::settled_annotation(cx, written)?;
-    let ty_value = cx.eval(&ty)?;
-    let expected = crate::reading::here_as_written(cx, &ty, &ty_value)?;
-    let e = check(cx, e, &expected)
-        .map_err(|error| annotated_body(cx, e, written, &expected, error))?;
-    Ok((Term::Ann(Rc::new(e), Rc::new(ty)), ty_value))
+    let ((ty, ty_value), checked) =
+        crate::effects::with_own_calls(cx, written, |cx, (ty, ty_value)| {
+            let expected = crate::reading::here_as_written(cx, ty, ty_value)?;
+            check(cx, e, &expected)
+                .map_err(|error| annotated_body(cx, e, written, &expected, error))
+        })?;
+    Ok((Term::Ann(Rc::new(checked?), Rc::new(ty)), ty_value))
 }
 
 /// `error`, with a note if it is that `e`, a lambda annotated with `ty`, isn't
