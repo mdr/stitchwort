@@ -6308,13 +6308,20 @@ fn budget_error(
         rule.span,
         "comparing them by computing ran out of budget, so the rewrite can't tell which \
          occurrences to replace",
-    )
-    .with_note(format!(
-        "the part of {}, as it computes: `{}`",
-        place.the(),
-        written(cx, candidate)
-    ))
-    .with_note(format!("the rule's {side} side: `{}`", shown(cx, lhs)))
+    );
+    let (part, other) = (written(cx, candidate), shown(cx, lhs));
+    error = match part == other {
+        true => error.with_note(format!(
+            "both are written `{part}`; what ran out is comparing what they, and what is \
+             around them, compute to"
+        )),
+        false => error
+            .with_note(format!(
+                "the part of {}, as it computes: `{part}`",
+                place.the()
+            ))
+            .with_note(format!("the rule's {side} side: `{other}`")),
+    }
     .with_note("this is about cost, not truth: the two may well be equal");
     if long {
         error = error.with_note(

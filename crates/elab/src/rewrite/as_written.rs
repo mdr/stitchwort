@@ -1217,6 +1217,12 @@ fn left_needs_any(
 /// first), and the completeness check, which looks for further copies of
 /// the instance already chosen, can't see that. A rewrite with a different
 /// instance is not what the rule did before, so it is treated as incomplete.
+///
+/// The first occurrence has solved the unknowns before the result is checked,
+/// and only they are asked for here. So where the budget ran out on what comes
+/// after, comparing the unfolded goal with itself put back together (the run of
+/// a parser on `xs ++ []`), they are the answer, and the search as written,
+/// whose own result is checked, goes on with the budget it had (SW-9342).
 fn todays_instance(
     cx: &mut Ctx,
     rule: &RewriteRule,
@@ -1226,6 +1232,7 @@ fn todays_instance(
     term: &Term,
     remaining: &mut u64,
 ) -> Result<Option<Term>> {
+    let budget = *remaining;
     let snapshot = Snapshot::take(cx);
     let found = replace_occurrences(
         cx,
@@ -1245,6 +1252,18 @@ fn todays_instance(
             Ok(None)
         }
     });
+    let found = match found {
+        Err(e) if e.kind == stitchwort_syntax::Kind::RewriteBudget => {
+            match cx.quote_unfolded(&equation.lhs) {
+                Ok(lhs) if !has_meta(&lhs) => {
+                    *remaining = budget;
+                    Ok(Some(lhs))
+                }
+                _ => Err(e),
+            }
+        }
+        found => found,
+    };
     snapshot.restore(cx);
     found
 }
