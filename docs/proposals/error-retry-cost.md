@@ -2015,3 +2015,51 @@ value as the mistake. Of 300 definitions without `--taken-apart` (`--seed 9001`)
 **What is left.** In a proof, a field that a type hasn't got (`n.nope`) is told behind such a value only beside a
 name that nothing declares. A name whose type isn't known says nothing where it is used. A guard on a wrong value isn't
 looked at, nor is a pattern, unless the value's type is written.
+
+## 32. A chain of steps with a wrong last one (1 January 2027)
+
+SW-9341, from trial 20 (`docs/reviews/SW-9338-trial-20-sheet.md`, finding 1).
+
+A proof that a parser reads something is a chain, `Parse.runsBind … here (Parse.runsBind … here (…))`, one step
+for each line of the parser. With its last step wrong, it was refused after 7, 12, 18 and 33 s with 3, 4, 5 and 6
+steps; the right proof takes under a second. There were two causes.
+
+**Each way at each level checked all the levels below.** A step is checked with what is expected propagated into
+it and without, in place and after its type, and with each `_` taken from the arguments after it
+(`holes_by_arguments`), and its last argument is a step again. What failed was kept for lambdas, receivers and
+code that performs (`known_arms::failing_once`), but not for a plain call or a `rewrite`. It is now, where one is
+given to another call or ends a block (`known_arms::given_once`). For that to be met again:
+
+- A question may have unknowns of any type in it, not types and rows alone: what an argument written `_` stands for
+  is one. Two such unknowns are alike if their types, their scopes and what a message may say of them are
+  (`cases_failed::OfType`).
+- What failed fails too while a call around it is made again for its `_`s, whichever call that is
+  (`FailedArm::by_rules`, and section 12 for why).
+
+**A type was read twice at each level of it.** The program is in each step's type, each of its lines inside the
+next one's. To solve an unknown with a call `f x`, the call is written as it is, and if `x` can't be written,
+unfolded; and `x` is in what it unfolds to, so it was tried again, as was each argument in it. One solution that
+mentions a variable out of scope took 281,816 steps to refuse, and six were refused in one comparison. What can't
+be written is now noted while one solution is read (`unify::solve::Unwritten`).
+
+**Measured**, steps of the declaration:
+
+| | right | wrong, before | wrong, after |
+|---|---|---|---|
+| 3 steps | 281,902 | 71,595,307 | 28,919,580 |
+| 4 steps | | 119,512,715 | 42,913,396 |
+| 6 steps | 1,244,085 | 359,374,475 | 39,959,579 |
+| 8 steps | 2,063,199 | | 59,906,064 |
+| a last step without its `rewrite`, 3 steps | | 71,451,362 | 53,904,975 |
+| the same, 6 steps | | 580,680,567 | 148,685,462 |
+
+Neither part is enough by itself: with 6 steps the first alone takes 173 M and the second alone 273 M. With both
+on, each check not made and each call not written was made all the same and compared, over 64 examples and five of
+these chains: 4,029 failed again with the same message at the same place, and 2 ran out of steps.
+
+**What is left.** The wrong proof still takes some 30 times the steps of the right one at 6 steps: the whole body
+is checked in up to 24 ways (settling, variables, plain or run, and the last check), and what is known is
+forgotten between them, as not all that they differ in is compared. A body tried as plain code and then run is
+checked against its goal as written and then unfolded, which are two questions. From 10 steps on a factor of
+about three for each is left: a comparison reads a stuck program back in full to see the solutions in it
+(`unify::calls::afresh`), 297,773 nodes at 10 steps, and the wrong proof takes 210 M.

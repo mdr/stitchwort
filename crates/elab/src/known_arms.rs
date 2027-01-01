@@ -30,7 +30,8 @@
 //! nothing of it ([`FailedArm::same_searches`]), as then it would be checked
 //! the same. Without that a proof with a wrong test under two `match`es and
 //! five more took 39 M steps for 30 M, and one of a real service 1,604 M for
-//! 1,123 M (`failed_arm_cost/later.sw`, SW-8925).
+//! 1,123 M (`failed_arm_cost/later.sw`, SW-8925). Another is that a call
+//! around it is being made again for its `_`s ([`FailedArm::by_rules`]).
 //!
 //! A question of a handler's program may have hundreds of thousands of nodes.
 //! Reading one that large takes about as many steps, so it is read only for an
@@ -68,8 +69,11 @@
 //!
 //! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
 //! smaller price, and so is code that may perform operations, whole: as a value
-//! and run (SW-8750). Their errors are given in every way, the last too, so only
-//! where the failure left nothing else.
+//! and run (SW-8750), and a call or a `rewrite` given to another, or at the end
+//! of a block ([`given_once`], SW-9341). Their errors are given in every way, the
+//! last too, so only where the failure left nothing else. Unlike an arm's, what
+//! they are asked may have unknowns in it
+//! ([`open_question_of`](crate::cases_failed::open_question_of)).
 //!
 //! **That code isn't a plain value** ([`not_plain_once`], SW-7643) is kept too:
 //! only that, and it is then run as it would have been.
@@ -350,6 +354,25 @@ impl FailedArm {
             && alike(self.unfold_path.1, now.1, self.kept_late)
     }
 
+    /// Whether a check by the rules `now` would be the arm's: by the same ones,
+    /// but for a call around it being made again for its `_`s
+    /// ([`Decl::holes_by_arguments`]). Which call that is matters to its own
+    /// arguments alone. That there is one means that calls in the arm aren't
+    /// made again in turn, so an arm that failed with none fails with one too,
+    /// if nothing in it was accepted by being made again.
+    fn by_rules(&self, now: &Modes) -> bool {
+        let was = &self.around.modes;
+        let again = (was.holes_by_arguments, now.holes_by_arguments);
+        was == now
+            || (match again {
+                (0, _) => self.rescued == 0,
+                (_, again) => again != 0,
+            }) && Modes {
+                holes_by_arguments: again.1,
+                ..was.clone()
+            } == *now
+    }
+
     /// Whether it is the same check as `other`, which failed too.
     fn same(&self, other: &FailedArm) -> bool {
         self.at == other.at
@@ -572,6 +595,33 @@ pub(crate) fn failing_once<'e, T>(
         Err(e) => Err(keep_once(cx, (at, expr, goal), e, start)),
         ok => ok,
     }
+}
+
+/// `expr`, an argument or the last line of a block, checked against `goal`:
+/// a call or a `rewrite` [fails once](failing_once) (SW-9341).
+///
+/// In `step a (step b (step c wrong))` each level has more than one way: its
+/// arguments with what is expected propagated into them and without, in place
+/// and after the call's type, and with each `_` taken from the arguments after
+/// it. Each way checked all the levels below it, which had as many ways each.
+///
+/// What an argument inside notes of a `_` beside it is of its own call, so the
+/// `_`s that the calls around watch ([`Decl::holes_watched`]) are set aside.
+#[inline(never)]
+pub(crate) fn given_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    let mut inner = expr;
+    while let Expr::Bracketed(e, _) = inner {
+        inner = e;
+    }
+    if !matches!(inner, Expr::App(..) | Expr::Rewrite { .. }) {
+        return crate::check::check(cx, expr, goal);
+    }
+    let watched = cx.e.decl.holes_watched.take();
+    let result = failing_once(cx, expr, Some(goal), |cx| {
+        crate::check::check(cx, expr, goal)
+    });
+    cx.e.decl.holes_watched.replace(watched);
+    result
 }
 
 /// Where [`failing_once`] began, on the heap: nested lambdas stand on its
@@ -807,7 +857,8 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
     let arm = (failed.iter()).find(|arm| {
         here(arm)
             && arm.body == body
-            && arm.around.same(&around)
+            && arm.by_rules(&around.modes)
+            && arm.around.same_context(&around)
             && arm.question.same_variables(&question)
             && same_waiting(&arm.waiting, &waiting)
             && (arm.numbers.as_ref())
@@ -1243,6 +1294,11 @@ type Scrutinee = (usize, Term, Span, usize, Option<usize>);
 
 impl Around {
     pub(crate) fn same(&self, other: &Around) -> bool {
+        self.modes == other.modes && self.same_context(other)
+    }
+
+    /// [`Around::same`], but for the rules in force.
+    fn same_context(&self, other: &Around) -> bool {
         let same_term = stitchwort_core::value::same_term;
         let same_terms = |a: &[Term], b: &[Term]| {
             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_term(a, b))
@@ -1253,8 +1309,7 @@ impl Around {
                     (a.0, a.2, a.3, a.4) == (b.0, b.2, b.3, b.4) && same_term(&a.1, &b.1)
                 })
         };
-        self.modes == other.modes
-            && self.span == other.span
+        self.span == other.span
             && self.row == other.row
             && (self.named_condition, self.statement_arms, self.tree_start)
                 == (
@@ -1420,9 +1475,11 @@ fn around(cx: &Ctx, (goal, of): (&Value, Of)) -> Option<Around> {
 
 /// The rules in force: the switches that a guard sets around one way of
 /// elaborating something, and those of the context.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Modes {
-    counts: [usize; 15],
+    counts: [usize; 14],
+    /// [`Decl::holes_by_arguments`].
+    holes_by_arguments: usize,
     switches: [bool; 24],
     holes_retry: HolesRetry,
     check: crate::further::Check,
@@ -1618,7 +1675,6 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
             no_variable_propagation.get(),
             no_argument_propagation.get(),
             no_holding.get(),
-            holes_by_arguments.get(),
             in_place_trial.get(),
             proof_depth.get(),
             late_literals.get(),
@@ -1629,6 +1685,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
             plain_bool_guards.get(),
             only_tested.get(),
         ],
+        holes_by_arguments: holes_by_arguments.get(),
         switches: [
             variable_propagation.get(),
             settle_propositions.get(),
@@ -1744,6 +1801,36 @@ mod tests {
     fn span() -> Span {
         let mut sources = stitchwort_syntax::SourceMap::new();
         Span::point(sources.add("test", ""), 0)
+    }
+
+    /// What failed is known to fail while a call around it is made again for
+    /// its `_`s, whichever call that is; but not the other way round, as calls
+    /// in it are then made again too, nor if one of those was accepted so
+    /// (SW-9341).
+    #[test]
+    fn what_failed_fails_while_a_call_around_it_is_made_again() {
+        let known_when = |failed_in: usize, rescued: bool, asked_in: usize| {
+            let e = crate::Elaborator::test_elaborator();
+            let cx = Ctx::new(&e, span());
+            let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+            let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+            e.decl.holes_by_arguments.set(failed_in);
+            let began = began(&cx);
+            e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+            if rescued {
+                e.decl.holes_rescued.set(e.decl.holes_rescued.get() + 1);
+            }
+            let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+            keep(&cx, at, &body, &goal, &error, &began);
+            e.decl.known_arms.fate.set(Fate::Undone);
+            e.decl.holes_by_arguments.set(asked_in);
+            known(&cx, at, &body, &goal).is_some()
+        };
+        assert!(known_when(0, false, 0));
+        assert!(known_when(0, false, 8));
+        assert!(known_when(8, false, 16));
+        assert!(!known_when(8, false, 0));
+        assert!(!known_when(0, true, 8));
     }
 
     /// An arm that isn't checked again gives back how many results of the
