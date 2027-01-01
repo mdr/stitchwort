@@ -1046,8 +1046,8 @@ enum Command {
     StdSource { path: String },
     /// Run tests, reusing cached results where nothing they depend on has
     /// changed: a file's, or a namespace's (with every namespace under it,
-    /// and those they use), or the whole project's. A target that matches
-    /// no tests is a warning and a failure
+    /// and those they use), or the whole project's. Each target that has no
+    /// tests, and a project that has none, is a warning and a failure
     Test {
         /// Files (a name ending in `.sw`, or with a `/`), or namespaces of
         /// the project, each with every namespace under it (all of them if
@@ -5632,20 +5632,37 @@ struct TestOutput<'a> {
 }
 
 impl TestOutput<'_> {
-    /// Prints the results, as text or as JSON. `asked_for_some`: the run
-    /// named what to test (`--only`, a namespace), so no results is a failure.
+    /// Prints the results, as text or as JSON, and a warning for each part of
+    /// what was to be tested that has no tests: a run that tested nothing of
+    /// what it was asked for fails. `parts` are what was asked for, as the
+    /// warning names it (`in 'List.sw'`), each with whether a result is of it.
     fn print(
         &self,
         session: &Session,
         results: &[TestResult],
         grouped: bool,
-        asked_for_some: bool,
+        parts: &[(String, bool)],
         errors: usize,
     ) -> ExitCode {
-        if self.json {
-            print_tests_json(session, results, asked_for_some, errors)
+        let untested: Vec<String> = match self.only {
+            Some(name) if results.is_empty() => vec![format!("no test is called '{name}'")],
+            Some(_) => Vec::new(),
+            None => (parts.iter().filter(|(_, tested)| !tested))
+                .map(|(part, _)| format!("no tests {part}"))
+                .collect(),
+        };
+        let code = if self.json {
+            print_tests_json(session, results, !untested.is_empty(), errors)
         } else {
             print_tests(results, grouped)
+        };
+        for what in &untested {
+            eprintln!("warning: {what}");
+        }
+        if untested.is_empty() {
+            code
+        } else {
+            ExitCode::FAILURE
         }
     }
 }
@@ -5800,7 +5817,8 @@ fn test(
             let cache = test_cache(cache, Path::new("."));
             let results = run_tests(&session, &cache, None, native_code);
             let errors = session.errors().has.len().max(usize::from(!loaded));
-            let code = output.print(&session, &results, false, output.only.is_some(), errors);
+            let parts = [(format!("in '{file}'"), !results.is_empty())];
+            let code = output.print(&session, &results, false, &parts, errors);
             let code = if verified(&cache, output.json) {
                 code
             } else {
@@ -5815,28 +5833,21 @@ fn test(
             } else {
                 discard(session);
             }
-            let none = output.only.is_some_and(|name| {
-                let none = results.is_empty();
-                if none {
-                    eprintln!("warning: no test is called '{name}'");
-                }
-                none
-            });
-            if goals > 0 || none || !loaded {
+            if goals > 0 || !loaded {
                 ExitCode::FAILURE
             } else {
                 code
             }
         }
         _ => {
-            let (project, target, target_name, file) = match project_file {
+            let (project, target, names, file) = match project_file {
                 Some((project, relative, namespace)) => {
                     let target = match namespace {
                         Some(namespace) => Target::Namespaces(vec![namespace]),
                         None => Target::Everything,
                     };
                     let display = format!("{}/{}", project.name, relative);
-                    (project, target, None, Some(display))
+                    (project, target, Vec::new(), Some(display))
                 }
                 None => {
                     let Some(project) = locate_project(project, "test", "test hello.sw") else {
@@ -5847,13 +5858,12 @@ fn test(
                         .map(str::to_string)
                         .chain(more.iter().cloned())
                         .collect();
-                    let target_name = (!names.is_empty()).then(|| names.join(", "));
                     let target = if names.is_empty() {
                         Target::Everything
                     } else {
-                        Target::Subtrees(names)
+                        Target::Subtrees(names.clone())
                     };
-                    (project, target, target_name, None)
+                    (project, target, names, None)
                 }
             };
             let Some(config) = read_project_config(&project) else {
@@ -5881,13 +5891,19 @@ fn test(
             let cache = test_cache(cache, &project.dir);
             let results = run_tests(&session, &cache, file.as_deref(), native_code);
             let errors = session.errors().has.len().max(usize::from(!loaded));
-            let code = output.print(
-                &session,
-                &results,
-                true,
-                output.only.is_some() || target_name.is_some(),
-                errors,
-            );
+            let parts: Vec<(String, bool)> = if names.is_empty() {
+                let all = match targets.first() {
+                    Some(file) => format!("in '{file}'"),
+                    None => format!("in the project '{}'", project.name),
+                };
+                vec![(all, !results.is_empty())]
+            } else {
+                let tested = |name: &str| results.iter().any(|r| is_under(&r.namespace, name));
+                (names.iter())
+                    .map(|name| (format!("matched '{name}'"), tested(name)))
+                    .collect()
+            };
+            let code = output.print(&session, &results, true, &parts, errors);
             let code = if verified(&cache, output.json) {
                 code
             } else {
@@ -5900,20 +5916,7 @@ fn test(
             } else {
                 discard(session);
             }
-            // A target that matched no tests (a typo, a namespace without
-            // any) must never look like a pass.
-            let none = match (target_name.as_deref(), output.only) {
-                (_, Some(name)) if results.is_empty() => {
-                    eprintln!("warning: no test is called '{name}'");
-                    true
-                }
-                (Some(name), _) if results.is_empty() => {
-                    eprintln!("warning: no tests matched '{name}'");
-                    true
-                }
-                _ => false,
-            };
-            if goals > 0 || none || !loaded {
+            if goals > 0 || !loaded {
                 ExitCode::FAILURE
             } else {
                 code
@@ -5983,15 +5986,18 @@ fn test_std(targets: &[String], runner: StdTestRunner, output: &TestOutput) -> E
         #[cfg(not(feature = "native"))]
         StdTestRunner::Native { .. } => unreachable!("refused above"),
     };
-    let code = output.print(&session, &results, true, true, 0);
+    let parts: Vec<(String, bool)> = (targets.iter())
+        .map(|target| {
+            let files = session.elab.library_paths_named(target);
+            let tested = results.iter().any(|r| {
+                (session.test_location(&r.namespace, &r.name))
+                    .is_some_and(|at| files.iter().any(|f| at.file == format!("std/{f}")))
+            });
+            (format!("in '{target}'"), tested)
+        })
+        .collect();
+    let code = output.print(&session, &results, true, &parts, 0);
     discard(session);
-    if results.is_empty() {
-        match output.only {
-            Some(name) => eprintln!("warning: no test is called '{name}'"),
-            None => eprintln!("warning: no tests in '{}'", targets.join(", ")),
-        }
-        return ExitCode::FAILURE;
-    }
     code
 }
 
@@ -6074,7 +6080,7 @@ impl stitchwort_driver::test_run::NativeTests for NativeTestCompiler {
 fn print_tests_json(
     session: &Session,
     results: &[TestResult],
-    asked_for_some: bool,
+    untested: bool,
     errors: usize,
 ) -> ExitCode {
     let tests: Vec<serde_json::Value> = results
@@ -6131,9 +6137,7 @@ fn print_tests_json(
             test
         })
         .collect();
-    let ok = results.iter().all(|r| r.outcome == Outcome::Passed)
-        && !(asked_for_some && results.is_empty())
-        && errors == 0;
+    let ok = results.iter().all(|r| r.outcome == Outcome::Passed) && !untested && errors == 0;
     if let Ok(mut merged) = MERGED_TESTS.lock()
         && let Some((all_ok, all_errors, all_tests)) = merged.as_mut()
     {
@@ -8400,6 +8404,11 @@ fn audit(
     let std_only = !targets.is_empty() && targets.iter().all(|t| is_std_target(t));
     // The library's own tests count towards its coverage.
     let mut session = if args.coverage && std_only {
+        let mut first = new_session(false);
+        if let Some(root) = first_not_in_library(&mut first, targets) {
+            return not_in_library(&first, root);
+        }
+        discard(first);
         started(Session::try_with_library_tests())
     } else {
         new_session(false)
@@ -8502,18 +8511,15 @@ fn audit(
     // The library's files load as programs need them: for its theorems, those
     // that declare one asked about, with all that they need. What proves a
     // definition may be in any file, so coverage takes every one.
+    if let Some(root) = first_not_in_library(&mut session, &roots) {
+        return not_in_library(&session, root);
+    }
     for root in roots.iter().filter(|r| is_std_target(r)) {
         let mut library = session.elab.load_libraries_under(root);
-        // What was made with a declaration is in no list of the library's names.
-        let there = |session: &Session| {
-            let ev = session.elab.ev();
-            session.elab.library_has(root)
-                || (ev.env.def_ids()).any(|id| is_under(ev.def(id).path(), root))
-        };
         // Some theorems are made only when a file asks for them (a time's), and
         // that may be another than the one that declares what they are about.
         if library.is_ok()
-            && (there(&session) || session.elab.library_may_time(root))
+            && (in_library(&session, root) || session.elab.library_may_time(root))
             && (args.coverage
                 || audit::theorems(&session.elab.ev(), &|path| is_under(path, root)).is_empty())
         {
@@ -8523,10 +8529,8 @@ fn audit(
             report(&session.sources, &diagnostics);
             return ExitCode::FAILURE;
         }
-        if !there(&session) {
-            eprintln!("error: there's no `{root}` in the standard library");
-            note_nearest(session.elab.nearest_library_name(root), root);
-            return ExitCode::FAILURE;
+        if !in_library(&session, root) {
+            return not_in_library(&session, root);
         }
     }
     let options = audit::Options {
@@ -8674,6 +8678,30 @@ fn allowed_or_default(allowed: Option<Vec<String>>) -> BTreeSet<String> {
         .unwrap_or_else(|| DEFAULT_ALLOWED.iter().map(|a| a.to_string()).collect())
         .into_iter()
         .collect()
+}
+
+/// Whether the library has `root` or something under it, in its list of names
+/// or loaded: what is made with a declaration is in no list.
+fn in_library(session: &Session, root: &str) -> bool {
+    let ev = session.elab.ev();
+    session.elab.library_has(root) || (ev.env.def_ids()).any(|id| is_under(ev.def(id).path(), root))
+}
+
+/// The first of `roots` that the library doesn't have, found before all of it
+/// is loaded for the others, which takes minutes.
+fn first_not_in_library<'a>(session: &mut Session, roots: &'a [String]) -> Option<&'a String> {
+    (roots.iter().filter(|root| is_std_target(root))).find(|root| {
+        // What is wrong with its files is said where they are loaded to be used.
+        session.elab.load_libraries_under(root).is_ok()
+            && !in_library(session, root)
+            && !session.elab.library_may_time(root)
+    })
+}
+
+fn not_in_library(session: &Session, root: &str) -> ExitCode {
+    eprintln!("error: there's no `{root}` in the standard library");
+    note_nearest(session.elab.nearest_library_name(root), root);
+    ExitCode::FAILURE
 }
 
 /// The note under the error that there's no `name`: what it may have been meant

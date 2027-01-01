@@ -416,8 +416,10 @@ A namespace target may be dotted, as in `check Aoc.Year2025.Day05`. As with `tes
 
 `stitchwort test Day05` runs the tests of `Day05`, of every namespace under
 it (`Day05.Tests`, `Day05.Proofs`), and of every namespace they depend on,
-grouped by namespace. A target that matches no tests prints
-`warning: no tests matched 'Day05'` and exits non-zero; `Std`'s own tests aren't run. A test moved
+grouped by namespace. Each target that has no tests prints a warning,
+`warning: no tests matched 'Day05'` or `warning: no tests in 'path/file.sw'`,
+and the command exits non-zero, as it does for a project without any. `Std`'s
+own tests aren't run. A test moved
 between files of one namespace keeps its result.
 
 Results are cached in `.stitchwort/cache` in the **project folder**,
