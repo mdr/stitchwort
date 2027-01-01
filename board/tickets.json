@@ -101606,7 +101606,7 @@
     {
       "id": 9284,
       "title": "A note already shown in the editor that points into a library file moves only when its error is published again, not when only the library file is edited",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101824,7 +101824,7 @@
     {
       "id": 9296,
       "title": "stitchwort search can fall back to comparing every declaration and take minutes: four searches in one command passed 170 s, similar ones later took 4 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102158,7 +102158,7 @@
     {
       "id": 9315,
       "title": "In a Partial definition, a local def next (m: Nat): {Partial} Nat that calls it is refused, and so is a lambda with its type in brackets, where a let with that type is accepted",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102350,7 +102350,7 @@
     {
       "id": 9326,
       "title": "(x != y) = xs, with xs a list, advises writing the Bool, which can't help there",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102416,7 +102416,7 @@
     {
       "id": 9330,
       "title": "fuzz:rewrites, kind local: byWalking … then small found uses a name from the program, so renaming that changes the meaning; the fuzzer must leave it alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
