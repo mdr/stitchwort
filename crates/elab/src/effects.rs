@@ -1837,6 +1837,14 @@ pub(crate) fn show_row(cx: &Ctx, row: &Row) -> String {
     }
 }
 
+/// The closed row `row` opened for a partial callback, as written:
+/// `{Partial, Fail | e}`.
+pub(crate) fn show_opened_row(cx: &Ctx, row: &Row) -> String {
+    let labels = row.labels.iter().map(|l| label_shown(cx, l));
+    let parts: Vec<String> = ["Partial".to_string()].into_iter().chain(labels).collect();
+    format!("{{{} | e}}", parts.join(", "))
+}
+
 /// A recursive call of the partial group being described, used where
 /// nothing can answer its requests (docs/proposals/partial.md §7.3.4).
 pub(crate) fn escape(cx: &Ctx) -> Diagnostic {

@@ -11,5 +11,5 @@ expression: output
    │ 
    │ Note 1: `applyAll`'s parameter has the type `Nat → {Partial} Nat`, whose row is fixed
    │ 
-   │ Note 2: make `applyAll` polymorphic in the rest of the row: give the parameter the type `Nat → {Partial | e} Nat`, and add `| e` to `applyAll`'s own row too
+   │ Note 2: make `applyAll` polymorphic in the rest of the row: give the parameter's result the row `{Partial | e}`, and add `| e` to `applyAll`'s own row too
 ───╯

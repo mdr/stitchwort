@@ -957,8 +957,8 @@ pub(crate) fn with_bool_statement_note(
     };
     let truth = cx.g().env.registry().data(Builtin::Bool);
     let is_true = |v: &Value| {
-        matches!(force(&cx.g(), v.clone()), Ok(Value::Ctor(d, ..)) if Some(d) == truth)
-            && cx.show(v) == "True"
+        // `False` is the first constructor.
+        matches!(force(&cx.g(), v.clone()), Ok(Value::Ctor(d, 1, _)) if Some(d) == truth)
     };
     if !is_true(a) && !is_true(b) {
         return error;
