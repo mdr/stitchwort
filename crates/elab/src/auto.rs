@@ -340,6 +340,11 @@ impl Marks {
         }
     }
 
+    /// Whether there are none.
+    pub(crate) fn none(&self) -> bool {
+        !self.failed_mentioned && self.stuck_on_goal.is_empty()
+    }
+
     /// Puts these back, giving those there since.
     pub(crate) fn put_back(self, e: &Elaborator) -> Marks {
         Marks {

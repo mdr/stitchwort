@@ -181,6 +181,23 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 1 Jan 2027
 
+### A rule that found nothing isn't looked for again in the same goal (SW-9306)
+
+Steps of the checker, measured on Speedwell (before: 5129deb5d2).
+
+- **Problem:** a proof whose `rewrite` names a rule that isn't in its goal took 144.3 M steps to be refused.
+  The goal and its context compute to 287,000 nodes.
+- **Cause:** the `match` around it was checked again in other ways, eight times in all. Each time the rule was
+  looked for in the whole goal, and what the message says worked out.
+- **Change:** a rule that found nothing is kept with all that its search and its message read
+  (`rewrite/not_found.rs`), and its error given again where all of that is the same.
+- **Measured:** 115.0 M steps. A smaller one (a named `match`, 80,000 nodes): 16.0 M to 12.0 M. Messages are
+  the same.
+- **Tried, not taken:** comparing only the goal, the variables and the rule, which gave 93.1 M. The message
+  also says whether the proof after `then` works without the `rewrite`, and that goes by the rules in force,
+  which the retries change.
+- **Left:** most of the rest is the `match`'s own reading of that goal and context in each way.
+
 ### Numerals shown in a long definition are settled cheaply (SW-9321)
 
 Steps of the checker, measured on Speedwell (before: 5129deb5d2).
