@@ -418,7 +418,10 @@ is punned again, so a rename and back restores the text.
 name (a type and its constructor of the same name resolve as an ambiguity,
 which `note_name` skipped; it now notes whichever `named` picks), and an
 ability's name in its own operations' rows (`ask: () -> {Ask} Nat`, checked
-by its text only; now noted once the ability is declared).
+by its text only; now noted once the ability is declared). Last, once a module
+is checked, each name written in it that means a declaration and that nothing
+noted is: what was never tried (the `t` of a `cases then t` that closes every
+case without it) names things too.
 
 **Namespaces and file moves.** A namespace is named by its full name or by a
 position in a `namespace` or `import` line's path (the namespace up to the

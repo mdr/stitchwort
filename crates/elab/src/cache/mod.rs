@@ -122,7 +122,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 71;
+pub const FORMAT: u32 = 72;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -2358,7 +2358,9 @@ impl Elaborator {
             ..crate::module::ModuleState::default()
         };
         self.scope.clear_imports();
-        self.walk_for_navigation(&files.iter().map(|f| f.module).collect::<Vec<_>>());
+        // The references are the entry's.
+        let modules: Vec<_> = files.iter().map(|f| f.module).collect();
+        self.walk_for_navigation(&modules, false);
         let mut pre = std::mem::take(&mut head.pre);
         // For the namespaces that depend on it.
         self.set_library_reach(&pre.needs);
