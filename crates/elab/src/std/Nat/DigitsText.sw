@@ -11,6 +11,20 @@ theorem Nat.toTextLength ∀ (n: Nat): (Nat.toText n).length = Nat.digitCount n 
   _ = (Nat.digits n).length := List.lengthMap (Nat.digits n).toList Nat.digitChar
   _ = Nat.digitCount n := (Nat.digitCountLength n).flipped
 
+--| `digitChar` gives an ASCII digit for every number (`'9'` past nine).
+theorem Nat.digitCharIsDigit ∀ (digit: Nat): digit.digitChar.isAsciiDigit := match digit with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => byComputing
+  | _ => byComputing
+
+--| Every character of a number's decimal text is a digit, `0` to `9`.
+theorem Nat.toTextAllDigits ∀ (n: Nat): n.toText.toList.all Char.isAsciiDigit :=
+  rewrite Char.toTextMap n then
+    char among =>
+      match List.memMapElim _ _ _ among with | (digit, _, same) => rewrite <- same then Nat.digitCharIsDigit digit
+
+--| A number's decimal text has at least one character: `0` is written "0".
+theorem Nat.toTextNotEmpty ∀ (n: Nat): n.toText.toList ≠ [] := rewrite Char.toTextMap n then empty => byFacts
+
 --| A digit's character is not the minus sign.
 theorem Nat.digitCharNotMinus ∀ (d: Nat) (h: d ≤ 9): Nat.equal (Nat.digitChar d).toNat 45 = False := match d with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing

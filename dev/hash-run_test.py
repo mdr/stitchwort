@@ -48,6 +48,11 @@ class HashRun(unittest.TestCase):
         self.assertEqual(ran.returncode, 2)
         self.assertIn("no example's name contains `no-such-example`", ran.stdout)
 
+    def test_names_of_examples_without_hashes_alone_compare_nothing(self):
+        ran = self.run_tool("ability-as-type-argument", *self.compiler())
+        self.assertEqual(ran.returncode, 2)
+        self.assertEqual(ran.stdout.splitlines()[-1], "hash-run: failed: nothing was compared")
+
     def test_the_library_s_own_snapshot_is_not_taken_for_an_example(self):
         # `exists-in-prelude.sw` would match, and the prelude be left out.
         for names in ("prelude", "bare-row-stages, prelude"):

@@ -1386,6 +1386,93 @@ fn a_rename_of_data_keeps_every_hash_through_the_name_map() {
     });
 }
 
+/// Names that `names::a_renamed_program_is_the_same_program` found refused
+/// (SW-2631), though renaming each changes nothing.
+#[test]
+fn names_in_rarer_places_are_renamed() {
+    const TREES: &str = "\
+namespace Wood.Trees
+
+import Std (List)
+
+type Wrap (b: Type) (c: Type) = { item: b, v: c }
+
+type Rose (a: Type) = | Leaf (x: a) | Node (w: Wrap (Rose a) a)
+
+test \"shown\" := \"${(Leaf 1: Rose Nat)}\" == \"Leaf 1\"
+
+type Box = | Box (inner: Nat)
+
+def make (n: Nat): Box := Box.Box n
+
+type Row = List Nat
+
+def width (row: Row): Nat := row.length
+
+rules ends := [List.appendNil]
+
+theorem same ∀ (row: Row): row ++ [] = row := rewrite repeatedly [ends]
+";
+    const USES: &str = "\
+namespace Wood.Uses
+
+import Wood (Trees)
+import Wood.Trees (Box, make)
+import Pretty (pretty)
+
+def Box.twice (b: Box): Nat := b.inner + b.inner
+
+def four: Nat := (make 2).twice + (Trees.make 0).inner
+
+interface Pretty (a: Type) = { pretty: a → Text }
+
+def Pretty.both [auto p: Pretty a] (x y: a): Text := pretty x ++ pretty y
+";
+    let inner = || {
+        let [line, column, ..] = at(TREES, "inner", 0);
+        Target::At {
+            path: "src/trees.sw".to_string(),
+            line,
+            column,
+        }
+    };
+    let named = |name: &str| Target::Name(name.to_string());
+    run(|| {
+        for (target, new) in [
+            // Printed by the `Show` made for a `Wrap` inside a `Rose`.
+            (named("Wood.Trees.Wrap.item"), "part"),
+            // A constructor's argument, whose name is in the type's hash.
+            (inner(), "inside"),
+            // With a constructor of its name, and a function of another
+            // namespace.
+            (named("Wood.Trees.Box"), "Crate"),
+            (named("Wood.Trees.Row"), "Line"),
+            (named("Wood.Trees.ends"), "tails"),
+            // An item of an import, and the path of one.
+            (named("Wood.Trees"), "Forest"),
+            (named("Wood.Uses.Pretty"), "Shown"),
+            (named("Wood.Uses"), "Users"),
+        ] {
+            let mut session = Session::navigable_for_stack(STACK);
+            session.use_test_std_cache();
+            let files = BTreeMap::from([
+                ("src/trees.sw".to_string(), TREES.to_string()),
+                ("src/uses.sw".to_string(), USES.to_string()),
+            ]);
+            let config = Some("sources: [src]\n".to_string());
+            let mut live = LiveProject::new_loading_on_demand(session, "wood", config, files);
+            live.skip_library_answers();
+            finish(&mut live);
+            let plan = live
+                .rename_plan(&target, new)
+                .unwrap_or_else(|e| panic!("{new}: {e:?}"));
+            assert!(plan.caveats.is_empty(), "{new}: {:?}", plan.caveats);
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            assert_eq!(trial.problems, Problems::default(), "{new}");
+        }
+    });
+}
+
 /// `stitchwort dev rename-library` plans over the library's answers and a
 /// project's as one program's: the declaration is edited in the library's
 /// file and the use in the project's.

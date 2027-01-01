@@ -387,6 +387,20 @@ theorem Date.readYearDigits ∀ (year: Nat)
       Char.digitValueChar (year % 100 % 10) arithmetic,
       sum
 
+--| A month or a day in a date's text is digits.
+theorem Date.twoDigitsAllDigits ∀ (number: Nat): (Date.twoDigits number).all Char.isAsciiDigit := char among =>
+  match among with
+    | Inl same => rewrite <- same then Nat.digitCharIsDigit (number / 10)
+    | Inr (Inl same) => rewrite <- same then Nat.digitCharIsDigit (number % 10)
+    | Inr (Inr none) => none.impossible
+
+--| A year in a date's text is digits, four of them or more.
+theorem Date.yearDigitsAllDigits ∀ (count: Nat): (Date.yearDigits count).all Char.isAsciiDigit :=
+  if small: count ≤ 9999 then
+    rewrite (Date.yearDigits.eq.ifTrue count small) then
+      List.allAppendTrue _ _ _ (Date.twoDigitsAllDigits (count / 100)) (Date.twoDigitsAllDigits (count % 100))
+  else rewrite (Date.yearDigits.eq.ifFalse count (Bool.falseOfNotTrue _ small)) then Nat.toTextAllDigits count
+
 --| Three numbers written as a date's text are read back as the date they
 --| make.
 theorem Date.readCivilText ∀ (year month day: Nat) (date: Date)

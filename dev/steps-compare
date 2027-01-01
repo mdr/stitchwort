@@ -6,7 +6,14 @@
 Checks each file with both compilers and prints each declaration whose steps
 moved, with both numbers and the change, then the totals of all. Exits 1 if
 one moved by more than PERCENT, up or down (0: if any moved), or is there
-under one compiler only; 2 if a file couldn't be compared.
+under one compiler only; 2 if a file couldn't be compared, or only in part,
+because its check failed: the last line names them. (What two compilers say of
+a file that is refused is for `dev/outputs-compare`.)
+
+A file of the library (one in a folder `std`, such as
+crates/elab/src/std/Nat/Arith.sw) is checked by each compiler in its own
+library, as `stitchwort check --std Nat/Arith.sw` does, with no cache: the
+declarations of the library files that it uses are then compared as well.
 
 BASE and NEW are each a compiler or the folder that `task build:as` made. A
 compiler's library is STD, or the folder `std` beside it. Each compiler keeps a
@@ -59,13 +66,24 @@ def steps(report):
     return total, aside
 
 
+def library_name(file):
+    """What `--std` calls `file` if it is the library's (`Nat/Arith.sw`)."""
+    path = Path(file).resolve()
+    std = next((p for p in path.parents if p.name == "std" and (p / "core").is_dir()), None)
+    return std and str(path.relative_to(std))
+
+
 def measure(compiler, cache, file):
     path, env = compiler
-    command = [path, "check", "--color=never", "--timings=all", "--no-project-cache", "--cache-dir", cache, file]
+    name = library_name(file)
+    # `--std` keeps only some of what it checks, so two compilers' caches would
+    # leave different declarations out.
+    command = [path, "check", "--color=never", "--timings=all",
+               *(["--no-cache", "--std", name] if name else ["--no-project-cache", "--cache-dir", cache, file])]
     for _ in range(2):
         done = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         # A library file that this run checked is in the cache for the next.
-        if not re.search(r"^(core|std/\S+)  +[\d.]+ ", done.stdout, re.M):
+        if name or not re.search(r"^(core|std/\S+)  +[\d.]+ ", done.stdout, re.M):
             break
         print(f"{file}: some of its library was not in the cache: checking again", file=sys.stderr)
     return done.returncode, *steps(done.stdout), done.stdout
@@ -85,7 +103,7 @@ def main():
     args = parser.parse_args()
     compilers = [(ready.compiler(text), args.out.resolve() / side) for text, side in ((args.base, "base"), (args.new, "new"))]
 
-    moved, only_aside, too_far, failed = [], 0, 0, False
+    moved, only_aside, too_far, failed = [], 0, 0, []
     totals, same = [0, 0], 0
     for file in args.files:
         (code, old, old_aside, said), (new_code, new, aside, new_said) = (measure(c, cache, file) for c, cache in compilers)
@@ -94,7 +112,8 @@ def main():
                 print(f"{file}: {which}'s check failed (exit {exit_code})", file=sys.stderr)
             if not found:
                 print(f"{file}: nothing to compare from {which}:\n{output[-1500:]}", file=sys.stderr)
-                failed = True
+        if code or new_code or not old or not new:
+            failed.append(f"{file} ({'only in part' if old and new else 'nothing of it'})")
         if not old or not new:
             continue
         totals[0] += sum(old.values())
@@ -124,6 +143,8 @@ def main():
             print(f"{name:{width}}" + "".join(f"  {n:>12}" for n in numbers).rstrip())
     beside = f" {only_aside} aside only," if only_aside else ""
     print(f"{len(moved) - only_aside} moved,{beside} {same} the same, {totals[0]} steps before and {totals[1]} after")
+    if failed:
+        print(f"steps-compare: failed: couldn't compare {', '.join(failed)}")
     sys.exit(2 if failed else 1 if too_far else 0)
 
 

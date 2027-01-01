@@ -38,6 +38,15 @@ pub(crate) struct Recorder {
     /// references it noted. Separate from `refs`' own log, which only
     /// serves the session's checkpoints and doesn't log while none is open.
     pub(crate) ref_log: Vec<(Span, Option<Noted>)>,
+    /// The references that undone attempts took back since the last flush
+    /// and that go by the written name alone, whatever its type. What nothing
+    /// noted again by then is kept from here: `cases then lemma b` may prove
+    /// its goal without `lemma`, but names it, and a rename must find it.
+    given_up: Vec<(Span, Noted)>,
+    /// Where each part of a name that is a dot call is written, by the
+    /// name's span and the part's text, until the next flush
+    /// ([`Elaborator::note_parts_of`]).
+    parts: HashMap<(Span, String), Span>,
     /// The types of local variables where they're used, not yet printed
     /// (the metavariables in them are solved by the end of the
     /// declaration): the span, the type, and whether it is an expression's.
@@ -306,6 +315,8 @@ impl Recorder {
             // Lists, cut back by `rewind`, or put back from the mark.
             pending: _,
             ref_log: _,
+            given_up: _,
+            parts: _,
             locals: _,
             binders: _,
             outline: _,
@@ -734,8 +745,9 @@ impl Elaborator {
 
     /// Takes back the references noted after the first `len` changes: their
     /// attempt was undone, so the editor shouldn't jump to a declaration
-    /// the program doesn't use there. A flush since (which empties the log)
-    /// leaves what it dropped in place.
+    /// the program doesn't use there, unless nothing else is noted there
+    /// ([`Recorder::given_up`]). A flush since (which empties the log) leaves
+    /// what it dropped in place.
     pub(crate) fn drop_refs_since(&self, len: usize) {
         // Not borrowable while the index prints types, as for
         // [`Self::drop_local_types_since`].
@@ -744,10 +756,12 @@ impl Elaborator {
         {
             while nav.ref_log.len() > len {
                 let (at, old) = nav.ref_log.pop().expect("longer than len");
+                let taken = nav.refs.get(&at).filter(|n| n.dot.is_none()).cloned();
                 match old {
                     Some(old) => nav.refs.insert(at, old),
                     None => {
                         nav.refs.remove(&at);
+                        nav.given_up.extend(taken.map(|noted| (at, noted)));
                     }
                 }
             }
@@ -840,6 +854,7 @@ impl Elaborator {
         if self.present.nav.is_none() {
             return;
         }
+        let at = self.part_at(name.span, &name.text);
         match self.resolve(&name.text) {
             Resolved::Found {
                 global,
@@ -849,7 +864,7 @@ impl Elaborator {
                 ..
             } if rest.is_empty() && !matches!(global, Global::Unchecked(_) | Global::Failed) => {
                 self.note(
-                    name.span,
+                    at,
                     Noted {
                         key: key.to_string(),
                         target: span,
@@ -871,7 +886,7 @@ impl Elaborator {
                 });
                 if let Some(key) = key {
                     self.note(
-                        name.span,
+                        at,
                         Noted {
                             key: key.clone(),
                             target: span,
@@ -883,6 +898,93 @@ impl Elaborator {
             }
             _ => {}
         }
+    }
+
+    /// [`Self::note_name`] of the longest part of `name` that names a
+    /// declaration, which starts it: the `f` of `f.eq`.
+    pub(crate) fn note_longest(&self, name: &ast::Name) {
+        if self.present.nav.is_none() {
+            return;
+        }
+        let rest = match self.resolve(&name.text) {
+            Resolved::Found { rest, .. } => rest.iter().map(|part| part.len() + 1).sum(),
+            _ => 0,
+        };
+        let mut taken = name.text.len() - rest;
+        if rest == 0 {
+            self.note_name(name);
+        }
+        if (name.span.end - name.span.start) as usize != name.text.len() {
+            return;
+        }
+        let start_of = |taken: usize| ast::Name {
+            text: name.text[..taken].to_string(),
+            span: Span {
+                end: name.span.start + taken as u32,
+                ..name.span
+            },
+        };
+        if rest != 0 {
+            self.note_name(&start_of(taken));
+        }
+        // `f.eq2` and `f.go` are declarations of their own, and `f` is used
+        // too.
+        while let Some(dot) = name.text[..taken].rfind('.') {
+            taken = dot;
+            let owner = start_of(taken);
+            if let Resolved::Found {
+                global: Global::Def(_),
+                rest,
+                ..
+            } = self.resolve(&owner.text)
+                && rest.is_empty()
+            {
+                self.note_name(&owner);
+            }
+        }
+    }
+
+    /// `Green.back`, read as one name, is elaborated as the method `back`
+    /// called on `Green`, the first `taken` parts, each with the span of the
+    /// whole for messages: where each of them is written, for what is noted of
+    /// it until the next flush.
+    pub(crate) fn note_parts_of(&self, name: &ast::Name, taken: usize) {
+        let Some(nav) = &self.present.nav else {
+            return;
+        };
+        let mut nav = nav.borrow_mut();
+        // Not written out there: a name that an import renamed.
+        if (name.span.end - name.span.start) as usize != name.text.len()
+            || nav.parts.contains_key(&(name.span, name.text.clone()))
+        {
+            return;
+        }
+        let mut from = 0;
+        let mut ends = name.text.match_indices('.').map(|(i, _)| i).skip(taken - 1);
+        let first = ends.next().unwrap_or(name.text.len());
+        nav.parts.insert((name.span, name.text.clone()), name.span);
+        for to in std::iter::once(first).chain(ends).chain([name.text.len()]) {
+            let at = Span {
+                start: name.span.start + from as u32,
+                end: name.span.start + to as u32,
+                ..name.span
+            };
+            let part = name.text[from..to].to_string();
+            nav.parts.insert((name.span, part), at);
+            from = to + 1;
+        }
+    }
+
+    /// Where `text`, of the span `at`, is written ([`Self::note_parts_of`]).
+    fn part_at(&self, at: Span, text: &str) -> Span {
+        let Some(nav) = &self.present.nav else {
+            return at;
+        };
+        let nav = nav.borrow();
+        if nav.parts.is_empty() {
+            return at;
+        }
+        *nav.parts.get(&(at, text.to_string())).unwrap_or(&at)
     }
 
     /// A name found already: by `resolve_exact`.
@@ -960,7 +1062,7 @@ impl Elaborator {
             _ => def.span(),
         };
         self.note(
-            field.span,
+            self.part_at(field.span, &field.text),
             Noted {
                 key: def.path().to_string(),
                 target,
@@ -1208,6 +1310,12 @@ impl Elaborator {
         let pending = {
             let mut nav = nav.borrow_mut();
             nav.ref_log.clear();
+            nav.parts.clear();
+            for (at, noted) in std::mem::take(&mut nav.given_up) {
+                if nav.refs.get(&at).is_none() {
+                    nav.refs.insert(at, noted);
+                }
+            }
             std::mem::take(&mut nav.pending)
         };
         self.printing_as_checked(|| {
@@ -1454,9 +1562,21 @@ impl Elaborator {
             let shown = !last.starts_with('%');
             // A theorem declared at a field (a shared field's update lemma,
             // `Shape.id.update.ref`, at `id`) is a symbol of its own there.
-            let at_field = field_span.is_none() && field_binders.contains(&target);
-            let found = if at_field {
-                by_name.get(&(target, name.clone())).copied()
+            // So is each of the declarations that the compiler made from one
+            // (`Color.index` and `Color.count`, `f.eq1` and `f.eq2`), which
+            // are all at the whole of it.
+            let short = |name: &str| name.strip_prefix("Main.").unwrap_or(name).to_string();
+            let another = || {
+                by_span.get(&target).is_some_and(|&i| {
+                    symbols[i].range.is_none()
+                        && visible.contains(&i)
+                        && short(&symbols[i].name) != short(&name)
+                })
+            };
+            let apart = field_span.is_none() && field_binders.contains(&target)
+                || field_span.is_none() && shown && another();
+            let found = if apart {
+                by_name.get(&(target, short(&name))).copied()
             } else {
                 by_span.get(&target).copied()
             };
@@ -1492,8 +1612,8 @@ impl Elaborator {
                 });
                 symbols.len() - 1
             });
-            if at_field {
-                by_name.insert((target, name.clone()), index);
+            if apart {
+                by_name.insert((target, short(&name)), index);
             } else {
                 by_span.insert(target, index);
             }
@@ -1652,8 +1772,8 @@ impl Elaborator {
                 binding: false,
             });
         }
-        // In `def Pt.sum`, the `Pt` is a reference to the type (when it's
-        // one of the namespace's own).
+        // In `def Pt.sum`, the `Pt` is a reference to the type: one of the
+        // namespace's own, or another's that the function extends.
         for item in &nav.outline {
             if item.kind == "test"
                 || item.kind == "field"
@@ -1662,7 +1782,8 @@ impl Elaborator {
             {
                 continue;
             }
-            let Some((prefix_key, last)) = item.key.rsplit_once('.') else {
+            let key = self.scope.extended(&item.key).unwrap_or(&item.key);
+            let Some((prefix_key, last)) = key.rsplit_once('.') else {
                 continue;
             };
             let written = (item.span.end - item.span.start) as usize;
@@ -2283,6 +2404,9 @@ enum Work<'a> {
     Expr(&'a Expr),
     Pattern(&'a Pattern),
     Bind(&'a ast::Name),
+    /// Binds a name that a header uses without binding it
+    /// ([`implicit_guesses`]), unless a variable around the header is meant.
+    Guess(&'a ast::Name),
     Unbind(&'a str),
     Use(&'a ast::Name),
     /// The names an or-pattern binds in each alternative, with where, in
@@ -2458,8 +2582,13 @@ impl Walk<'_> {
             work.push(Work::Expr(&binder.ty));
             work.push(Work::Bind(&binder.name));
         }
-        work.extend(indices.iter().map(|(_, e)| Work::Expr(e)));
+        for (name, ty) in indices {
+            work.push(Work::Expr(ty));
+            work.extend(name.iter().map(Work::Bind));
+        }
         work.extend(sort.map(Work::Expr));
+        let named = indices.iter().rev().filter_map(|(name, _)| name.as_ref());
+        work.extend(named.map(|n| Work::Unbind(&n.text)));
         for ctor in ctors {
             if record {
                 for binder in &ctor.fields {
@@ -2497,12 +2626,25 @@ impl Walk<'_> {
                         .insert_absent((span, field.text.clone()), field.span);
                 }
             }
-            for binder in &ctor.fields {
+            let guesses = ctor_guesses(ctor);
+            // `Nil [a := Nat]`, `VCons [n := 1] x xs`.
+            let of_type = params.iter().map(|b| &b.name);
+            for named in of_type.chain(guesses.iter().copied()) {
+                self.nav.params.push(ParamBinder {
+                    owner: ctor.name.span,
+                    name: named.text.clone(),
+                    binder: named.span,
+                });
+            }
+            work.extend(guesses.iter().map(|n| Work::Guess(n)));
+            for (k, binder) in ctor.fields.iter().enumerate() {
                 work.push(Work::Expr(&binder.ty));
+                work.extend(ctor.defaults.get(k).into_iter().flatten().map(Work::Expr));
                 work.push(Work::Bind(&binder.name));
             }
             work.extend(ctor.result.iter().map(Work::Expr));
             work.extend(ctor.fields.iter().rev().map(|b| Work::Unbind(&b.name.text)));
+            work.extend(guesses.iter().map(|n| Work::Unbind(&n.text)));
         }
         work.extend(params.iter().rev().map(|b| Work::Unbind(&b.name.text)));
         self.run(work);
@@ -2511,6 +2653,14 @@ impl Walk<'_> {
     /// The parameters a header's type names, which a named argument of a
     /// call to the declaration `owner` may name.
     fn params(&mut self, owner: Span, ty: &Expr) {
+        // A name the header binds by using it: `Grid.size [w := 4]`.
+        for name in implicit_guesses(ty) {
+            self.nav.params.push(ParamBinder {
+                owner,
+                name: name.text.clone(),
+                binder: name.span,
+            });
+        }
         let mut ty = ty;
         loop {
             match ty {
@@ -2537,7 +2687,7 @@ impl Walk<'_> {
         equations: &[Decl],
     ) {
         let guesses = implicit_guesses(ty);
-        let mut work: Vec<Work> = guesses.iter().map(|n| Work::Bind(n)).collect();
+        let mut work: Vec<Work> = guesses.iter().map(|n| Work::Guess(n)).collect();
         work.push(Work::Expr(ty));
         work.extend(Self::header_work(ty, defaults, decreasing));
         let binders = body_binders(ty, equations);
@@ -2627,7 +2777,9 @@ impl Walk<'_> {
         else {
             return Vec::new();
         };
-        let mut work = vec![Work::Expr(ty)];
+        let guesses = implicit_guesses(ty);
+        let mut work: Vec<Work> = guesses.iter().map(|n| Work::Guess(n)).collect();
+        work.push(Work::Expr(ty));
         work.extend(Self::header_work(ty, defaults, decreasing.as_deref()));
         let binders = body_binders(ty, &def.equations);
         for eq in &def.equations {
@@ -2659,6 +2811,7 @@ impl Walk<'_> {
             work.extend(vars.into_iter().map(Work::Unbind));
             work.extend(binders.iter().map(|n| Work::Unbind(&n.text)));
         }
+        work.extend(guesses.iter().map(|n| Work::Unbind(&n.text)));
         work
     }
 
@@ -2676,6 +2829,14 @@ impl Walk<'_> {
                 Work::Bind(n) => {
                     self.nav.note_binder(&n.text, n.span);
                     bound.entry(&n.text).or_default().push(n.span);
+                    continue;
+                }
+                Work::Guess(n) => {
+                    let around = bound.get(n.text.as_str()).and_then(|s| s.last()).copied();
+                    if around.is_none() {
+                        self.nav.note_binder(&n.text, n.span);
+                    }
+                    (bound.entry(&n.text).or_default()).push(around.unwrap_or(n.span));
                     continue;
                 }
                 Work::Unbind(x) => {
@@ -3148,8 +3309,36 @@ fn pattern_binders<'a>(pattern: &'a Pattern, out: &mut Vec<&'a str>) {
 /// elaborator to say, which notes a reference where it isn't (a
 /// declaration's name).
 fn implicit_guesses(ty: &Expr) -> Vec<&ast::Name> {
+    guesses_among(crate::module::free_names_of(ty))
+}
+
+/// [`implicit_guesses`] of a constructor's fields and result, which for an
+/// indexed family may bind the indices so (`| VCons (rest: Vec2 n): Vec2
+/// (Succ n)`). A type's parameter among them is bound around it.
+fn ctor_guesses(ctor: &ast::CtorDecl) -> Vec<&ast::Name> {
+    let mut refs = Vec::new();
+    for (k, field) in ctor.fields.iter().enumerate() {
+        refs.extend(free_after(&field.ty, &ctor.fields[..k]));
+    }
+    if let Some(result) = &ctor.result {
+        refs.extend(free_after(result, &ctor.fields));
+    }
+    guesses_among(refs)
+}
+
+/// The free names of `e`, without those of the fields `before` it.
+fn free_after<'a>(e: &'a Expr, before: &[ast::Binder]) -> Vec<crate::module::Ref<'a>> {
+    let mut refs = crate::module::free_names_of(e);
+    refs.retain(|r| match r {
+        crate::module::Ref::Name(n) => before.iter().all(|f| f.name.text != n.text),
+        _ => true,
+    });
+    refs
+}
+
+fn guesses_among(refs: Vec<crate::module::Ref<'_>>) -> Vec<&ast::Name> {
     let mut out: Vec<&ast::Name> = Vec::new();
-    for r in crate::module::free_names_of(ty) {
+    for r in refs {
         if let crate::module::Ref::Name(n) = r
             && !n.text.contains('.')
             && n.text.starts_with(|c: char| c.is_lowercase())

@@ -431,9 +431,12 @@ pub fn plan_rename(
     let owner = name.rsplit_once('.').map_or("", |(owner, _)| owner);
 
     // What else the rename renames: a `new` type's constructor, named as
-    // the type (`GuardId.GuardId`).
+    // the type (`GuardId.GuardId`). One that is written out, `type Box =
+    // | Box (n: Nat)`, has a name of its own, which stays.
     let ctor_name = format!("{name}.{old}");
-    let new_type_ctor = (class == Class::Type)
+    let written_out = (answers.values().flat_map(|f| &f.outline))
+        .any(|i| i.kind == "ctor" && i.name == ctor_name);
+    let new_type_ctor = (class == Class::Type && !written_out)
         .then(|| {
             (answers.values().flat_map(|f| &f.refs))
                 .find(|r| r.name == ctor_name && r.kind == "ctor")
@@ -518,6 +521,31 @@ pub fn plan_rename(
             for item in &file.outline {
                 if item.parent.is_none() && item.name.starts_with(&generated_prefix) {
                     under.push((path.clone(), item.name.clone(), item.range));
+                }
+            }
+        }
+    }
+    // `import Pretty (pretty)`, the names under a type of the file's own or
+    // of another's.
+    if class == Class::Type {
+        for place in answers.keys() {
+            let Place::Program(path) = place else {
+                continue;
+            };
+            let Some(source) = text(path) else {
+                continue;
+            };
+            let own = namespace_line(&source).map(|(_, _, ns)| format!("{ns}."));
+            for (i, line) in source.split('\n').enumerate() {
+                if line.starts_with("import ")
+                    && let Some((start, imported)) = header_path(line)
+                    && (imported == name
+                        || name.strip_prefix(own.as_deref().unwrap_or("Main.")) == Some(imported))
+                {
+                    let line = i as u32;
+                    let end = start + utf16_len(imported);
+                    let range = [line, end - utf16_len(&old), line, end];
+                    sites.insert((place.clone(), range), new.to_string());
                 }
             }
         }
@@ -653,6 +681,27 @@ pub fn plan_rename(
             );
         }
     }
+    // A constructor's argument, `| Circle (radius: Nat)`: its name is part of
+    // the data type's hash, as a record's field is. The type's own parameters
+    // come before all the constructors.
+    let of_ctor = (class == Class::Local)
+        .then(|| answers.get(&loc.place))
+        .flatten()
+        .and_then(|file| {
+            let at = (loc.range[0], loc.range[1]);
+            let data = (file.outline.iter()).find(|i| {
+                i.kind == "data"
+                    && (i.full_range[0], i.full_range[1]) <= at
+                    && at < (i.full_range[2], i.full_range[3])
+            })?;
+            (file.outline.iter())
+                .any(|i| {
+                    i.kind == "ctor"
+                        && i.name.starts_with(&format!("{}.", data.name))
+                        && (i.range[0], i.range[1]) < at
+                })
+                .then(|| data.name.clone())
+        });
     let renamed = match name.rfind('.') {
         Some(dot) => format!("{}{new}", &name[..=dot]),
         None => new.to_string(),
@@ -660,8 +709,35 @@ pub fn plan_rename(
     if matches!(class, Class::Def | Class::Type) {
         renames.insert(name.clone(), renamed.clone());
     }
+    // `def Path.extend` in another namespace than `Path`'s: a function of
+    // that namespace, named with the type's name.
+    if class == Class::Type {
+        for file in answers.values() {
+            for item in &file.outline {
+                let Some((prefix, last)) = item.name.rsplit_once('.') else {
+                    continue;
+                };
+                let Some((ns, _)) = prefix.rsplit_once('.').filter(|(_, ty)| *ty == old) else {
+                    continue;
+                };
+                // The type is written before the dot of the function's own
+                // name, where the outline has the item.
+                let [line, column, ..] = item.range;
+                if prefix != name
+                    && item.parent.is_none()
+                    && (file.refs.iter())
+                        .any(|r| r.target == loc && r.range[2] == line && r.range[3] + 1 == column)
+                {
+                    renames.insert(item.name.clone(), format!("{ns}.{new}.{last}"));
+                }
+            }
+        }
+    }
+    let owner = of_ctor.as_deref().unwrap_or(owner);
     let style = match (&loc.place, class) {
-        (Place::Program(path), Class::Ctor | Class::Field) => {
+        (Place::Program(path), _)
+            if matches!(class, Class::Ctor | Class::Field) || of_ctor.is_some() =>
+        {
             text(path).and_then(|text| stitchwort_elab::marks::style_of(&text, owner))
         }
         _ => None,
@@ -673,20 +749,27 @@ pub fn plan_rename(
         style,
     };
     let promise = match class {
+        Class::Local if of_ctor.is_some() => Promise::SameMeaningRenamed {
+            renames,
+            names: NameMap {
+                fields: vec![member(&old, new)],
+                ..NameMap::default()
+            },
+        },
         Class::Local | Class::Def => Promise::SameMeaning { renames },
         Class::Type => {
             let mut names = NameMap::default();
             names.types.insert(name.clone(), renamed);
             // A constructor named as the type, which only a `new` type has
-            // and whose uses are edited with the type's; for any other
-            // type, a constructor of the new name would be one the user
-            // wrote, so this maps none.
-            names.ctors.push(MemberRename {
-                owner: name.clone(),
-                old: old.clone(),
-                new: new.to_string(),
-                style: None,
-            });
+            // and whose uses are edited with the type's.
+            if !written_out {
+                names.ctors.push(MemberRename {
+                    owner: name.clone(),
+                    old: old.clone(),
+                    new: new.to_string(),
+                    style: None,
+                });
+            }
             Promise::SameMeaningRenamed { renames, names }
         }
         Class::Ctor => Promise::SameMeaningRenamed {
@@ -804,6 +887,40 @@ fn header_path(line: &str) -> Option<(u32, &str)> {
     (!path.is_empty() && path.starts_with(|c: char| c.is_uppercase())).then_some((start, path))
 }
 
+/// Where the items in brackets of the `import` that starts `lines` begin
+/// with `name`: the line, from the first of `lines`, and the column.
+fn imported_as(lines: &[&str], name: &str) -> Vec<(u32, u32)> {
+    let mut found = Vec::new();
+    let mut inside = false;
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 && !inside {
+            break;
+        }
+        // An item starts after a bracket or a comma.
+        let mut starts = i > 0;
+        let code = line.split("--").next().unwrap_or(line);
+        for (at, c) in code.char_indices() {
+            match c {
+                '(' => (inside, starts) = (true, true),
+                ')' => return found,
+                ',' => starts = true,
+                _ if c.is_whitespace() => {}
+                _ => {
+                    let after = code[at..].strip_prefix(name);
+                    let whole = after.is_some_and(|rest| {
+                        !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '\'')
+                    });
+                    if inside && starts && whole {
+                        found.push((i as u32, utf16_len(&code[..at])));
+                    }
+                    starts = false;
+                }
+            }
+        }
+    }
+    found
+}
+
 /// A file's `namespace` line: its line number, the column its path starts
 /// at, and the path.
 fn namespace_line(text: &str) -> Option<(u32, u32, String)> {
@@ -888,12 +1005,21 @@ fn plan_namespace(
         for (i, line) in lines.iter().enumerate() {
             if line.starts_with("import ")
                 && let Some((start, imported)) = header_path(line)
-                && is_under(imported)
             {
-                sites.insert(
-                    (place.clone(), component(i as u32, start, imported)),
-                    new.to_string(),
-                );
+                if is_under(imported) {
+                    sites.insert(
+                        (place.clone(), component(i as u32, start, imported)),
+                        new.to_string(),
+                    );
+                }
+                // `import Shop (Spec)`, for `Shop.Spec`.
+                if ns.rsplit_once('.').is_some_and(|(p, _)| p == imported) {
+                    for (line, column) in imported_as(&lines[i..], &old) {
+                        let line = i as u32 + line;
+                        let range = [line, column, line, column + utf16_len(&old)];
+                        sites.insert((place.clone(), range), new.to_string());
+                    }
+                }
             }
         }
         // Names written qualified by the namespace: the qualifier's
@@ -1020,7 +1146,8 @@ impl Class {
     fn of(kind: &str) -> Option<Class> {
         Some(match kind {
             "local" => Class::Local,
-            "def" | "theorem" | "instance" => Class::Def,
+            // A type synonym, `type Row = List Nat`, is a definition.
+            "def" | "theorem" | "instance" | "type" | "rules" => Class::Def,
             "data" | "record" | "interface" | "ability" => Class::Type,
             "ctor" => Class::Ctor,
             "op" => Class::Op,

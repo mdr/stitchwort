@@ -42,6 +42,7 @@
 //! (`docs/syntax.md`) is a mistake here: narrow where it applies, by what the
 //! program has there, never by a file's name.
 //!
+//! [`names`] renames every kind of name, with `stitchwort rename`'s own code.
 //! `named_arguments` (positional and named), `dot_prefix` (dot and prefix) and
 //! `fmt_hashes` (layout) are sweeps of their own, whose rewrites aren't
 //! repeated here.
@@ -57,6 +58,7 @@
 //! filters, and unless a new example is drawn for it ([`drawn`]). A check over its limit, or over [`MEMORY`], is
 //! stopped and counted apart.
 
+mod names;
 mod sites;
 
 #[path = "../support/heap_cap.rs"]
@@ -170,6 +172,14 @@ fn worker(limit: Duration) -> Worker {
     }
 }
 
+fn ended(outcome: &Outcome) -> &'static str {
+    match outcome {
+        Outcome::Passed => "passed",
+        Outcome::Failed => "failed",
+        Outcome::OutOfResources(_) => "ran out",
+    }
+}
+
 fn said(diagnostics: &[Diagnostic]) -> Vec<(String, String)> {
     let mut all: Vec<_> = (diagnostics.iter())
         .map(|d| (d.code.to_string(), d.message.clone()))
@@ -206,14 +216,7 @@ impl Worker {
             .map(|d| (format!("{:?} {}", d.kind, d.name), show(d.hash)))
             .collect();
         let mut tests: Vec<_> = (session.run_tests_fast(&Cache::disabled()).into_iter())
-            .map(|t| {
-                let outcome = match t.outcome {
-                    Outcome::Passed => "passed",
-                    Outcome::Failed => "failed",
-                    Outcome::OutOfResources(_) => "ran out",
-                };
-                (t.name, outcome.to_string())
-            })
+            .map(|t| (t.name, ended(&t.outcome).to_string()))
             .collect();
         tests.sort();
         Load::Accepted(Box::new(Checked {
@@ -476,13 +479,15 @@ fn chosen(mut sites: Vec<Site>, rng: &mut Rng) -> Vec<Site> {
 /// new one would change them all, and a run that passed may then meet a fault
 /// that is as old as the compiler (SW-9316).
 fn drawn(examples: &[Example], draw: u64) -> Option<&Example> {
-    examples.iter().min_by_key(|example| {
-        let mut mixed = draw;
-        for byte in example.name.bytes() {
-            mixed = (mixed ^ u64::from(byte)).wrapping_mul(0x0100_0000_01B3);
-        }
-        Rng::of(mixed, 0).next()
-    })
+    examples.iter().min_by_key(|e| mixed(&e.name, draw))
+}
+
+fn mixed(name: &str, draw: u64) -> u64 {
+    let mut mixed = draw;
+    for byte in name.bytes() {
+        mixed = (mixed ^ u64::from(byte)).wrapping_mul(0x0100_0000_01B3);
+    }
+    Rng::of(mixed, 0).next()
 }
 
 fn case(worker: &mut Worker, examples: &[Example], seed: u64, case: u64, kinds: &[Kind]) -> End {

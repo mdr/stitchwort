@@ -1003,7 +1003,32 @@ tasks:
         if [ -n '{{.KIND}}' ]; then export FUZZ_KIND='{{.KIND}}'; fi
         if [ -n '{{.FILES}}' ]; then export FUZZ_FILES='{{.FILES}}'; fi
         if [ -n '{{.LIMIT}}' ]; then export FUZZ_LIMIT='{{.LIMIT}}'; fi
-        {{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_rewrites --no-capture {{.CLI_ARGS}}
+        {{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_rewrites --no-capture {{.CLI_ARGS}} rewrites_
+
+  fuzz:names:
+    desc: 'Every name of the accepted examples and projects known to the index, and renamed with the program unchanged, release (task fuzz:names CASES=600 SEED=2)'
+    summary: |
+      Runs crates/driver/tests/fuzz_rewrites/names.rs (SW-2631), whose module
+      doc says what each of its two tests wants: a name written in a program
+      that the index of names doesn't know is a finding, and so is a rename
+      after which the program isn't the same, or that renamed back leaves
+      another text. CASES is how many names are renamed and how many programs
+      are read for unknown names (CASES=5000 reads them all), KIND=name renames
+      one kind only (def, constructor, row-variable, ...), ONLY=n makes rename n
+      alone, and TEST=known or TEST=renamed runs one of the two. SEED, FILES
+      and LIMIT are as for `task fuzz:rewrites`. Builds only this test.
+    vars:
+      MEM: '{{.MEM | default "4"}}'
+      FILTER: '{{if eq .TEST "known"}}names::every_{{else if eq .TEST "renamed"}}names::a_renamed_{{else}}names::{{end}}'
+    cmds:
+      - |
+        if [ -n '{{.CASES}}' ]; then export FUZZ_CASES='{{.CASES}}'; fi
+        if [ -n '{{.SEED}}' ]; then export FUZZ_SEED='{{.SEED}}'; fi
+        if [ -n '{{.ONLY}}' ]; then export FUZZ_ONLY='{{.ONLY}}'; fi
+        if [ -n '{{.KIND}}' ]; then export FUZZ_KIND='{{.KIND}}'; fi
+        if [ -n '{{.FILES}}' ]; then export FUZZ_FILES='{{.FILES}}'; fi
+        if [ -n '{{.LIMIT}}' ]; then export FUZZ_LIMIT='{{.LIMIT}}'; fi
+        {{.NO_RECORD}} {{.GUARD}} --cap-gb {{.MEM}} -- cargo nextest run --release -p stitchwort-driver --test fuzz_rewrites --no-capture {{.CLI_ARGS}} {{.FILTER}}
 
   fuzz:soundness:
     desc: 'Soundness fuzzer, release, a few minutes (task fuzz:soundness MUTANTS=600 VOID=400 SEED=0x2 CORPUS=aoc,rogue)'
@@ -2261,8 +2286,9 @@ tasks:
       and the change, and the totals; fails if one moved by more than PERCENT
       (0: at all). BASE and NEW are each a compiler or the folder that
       `task build:as` made; its library is STD, or the folder `std` beside
-      it. `dev/steps-compare` itself exits 1 for that and 2 for a file it
-      couldn't compare (task turns any failure into 201).
+      it. A file of the library is checked by each compiler in its own library.
+      `dev/steps-compare` itself exits 1 for that and 2 for a file it couldn't
+      compare, which the last line names (task turns any failure into 201).
     cmds:
       - "nice -n 15 python3 '{{.ROOT_DIR}}/dev/steps-compare' {{.CLI_ARGS}}"
 
