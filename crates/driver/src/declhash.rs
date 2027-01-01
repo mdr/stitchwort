@@ -278,15 +278,33 @@ pub struct LocatedWarning {
     pub message: String,
 }
 
+/// What [`library_hashes_and_warnings`] finds.
+pub struct LibraryHashes {
+    pub declarations: Vec<DeclHash>,
+    /// Whether the names put back move a hash ([`names_move`]).
+    pub names_move: bool,
+    pub warnings: Vec<LocatedWarning>,
+}
+
+/// Whether some declaration has another hash in `renamed`, with a rename's
+/// names put back, than in `plain`, as it is. A definition's name is in no hash
+/// of itself, but a partial one's requests are a type named after it, and two
+/// definitions of one shape that call each other are in the order of theirs.
+pub fn names_move(plain: &[DeclHash], renamed: &[DeclHash]) -> bool {
+    (plain.iter().zip(renamed)).any(|(plain, renamed)| plain.hash != renamed.hash)
+}
+
 /// [`library_hashes`] (with the names of `renaming` put back), and the
 /// warnings the library gives, each with its file and line. The library is loaded from source (no check cache), so
 /// every file's warnings are there.
 pub fn library_hashes_and_warnings(
     stack: usize,
     renaming: Option<&Renaming>,
-) -> Result<(Vec<DeclHash>, Vec<LocatedWarning>), String> {
+) -> Result<LibraryHashes, String> {
     let session = Session::try_eager_library_for_stack(stack).map_err(|f| f.to_string())?;
-    let hashes = session_hashes_renamed(&session, (0, 0), |_| true, renaming);
+    let declarations = session_hashes_renamed(&session, (0, 0), |_| true, renaming);
+    let names_move =
+        renaming.is_some() && names_move(&session_hashes(&session, (0, 0)), &declarations);
     let warnings = session
         .elab
         .library_warnings()
@@ -304,7 +322,11 @@ pub fn library_hashes_and_warnings(
             })
         })
         .collect();
-    Ok((hashes, warnings))
+    Ok(LibraryHashes {
+        declarations,
+        names_move,
+        warnings,
+    })
 }
 
 /// The declaration a generated one (`t.%match1`, a lifted `match`) is

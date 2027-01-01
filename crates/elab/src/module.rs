@@ -287,6 +287,10 @@ pub(crate) struct ModuleState {
     /// aren't elaborated (they run under the library test target), with
     /// their files; noted as references once the module is checked.
     pub test_names: Vec<(usize, ast::Name)>,
+    /// For navigation: every name written in the module that no variable
+    /// around it binds, with its file. Once the module is checked, the ones
+    /// that nothing noted are ([`Elaborator::note_untried_names`]).
+    pub written_names: Vec<(usize, ast::Name)>,
     /// For navigation: the import items that name the module's own
     /// declarations, each with the key it names; noted as references once
     /// the module is checked ([`Elaborator::note_own_imports`]).
@@ -700,7 +704,8 @@ impl Elaborator {
         self.unit.omega_for_auto = Default::default();
         self.scope.clear_imports();
         if !std::mem::take(&mut self.unit.skip_navigation_walk) {
-            self.walk_for_navigation(&files.iter().map(|f| f.module).collect::<Vec<_>>());
+            let modules: Vec<_> = files.iter().map(|f| f.module).collect();
+            self.unit.module.written_names = self.walk_for_navigation(&modules, true);
         }
         // What the attributes on each file's types ask for. The placeholders
         // are items of the module that no file declares, so they are kept
@@ -1074,6 +1079,7 @@ impl Elaborator {
             }
             self.note_name(&name);
         }
+        self.note_untried_names();
         self.note_own_imports();
         self.unit.module.file = None;
         // Tests run by file, then in source order, whatever order they were
