@@ -74,9 +74,9 @@ scratch file on 19 Nov 2026).
     rewrite List.appendAssoc xs ys (zs ++ ws)
   ```
 - **`!=` is a proposition.** In a statement or hypothesis `a != b` is `¬ (a
-  = b)`, so `(h: a != b)` is fine (and the same as `a ≠ b`), but `(a != b) =
-  True` is `E-NOT-A-TYPE` ("in a statement, `!=` is the proposition, not a
-  `Bool`"; the note says to ascribe `((a != b): Bool)` for the test). To say
+  = b)`, so `(h: a != b)` is fine (and the same as `a ≠ b`). Beside a `Bool`
+  it is the test: `(a != b) = True` is an equation between `Bool`s, another
+  statement than `a ≠ b`. To say
   a *test* is false, write `(a == b) = False`, and turn it into `a ≠ b` with
   `DecEq.soundFalse a b h` (`import Std (DecEq)`; [decisions.md](decisions.md), "A decision is a
   record"). `a ≠ b` doesn't give `(a == b) = False` by `byComputing`: the
