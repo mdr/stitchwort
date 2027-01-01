@@ -13,13 +13,12 @@
 // on ports the system picks, and both are stopped at the end.
 
 import { spawn, execFileSync } from "node:child_process";
-import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
+import { staticServer } from "../static-server.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -102,10 +101,7 @@ function findChrome() {
   return null;
 }
 
-// A static server for the page -----------------------------------------------
-
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm",
-                ".json": "application/json", ".css": "text/css" };
+// The server for the page: ../static-server.mjs ------------------------------
 
 /** Files the server gives in place of the real ones: path → text. */
 const overrides = new Map();
@@ -118,25 +114,11 @@ let isolating = true;
 const ISOLATION = { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" };
 
 function serve(dir) {
-  const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
-    if (overrides.has(path)) {
-      res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain", "cache-control": "no-store", ...(isolating ? ISOLATION : {}) });
-      res.end(overrides.get(path));
-      return;
-    }
-    const file = resolve(dir, "." + path);
-    if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) {
-      res.writeHead(404).end("not found");
-      return;
-    }
-    let body = readFileSync(file);
+  const server = staticServer(dir, {
+    override: (path) => overrides.get(path),
+    headers: () => (isolating ? ISOLATION : {}),
     // As GitHub Pages does: the WebAssembly and the library bundle are sent gzipped, with the length of what is sent.
-    const gzipped = [".wasm", "/std.bundle"].some((end) => file.endsWith(end));
-    if (gzipped) body = gzipSync(body, { level: 1 });
-    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "content-length": body.length, "cache-control": "no-store",
-      ...(gzipped ? { "content-encoding": "gzip" } : {}), ...(isolating ? ISOLATION : {}) });
-    res.end(body);
+    gzipped: (file) => [".wasm", "/std.bundle"].some((end) => file.endsWith(end)),
   });
   return new Promise((ok) => server.listen(Number(process.env.TEST_PORT ?? 0), "127.0.0.1", () => ok(server)));
 }
