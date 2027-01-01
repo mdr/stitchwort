@@ -101784,7 +101784,7 @@
     {
       "id": 9294,
       "title": "Small messages from trial 19: .impossible's advice means cases without a name; (_ == path) as a function; a condition ∀ (x ∈ xs) => … doesn't mention xs.all; cases [keep key] suggests a match with brackets; search prints parameters that don't parse; W-REWRITE-UNCONFIRMED's advice is missing from the error",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101794,7 +101794,7 @@
       "epic": "diagnostics",
       "body": "docs/reviews/SW-9283-trial-19-ledger.md, findings 6 and 9; docs/reviews/SW-9283-probes/impossible.sw.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
