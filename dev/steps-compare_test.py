@@ -94,6 +94,28 @@ class T(unittest.TestCase):
         done = self.compare(base, new)
         self.assertEqual(done.returncode, 2)
         self.assertIn("no such file", done.stderr)
+        self.assertIn("couldn't compare Some/File.sw (nothing of it)", done.stdout.splitlines()[-1])
+
+    def test_a_check_that_fails_after_some_declarations_is_no_pass(self):
+        base, new = self.compiler("base", [("f", 1)], code=1), self.compiler("new", [("f", 1)], code=1)
+        done = self.compare(base, new)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("couldn't compare Some/File.sw (only in part)", done.stdout.splitlines()[-1])
+
+    def test_a_library_file_is_checked_as_one_by_each_compiler(self):
+        script = (
+            '#!/bin/sh\ncase "$*" in *"--std Nat/Arith.sw") ;; *) exit 1;; esac\n'
+            f'echo "std/Nat/Arith.sw   5.7   3.0   36906   717"\necho "{HEADING}"\n'
+            'echo "Std.f   0.1   0.1   0.2   7   9   1   2"\n'
+        )
+        path = self.folder / "stitchwort"
+        path.write_text(script)
+        os.chmod(path, 0o755)
+        (self.folder / "std/core").mkdir(parents=True)
+        command = [sys.executable, str(SCRIPT), str(path), str(path), str(self.folder / "std/Nat/Arith.sw")]
+        done = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout, "0 moved, 1 the same, 7 steps before and 7 after\n")
 
 
 if __name__ == "__main__":
