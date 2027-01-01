@@ -101786,7 +101786,7 @@
     {
       "id": 9294,
       "title": "Small messages from trial 19: .impossible's advice means cases without a name; (_ == path) as a function; a condition ∀ (x ∈ xs) => … doesn't mention xs.all; cases [keep key] suggests a match with brackets; search prints parameters that don't parse; W-REWRITE-UNCONFIRMED's advice is missing from the error",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101997,7 +101997,7 @@
     {
       "id": 9306,
       "title": "A rewrite that finds nothing is searched again in full by each retry around it: the ledger's date proof spends its whole budget 8 times",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102015,7 +102015,7 @@
     {
       "id": 9307,
       "title": "An array copy after State.get that isn't warned of, where the old state is put back in a match arm and read by a local function: the fourth such miss this week",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102224,7 +102224,7 @@
     {
       "id": 9319,
       "title": "Some (xs != []) = Some True is silently read as an equation between propositions, not between Bools",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102242,7 +102242,7 @@
     {
       "id": 9320,
       "title": "(xs != [1]) = True is accepted in a statement and (xs != []) = True is not",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102260,7 +102260,7 @@
     {
       "id": 9321,
       "title": "A match with several scrutinees on a let-bound value can take over 250 million steps (70 s)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102294,7 +102294,7 @@
     {
       "id": 9323,
       "title": "fuzz:rewrites, kind local: renaming a lambda's variable may end its own W-LAMBDA-SHADOW warning, which is no difference",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102312,7 +102312,7 @@
     {
       "id": 9324,
       "title": "The counterexample search takes no text literals from the program: a type that few texts fit (code == EUR || code == GBP) has no values, and check --counterexamples says none in 221 cases (sizes up to 0), which reads as evidence",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
