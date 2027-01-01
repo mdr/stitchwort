@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/partial-local-wrong-result.sw:9:40 ]
+   │
+ 9 │   def next (m: Nat): {Partial} Bool := countdown m
+   │                                        ─────┬─────  
+   │                                             ╰─────── expected `Bool`, but this has type `Nat`
+───╯
