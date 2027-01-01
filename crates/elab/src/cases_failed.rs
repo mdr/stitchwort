@@ -53,6 +53,9 @@ pub(crate) const QUESTION_NODES: u64 = 200_000;
 /// kept: a literal list in one is as deep as it is long.
 const RENAMED_DEEP: usize = 500;
 
+/// The most nodes the type of an unknown value in a question has.
+const UNKNOWN_NODES: u64 = 2_000;
+
 /// The failed tries of the declaration being checked
 /// (`state::Decl::failed_cases`).
 #[derive(Default)]
@@ -295,11 +298,100 @@ struct Unknown {
     noted: String,
 }
 
-#[derive(PartialEq, Eq)]
 enum UnknownKind {
     Type,
     Row,
     Divergence,
+    /// Of any other type, as the program an argument written `_` stands for
+    /// (SW-9341).
+    Value(Box<OfType>),
+}
+
+impl UnknownKind {
+    fn same(&self, other: &UnknownKind) -> bool {
+        match (self, other) {
+            (UnknownKind::Type, UnknownKind::Type)
+            | (UnknownKind::Row, UnknownKind::Row)
+            | (UnknownKind::Divergence, UnknownKind::Divergence) => true,
+            (UnknownKind::Value(a), UnknownKind::Value(b)) => a.same(b),
+            _ => false,
+        }
+    }
+}
+
+/// What is known of an unknown value: its type, and the variables it may be
+/// made of.
+struct OfType {
+    /// [`Meta::ty`](crate::state::Meta::ty), with nothing unknown in it.
+    ty: Term,
+    applied: usize,
+    depth: usize,
+    scope: Option<Rc<[usize]>>,
+    ignorable: Option<Rc<[bool]>>,
+    /// What a message may say of it: where it was made, and the parameter of
+    /// which call it stands for.
+    made: Span,
+    named: [Option<Rc<str>>; 2],
+    callee: Option<stitchwort_core::DefId>,
+    context: Option<usize>,
+    /// Whether it is a `_`, and one for a proof.
+    written: [bool; 2],
+}
+
+impl OfType {
+    /// `None` if its type isn't known, or has to be something else the next
+    /// time, or if it is a dictionary, which a search may find.
+    fn read(cx: &Ctx, at: usize, meta: &crate::state::Meta) -> Option<OfType> {
+        let attempt = &cx.e.attempt;
+        if meta.pruned_proposition.is_some()
+            || meta.subject.is_some()
+            || attempt.operator_dictionaries.borrow().contains_key(&at)
+            || attempt.local_dictionaries.borrow().contains_key(&at)
+        {
+            return None;
+        }
+        let (ty, applied) = meta.ty.as_ref()?;
+        let depth = meta.ty_depth?;
+        let ty = aside(cx, || {
+            Ok(quote_folded_at_most(&cx.g(), depth, ty, UNKNOWN_NODES)?)
+        })?;
+        let defs = cx.e.decl.failed_cases.borrow().defs;
+        lasts(&ty, defs).0.then(|| OfType {
+            ty,
+            applied: *applied,
+            depth,
+            scope: meta.scope.clone(),
+            ignorable: meta.ignorable.clone(),
+            made: meta.span,
+            named: [meta.origin.clone(), meta.param.clone()],
+            callee: meta.callee,
+            context: meta.context,
+            written: [
+                attempt.written_holes.borrow().contains(&at),
+                attempt.proof_holes.borrow().contains(&at),
+            ],
+        })
+    }
+
+    fn same(&self, other: &OfType) -> bool {
+        (
+            self.applied,
+            self.depth,
+            self.made,
+            self.callee,
+            self.context,
+        ) == (
+            other.applied,
+            other.depth,
+            other.made,
+            other.callee,
+            other.context,
+        ) && self.scope == other.scope
+            && self.ignorable == other.ignorable
+            && self.named == other.named
+            && self.written == other.written
+            && same_term(&self.ty, &other.ty)
+    }
 }
 
 impl Unknown {
@@ -317,18 +409,26 @@ impl Unknown {
             Some((Value::Data(d, _), _)) if registry.is_data(Builtin::Divergence, *d) => {
                 UnknownKind::Divergence
             }
-            _ => return None,
+            _ => UnknownKind::Value(Box::new(OfType::read(cx, at, meta)?)),
         };
         let attempt = &cx.e.attempt;
+        let in_types = || {
+            !attempt.proof_holes.borrow().contains(&at)
+                && !attempt.written_holes.borrow().contains(&at)
+        };
         let plain = meta.solution.is_none()
             && meta.fallbacks.is_empty()
             && meta.instance.is_none()
             && !store.frozen_metas.borrow().contains(&at)
             && !attempt.parameter_metas.borrow().contains_key(&at)
             && !attempt.local_metas.borrow().contains_key(&at)
-            && !attempt.proof_holes.borrow().contains(&at)
-            && !attempt.written_holes.borrow().contains(&at)
-            && (kind == UnknownKind::Type || crate::rows::only_a_parameter(cx.e, at));
+            && match kind {
+                UnknownKind::Value(_) => true,
+                UnknownKind::Type => in_types(),
+                UnknownKind::Row | UnknownKind::Divergence => {
+                    in_types() && crate::rows::only_a_parameter(cx.e, at)
+                }
+            };
         plain.then(|| Unknown {
             at,
             older: all.iter().filter(|other| **other < at).count(),
@@ -338,7 +438,7 @@ impl Unknown {
     }
 
     fn same(&self, other: &Unknown) -> bool {
-        self.older == other.older && self.kind == other.kind && self.noted == other.noted
+        self.older == other.older && self.kind.same(&other.kind) && self.noted == other.noted
     }
 }
 

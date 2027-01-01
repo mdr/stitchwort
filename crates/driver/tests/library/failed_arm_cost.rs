@@ -341,6 +341,59 @@ fn a_mistake_in_nested_local_functions_is_not_found_twice_at_each_level() {
     );
 }
 
+/// A proof that a parser reads a place, one step for each line of it, whose
+/// last step is wrong: it rewrites `wanted` by what it equals, and `wanted` is
+/// in what is read too.
+const CHAIN: &str = include_str!("failed_arm_cost/chain.sw");
+
+/// That mistake, and what was meant.
+const CHAIN_MISTAKE: [&str; 2] = [
+    "(rewrite result.flipped then Parse.runsPure _ rest)",
+    "(readAs result (Parse.runsPure _ rest))",
+];
+
+/// The most steps the mistake may add to the proof with three steps, and how
+/// many more for each step before them: 29 M and 4 M after SW-9341, 71 M and
+/// 96 M before.
+const CHAIN_LIMITS: [u64; 2] = [40_000_000, 8_000_000];
+
+/// [`CHAIN`] with `more` lines before it, and their steps.
+fn chain(more: usize) -> String {
+    let step = "(Parse.runsBind Parse.spaces _ [] (digits ++ blanks) _ rest () wanted byComputing \
+                (Parse.runsSpaces [] _ byComputing (rewrite List.appendAssoc then noSpace))";
+    let (program, steps) = CHAIN
+        .split_once("  (Parse.runsBind Parse.nat")
+        .expect("the first step");
+    let mut text = program.replace("  -- BEFORE\n", &"  Parse.spaces()\n".repeat(more));
+    for level in 1..=more {
+        text.push_str(&format!("{}{step}\n", "  ".repeat(level)));
+    }
+    let steps = format!("  (Parse.runsBind Parse.nat{}", steps.trim_end());
+    for line in steps.lines() {
+        text.push_str(&format!("{}{line}\n", "  ".repeat(more)));
+    }
+    format!("{}{}\n", text.trim_end(), ")".repeat(more))
+}
+
+/// Each step has a few ways, and each way tried all the steps after it again;
+/// and a type with the lines of the parser inside each other was written twice
+/// for each to find that it can't be (SW-9341).
+#[test]
+fn a_wrong_last_step_costs_no_factor_for_each_step_before_it() {
+    let added = [0, 3].map(|more| {
+        let (_, added, errors) = cost(&chain(more), CHAIN_MISTAKE);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("E-TYPE-MISMATCH: "), "{errors:?}");
+        added
+    });
+    let [first, step] = CHAIN_LIMITS;
+    assert!(
+        added[0] < first && added[1] < first + 3 * step,
+        "with 3 and 6 steps the mistake adds {added:?} steps, over {first} and {step} for each \
+         step more"
+    );
+}
+
 /// A `match` checked once for its first wrong arm (SW-8761) still has the
 /// others' mistakes reported, and is checked again where its goal's unknown
 /// was looked at under another name: `v3`'s type comes to be an unknown that
