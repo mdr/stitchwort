@@ -1,5 +1,5 @@
 {
-  "next": 9347,
+  "next": 9349,
   "tickets": [
     {
       "id": 47,
@@ -102513,7 +102513,7 @@
     {
       "id": 9335,
       "title": "Renaming a definition that is {Partial} and calls itself is refused: the kernel holds down.Request and the rest without their namespace, the rename map uses full names",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102521,15 +102521,17 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2631's lane, 1 Jan 2027; two attempts failed there. names.rs leaves it out: the mend removes that exclusion.",
+      "body": "From SW-2631's lane, 1 Jan 2027; two attempts failed there. names.rs leaves it out: the mend removes that exclusion.\n\nWhat is made for a partial definition (Request, Response, recur ...) has its full name, and a rename hashes what is named under a definition by its old name. Mutual and local definitions and parameters likewise. No hash of the library or of 97 examples moved; games/rogue's two partial files not measured. hash.rs changed only in rename mode (checked in review). Model result (four tickets): Opus, worked, 107 min (est. 75; 40 of it six rebuilds).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "54930492d1"
+      ]
     },
     {
       "id": 9336,
       "title": "The index of names misses a local definition's method (shape.fits with def Shape.fits inside), a name after a dot in an attempt that was given up, and names given to byWalking",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102537,10 +102539,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2631's lane, 1 Jan 2027. Each is left out of names.rs: the mend removes that. A variable repeated in an or-pattern is left out too, but SW-9314 has mended it since: remove that exclusion first.",
+      "body": "From SW-2631's lane, 1 Jan 2027. Each is left out of names.rs: the mend removes that. A variable repeated in an or-pattern is left out too, but SW-9314 has mended it since: remove that exclusion first.\n\nAll three are in the index; names.rs leaves none of them out.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "6ae8dea37a"
+      ]
     },
     {
       "id": 9337,
@@ -102579,7 +102583,7 @@
     {
       "id": 9339,
       "title": "stitchwort test FILE with no tests in it says 0 test(s) and exits 0, and test A B says nothing when B has none, though --help calls a target that matches no tests a failure; audit --coverage Std.Nope loads the whole library before it fails",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102587,15 +102591,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9333's lane, 1 Jan 2027. The example runner may rely on the first: look there. One step 'resolve these names or fail' for every command that takes names would prevent the kind.",
+      "body": "From SW-9333's lane, 1 Jan 2027. The example runner may rely on the first: look there. One step 'resolve these names or fail' for every command that takes names would prevent the kind.\n\nEach target without tests is a warning and the run fails; JSON says ok false. audit --coverage of an unknown name fails in 2.7 s. One shared step for all commands isn't small: not made.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "f67b1c907b"
+      ]
     },
     {
       "id": 9340,
       "title": "E-PARTIAL-CALLBACK says that a parameter of type Step must finish when Step stands for a {Partial} arrow: partial_callback looks for a brace in the printed type; apply.rs also compares the text E-PARTIAL-ESCAPE (now Kind::OwnCallEscapes)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102603,10 +102609,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9333's lane, 1 Jan 2027: crates/elab/src/check/apply.rs, about line 2635. Look for other decisions made by printed text or error code.",
+      "body": "From SW-9333's lane, 1 Jan 2027: crates/elab/src/check/apply.rs, about line 2635. Look for other decisions made by printed text or error code.\n\nAsks the type's value; says to write a named type out with the row it needs. Rest: SW-9348.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "e8642b4f8b"
+      ]
     },
     {
       "id": 9341,
@@ -102643,7 +102651,7 @@
     {
       "id": 9343,
       "title": "Messages from trial 20: byComputing after let (a, b) := (x, y) doesn't name the pattern let; .read advised where .read is and .read.read works; rewrite repeatedly rule without brackets says unknown name repeatedly; a type named like its namespace can't get a function from a child namespace and the advice makes another function",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102659,7 +102667,7 @@
     {
       "id": 9344,
       "title": "A parser's error at a mark (Parse.ensureAt) picks up what another alternative expected, so users read: there is no function called 'summ'; expected '(', got 's'; it depends on the alternatives' order",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102700,6 +102708,38 @@
       ],
       "epic": "docs-tutorials",
       "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 9: ind.sw.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9347,
+      "title": "A rename leaves stale a name written in a then that cases never tried: it is in no index (cases.rs, near line 2202)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-9335's lane, 1 Jan 2027: cases b then Shape.fact shape. Also left: a library rename that reorders a mutual group of one shape reports project hashes as changed and is refused.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9348,
+      "title": "Decisions made by printed text: reify_offer reads a row from the printed type (a named result type gets no note), unfold n in byWalking matches by the end of a name (could take the wrong definition), omega/explain.rs:447; and a scan rule that refuses them",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9340's lane, 1 Jan 2027. Seen, not judged: lift.rs:1193 and 4456, auto.rs:2281, closing.rs:723, matching.rs:6630, autobind.rs:468; wording only: interfaces.rs:1525, infer.rs:106, arrow_bind.rs:335, if_line.rs:194, 282. Fourth of the kind: the scan rule is what ends it.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
