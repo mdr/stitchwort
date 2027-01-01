@@ -206,6 +206,9 @@ theorem Text.splitJoinChars ∀ (separator: Char) (field: List Char) (fields: Li
       rewrite ih at cut then cut
 
 --| No field of `Text.splitChars` holds the separator.
+--|
+--| By recursion on the characters: a separator starts an empty field, and any other
+--| character goes onto the first field of the rest.
 theorem Text.splitCharsAbsent ∀ (separator: Char) (chars: List Char):
     ∀ (field ∈ [(Text.splitChars separator chars).fst, ..(Text.splitChars separator chars).snd]) => separator ∉ field :=
   match chars with
