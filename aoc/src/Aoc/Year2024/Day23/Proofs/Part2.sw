@@ -188,7 +188,7 @@ theorem withinWithCandidate ∀ (network: Network) (clique candidates: Set Compu
             (clique.insert candidate)
             narrowed
             key
-            (rewrite same then Set.containsInsert candidate clique)
+            (rewrite same then Set.containsInsert clique candidate)
         else
           let inOthers := othersIntro candidates candidate others othersAre key wasCandidate same
           let neighbour := otherOk.right candidate key has held (isSame => same isSame.flipped)

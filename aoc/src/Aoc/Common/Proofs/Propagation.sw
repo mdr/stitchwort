@@ -80,7 +80,7 @@ theorem Network.everythingQueues ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
           match e: otherEntry.scope.isEmpty with
             | True => before
             | False => Set.containsInsertMono acc.queue other key before)
-    (acc => rewrite nonEmpty then Set.containsInsert key acc.queue)
+    (acc => rewrite nonEmpty then Set.containsInsert acc.queue key)
 
 --| Every propagator of a constraint with a variable has an entry in the network, with the
 --| constraint's scope, and starts on the agenda propagation starts from. Its entry is in `entries`, so some entry of the sorted list

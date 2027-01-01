@@ -194,7 +194,7 @@ theorem Constraint.isLawful ∀ [auto ordV: Ord v] [auto ordD: Ord d] (variable:
               rewrite <- sameQ then
                 (m given got =>
                   let sameGiven: value = given := Option.someInjective (Eq.trans gotValue.flipped got)
-                  rewrite <- sameGiven then Set.containsInsert value Set.empty)
+                  rewrite <- sameGiven then Set.containsInsert Set.empty value)
             | Inr none => Void.impossible none))
     | Inr none => Void.impossible none
 
@@ -477,7 +477,7 @@ theorem linearSystemPermits ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto fiel
             rewrite <- made then
               (declared given got =>
                 let sameGiven: w = given := Option.someInjective (Eq.trans forced.flipped got)
-                rewrite <- sameGiven then Set.containsInsert w Set.empty)
+                rewrite <- sameGiven then Set.containsInsert Set.empty w)
           | None => Void.impossible (solveNone (equations.map (.given known)) a s givenAll)
     | Inr none => Void.impossible none
 

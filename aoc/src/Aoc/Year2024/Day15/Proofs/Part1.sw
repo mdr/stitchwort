@@ -51,7 +51,7 @@ theorem nextAfterInsert ∀ (boxes: Set Cell) (free next: Cell)
     (found: (free = next) ∨ (next ∈ boxes)):
     next ∈ boxes.insert free :=
   match found with
-    | Inl same => rewrite same then Set.containsInsert next boxes
+    | Inl same => rewrite same then Set.containsInsert boxes next
     | Inr there => Set.containsInsertMono boxes free next there
 
 --| A move never changes the number of boxes.
@@ -186,7 +186,7 @@ theorem pushedBackward ∀ (warehouse: Warehouse) (direction: Direction) (length
       rewrite Set.containsRemoveOther (warehouse.boxes.insert free) next position notNext then
         if last: i + 1 = length then
           let atFree: position = free := rewrite same, <- last, aheadAddOne warehouse.robot direction (i + 1)
-          rewrite atFree then Set.containsInsert free warehouse.boxes
+          rewrite atFree then Set.containsInsert warehouse.boxes free
         else
           Set.containsInsertMono warehouse.boxes free position
             (rewrite same, <- aheadAddOne warehouse.robot direction (i + 1) then And.left line (i + 1) (arithmetic))

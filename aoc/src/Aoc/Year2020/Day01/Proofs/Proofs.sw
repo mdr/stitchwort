@@ -82,7 +82,7 @@ theorem findPairAfterComplete ∀ (target: Nat) (seen: Set Nat) (before: List Na
             | Inr aheadNow =>
               let rememberedNow: [x, ..before] ⊆ Set.insert seen x := y member =>
                 match member with
-                  | Inl xIs => rewrite <- xIs then Set.containsInsert x seen
+                  | Inl xIs => rewrite <- xIs then Set.containsInsert seen x
                   | Inr earlier => Set.containsInsertMono seen x y (remembered y earlier)
               findPairAfterComplete target (Set.insert seen x) [x, ..before] rememberedNow rest a b aheadNow sum isNone
 

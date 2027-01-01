@@ -379,7 +379,7 @@ theorem Set.insertNewOfAbsent ∀ [auto ord: Ord k] (set: Set k) (key: k)
 --| What a set has, it still has after an insert.
 theorem Set.containsInsertMono ∀ [auto ord: Ord k] (s: Set k) (key other: k) (h: other ∈ s): other ∈ Set.insert s key :=
   match e: other == key with
-    | True => rewrite e.read then Set.containsInsert key s
+    | True => rewrite e.read then Set.containsInsert s key
     | False => rewrite Set.containsInsertOther s key other e.read then h
 
 --| A union has what its first set has.
@@ -405,7 +405,7 @@ theorem Set.containsFoldInsert ∀ [auto ord: Ord k] (s: Set k) (key: k) (xs: Li
       rewrite Set.containsFoldInsert (Set.insert s x) key rest then
         match e: Ord.compare key x with
           | Equal =>
-            rewrite ord.equal key x e, Set.containsInsert x s then
+            rewrite ord.equal key x e, Set.containsInsert s x then
               match c: Set.contains s x with
                 | True | False => byComputing
           | Less =>
@@ -649,7 +649,7 @@ theorem Set.containsInsertIff ∀ [auto ord: Ord k] (s: Set k) (key other: k):
   {
     forward = Set.containsInsertElim s key other,
     backward = match
-      | Inl same => rewrite same then Set.containsInsert key s
+      | Inl same => rewrite same then Set.containsInsert s key
       | Inr held => Set.containsInsertMono s key other held
   }
 
@@ -739,7 +739,7 @@ theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List
         backward = match
           | Inl inSet => later.backward (Inl (Set.containsInsertMono s (f first) key inSet))
           | Inr (Witness x (Both (Inl isFirst) same)) =>
-            later.backward (Inl (rewrite <- same, <- isFirst then Set.containsInsert (f first) s))
+            later.backward (Inl (rewrite <- same, <- isFirst then Set.containsInsert s (f first)))
           | Inr (Witness x (Both (Inr inRest) same)) => later.backward (Inr (Witness x (Both inRest same)))
       }
 
@@ -778,7 +778,7 @@ theorem Set.mapInsert ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (f:
         match (Set.containsMap (Set.insert s key) f other).forward held with
           | Witness x (Both inInserted same) =>
             match Set.containsInsertElim s key x inInserted with
-              | Inl isKey => rewrite <- same, isKey then Set.containsInsert (f key) (Set.map s f)
+              | Inl isKey => rewrite <- same, isKey then Set.containsInsert (Set.map s f) (f key)
               | Inr inSet =>
                 Set.containsInsertMono
                   (Set.map s f)
@@ -789,7 +789,7 @@ theorem Set.mapInsert ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (f:
         match Set.containsInsertElim (Set.map s f) (f key) other held with
           | Inl isImage =>
             (Set.containsMap (Set.insert s key) f other).backward
-              (Witness key (Both (Set.containsInsert key s) isImage.flipped))
+              (Witness key (Both (Set.containsInsert s key) isImage.flipped))
           | Inr inImage =>
             match (Set.containsMap s f other).forward inImage with
               | Witness x (Both inSet same) =>
@@ -874,7 +874,7 @@ theorem Set.distinctOfSizeFoldInsert ∀ [auto ord: Ord k] (xs: List k) (s: Set 
         | False =>
           let grown := Set.sizeInsertNew s x c
           let Both distinctRest missesRest := Set.distinctOfSizeFoldInsert rest (Set.insert s x) arithmetic
-          let holdsX := Set.containsInsert x s
+          let holdsX := Set.containsInsert s x
           Both (z => Bool.falseNotTrue (Eq.trans (missesRest x z).flipped holdsX), distinctRest) (y member =>
             match member with
               | Inl same => rewrite <- same then c
@@ -963,7 +963,7 @@ theorem Set.sizeOneOf ∀ [auto ord: Ord k] (s: Set k) (key: k)
     (held: key ∈ s)
     (only: ∀ (other ∈ s) => other = key):
     Set.size s = 1 :=
-  let within: s ⊆ Set.singleton key := other inSet => rewrite only other inSet then Set.containsInsert key Set.empty
+  let within: s ⊆ Set.singleton key := other inSet => rewrite only other inSet then Set.containsInsert Set.empty key
   arithmetic [Set.sizeSubset (Set.singleton key) s within, Set.sizePositive s key held]
 
 --| Removing a key the set holds leaves strictly fewer keys: the measure that a loop removing a key per step
@@ -996,8 +996,8 @@ theorem Set.unionInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
     if same: other = key then
       rewrite same,
           Set.containsUnion a key (Set.insert b key),
-          Set.containsInsert key b,
-          Set.containsInsert key (Set.union a b) then
+          Set.containsInsert b key,
+          Set.containsInsert (Set.union a b) key then
         Bool.orTrue (key ∈ a)
     else
       rewrite Set.containsUnion a other (Set.insert b key),
@@ -1018,7 +1018,7 @@ theorem Set.sizeUnionDisjoint ∀ [auto ord: Ord k] (a b: Set k)
         Bool.falseOfNotTrue (other ∈ t) (inT =>
           Bool.falseNotTrue (Eq.trans (apart other inA).flipped (Set.containsInsertMono t key other inT)))
       let notInA: Set.contains a key = False := inA =>
-        Bool.falseNotTrue (Eq.trans (apart key inA).flipped (Set.containsInsert key t))
+        Bool.falseNotTrue (Eq.trans (apart key inA).flipped (Set.containsInsert t key))
       let newKey: Set.contains (Set.union a t) key = False := rewrite Set.containsUnion a key t, notInA, absent
       arithmetic [
         Eq.cong Set.size (Set.unionInsert a t key),
@@ -1043,7 +1043,7 @@ theorem Set.sizeMapInjective ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set
       let newImage: Set.contains (Set.map t f) (f key) = False := inImage =>
         match (Set.containsMap t f (f key)).forward inImage with
           | Witness x (Both inT same) =>
-            let isKey := injectiveInserted x key (Set.containsInsertMono t key x inT) (Set.containsInsert key t) same
+            let isKey := injectiveInserted x key (Set.containsInsertMono t key x inT) (Set.containsInsert t key) same
             Bool.falseNotTrue
               (calc False
                 _ = (key ∈ t) := absent.flipped
@@ -1067,7 +1067,7 @@ theorem Set.differenceInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
     if same: other = key then
       rewrite same,
           Set.containsDifference a key (Set.insert b key),
-          Set.containsInsert key b,
+          Set.containsInsert b key,
           Set.containsRemove (Set.difference a b) key then
         match c: Set.contains a key with | True | False => byComputing
     else
@@ -1087,7 +1087,7 @@ theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
     (key t held absent inside =>
       let insideT := (other: k) (inT: other ∈ t) => inside other (Set.containsInsertMono t key other inT)
       let present: key ∈ Set.difference a t :=
-        rewrite Set.containsDifference a key t, inside key (Set.containsInsert key t), absent
+        rewrite Set.containsDifference a key t, inside key (Set.containsInsert t key), absent
       arithmetic [
         Eq.cong Set.size (Set.differenceInsert a t key),
         Set.sizeRemovePresent (Set.difference a t) key present,
@@ -1242,7 +1242,7 @@ theorem Map.containsInEmpty ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (key: k)
 theorem Map.containsInInsertIn ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v):
     (m.insertIn key item).containsIn key item = True :=
   rewrite Map.containsInEq (m.insertIn key item) key item, Map.getInsertIn m key item then
-    Set.containsInsert item ((m.get key).getOrElse Set.empty)
+    Set.containsInsert ((m.get key).getOrElse Set.empty) item
 
 --| Inserting a pair leaves every other pair as it was.
 theorem Map.containsInInsertInOther ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v)

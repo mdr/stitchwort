@@ -667,7 +667,7 @@ theorem locateAmbiguous ∀ (instructions: List Instruction) (location: Location
                         (
                           name => valueOr a name,
                           balancedObeys instructions a balanced,
-                          rewrite Map.getInsert location wanted start
+                          rewrite Map.getInsert start location wanted
                         )
                 | Conflict conflicted constraint =>
                   let (message, err, starts) := locateConflictFails instructions location conflicted constraint found d

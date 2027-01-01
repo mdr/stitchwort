@@ -57,7 +57,7 @@ theorem writeValueAgrees: WritesAgree Computer.writeValue Spec.writeMasked := co
 theorem writeDecodedAgrees: WritesAgree Computer.writeDecoded Spec.writeDecoded :=
   computer machine address value agrees =>
     Both byComputing (other =>
-      rewrite Map.getOrInsertAll value other 0 (computer.mask.decode address) computer.memory,
+      rewrite Map.getOrInsertAll computer.memory value other 0 (computer.mask.decode address),
           decodeContains computer.mask address other,
           And.left agrees,
           And.right agrees other)

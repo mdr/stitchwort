@@ -1547,7 +1547,7 @@ theorem Map.aboveNone ∀ [auto ord: Ord k] (m: Map k v) (key: k)
 
 theorem Map.getEmpty ∀ [auto ord: Ord k] (key: k): Map.get (Map.empty: Map k v) key = None := byComputing
 
-theorem Map.getInsert ∀ [auto ord: Ord k] (key: k) (value: v) (m: Map k v):
+theorem Map.getInsert ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
     (m |> Map.insert key value |> Map.get key) = Some value :=
   Map.indRaw
     [p := m' => (m' |> Map.insert key value |> Map.get key) = Some value]
@@ -1735,7 +1735,7 @@ theorem Map.getInsertCases ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v
   match same: other == key with
     | True =>
       let equal := same.read
-      Inl (Both equal (Option.someInjective (Eq.trans there.flipped (rewrite equal then Map.getInsert key value m))))
+      Inl (Both equal (Option.someInjective (Eq.trans there.flipped (rewrite equal then Map.getInsert m key value))))
     | False => Inr (Eq.trans (Eq.flipped (Map.getInsertOther m key value other same.read)) there)
 
 --| Inserting a key not there keeps every entry.
@@ -1768,20 +1768,20 @@ theorem Map.getOrNone ∀ [auto ord: Ord k] (m: Map k v) (key: k) (fallback: v)
 theorem Map.getOrInsert ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (other: k) (fallback: v):
     (m.insert key value).getOr other fallback = (if key == other then value else m.getOr other fallback) :=
   match same: key == other with
-    | True => rewrite <- same.read then (rewrite Map.getInsert key value m)
+    | True => rewrite <- same.read then (rewrite Map.getInsert m key value)
     | False =>
       let apart: other ≠ key := isSame => Bool.trueNotFalse (rewrite isSame, DecEq.refl key at same then same)
       rewrite Map.getInsertOther m key value other apart
 
 --| Inserting one value at each of several keys: reading a key among them
 --| gives the value, any other key gives what the map held.
-theorem Map.getOrInsertAll ∀ [auto ord: Ord k] (value: v) (other: k) (fallback: v) (keys: List k) (m: Map k v):
+theorem Map.getOrInsertAll ∀ [auto ord: Ord k] (m: Map k v) (value: v) (other: k) (fallback: v) (keys: List k):
     (keys.foldLeft m (written key => written.insert key value)).getOr other fallback
       = (if keys.contains other then value else m.getOr other fallback) :=
   match keys with
     | [] => byComputing
     | [key, ..rest] =>
-      rewrite Map.getOrInsertAll value other fallback rest (m.insert key value),
+      rewrite Map.getOrInsertAll (m.insert key value) value other fallback rest,
           Map.getOrInsert m key value other fallback then
         cases
 
@@ -1921,7 +1921,7 @@ theorem Map.insertNewEq ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
 
 --| A key just inserted is there.
 theorem Map.containsInsertSame ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v): key ∈ Map.insert m key value :=
-  rewrite Map.getInsert key value m
+  rewrite Map.getInsert m key value
 
 --| Inserting keeps the keys already there.
 theorem Map.containsInsertKeeps ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (other: k)
@@ -2597,14 +2597,14 @@ theorem Map.insertComm ∀ [auto ord: Ord k] (a: k) (x: v) (b: k) (y: v)
     if hb: key = b then
       rewrite hb then
         Eq.trans
-          (Map.getInsert b y (m.insert a x))
-          (Eq.flipped (Eq.trans (Map.getInsertOther (m.insert b y) a x b (e => ne e.flipped)) (Map.getInsert b y m)))
+          (Map.getInsert (m.insert a x) b y)
+          (Eq.flipped (Eq.trans (Map.getInsertOther (m.insert b y) a x b (e => ne e.flipped)) (Map.getInsert m b y)))
     else if ha: key = a then
       rewrite ha then
         calc ((m.insert a x).insert b y).get a
           _ = (m.insert a x).get a := Map.getInsertOther (m.insert a x) b y a ne
-          _ = Some x := Map.getInsert a x m
-          _ = ((m.insert b y).insert a x).get a := Eq.flipped (Map.getInsert a x (m.insert b y))
+          _ = Some x := Map.getInsert m a x
+          _ = ((m.insert b y).insert a x).get a := Eq.flipped (Map.getInsert (m.insert b y) a x)
     else
       calc ((m.insert a x).insert b y).get key
         _ = (m.insert a x).get key := Map.getInsertOther (m.insert a x) b y key hb
@@ -2617,15 +2617,15 @@ theorem Map.insertGet ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (h: Map.get m key = Some value):
     Map.insert m key value = m :=
   Map.ext (m.insert key value) m (other =>
-    if e: other = key then rewrite e then Eq.trans (Map.getInsert key value m) h.flipped
+    if e: other = key then rewrite e then Eq.trans (Map.getInsert m key value) h.flipped
     else Map.getInsertOther m key value other e)
 
 --| Inserting at a key twice keeps the second value.
-theorem Map.insertInsert ∀ [auto ord: Ord k] (key: k) (x y: v) (m: Map k v):
+theorem Map.insertInsert ∀ [auto ord: Ord k] (m: Map k v) (key: k) (x y: v):
     (m |> Map.insert key x |> Map.insert key y) = Map.insert m key y :=
   Map.ext ((m.insert key x).insert key y) (m.insert key y) (other =>
     if e: other = key then
-      rewrite e then Eq.trans (Map.getInsert key y (m.insert key x)) (Map.getInsert key y m).flipped
+      rewrite e then Eq.trans (Map.getInsert (m.insert key x) key y) (Map.getInsert m key y).flipped
     else
       calc ((m.insert key x).insert key y).get other
         _ = (m.insert key x).get other := Map.getInsertOther (m.insert key x) key y other e
@@ -2633,7 +2633,7 @@ theorem Map.insertInsert ∀ [auto ord: Ord k] (key: k) (x y: v) (m: Map k v):
         _ = (m.insert key y).get other := Eq.flipped (Map.getInsertOther m key y other e))
 
 --| Removing a key just inserted removes it from the map before.
-theorem Map.removeInsert ∀ [auto ord: Ord k] (key: k) (value: v) (m: Map k v):
+theorem Map.removeInsert ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
     (m |> Map.insert key value |> Map.remove key) = Map.remove m key :=
   Map.ext ((m.insert key value).remove key) (m.remove key) (other =>
     if e: other = key then
@@ -2661,7 +2661,7 @@ theorem Map.inductionToList ∀ [auto ord: Ord k] [p: Map k v → Prop] (base: p
         _ = Map.Tree.lookupList kk [(kk, vv), ..rest] := Eq.cong (Map.Tree.lookupList kk) h
         _ = Some vv := Map.Spec.lookupHead kk vv rest
       let back: Map.insert (Map.remove m kk) kk vv = m := Map.ext ((m.remove kk).insert kk vv) m (other =>
-        if e: other = kk then rewrite e then Eq.trans (Map.getInsert kk vv (m.remove kk)) found.flipped
+        if e: other = kk then rewrite e then Eq.trans (Map.getInsert (m.remove kk) kk vv) found.flipped
         else Eq.trans (Map.getInsertOther (m.remove kk) kk vv other e) (Map.getRemoveOther m kk other e))
       let smaller: Map.toList (Map.remove m kk) = rest := calc Map.toList (Map.remove m kk)
         _ = Map.Spec.remove kk (Map.toList m) := Map.toListRemove m kk

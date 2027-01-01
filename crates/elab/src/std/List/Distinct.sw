@@ -111,7 +111,7 @@ theorem List.uniqueSeenInsert ∀ [auto ord: Ord a] (seen: Set a) (seenList: Lis
     (same: ∀ (z: a) => Set.contains seen z = List.any seenList (== z)) (x z: a):
     Set.contains (Set.insert seen x) z = List.any [x, ..seenList] (== z) :=
   match e: x == z with
-    | True => rewrite e.read then Set.containsInsert z seen
+    | True => rewrite e.read then Set.containsInsert seen z
     | False => rewrite Set.containsInsertOther seen x z (eq => e.read eq.flipped) then same z
 
 theorem List.uniqueLoopFrom [auto ord: Ord a]:
@@ -316,7 +316,7 @@ theorem List.isDistinctFromSound ∀ [auto ord: Ord a] (seen: Set a) (xs: List a
         match c: Set.contains seen next with
           | False =>
             Both
-              (List.isDistinctSeenNotAhead (Set.insert seen next) next (Set.containsInsert next seen) rest ok)
+              (List.isDistinctSeenNotAhead (Set.insert seen next) next (Set.containsInsert seen next) rest ok)
               (List.isDistinctFromSound (Set.insert seen next) rest ok)
 
 --| No repeats, and nothing seen already, passes.
