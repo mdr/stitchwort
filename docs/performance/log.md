@@ -179,6 +179,47 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 1 Jan 2027
+
+### A rule that found nothing isn't looked for again in the same goal (SW-9306)
+
+Steps of the checker, measured on Speedwell (before: 5129deb5d2).
+
+- **Problem:** a proof whose `rewrite` names a rule that isn't in its goal took 144.3 M steps to be refused.
+  The goal and its context compute to 287,000 nodes.
+- **Cause:** the `match` around it was checked again in other ways, eight times in all. Each time the rule was
+  looked for in the whole goal, and what the message says worked out.
+- **Change:** a rule that found nothing is kept with all that its search and its message read
+  (`rewrite/not_found.rs`), and its error given again where all of that is the same.
+- **Measured:** 115.0 M steps. A smaller one (a named `match`, 80,000 nodes): 16.0 M to 12.0 M. Messages are
+  the same.
+- **Tried, not taken:** comparing only the goal, the variables and the rule, which gave 93.1 M. The message
+  also says whether the proof after `then` works without the `rewrite`, and that goes by the rules in force,
+  which the retries change.
+- **Left:** most of the rest is the `match`'s own reading of that goal and context in each way.
+
+### Numerals shown in a long definition are settled cheaply (SW-9321)
+
+Steps of the checker, measured on Speedwell (before: 5129deb5d2).
+
+- **Problem:** a program of one large `match` took 462 M steps and 62 s.
+- **Cause:** not the `match`. A numeral in a text (`"${1}"`) waits for its type until the definition's end.
+  There the numerals are settled one at a time, and after each one every instance still waiting was tried
+  again, with an error written out and thrown away: quadratic in the numerals, and the `match` checks the
+  numerals of its last arm at 324 leaves.
+- **Change:** an instance whose type is still unknown is known to wait from its type's head alone. Its error
+  is made only if it is the one reported.
+- **Measured:** that program 55.7 M steps, 22 s. Definitions of `let x: Text := "${1}"` lines:
+
+  | Lines | before | after |
+  |---|---|---|
+  | 100 | 306,108 | 49,308 |
+  | 200 | 1,151,758 | 118,158 |
+  | 400 | 4,433,058 (5.7 s) | 285,858 (0.65 s) |
+
+- **Left:** the 22 s are in lifting the program's 325 helpers. By stack samples about a third is
+  `specialise_fills`, which passes over every queued fill for each helper.
+
 ## 29 Dec 2026
 
 ### A mistake at the end of nested `if`s is found once (SW-8750)

@@ -216,6 +216,42 @@ fn a_stuck_cases_does_not_follow_a_program_that_cannot_go_on() {
     );
 }
 
+/// Two rules that aren't in a goal which computes to 80,000 nodes, in the arms
+/// of a named `match`, which is checked again when one fails.
+const ABSENT: &str = "\
+def doubled: (n: Nat) → List Nat → List Nat
+  | Zero, xs => xs
+  | Succ n, xs => doubled n (xs ++ xs)
+
+theorem absent ∀ (xs ys zs: List Nat) (n: Nat) (q: Nat → Bool) (same: zs = ys):
+    doubled 14 [n, ..xs] ≠ [] :=
+  match full: q n with
+    | False => rewrite same then byComputing
+    | True => rewrite same then byComputing
+";
+
+/// The most steps it may take: 12 M after SW-9306, 16 M before, when the rule
+/// was looked for in the whole goal in each check.
+const ABSENT_LIMIT: u64 = 14_000_000;
+
+#[test]
+fn a_rule_that_found_nothing_is_not_looked_for_again_in_the_same_goal() {
+    let (steps, errors) = stitchwort_driver::driver::par_map(STACK, &[()], |()| {
+        let mut session = session();
+        load(&mut session, ABSENT)
+    })
+    .remove(0);
+    println!("{steps} steps");
+    assert_eq!(
+        errors,
+        ["E-REWRITE-NOTHING: `rewrite` found no `zs` in the goal"; 2]
+    );
+    assert!(
+        steps < ABSENT_LIMIT,
+        "{steps} steps, over {ABSENT_LIMIT} (16 M before SW-9306)"
+    );
+}
+
 /// A rule about every request to a service, with its routes found (`_`).
 const RULE: &str = include_str!("../../../../examples/accept/http-endpoint-rule.sw");
 

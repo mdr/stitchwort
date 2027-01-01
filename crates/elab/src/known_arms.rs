@@ -159,6 +159,8 @@ pub(crate) struct KnownArms {
     /// How many tries of code as plain calls are being made, each inside the
     /// one before ([`not_plain_once`]).
     plain_tries: Cell<usize>,
+    /// The rules of `rewrite`s that found nothing in this attempt.
+    pub(crate) not_found: RefCell<Vec<crate::rewrite::NotFound>>,
 }
 
 /// The tries of `cases` that have [`WHOLE_STEPS`] of their own.
@@ -369,12 +371,15 @@ pub(crate) type At = (Span, Span, bool);
 
 impl KnownArms {
     pub(crate) fn is_empty(&self) -> bool {
-        self.fate.get() == Fate::Kept && self.failed.borrow().is_empty()
+        self.fate.get() == Fate::Kept
+            && self.failed.borrow().is_empty()
+            && self.not_found.borrow().is_empty()
     }
 
     /// An attempt at a body begins.
     pub(crate) fn clear(&self) {
         self.failed.borrow_mut().clear();
+        self.not_found.borrow_mut().clear();
         self.whole.set(0);
         self.resting.iter().for_each(|resting| resting.set(0));
     }
@@ -1176,9 +1181,19 @@ fn same_waiting(a: &[WaitingAuto], b: &[WaitingAuto]) -> bool {
     a.len() == b.len() && (a.iter().zip(b)).all(|(a, b)| (a.0, a.1) == (b.0, b.1) && a.2.same(&b.2))
 }
 
+/// What a tactic's search in `goal` reads besides it and the variables' types
+/// and values; `None` too where something waits that it might come to.
+pub(crate) fn around_tactic(cx: &Ctx, goal: &Value) -> Option<Around> {
+    let waits = something_waits(cx) || !cx.e.attempt.obligations.borrow().is_empty();
+    match waits {
+        true => None,
+        false => around(cx, (goal, Of::Arm)),
+    }
+}
+
 /// What an arm's check reads besides its goal and the variables' types and
 /// values.
-struct Around {
+pub(crate) struct Around {
     modes: Modes,
     /// By variable: its type as written, for dot notation, and how it was
     /// bound.
@@ -1227,7 +1242,7 @@ struct Around {
 type Scrutinee = (usize, Term, Span, usize, Option<usize>);
 
 impl Around {
-    fn same(&self, other: &Around) -> bool {
+    pub(crate) fn same(&self, other: &Around) -> bool {
         let same_term = stitchwort_core::value::same_term;
         let same_terms = |a: &[Term], b: &[Term]| {
             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_term(a, b))

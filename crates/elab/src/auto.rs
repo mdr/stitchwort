@@ -340,6 +340,11 @@ impl Marks {
         }
     }
 
+    /// Whether there are none.
+    pub(crate) fn none(&self) -> bool {
+        !self.failed_mentioned && self.stuck_on_goal.is_empty()
+    }
+
     /// Puts these back, giving those there since.
     pub(crate) fn put_back(self, e: &Elaborator) -> Marks {
         Marks {
@@ -421,7 +426,9 @@ impl Elaborator {
     }
 
     fn solve_obligations_in_rounds(&self, to_the_end: bool) -> Result<Option<Diagnostic>> {
-        let mut waiting: Vec<(Obligation, Diagnostic)> = Vec::new();
+        // Each with why it waits, but for an instance whose type is unknown:
+        // that is told of only if it is reported.
+        let mut waiting: Vec<(Obligation, Option<Diagnostic>)> = Vec::new();
         // The proofs that have waited ([`Elaborator::proof_waits`]), by
         // their unknown, each with the error of its one search so far and
         // what rendering that error marked the declaration with.
@@ -453,10 +460,11 @@ impl Elaborator {
                 if !progress && let Some(first) = first {
                     if !to_the_end {
                         let stuck = waiting.swap_remove(first);
+                        let why = self.waits_because(&stuck.0, stuck.1)?;
                         let mut kept = self.attempt.obligations.borrow_mut();
                         kept.push(stuck.0);
                         kept.extend(waiting.into_iter().map(|(ob, _)| ob));
-                        return Ok(Some(stuck.1));
+                        return Ok(Some(why));
                     }
                     // One at a time: the type it says may be what another
                     // waits for.
@@ -478,10 +486,11 @@ impl Elaborator {
                         return Err(error);
                     }
                     let stuck = waiting.swap_remove(0);
+                    let why = self.waits_because(&stuck.0, stuck.1)?;
                     let mut kept = self.attempt.obligations.borrow_mut();
                     kept.push(stuck.0);
                     kept.extend(waiting.into_iter().map(|(ob, _)| ob));
-                    return Ok(Some(stuck.1));
+                    return Ok(Some(why));
                 }
                 progress = false;
                 self.attempt
@@ -493,24 +502,21 @@ impl Elaborator {
             let mut obligations = obligations.into_iter();
             while let Some(ob) = obligations.next() {
                 if let Some((interface, arg)) = interfaces::interface_goal(self, &ob.goal)? {
-                    let mut cx = Ctx::from_parts(
-                        self,
-                        ob.env.clone(),
-                        ob.types.clone(),
-                        ob.names.clone(),
-                        ob.span,
-                    );
-                    cx.auto_call = ob.call.clone();
-                    cx.auto_beside = ob.beside.clone();
-                    match interfaces::attempt(&mut cx, &ob, interface, &arg)? {
-                        Attempt::Solved => progress = true,
-                        Attempt::Wait(why) => {
-                            self.session
-                                .instance_waits
-                                .set(self.session.instance_waits.get() + 1);
-                            waiting.push((ob, why))
-                        }
-                    }
+                    // Every default taken comes round to all that wait, so a
+                    // long definition asks this of each of its numerals once
+                    // for every other: cheaply, with no message.
+                    let why = match self.type_unknown(&ob, &arg)? {
+                        true => None,
+                        false => match self.instance_attempt(&ob, interface, &arg)? {
+                            Attempt::Solved => {
+                                progress = true;
+                                continue;
+                            }
+                            Attempt::Wait(why) => Some(why),
+                        },
+                    };
+                    (self.session.instance_waits).set(self.session.instance_waits.get() + 1);
+                    waiting.push((ob, why));
                     continue;
                 }
                 let mut cx = ob.context(self);
@@ -534,7 +540,7 @@ impl Elaborator {
                         (obligations.as_slice().iter()).chain(waiting.iter().map(|w| &w.0));
                     if self.proof_waits(&cx, &goal, own, others)? {
                         let why = searched[&m].0.clone();
-                        waiting.push((ob, why));
+                        waiting.push((ob, Some(why)));
                         continue;
                     }
                     again = true;
@@ -560,7 +566,7 @@ impl Elaborator {
                     // Progress only where it is new, so that the rounds end.
                     progress |= untyped.insert(m);
                     let why = untyped_error(&cx);
-                    waiting.push((ob, why));
+                    waiting.push((ob, Some(why)));
                     continue;
                 }
                 progress = true;
@@ -603,7 +609,7 @@ impl Elaborator {
                                 // rendering it marked goes with it.
                                 let marked = marks.put_back(self);
                                 searched.insert(m, (e.clone(), marked));
-                                waiting.push((ob, e));
+                                waiting.push((ob, Some(e)));
                                 continue;
                             }
                         }
@@ -627,6 +633,48 @@ impl Elaborator {
 }
 
 impl Elaborator {
+    /// Whether the instance obligation `ob`, about the type `arg`, waits
+    /// because nothing says yet what `arg` is, as [`interfaces::attempt`]
+    /// would find.
+    fn type_unknown(&self, ob: &Obligation, arg: &Value) -> Result<bool> {
+        let g = self.ev();
+        let open = own_unknown(ob).is_some_and(|m| g.meta_solution(m).is_none());
+        Ok(open && matches!(force(&g, arg.clone())?, Value::Neutral(Head::Meta(_), _)))
+    }
+
+    /// One try at finding the instance that `ob` asks for.
+    fn instance_attempt(
+        &self,
+        ob: &Obligation,
+        interface: stitchwort_core::DataId,
+        arg: &Value,
+    ) -> Result<Attempt> {
+        let mut cx = Ctx::from_parts(
+            self,
+            ob.env.clone(),
+            ob.types.clone(),
+            ob.names.clone(),
+            ob.span,
+        );
+        cx.auto_call = ob.call.clone();
+        cx.auto_beside = ob.beside.clone();
+        interfaces::attempt(&mut cx, ob, interface, arg)
+    }
+
+    /// The error of `ob`, which waits: `why`, or where that was left out
+    /// ([`Self::type_unknown`]), what a try at it says.
+    fn waits_because(&self, ob: &Obligation, why: Option<Diagnostic>) -> Result<Diagnostic> {
+        if let Some(why) = why {
+            return Ok(why);
+        }
+        let (interface, arg) =
+            interfaces::interface_goal(self, &ob.goal)?.expect("only an instance has no error yet");
+        match self.instance_attempt(ob, interface, &arg)? {
+            Attempt::Wait(why) => Ok(why),
+            Attempt::Solved => unreachable!("the type is unknown"),
+        }
+    }
+
     /// Whether `goal`, the proposition of the proof obligation whose unknown
     /// is `own`, in its context `cx`, mentions something the obligations
     /// loop has still to settle: a queued check's placeholder or the
@@ -666,7 +714,10 @@ impl Elaborator {
     /// [`Elaborator::resume_from`] the start, with the obligations `waiting`
     /// to be retried in [`Attempt::set_aside`](crate::state::Attempt) while
     /// it runs, and back in `waiting` after, in order, failing or not.
-    fn resume_setting_aside(&self, waiting: &mut Vec<(Obligation, Diagnostic)>) -> Result<bool> {
+    fn resume_setting_aside(
+        &self,
+        waiting: &mut Vec<(Obligation, Option<Diagnostic>)>,
+    ) -> Result<bool> {
         let base = self.attempt.set_aside.borrow().len();
         let mut whys = Vec::with_capacity(waiting.len());
         {
