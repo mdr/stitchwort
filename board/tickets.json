@@ -102176,7 +102176,7 @@
     {
       "id": 9316,
       "title": "(compose double) parse t is refused where compose double parse t is accepted: brackets round the pure first argument settle the row as empty, so a performing second one doesn't fit",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102186,7 +102186,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by fuzz:rewrites, kind curry, 31 Dec 2026, in examples/accept/pure-function-in-open-row.sw; the same on a55f382b93. scratchpad keep-curry/1-15.sw. compose (g: b → {e} c) (f: a → {e} b): the row e is left open in one call (the example says why) but not in a bracketed part of it. The fuzzer now draws its examples so that a new one doesn't change every case.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -102434,7 +102434,7 @@
     {
       "id": 9331,
       "title": "In a Partial definition, a let typed Option (Nat → {Partial} Nat), or by a named type that is such an arrow, is refused where its value calls the definition: ends_partial reads only written arrows",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102450,7 +102450,7 @@
     {
       "id": 9332,
       "title": "A local helper that calls its definition and also has the wrong result type is told that it can't escape its definition, not about the type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102466,7 +102466,7 @@
     {
       "id": 9333,
       "title": "stitchwort audit with a name that doesn't exist (or several names in one argument) says audited 0 theorems and exits 0: it should be an error that names it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
