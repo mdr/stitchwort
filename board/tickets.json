@@ -102181,7 +102181,7 @@
     {
       "id": 9316,
       "title": "(compose double) parse t is refused where compose double parse t is accepted: brackets round the pure first argument settle the row as empty, so a performing second one doesn't fit",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102443,7 +102443,7 @@
     {
       "id": 9331,
       "title": "In a Partial definition, a let typed Option (Nat → {Partial} Nat), or by a named type that is such an arrow, is refused where its value calls the definition: ends_partial reads only written arrows",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102461,7 +102461,7 @@
     {
       "id": 9332,
       "title": "A local helper that calls its definition and also has the wrong result type is told that it can't escape its definition, not about the type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102479,7 +102479,7 @@
     {
       "id": 9333,
       "title": "stitchwort audit with a name that doesn't exist (or several names in one argument) says audited 0 theorems and exits 0: it should be an error that names it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102561,7 +102561,7 @@
     {
       "id": 9338,
       "title": "Trial 20: a small spreadsheet (formulas parsed, cells worked out in order of what they use, circles reported) written by a newcomer from the guide alone, its rules proved",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
