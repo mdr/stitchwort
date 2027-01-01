@@ -278,7 +278,10 @@ pub(crate) fn without<T>(f: impl FnOnce() -> T) -> T {
 /// `once`, and if it fails after a result of the step was kept during it,
 /// `once` again from where it started with the step off, as before the step
 /// existed; that second outcome stands, success or error. `retrying` runs
-/// just before the second attempt (it prints the metrics line).
+/// just before the second attempt (it prints the metrics line). Of two
+/// errors, though, the one told is the first's where that attempt got past
+/// what the second failed at ([`crate::further::WayTried`]): a `rewrite` may
+/// find its rule only in the goal partly folded (SW-9354).
 ///
 /// A site's checks see only its own step, but what it leaves is partly
 /// folded, and something later in the same `rewrite` or `match` (a later
@@ -319,13 +322,17 @@ fn again_without<T>(
     e: stitchwort_syntax::Diagnostic,
 ) -> Result<T> {
     let (snapshot, written) = *start;
+    let first = crate::further::WayTried::new(&e, snapshot.others(cx));
     snapshot.restore(cx);
     cx.written_goal = written;
     retrying();
     let _noted = crate::progress::retrying(cx.e, &e);
     let fired = crate::retries::fire(crate::retries::Site::UnfoldPath, None, &e);
+    let noted = cx.e.attempt.branch_errors.borrow().len();
     let result = without(|| once(cx));
-    fired.finish(result)
+    fired
+        .finish(result)
+        .map_err(|second| first.told_where_further(cx, second, noted))
 }
 
 /// Whether a candidate, under the given number of binders of the target, is

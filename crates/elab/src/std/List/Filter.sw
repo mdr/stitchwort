@@ -937,6 +937,30 @@ theorem List.memPairsCons ∀ (u v x: a) (rest: List a):
       | Inr inRest => List.memAppendRight (u, v) (List.map rest (y => (x, y))) (List.pairs rest) inRest
   }
 
+--| Two different members of a list are a pair of `List.pairs`, one way round or
+--| the other: the one that comes first in the list is first in the pair. It holds
+--| of a list with repeats too, where both ways round may be pairs. Equal values
+--| are left out, since `(x, x)` is a pair only where `x` occurs twice. The other
+--| direction, that both parts of a pair are members, is [`List.memPairs`].
+--|
+--| Proof idea: follow the list to whichever of the two comes first; the other is
+--| later in it ([`List.memPairsCons`]).
+theorem List.memPairsEitherWay ∀ (one other: a) (xs: List a)
+    (oneIn: one ∈ xs)
+    (otherIn: other ∈ xs)
+    (differ: one ≠ other):
+    (one, other) ∈ xs.pairs ∨ (other, one) ∈ xs.pairs :=
+  match xs with
+    | [x, ..rest] =>
+      match oneIn, otherIn with
+        | Inl a, Inl b => (differ (rewrite <- a, <- b)).impossible
+        | Inl a, Inr b => Inl ((List.memPairsCons one other x rest).backward (Inl (a.flipped, b)))
+        | Inr a, Inl b => Inr ((List.memPairsCons other one x rest).backward (Inl (b.flipped, a)))
+        | Inr a, Inr b =>
+          match List.memPairsEitherWay one other rest a b differ with
+            | Inl pair => Inl ((List.memPairsCons one other x rest).backward (Inr pair))
+            | Inr pair => Inr ((List.memPairsCons other one x rest).backward (Inr pair))
+
 theorem List.memPairsConsExample: (1, 3) ∈ List.pairs [1, 2, 3] :=
   (List.memPairsCons 1 3 1 [2, 3]).backward (Inl (Both byComputing (Inr (Inl byComputing))))
 
@@ -1028,6 +1052,74 @@ theorem List.filterMapNone ∀ (xs: List a) (f: a → Option b)
   match xs with
     | [] => byComputing
     | [x, ..rest] => rewrite none x (Inl byComputing), List.filterMapNone rest f (other later => none other (Inr later))
+
+--| `filterMap` gives nothing just when `f` gives nothing on every element
+--| ([`List.filterMapNone`] is one way round).
+theorem List.isEmptyFilterMap ∀ (f: a → Option b) (xs: List a): (xs.filterMap f).isEmpty ↔ (∀ (x ∈ xs) => f x = None) :=
+  {
+    forward = none =>
+      x member =>
+        match found: f x with
+          | None => byComputing
+          | Some y =>
+            let filled := List.notEmptyOfMem (xs.filterMap f) y (List.memFilterMapIntro f x y xs member found)
+            (Bool.falseNotTrue (Eq.trans filled.flipped none)).impossible,
+    backward = all => rewrite List.filterMapNone xs f all
+  }
+
+--| A filtered list is empty just when no element passes the test.
+theorem List.isEmptyFilter ∀ (xs: List a) (p: a → Bool): (xs.filter p).isEmpty = !(xs.any p) := match xs with
+  | [] => byComputing
+  | [x, ..rest] =>
+    match holds: p x with
+      | True => byComputing
+      | False => List.isEmptyFilter rest p
+
+--| `flatMap` gives nothing just when `f` gives the empty list on every element.
+--|
+--| Proof idea: something in `f x` is something in the whole, and something in the
+--| whole came from some `f x`.
+theorem List.isEmptyFlatMap ∀ (f: a → List b) (xs: List a): (xs.flatMap f).isEmpty ↔ (∀ (x ∈ xs) => (f x).isEmpty) := {
+  forward = none =>
+    x member =>
+      match made: f x with
+        | [] => byComputing
+        | [y, .._] =>
+          let among: y ∈ f x := rewrite made then Inl byComputing
+          let filled := List.notEmptyOfMem (xs.flatMap f) y (List.memFlatMapIntro f x y xs member among)
+          (Bool.falseNotTrue (Eq.trans filled.flipped none)).impossible,
+  backward = all =>
+    match made: xs.flatMap f with
+      | [] => byComputing
+      | [y, ..rest] =>
+        let listed: y ∈ xs.flatMap f := rewrite made then Inl byComputing
+        let (x, member, among) := List.memFlatMap.forward listed
+        let filled := List.notEmptyOfMem (f x) y among
+        (Bool.falseNotTrue (Eq.trans filled.flipped (all x member))).impossible
+}
+
+--| `concatMap` gives nothing just when `f` gives the empty list on every element
+--| ([`List.isEmptyFlatMap`] is the same for `flatMap`).
+--|
+--| Proof idea: `concatMap` is a join of `f x` and the rest, empty just when both
+--| are ([`List.isEmptyAppend`]).
+theorem List.isEmptyConcatMap ∀ (f: a → List b) (xs: List a):
+    (xs.concatMap f).isEmpty ↔ (∀ (x ∈ xs) => (f x).isEmpty) :=
+  match xs with
+    | [] => cases
+    | [x, ..rest] =>
+      let later := List.isEmptyConcatMap f rest
+      let split := List.isEmptyAppend (f x) (rest.concatMap f)
+      {
+        forward = none =>
+          let (here, others) := (rewrite split at none then none).read
+          y member =>
+            match member with
+              | Inl same => rewrite <- same then here
+              | Inr among => later.forward others y among,
+        backward = all =>
+          rewrite split then Both (all x (Inl byComputing)) (later.backward (y among => all y (Inr among)))
+      }
 
 --| A list with no repeats, on which `f` gives something only at `chosen`, keeps
 --| only what `f` gives there: `xs.filterMap f = [kept]`.

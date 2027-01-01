@@ -169,6 +169,15 @@ impl<'t> Parser<'t> {
             let arm = self.mark();
             let bar = self.bump().span;
             let patterns = self.mark();
+            let depth = self.depth_before[arm as usize];
+            let around = (self.arm_around)
+                .filter(|(_, at)| alts > 0 && *at == depth)
+                .map(|(arms, _)| arms);
+            if around == Some(Arms::Operations)
+                && let Some(d) = self.clause_of_the_arms_around()
+            {
+                return Err(d.into());
+            }
             let mut n = 1;
             self.alt_pattern()?;
             while self.eat(&Tok::Comma) {
@@ -191,8 +200,7 @@ impl<'t> Parser<'t> {
                     e = e.with_note(
                         "an absurd alternative ends at its `()`: start the next `|` on a new line",
                     );
-                } else if alts > 0 && self.arm_around == Some((n, self.depth_before[arm as usize]))
-                {
+                } else if around == Some(Arms::Patterns(n)) {
                     e = e.with_note(super::NESTED_MATCH_NOTE);
                 } else if let Some(note) = self.or_rows((patterns, self.mark()), m) {
                     e = e.with_note(note);
@@ -201,8 +209,7 @@ impl<'t> Parser<'t> {
             }
             let absurd = self.absurd_since(patterns);
             self.guard()?;
-            let depth = self.depth_before[arm as usize];
-            let around = self.arm_around.replace((scrutinees, depth));
+            let around = (self.arm_around).replace((Arms::Patterns(scrutinees), depth));
             let body = self.arm_body(absurd, "`=>`");
             self.arm_around = around;
             body?;
@@ -214,6 +221,42 @@ impl<'t> Parser<'t> {
         }
         self.node(start, NodeKind::Match);
         Ok(())
+    }
+
+    /// The error for an arm of a `match` in a clause of a `handle` or a `match
+    /// reify`, next after its `|`, that can only be the next clause: `return x
+    /// => …`, or `op p, k => …` with an operation's name, which no pattern
+    /// starts with.
+    #[cold]
+    #[inline(never)]
+    fn clause_of_the_arms_around(&self) -> Option<Diagnostic> {
+        let token = self.tokens.get(self.pos)?;
+        let clause = match &token.tok {
+            Tok::KwReturn => "`return`".to_string(),
+            // A variable, which is all that else starts so, stands alone.
+            Tok::Lower(name)
+                if name.contains('.')
+                    || !matches!(
+                        self.peek_at(1),
+                        Some(
+                            Tok::Comma
+                                | Tok::Arrow
+                                | Tok::FatArrow
+                                | Tok::Pipe
+                                | Tok::KwIf
+                                | Tok::PlusPlus
+                        ) | None
+                    ) =>
+            {
+                format!("the operation `{name}`")
+            }
+            _ => return None,
+        };
+        let d = error(
+            token.span,
+            format!("this arm, for {clause}, belongs to the inner `match`, which can't have it"),
+        );
+        Some(d.with_note(super::NESTED_MATCH_NOTE))
     }
 
     /// The note for an arm whose patterns, the tokens `from..to`, are read as an

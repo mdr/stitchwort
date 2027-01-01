@@ -469,7 +469,7 @@ theorem InfiniteGraph.aStarRelaxBest ∀ [auto ord: Ord v] (costs: Graph.Costs v
                       InfiniteGraph.aStarRelaxKeeps costs heuristic cost rest more
                         (costs.set best next (cost + weight))
                         entry
-                        (Set.containsInsert entry queue))
+                        (Set.containsInsert queue entry))
 
 --| Relaxing edges never raises a cost `best` has.
 theorem InfiniteGraph.aStarRelaxLowers ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (heuristic: v → Nat) (cost: Nat)
@@ -1755,7 +1755,7 @@ theorem InfiniteGraph.aStarPathRelaxTrails ∀ [auto ord: Ord v] (graph: Infinit
                   Witness
                     (trailOf next weight)
                     (Both
-                      (rewrite equal then Map.getInsert next (trailOf next weight) trails)
+                      (rewrite equal then Map.getInsert trails next (trailOf next weight))
                       (rewrite equal, total then made next weight (Inl byComputing)))
                 | False =>
                   let unchanged := Eq.trans (costs.getSetOther best next (cost + weight) vertex same.read).flipped got

@@ -547,6 +547,80 @@ pub(crate) fn told_instead(
     e
 }
 
+/// What a way of checking some code failed with, where another way is tried
+/// whose error stands, for what is told of the two.
+///
+/// The second way can fail at something the first had done: a `rewrite` finds
+/// its rule in a goal partly folded and not in the one computed. What the
+/// first failed at, further on, is then what is wrong with the program, and
+/// the second's error is one that it wouldn't have with that mended (SW-9354).
+pub(crate) struct WayTried(Vec<Diagnostic>);
+
+impl WayTried {
+    /// A way that failed with `e`, and with `others` in other arms.
+    pub(crate) fn new(e: &Diagnostic, others: Vec<Diagnostic>) -> WayTried {
+        let mut found = Vec::new();
+        for e in std::iter::once(e).chain(&others) {
+            found.extend(std::iter::once(e).chain(e.beside()).filter(|e| {
+                // Neither an error for more to be known, which the second way
+                // may have known, nor one that only chooses what is tried.
+                let waits = e.kind.is_unfinished()
+                    || matches!(e.kind, Kind::CannotInfer | Kind::OwnCallEscapes);
+                !e.is_untold() && !waits && !undo::fatal(e) && e.kind != Kind::OpenGoal
+            }));
+        }
+        WayTried(
+            (found.into_iter())
+                .map(|e| e.clone().keep_beside(|_| false))
+                .collect(),
+        )
+    }
+
+    /// `second`, what the second way failed with, which noted errors of other
+    /// arms after the first `noted`: with those of its errors that the first
+    /// way got past left untold, and what that failed at further on told in
+    /// their place. What is tried next still goes by all the second's.
+    #[cold]
+    pub(crate) fn told_where_further(
+        self,
+        cx: &crate::check::Ctx,
+        second: Diagnostic,
+        noted: usize,
+    ) -> Diagnostic {
+        if undo::fatal(&second) || second.kind == Kind::OpenGoal {
+            return second;
+        }
+        let after = |e: &Diagnostic, f: &Diagnostic| match (e.primary_span(), f.primary_span()) {
+            (Some(e), Some(f)) => e.file == f.file && e.end <= f.start,
+            _ => false,
+        };
+        let mut branches = cx.e.attempt.branch_errors.borrow_mut();
+        let later = branches.get_mut(noted..).unwrap_or_default();
+        let errors = std::iter::once(&second).chain(&*later);
+        let told: Vec<&Diagnostic> = errors
+            .flat_map(|e| std::iter::once(e).chain(e.beside()))
+            .filter(|e| !e.is_untold())
+            .collect();
+        // What the second way failed at too it got to itself, and its errors
+        // before that are in other arms.
+        let missed: Vec<&Diagnostic> = (self.0.iter())
+            .filter(|f| !told.iter().any(|e| undo::same_place(e, f)))
+            .collect();
+        let (past, kept): (Vec<&Diagnostic>, Vec<&Diagnostic>) =
+            (told.into_iter()).partition(|e| {
+                missed.iter().any(|f| after(e, f)) && !self.0.iter().any(|f| undo::same_place(e, f))
+            });
+        if past.is_empty() {
+            return second;
+        }
+        let further = (missed.into_iter()).filter(|f| past.iter().any(|e| after(e, f)));
+        let found = (kept.into_iter().chain(further))
+            .map(|e| e.clone().keep_beside(|_| false))
+            .collect();
+        told_instead(second, later, found)
+    }
+}
+
 /// What there was before a check, to go back to before another.
 pub(crate) struct Before {
     warnings: usize,

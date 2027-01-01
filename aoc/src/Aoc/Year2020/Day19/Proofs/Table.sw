@@ -11,7 +11,7 @@ theorem tableGet ∀ (entries: List (Nat, Rule)) (number: Nat): (ruleTable entri
     | [] => byComputing
     | [(entryNumber, rule), ..later] =>
       match same: entryNumber == number with
-        | True => rewrite same.read then Map.getInsert number rule (ruleTable later)
+        | True => rewrite same.read then Map.getInsert (ruleTable later) number rule
         | False =>
           Eq.trans
             (Map.getInsertOther (ruleTable later) entryNumber rule number (equal => same.read equal.flipped))

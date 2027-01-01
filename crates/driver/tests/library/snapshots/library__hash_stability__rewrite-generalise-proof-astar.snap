@@ -2,4 +2,4 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
-Main.boundedFound 5e786ce8d53bd1754356efb06e20c1135f46c0a7f48a427b6114146fc8683bc7
+Main.boundedFound 56e0bc2a65ed0ed5c77d282c064045ae4a30635ef1cf6c1dccee2af7b586c762

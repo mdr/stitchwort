@@ -145,14 +145,14 @@ theorem totalInsert ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: Ve
       let base := terms.remove x
       let gone: base.get x = None := Map.getRemove terms x
       let replaced: terms.insert x c = base.insert x c := Map.ext (terms.insert x c) (base.insert x c) (other =>
-        if e: other = x then rewrite e then Eq.trans (Map.getInsert x c terms) (Map.getInsert x c base).flipped
+        if e: other = x then rewrite e then Eq.trans (Map.getInsert terms x c) (Map.getInsert base x c).flipped
         else
           calc (terms.insert x c).get other
             _ = terms.get other := Map.getInsertOther terms x c other e
             _ = base.get other := (Map.getRemoveOther terms x other e).flipped
             _ = (base.insert x c).get other := (Map.getInsertOther base x c other e).flipped)
       let restored: terms = base.insert x old := Map.ext terms (base.insert x old) (other =>
-        if e: other = x then rewrite e then Eq.trans got (Map.getInsert x old base).flipped
+        if e: other = x then rewrite e then Eq.trans got (Map.getInsert base x old).flipped
         else
           calc terms.get other
             _ = base.get other := (Map.getRemoveOther terms x other e).flipped
@@ -748,7 +748,7 @@ theorem totalInsertWith ∀ [auto ordV: Ord v] [auto field: Field k] [auto space
   let new := Map.combine Add.add c (terms.get x)
   let same: Map.insertWith terms x c Add.add = terms.insert x new := Map.ext _ _ (key =>
     if at: key = x then
-      rewrite at then Eq.trans (Map.getInsertWithCombine terms x c Add.add) (Map.getInsert x new terms).flipped
+      rewrite at then Eq.trans (Map.getInsertWithCombine terms x c Add.add) (Map.getInsert terms x new).flipped
     else Eq.trans (Map.getInsertWithOther terms x c key at Add.add) (Map.getInsertOther terms x new key at).flipped)
   let split: space.scale new y = space.scale c y + space.scale old y := match got: terms.get x with
     | None => rewrite VectorSpace.scaleZeroLeft y, Add.addZero (space.scale c y)

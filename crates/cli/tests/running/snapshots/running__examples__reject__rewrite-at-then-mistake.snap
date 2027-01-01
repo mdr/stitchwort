@@ -1,0 +1,41 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/rewrite-at-then-mistake.sw:15:39 ]
+    │
+ 15 │   | (a, b) => rewrite pair at is then (3: Nat)
+    │                                       ────┬───  
+    │                                           ╰───── expected `n = Succ (x + x)`, but this has type `Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/rewrite-at-then-mistake.sw:18:110 ]
+    │
+ 18 │ theorem totalInGoal ∀ (x: Nat): sum x = x + (x + 1) := match pair: both x with | (a, b) => rewrite pair then (3: Nat)
+    │                                                                                                              ────┬───  
+    │                                                                                                                  ╰───── expected `a + b = Succ (x + x)`, but this has type `Nat`
+    │ 
+    │ Note 1: `(a, b).fst + (a, b).snd = Succ (x + x)` as written
+    │ 
+    │ Note 2: `rewrite pair` replaced 2 occurrences of `both x`; to rewrite only some of them, state the equation for that part and rewrite by it
+────╯
+[E-REWRITE-NOTHING] Error: `rewrite` found no `both x` in the type of `is`
+    ╭─[ reject/rewrite-at-then-mistake.sw:21:101 ]
+    │
+ 21 │ theorem nothingThere ∀ (x n: Nat) (is: n = 1): n = 1 := match pair: both x with | (a, b) => rewrite pair at is then is
+    │                                                                     ───┬──                          ──┬─  
+    │                                                                        ╰────────────────────────────────── this `match` replaced `both x` with `(a, b)`
+    │                                                                                                       │   
+    │                                                                                                       ╰─── looking for `both x`
+    │ 
+    │ Note 1: inside the `match`, `both x` is replaced with `(a, b)` in the goal, in the hypotheses and in the `let`-bound lemmas from before the `match`, so `is` is already refined: use it as it is
+    │ 
+    │ Note 2: `is`: `n = 1`
+    │ 
+    │ Note 3: the search compares what terms compute to: it looked for `(x, Succ x)`, what `both x` computes to, in what the type of `is` computes to
+    │ 
+    │ Note 4: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ 
+    │ Note 5: to replace the right side by the left, write `rewrite <- …`
+────╯

@@ -918,11 +918,25 @@ pub(super) fn match_equation_in_side_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Op
         .find_map(|(base, needle, _, _, equation)| {
             let eq = (*equation)?;
             let needle = needle.shift(&g, level - base, 0).ok()?;
-            if matches!(needle.strip_loc(), Term::Var(_))
-                || !normals.iter().any(|t| crate::matching::occurs(&needle, t))
-            {
+            if matches!(needle.strip_loc(), Term::Var(_)) {
                 return None;
             }
+            // Or the scrutinee as its equation has it, `numbered xs`, which
+            // the goal shows where the part it computes to isn't the whole of
+            // what the `match` is on (`(numbered xs).snd`).
+            let held = |needle: &Term| normals.iter().any(|t| crate::matching::occurs(needle, t));
+            let (needle, when) = match held(&needle) {
+                true => (needle, "after computing "),
+                false => {
+                    let Value::Eq(_, whole, _) = force(&g, cx.types[eq].clone()).ok()? else {
+                        return None;
+                    };
+                    let whole = (cx.quote_shown_for_note(&whole)).filter(|whole| {
+                        !matches!(whole.strip_loc(), Term::Var(_)) && held(whole)
+                    })?;
+                    (whole, "")
+                }
+            };
             let (name, ty) = (&cx.names[eq], cx.show(&cx.types[eq]));
             let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &needle);
             // The compiler's own name for the equation of an unnamed `match`.
@@ -938,7 +952,7 @@ pub(super) fn match_equation_in_side_note(cx: &Ctx, sides: &[NoteSide; 2]) -> Op
                 ),
             };
             Some(format!(
-                "a side still holds the `match`'s scrutinee after computing (as `{shown}`), \
+                "a side still holds the `match`'s scrutinee {when}(as `{shown}`), \
                  which the `match` didn't replace: {equation}, {uses}"
             ))
         })

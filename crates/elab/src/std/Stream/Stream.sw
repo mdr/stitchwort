@@ -940,7 +940,7 @@ theorem Stream.seenInsert ∀ [auto ord: Ord a] (g: Nat → a) (i: Nat) (x: a) (
   if h: y = x then
     (rewrite h at got then
       (rewrite h then
-        (rewrite Map.getInsert x i seen at got then (rewrite <- Option.someInjective got then Both arithmetic here))))
+        (rewrite Map.getInsert seen x i at got then (rewrite <- Option.someInjective got then Both arithmetic here))))
   else (rewrite Map.getInsertOther seen x i y h at got then (let r := inv y j got; Both arithmetic r.right))
 
 --| What the seen-map of `findRepeat` holds before position `i`.
@@ -973,7 +973,7 @@ theorem Stream.seenOkInsert ∀ [auto ord: Ord a] (g: Nat → a) (i: Nat) (seen:
     firstSeen = (y j got k hk =>
       if h: y = g i then
         (rewrite h at got then
-          (rewrite Map.getInsert (g i) i seen at got then
+          (rewrite Map.getInsert seen (g i) i at got then
             (rewrite <- Option.someInjective got at hk then
               (h2 =>
                 (let c := ok.covers k hk;
@@ -982,7 +982,7 @@ theorem Stream.seenOkInsert ∀ [auto ord: Ord a] (g: Nat → a) (i: Nat) (seen:
                      (miss.flipped.trans (rewrite h at h2 then (rewrite h2 at cm then cm))))).impossible))))
       else (rewrite Map.getInsertOther seen (g i) i y h at got then ok.firstSeen y j got k hk)),
     covers = (k hk =>
-      if h: g k = g i then (rewrite h then Witness i (Map.getInsert (g i) i seen))
+      if h: g k = g i then (rewrite h then Witness i (Map.getInsert seen (g i) i))
       else
         Exists.elim (ok.covers k (if hh: k = i then (h (rewrite hh)).impossible else arithmetic)) (m cm =>
           Witness m ((Map.getInsertOther seen (g i) i (g k) h).trans cm))),

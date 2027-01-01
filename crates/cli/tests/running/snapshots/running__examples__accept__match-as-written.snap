@@ -43,7 +43,9 @@ try: write `_`
     │ 
     │ Note 2: computed, the expression is `True` and the goal `1 = 1`, which doesn't contain it
     │ 
-    │ Note 3: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+    │ Note 3: `big` says what it is in each arm: `rewrite big` there puts that in its place
+    │ 
+    │ Note 4: only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
 ────╯
 [W-UNREACHABLE] Warning: this case can't happen
     ╭─[ accept/match-as-written.sw:48:3 ]
@@ -65,5 +67,7 @@ try: write `_`
     │ 
     │ Note 2: computed, the expression is `11 <= n` and the goal `3 = 3`, which doesn't contain it
     │ 
-    │ Note 3: (see the note above: "only the expression's own…")
+    │ Note 3: `e` says what it is in each arm: `rewrite e` there puts that in its place
+    │ 
+    │ Note 4: (see the note above: "only the expression's own…")
 ────╯

@@ -137,6 +137,12 @@ pub(crate) const LOOP_MOVED: &str = "loop.moved";
 /// all that two sides differ in (`Ctx::thunk_note`). The name is provisional.
 pub(crate) const THUNK_ETA: &str = "thunk.eta";
 
+/// `@[moved.pure]`, in the standard library only: the theorem is the equation
+/// of a program that performs nothing, moved to other abilities, with its
+/// result. The note for two sides that differ in such a move names it
+/// (`moves_note` in `check/messages.rs`). The name is provisional.
+pub(crate) const MOVED_PURE: &str = "moved.pure";
+
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error
 /// that says an automatic argument of a call of the definition can't be
 /// settled, a proof that stays undecided or an instance that doesn't fit the
@@ -397,6 +403,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
         argument: "",
         doc: "in the standard library only: the equation `(() => run ()) = run`, which the \
               message names where two sides differ in nothing else",
+    },
+    Spec {
+        name: MOVED_PURE,
+        targets: &[Target::Theorem],
+        argument: "",
+        doc: "in the standard library only: the equation of a program that performs nothing, \
+              moved to other abilities, with its result, which the message names where two \
+              sides differ in such a move",
     },
     Spec {
         name: LOOP_MOVED,
@@ -999,6 +1013,9 @@ impl Elaborator {
             self.library_only(a)?;
         }
         if let Some((a, _)) = checked.get(THUNK_ETA) {
+            self.library_only(a)?;
+        }
+        if let Some((a, _)) = checked.get(MOVED_PURE) {
             self.library_only(a)?;
         }
         Ok(DefinitionAttributes {

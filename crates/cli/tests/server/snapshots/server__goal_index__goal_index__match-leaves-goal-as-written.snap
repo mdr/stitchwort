@@ -1,0 +1,134 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "W-MATCH-NOT-FOUND",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "looked for `numbered items`",
+        "range": [
+          7,
+          92,
+          7,
+          106
+        ]
+      }
+    ],
+    "message": "this `match` didn't find its expression in the goal, so every arm has the goal unchanged",
+    "notes": [
+      "in the goal `(numbered items).snd.length = items.length`",
+      "computed, the expression is `(items, items.map (item => Succ item))` and the goal `(items.map (item => Succ item)).length = items.length`, which doesn't contain it",
+      "`both` says what it is in each arm: `rewrite both` there puts that in its place",
+      "only the expression's own term is found in what the goal computes to, not another equal to it: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)"
+    ],
+    "range": [
+      7,
+      92,
+      7,
+      106
+    ],
+    "severity": "warning"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "items",
+          "type": "List Nat"
+        },
+        {
+          "name": "first",
+          "type": "List Nat"
+        },
+        {
+          "name": "second",
+          "type": "List Nat"
+        },
+        {
+          "name": "both",
+          "type": "numbered items = (first, second)"
+        }
+      ],
+      "lemma": "theorem keptGoal1 (items: List Nat) (first: List Nat) (second: List Nat) (both: numbered items = (first, second)): (numbered items).snd.length = items.length := ?",
+      "target": "(numbered items).snd.length = items.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "items: List Nat\nfirst: List Nat\nsecond: List Nat\nboth: numbered items = (first, second)\n⊢ (numbered items).snd.length = items.length",
+        "range": [
+          8,
+          23,
+          8,
+          24
+        ]
+      }
+    ],
+    "message": "in `kept`",
+    "notes": [],
+    "range": [
+      8,
+      23,
+      8,
+      24
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "items",
+          "type": "List Nat"
+        },
+        {
+          "name": "first",
+          "type": "List Nat"
+        },
+        {
+          "name": "second",
+          "type": "List Nat"
+        },
+        {
+          "name": "both",
+          "type": "numbered items = (first, second)"
+        }
+      ],
+      "lemma": "theorem replacedGoal1 (items: List Nat) (first: List Nat) (second: List Nat) (both: numbered items = (first, second)): (first, second).snd.length = items.length := ?",
+      "target": "(first, second).snd.length = items.length",
+      "targetComputed": "second.length = items.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "items: List Nat\nfirst: List Nat\nsecond: List Nat\nboth: numbered items = (first, second)\n⊢ (first, second).snd.length = items.length\n  computes to second.length = items.length",
+        "range": [
+          12,
+          41,
+          12,
+          42
+        ]
+      }
+    ],
+    "message": "in `replaced`",
+    "notes": [],
+    "range": [
+      12,
+      41,
+      12,
+      42
+    ],
+    "severity": "goal"
+  }
+]

@@ -667,13 +667,17 @@ fn check_computed(
     let mut said = snapshot.restore_saying(cx);
     // Reported if the second way runs out.
     let e = said.with(e);
+    let first = crate::further::WayTried::new(&e, Vec::new());
     cx.written_goal = written;
     let _noted = crate::progress::retrying(cx.e, &e);
     let fired = crate::retries::fire(crate::retries::Site::MatchNamed, Some(expr.span()), &e);
+    let noted = cx.e.attempt.branch_errors.borrow().len();
     let result = check_match(cx, expr, expected);
     // Not found either time: said of the goal as written.
     said.in_place(cx);
-    fired.finish(result)
+    fired
+        .finish(result)
+        .map_err(|second| first.told_where_further(cx, second, noted))
 }
 
 /// Whether `goal` is a proposition, as far as a few steps tell.
@@ -5723,6 +5727,11 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
                 Ok(solved) => free_levels(&solved, depth),
                 Err(_) => free_levels(body, depth),
             });
+        // What the arms use of the equations beside what a `?` may: a hole
+        // stands for a proof that may use all in scope.
+        let written = (body.as_ref().ok())
+            .map(|body| free_levels_outside_goals(cx, body, depth))
+            .unwrap_or_default();
         let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
         // The expressions warned about, here or on an earlier try.
         let mut unfound = Vec::new();
@@ -5737,9 +5746,15 @@ fn leave_arms(cx: &mut Ctx, arms: Box<Arms>, body: Result<Term>) -> Result<Term>
             {
                 body.is_err()
             } else {
-                (equations.iter()).any(|&(j, level)| {
-                    j == i && used.as_ref().is_none_or(|used| !used.contains(&level))
-                })
+                // An arm still to be written may use the equation yet. But what
+                // its goal shows is what it is written by, and that has the
+                // expression where the arm's pattern is expected.
+                let used = match warning.kind {
+                    stitchwort_syntax::Kind::MatchLeftAsWritten if body.is_ok() => Some(&written),
+                    _ => used.as_ref(),
+                };
+                (equations.iter())
+                    .any(|&(j, level)| j == i && used.is_none_or(|used| !used.contains(&level)))
             };
             // Failing arms that write the equation's name can't be checked
             // for using it, and the failure is then about what they do
@@ -6441,12 +6456,23 @@ fn not_found(
             && goal_folded.is_some_and(|folded| occurs(&s.term, folded))
         {
             advised = true;
+            warning = warning.with_kind(stitchwort_syntax::Kind::MatchLeftAsWritten);
             let normal_shown = pretty::term_for_message_in(&g, cx.e, &names, normal);
             let goal_normal_shown = pretty::term_for_message_in(&g, cx.e, &names, goal_normal);
             warning = warning.with_note(format!(
                 "computed, the expression is `{normal_shown}` and the goal \
                  `{goal_normal_shown}`, which doesn't contain it"
             ));
+            if let Some(name) = &s.name
+                && name.text != crate::decreasing::FOUND
+                && name.text != TESTED
+            {
+                warning = warning.with_note(format!(
+                    "`{name}` says what it is in each arm: `rewrite {name}` there puts that in \
+                     its place",
+                    name = name.text
+                ));
+            }
         }
         warning = warning.with_generic_note(
             "only the expression's own term is found in what the goal computes to, not another \
@@ -7114,6 +7140,31 @@ pub(crate) fn free_levels(term: &Term, depth: usize) -> Vec<usize> {
         }
     }
     out
+}
+
+/// [`free_levels`] of `term`, solved as far as it is, but for the variables that
+/// only the open goals in it are given.
+fn free_levels_outside_goals(cx: &Ctx, term: &Term, depth: usize) -> Vec<usize> {
+    let solved = cx.e.zonk_keeping(term, depth, &|_| true);
+    let term = solved.as_ref().unwrap_or(term);
+    let mut all = free_levels(term, depth);
+    for (t, under) in term.subterms() {
+        let Term::App(function, given, _) = t else {
+            continue;
+        };
+        let mut head = function.strip_loc();
+        while let Term::App(function, ..) = head {
+            head = function.strip_loc();
+        }
+        if matches!(head, Term::Meta(m) if cx.e.is_goal(*m)) {
+            for level in free_levels(given, depth + under) {
+                if let Some(at) = all.iter().position(|l| *l == level) {
+                    all.swap_remove(at);
+                }
+            }
+        }
+    }
+    all
 }
 
 /// Whether `needle` (a term in some context) occurs in `hay` (in the same

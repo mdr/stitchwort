@@ -17,7 +17,7 @@ use stitchwort_core::partial::Primitive;
 use stitchwort_core::pretty::Declaration;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, eval, force, force_solved};
-use stitchwort_core::{DataId, DefId, Ev, Icit, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, Icit, Sort, Term, Value};
 use stitchwort_syntax::ast::{
     Bracket, Expr, Name as AstName, NodeId, NodeKey, SECTION, generator_method,
 };
@@ -1881,6 +1881,25 @@ fn find_in_view(
                         .iter()
                         .any(|(n, _)| **n == *field.text)
                 {
+                    if let Some(about) = proof_about_data(cx, d, &field.text) {
+                        return Err(cx
+                            .error(
+                                "E-PROP-ELIM",
+                                format!("can't take field `{}` out of a proof", field.text),
+                                format!(
+                                    "`{}` is a proposition, and `{}` is a proof about its data, \
+                                     {about}",
+                                    g.data(d).name(),
+                                    field.text
+                                ),
+                            )
+                            .with_note(format!(
+                                "where a proof is wanted, a pattern gets it out with the data it \
+                                 is about: `let {{ {}, .. }} := {}`",
+                                field.text,
+                                crate::queue::syntax(recv)
+                            )));
+                    }
                     return Err(cx.error(
                         "E-PROP-ELIM",
                         format!("can't take field `{}` out of a proof", field.text),
@@ -1950,6 +1969,24 @@ fn find_in_view(
             }
         }
     }
+}
+
+/// The data fields that the field `field` of the record `d`, a proposition,
+/// is about, as a message names them, where it is a proof itself: taken out by
+/// its name, its type would name them outside the proof. `None` for a field of
+/// data.
+#[cold]
+#[inline(never)]
+fn proof_about_data(cx: &Ctx, d: DataId, field: &str) -> Option<String> {
+    let g = cx.g();
+    let ctor = &g.data(d).ctors()[0];
+    let at = (ctor.fields.iter()).position(|(name, _)| **name == *field)?;
+    let proof = |i: usize| matches!(ctor.field_sorts.get(i), Some(Sort::Prop));
+    let about: Vec<String> = (0..at)
+        .filter(|&i| !proof(i) && ctor.fields[at].1.mentions(at - 1 - i))
+        .map(|i| format!("`{}`", ctor.fields[i].0))
+        .collect();
+    (proof(at) && !about.is_empty()).then(|| about.join(" and "))
 }
 
 /// A method section `.f` checked against `dom -> cod`, where `T.f` takes one

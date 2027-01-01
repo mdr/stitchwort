@@ -50,8 +50,8 @@ theorem totalIndicator ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Map 
           if same: y = x then
             let none: coef m x = Add.zero := rewrite <- same, fresh
             let one: valueOr [space := VectorSpace.ofField] (indicator x) x = Mul.one :=
-              rewrite Map.getInsert x Mul.one Map.empty
-            let got: coef (m.insert y c) x = c := rewrite same, Map.getInsert x c m
+              rewrite Map.getInsert Map.empty x Mul.one
+            let got: coef (m.insert y c) x = c := rewrite same, Map.getInsert m x c
             calc total [space := VectorSpace.ofField] (indicator x) m
               + c * valueOr [space := VectorSpace.ofField] (indicator x) y
               _ = Add.zero + c * valueOr [space := VectorSpace.ofField] (indicator x) x := rewrite before, none, same
@@ -278,7 +278,7 @@ theorem reducedInsert ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Fie
         Option.someInjective
           (calc Some row
             _ = (cleared.insert pivot.variable row).get pivot.variable :=
-              (Map.getInsert pivot.variable row cleared).flipped
+              (Map.getInsert cleared pivot.variable row).flipped
             _ = (cleared.insert pivot.variable row).get p :=
               (Eq.cong (x => (cleared.insert pivot.variable row).get x) atPivot).flipped
             _ = Some r := got)
@@ -402,7 +402,7 @@ theorem reduceBack ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field 
               after
           let rowBalanced: Balanced a row :=
             nextBalanced row
-              ((Map.memValues next row).backward (pivot.variable, Map.getInsert pivot.variable row cleared))
+              ((Map.memValues next row).backward (pivot.variable, Map.getInsert cleared pivot.variable row))
           let old: ∀ (r ∈ solved.values) => Balanced a r := r member =>
             let (key, got) := (Map.memValues solved r).forward member
             let ne: key ≠ pivot.variable := same =>
@@ -430,7 +430,7 @@ theorem totalSingle ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: Ve
     (_ => (VectorSpace.scaleZeroLeft (valueOr a x)).flipped)
     (y c m before fresh rest =>
       let coefY: coef m y = Add.zero := rewrite fresh
-      let coefNew: coef (m.insert y c) y = c := rewrite Map.getInsert y c m
+      let coefNew: coef (m.insert y c) y = c := rewrite Map.getInsert m y c
       let restBefore: ∀ (z: v) => z ≠ x → space.scale (coef m z) (valueOr a z) = Add.zero := z ne =>
         if same: z = y then rewrite same, coefY then VectorSpace.scaleZeroLeft (valueOr a y)
         else

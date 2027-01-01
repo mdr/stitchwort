@@ -178,8 +178,8 @@ def Map.removeIn [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key
 def Map.fromUndirectedEdges [auto ord: Ord v] (edges: List (v, v)): Map v (Set v) :=
   edges.foldLeft Map.empty (m edge => (m.insertIn edge.fst edge.snd).insertIn edge.snd edge.fst)
 
-theorem Set.containsInsert ∀ [auto ord: Ord k] (key: k) (s: Set k): (s |> Set.insert key |> Set.contains key) = True :=
-  rewrite Map.getInsert key () s.items
+theorem Set.containsInsert ∀ [auto ord: Ord k] (s: Set k) (key: k): (s |> Set.insert key |> Set.contains key) = True :=
+  rewrite Map.getInsert s.items key ()
 
 theorem List.toSetFromList ∀ [auto ord: Ord k] (items: List k): items.toSet = Set.fromList items := byComputing
 
