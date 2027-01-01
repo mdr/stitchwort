@@ -8703,7 +8703,7 @@ fn check_or_run_computed(
     }
     let reaches = computed_call_reaches(cx, expr)?;
     if matches!(reaches, Reaches::Value) {
-        return Ok((check(cx, expr, t)?, false));
+        return Ok((crate::known_arms::given_once(cx, expr, t)?, false));
     }
     let in_place = matches!(computed_head(cx, expr)?, Some((Expr::Lam(..), _)));
     let ran = crate::undo::transaction(cx, |cx| {
@@ -8736,7 +8736,7 @@ fn check_or_run_computed(
     })?;
     match ran {
         Some(c) => Ok((c, true)),
-        None => Ok((check(cx, expr, t)?, false)),
+        None => Ok((crate::known_arms::given_once(cx, expr, t)?, false)),
     }
 }
 
@@ -11868,7 +11868,7 @@ pub fn pure_let(
     };
     drop(before);
     let block = match expected {
-        Some(t) => check(cx, body, t).map(|b| (b, t.clone())),
+        Some(t) => crate::known_arms::given_once(cx, body, t).map(|b| (b, t.clone())),
         None => infer(cx, body),
     };
     let_ends(cx, bound, block)

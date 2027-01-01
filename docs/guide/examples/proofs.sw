@@ -1,6 +1,7 @@
 -- Chapter 10: proofs.
 import Std (
   CommutativeRing,
+  Char,
   Cost,
   Eq,
   Exists,
@@ -713,3 +714,45 @@ theorem entryAtInside ∀ (xs: List Nat) (position: Nat)
     | eqIfFalseIfTrue _ fits _ => Void.impossible (fits inside)
     | eqIfFalseIfFalse _ fits _ _ => Void.impossible (fits inside)
 -- end induct-if
+
+-- begin relation
+def Next (low high: Nat): Prop := high = low + 1
+
+-- A way from one number to another, of one step or more.
+type Reaches (edge: Nat → Nat → Prop): (from to: Nat) → Prop =
+  | Directly (from to: Nat) (step: edge from to): Reaches edge from to
+  | Through (from middle to: Nat) (step: edge from middle) (more: Reaches edge middle to): Reaches edge from to
+
+theorem twoSteps: Reaches Next 0 2 := Through 0 1 2 byComputing (Directly 1 2 byComputing)
+-- end relation
+
+-- begin relation-cases
+theorem goesUp ∀ [low high: Nat] (way: Reaches Next low high): low < high := match way with
+  | Directly _ _ step => rewrite step then arithmetic
+  | Through _ _ _ step more =>
+    let beyond := goesUp more
+    rewrite step at beyond then arithmetic
+-- end relation-cases
+
+-- begin reads-back
+def pageRange(): {Parse Char} (Nat, Nat) :=
+  let first := Parse.nat()
+  Parse.char '-'
+  let last := Parse.nat()
+  (first, last)
+
+def written (first last: Nat): List Char := first.toText.toList ++ ['-', ..last.toText.toList]
+
+theorem pageRangeRuns ∀ (first last: Nat) (rest: List Char)
+    (stops: rest.takeWhile Parse.isDigit = []):
+    Parse.Runs pageRange (written first last) rest (first, last) :=
+  rewrite List.appendAssoc first.toText.toList ['-', ..last.toText.toList] rest then
+    Parse.runsOnThen
+      (Parse.runsNatText first _ byComputing)
+      (Parse.runsOnThen
+        (Parse.runsChar '-' _)
+        (Parse.runsOnMap (last => (first, last)) (Parse.runsNatText last rest stops)))
+
+theorem pageRangeReadsBack ∀ (first last: Nat): Parse.run (written first last) pageRange = Ok (first, last) :=
+  Parse.runsRun _ _ _ (pageRangeRuns first last [] byComputing)
+-- end reads-back

@@ -62,10 +62,10 @@ theorem BiMap.agreeInsert ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (forwa
                   (Option.noneNotSome c
                     (Eq.trans freshKey.flipped
                       ((agree key c).backward
-                        (rewrite Map.getInsertOther value key c sameValue.read backward at found))))
+                        (rewrite Map.getInsertOther backward value key c sameValue.read at found))))
             }
       | False =>
-        rewrite Map.getInsertOther key value a same.read forward then
+        rewrite Map.getInsertOther forward key value a same.read then
           match sameValue: c == value with
             | True =>
               rewrite sameValue.read, Map.getInsert value key backward then
@@ -75,7 +75,7 @@ theorem BiMap.agreeInsert ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (forwa
                       (Option.noneNotSome a (Eq.trans freshValue.flipped ((agree a value).forward found))),
                   backward = found => Void.impossible (same.read (Option.someInjective found).flipped)
                 }
-            | False => rewrite Map.getInsertOther value key c sameValue.read backward then agree a c
+            | False => rewrite Map.getInsertOther backward value key c sameValue.read then agree a c
 
 --| Removing a key and the value it is bound to keeps the two maps in agreement.
 theorem BiMap.agreeRemove ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (forward: Map k v) (backward: Map v k)
@@ -531,7 +531,7 @@ theorem BiMap.getInsertNewOther ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] 
   match BiMap.insertNewSome m key value result inserted with
     | Both freshKey (Both freshValue (Both forwardIs backwardIs)) =>
       rewrite BiMap.getEq result other, forwardIs, BiMap.getEq m other then
-        Map.getInsertOther key value other ne m.forward
+        Map.getInsertOther m.forward key value other ne
 
 --| After a successful `insertNew`, the value has the new key.
 theorem BiMap.keyOfInsertNew ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k)
@@ -551,7 +551,7 @@ theorem BiMap.keyOfInsertNewOther ∀ [auto ordKey: Ord k] [auto ordValue: Ord v
   match BiMap.insertNewSome m key value result inserted with
     | Both freshKey (Both freshValue (Both forwardIs backwardIs)) =>
       rewrite BiMap.keyOfEq result other, backwardIs, BiMap.keyOfEq m other then
-        Map.getInsertOther value key other ne m.backward
+        Map.getInsertOther m.backward value key other ne
 
 --| A successful `insertNew` adds one pair.
 theorem BiMap.sizeInsertNew ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap k v) (key: k)

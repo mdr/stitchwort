@@ -169,7 +169,7 @@ theorem settleReads ∀ (sheet: Sheet) (work: Work) (cell use: Cell) (formula: F
         | Inr blank =>
           match given.flipped.trans blank with
             | ()
-  Eq.cong (.getOrElse (Ok Blank)) (Map.getInsertOther _ _ _ other work.outcomes)
+  Eq.cong (.getOrElse (Ok Blank)) (Map.getInsertOther work.outcomes _ _ _ other)
 
 theorem settleAgrees ∀ (sheet: Sheet) (work: Work) (cell: Cell) (formula: Formula)
     (given: sheet.formulas.get cell = Some formula)
@@ -182,7 +182,7 @@ theorem settleAgrees ∀ (sheet: Sheet) (work: Work) (cell: Cell) (formula: Form
     → after.outcomes.get other = Some outcome :=
     other outcome found =>
       let apart: other ≠ cell := same => match (rewrite same at found then fresh.flipped.trans found) with | ()
-      (Map.getInsertOther _ _ _ apart work.outcomes).trans found
+      (Map.getInsertOther work.outcomes _ _ _ apart).trans found
   let still: ∀ (formula: Formula) => (∀ (use ∈ formula.uses) => Fixed sheet work use)
     → formula.value work.read = formula.value after.read :=
     other uses =>
@@ -208,7 +208,7 @@ theorem settleAgrees ∀ (sheet: Sheet) (work: Work) (cell: Cell) (formula: Form
         }
       )
     let before: work.outcomes.get other = Some outcome :=
-      (Map.getInsertOther _ _ _ same work.outcomes).flipped.trans found
+      (Map.getInsertOther work.outcomes _ _ _ same).flipped.trans found
     let (formula, has, agreed) := agrees other outcome before
     (
       formula,
@@ -319,11 +319,11 @@ theorem visitProgress ∀ (sheet: Sheet) (work: Work) (rest: Map Cell Formula) (
               clean = none => inner.clean none,
               grows = other outcome has =>
                 let apart: other ≠ cell := same => match (rewrite same at has then fresh.flipped.trans has) with | ()
-                (Map.getInsertOther _ _ _ apart before.outcomes).trans (inner.grows other outcome has),
+                (Map.getInsertOther before.outcomes _ _ _ apart).trans (inner.grows other outcome has),
               only = other missing =>
                 let apart: other ≠ cell := same =>
                   match (rewrite same at missing then missing.flipped.trans found) with | ()
-                (Map.getInsertOther _ _ _ apart before.outcomes).trans
+                (Map.getInsertOther before.outcomes _ _ _ apart).trans
                   (inner.only other ((Map.getRemoveOther rest _ _ apart).trans missing)),
               fixes = _ => fixedOne sheet _ cell (Inl (Map.containsInsertSame _ cell _))
             }

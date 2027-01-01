@@ -2513,7 +2513,7 @@ pub(super) fn check_arg(cx: &mut Ctx, head: &Term, value: &Expr, dom: &Value) ->
     let saved_arms = std::mem::replace(&mut cx.statement_arms, false);
     let result = crate::queue::framed(
         cx,
-        |cx| check(cx, value, &expected),
+        |cx| crate::known_arms::given_once(cx, value, &expected),
         |_| ArgFrame {
             head: head.clone(),
             value: value.clone(),

@@ -42,6 +42,27 @@ theorem Parse.runsNat ∀ (digits rest: List Char)
         (rewrite Parse.runFromNatThere state digits rest _ starts some all stops)
         (Both byComputing (Both arithmetic (arithmetic [List.lengthAppend digits rest]))))
 
+--| `nat` reads back a number as `toText` writes it, where the input doesn't go on with another digit:
+--| on "12," it gives 12 and leaves ",".
+theorem Parse.runsNatText ∀ (number: Nat) (rest: List Char)
+    (stops: rest.takeWhile Parse.isDigit = []):
+    Parse.Runs Parse.nat number.toText.toList rest number :=
+  let (some, all) := Text.toNatSomeDigits number.toText number (Text.toNatToText number)
+  Parse.runsOnSame
+    (Parse.runsNat number.toText.toList rest some all stops)
+    (Text.toNatSomeValue number.toText number (Text.toNatToText number))
+
+--| [`Parse.runsNatText`] for a number written with zeros in front up to `width` characters:
+--| on "007," it gives 7 and leaves ",".
+theorem Parse.runsNatPadLeft ∀ (number width: Nat) (rest: List Char)
+    (stops: rest.takeWhile Parse.isDigit = []):
+    Parse.Runs Parse.nat (number.toText.padLeft width '0').toList rest number :=
+  let text := number.toText.padLeft width '0'
+  let (some, all) := Text.toNatSomeDigits text number (Text.toNatPadLeftZero number width)
+  Parse.runsOnSame
+    (Parse.runsNat text.toList rest some all stops)
+    (Text.toNatSomeValue text number (Text.toNatPadLeftZero number width))
+
 --| `spaces` on a run of spaces and tabs, with `rest` not starting with one.
 theorem Parse.runsSpaces ∀ (blanks rest: List Char)
     (all: blanks.all Parse.isSpace = True)

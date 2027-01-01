@@ -165,6 +165,34 @@ fn a_rewrite_whose_check_runs_out_of_the_budget_is_used_as_written() {
     );
 }
 
+/// `f (f n)` is plain to see, and beside it is a long sum, which the usual
+/// search unfolds: putting its result back together takes some 2,000 steps,
+/// and the rewrite as written 20.
+const BESIDE_A_SUM: &str = "\
+def sumMap (g: Nat -> Nat): Nat -> Nat
+  | Zero => 0
+  | Succ n => g (Succ n) + sumMap g n
+
+theorem t (g: Nat -> Nat) (f: Nat -> Nat) (h: ∀ (n: Nat) => f (f n) = f n) (q: Nat -> Nat -> Prop) (n: Nat)
+    (k: q (f (f n)) (sumMap g 60)): q (f n) (sumMap g 60) :=
+  rewrite RULE at k then k
+";
+
+/// A rule whose argument is left open is asked of the unfolded goal first, for
+/// which argument it takes there. That is known long before the result of that
+/// search is checked, which ran out of the budget (SW-9342).
+#[test]
+fn a_rule_left_open_needs_no_more_than_the_same_rule_given_its_argument() {
+    for rule in ["h n", "h"] {
+        let text = BESIDE_A_SUM.replace("RULE", rule);
+        assert_eq!(
+            codes_and_warnings(Some(500), &text),
+            (vec![], vec![]),
+            "{rule}"
+        );
+    }
+}
+
 /// `run (x => …)`, about any function, is inside the call `hidden run g`,
 /// where only the search with the calls on the path unfolded finds it as
 /// written. What the function computes to is a long sum, which the usual

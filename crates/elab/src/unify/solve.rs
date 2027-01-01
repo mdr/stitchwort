@@ -568,6 +568,7 @@ pub(super) fn rename(
             limit: g.machine.budget.size_limit(),
             root_def,
             at_once_as_written,
+            unwritten: std::cell::RefCell::default(),
         };
         let renamed = rename_in(g, &size, m, renaming, dom, cod, value, in_call);
         g.machine.budget.note_readback(size.nodes.get());
@@ -657,6 +658,52 @@ pub(super) struct Sized {
     /// Write a call that steps at once as the call too, as [`rename`]'s
     /// second try does when the first was too large.
     at_once_as_written: bool,
+    /// The calls that, as arguments of others, can't be written.
+    unwritten: std::cell::RefCell<Vec<Unwritten>>,
+}
+
+/// A call that can't be written as an argument of another ([`rename_call`]),
+/// neither as it is nor unfolded. The unfolding of the call it is given to
+/// usually has it again, and that one's of the call around it: in `f (f (f x))`
+/// with `x` out of scope, each level would try all below it twice (SW-9341).
+struct Unwritten {
+    id: stitchwort_core::DefId,
+    spine: Spine,
+    /// How many solutions there were and the `meta_epoch`: one made or taken
+    /// back since may have made it writable.
+    solutions: (usize, u64),
+}
+
+impl Sized {
+    /// Whether the call of `id` to `spine`, an argument, is known not to be
+    /// writable. Under more binders than it was found under it isn't either:
+    /// a variable of theirs isn't in a value made outside them.
+    #[inline(never)]
+    fn is_unwritten(&self, g: &Unifier<'_>, id: stitchwort_core::DefId, spine: &Spine) -> bool {
+        let unwritten = self.unwritten.borrow();
+        !unwritten.is_empty() && {
+            let now = solutions(g);
+            (unwritten.iter().rev())
+                .any(|call| call.id == id && call.solutions == now && call.spine.ptr_eq(spine))
+        }
+    }
+
+    /// Notes that `arg`, an argument of a call, can't be written.
+    #[inline(never)]
+    fn note_unwritten(&self, g: &Unifier<'_>, arg: &Value) {
+        if let Value::Call(id, spine, _) = arg {
+            self.unwritten.borrow_mut().push(Unwritten {
+                id: *id,
+                spine: spine.clone(),
+                solutions: solutions(g),
+            });
+        }
+    }
+}
+
+/// [`Unwritten::solutions`] now.
+fn solutions(g: &Unifier<'_>) -> (usize, u64) {
+    (g.store.meta_trail.borrow().len(), g.store.meta_epoch.get())
 }
 
 // `rename_in` recurses once per level of the value, and a value can be
@@ -690,6 +737,9 @@ pub(super) fn rename_in(
                 || (nodes == 1 && g.env.registry().is_def(Builtin::ListMem, id))
                 || !matches_at_once(g, id, &spine)? =>
         {
+            if in_call && size.is_unwritten(g, id, &spine) {
+                return Err(Fail::No);
+            }
             match rename_call(g, size, m, renaming, dom, cod, id, &spine)? {
                 Some(term) => return Ok(term),
                 None => force(g, Value::Call(id, spine, unfolding))?,
@@ -753,7 +803,10 @@ pub(super) fn rename_call(
         match rename_in(g, size, m, renaming, dom, cod, arg, true) {
             Ok(arg) => term = Term::app_icit(term, arg, icit),
             Err(Fail::Out(e)) => return Err(Fail::Out(e)),
-            Err(Fail::No) => return Ok(None),
+            Err(Fail::No) => {
+                size.note_unwritten(g, arg);
+                return Ok(None);
+            }
         }
     }
     Ok(Some(term))
