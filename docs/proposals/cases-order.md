@@ -112,8 +112,7 @@ three times, 31.9 to 40.6. That is the price of the rule, and the sample is the 
 written to take a `cases` to its limits.
 
 One proof in the sample has another term: `bookedTwoKeeps`, with 3 generated
-matches where it had 52. The others that the near try or the known test didn't
-close keep their hashes.
+matches where it had 52. All the others keep their hashes.
 
 ## What was not done
 
