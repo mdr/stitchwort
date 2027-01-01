@@ -1845,6 +1845,49 @@ theorem Map.memOfNotEmpty ∀ [auto ord: Ord k] (m: Map k v) (notEmpty: m.isEmpt
     | [(key, value), ..rest] =>
       Witness key (Map.containsOfMemToList m key (key, value) (rewrite entries then Inl byComputing) byComputing)
 
+--| The empty map is empty.
+theorem Map.isEmptyEmpty ∀ [auto ord: Ord k]: (Map.empty: Map k v).isEmpty := byComputing
+
+--| A map is empty just when its size is 0.
+theorem Map.isEmptyIffSize ∀ (m: Map k v [ord := o]): m.isEmpty ↔ m.size = 0 :=
+  { forward = .read, backward = zero => zero }
+
+--| A map with a key isn't empty.
+theorem Map.notEmptyOfMem ∀ [auto ord: Ord k] (m: Map k v) (key: k) (present: key ∈ m): m.isEmpty = False :=
+  match empty: m.isEmpty with
+    | False => byComputing
+    | True =>
+      let zero: Map.size m = 0 := empty.read
+      Void.impossible (arithmetic [Map.sizePositive m key present])
+
+--| An empty map holds no key.
+theorem Map.missingOfIsEmpty ∀ [auto ord: Ord k] (m: Map k v)
+    (empty: m.isEmpty = True) (key: k):
+    Map.contains m key = False :=
+  match there: Map.contains m key with
+    | False => byComputing
+    | True => (Bool.falseNotTrue (Eq.trans (Map.notEmptyOfMem m key there).flipped empty)).impossible
+
+--| A map is empty just when it holds no key.
+theorem Map.isEmptyIffNotMem ∀ [auto ord: Ord k] (m: Map k v): m.isEmpty ↔ (∀ (key: k) => key ∉ m) := {
+  forward = none => key held => Bool.falseNotTrue (Eq.trans (Map.notEmptyOfMem m key held).flipped none),
+  backward = no =>
+    match empty: m.isEmpty with
+      | True => byComputing
+      | False =>
+        let (key, held) := Map.memOfNotEmpty m empty
+        (no key held).impossible
+}
+
+--| A map is empty just when `get` finds nothing at any key.
+theorem Map.isEmptyIffGet ∀ [auto ord: Ord k] (m: Map k v): m.isEmpty ↔ (∀ (key: k) => m.get key = None) := {
+  forward = none => key => Map.getNoneOfNotMem m key ((Map.isEmptyIffNotMem m).forward none key),
+  backward = gets =>
+    (Map.isEmptyIffNotMem m).backward (key held =>
+      let (value, found) := Map.getOfContains m key held
+      Option.noneNotSome value ((gets key).flipped.trans found))
+}
+
 --| `insertNew` is `insert` when the key is absent, and `None` when it is there: the one-pass walk gives the
 --| same answers as a lookup followed by an insert.
 --|
