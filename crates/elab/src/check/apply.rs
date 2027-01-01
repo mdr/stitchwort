@@ -2628,11 +2628,12 @@ impl crate::queue::ErrorFrame for ArgFrame {
         {
             return cx.help_of(*id, e);
         }
-        if e.kind == Kind::Ability {
-            return ability_help(cx, head, e);
+        match e.kind {
+            Kind::Ability => return ability_help(cx, head, e),
+            Kind::OwnCallEscapes => return partial_callback(cx, head, value, dom).unwrap_or(e),
+            _ => {}
         }
         match e.code {
-            "E-PARTIAL-ESCAPE" => partial_callback(cx, head, value, dom).unwrap_or(e),
             "E-TYPE-MISMATCH" => {
                 let e = local_signature(cx, head, e);
                 let e = total_callback_note(cx, head, value, dom, e);
@@ -3137,16 +3138,48 @@ pub(super) fn helper_name(cx: &Ctx, head: &Term) -> Option<(String, bool)> {
     }
 }
 
+/// What the result of a callback's type performs.
+pub(super) enum CallbackRow {
+    /// It is no computation.
+    None,
+    /// It has a row variable.
+    Open,
+    Fixed {
+        partial: bool,
+        /// The row with `Partial` and a row variable, as written.
+        opened: String,
+    },
+}
+
+/// [`CallbackRow`] of the function type `dom`.
+pub(super) fn callback_row(cx: &mut Ctx, dom: &Value) -> CallbackRow {
+    let mut found = CallbackRow::None;
+    result_after_parameters(cx, dom, |cx, ty| {
+        if let Some((row, _)) = crate::effects::comp_parts(cx, ty)? {
+            found = if row.tail.is_some() || row.div.is_some() {
+                CallbackRow::Open
+            } else {
+                CallbackRow::Fixed {
+                    partial: row.partial,
+                    opened: crate::effects::show_opened_row(cx, &row),
+                }
+            };
+        }
+        Ok(true)
+    });
+    found
+}
+
 /// Why `helper`, a std function, refuses a partial callback, from its
-/// callback's type `param` (shown): with no row there, or a fixed one, the
+/// callback's type `dom`: with no row there, or a fixed one, the
 /// callback must finish. The std functions whose callbacks may be partial
 /// say so with a row variable (`a → {e} Bool`), and those take one.
-pub(super) fn std_callback_note(helper: &str, param: &str) -> String {
-    let why = if param.contains('}') {
-        "whose row is fixed"
-    } else {
-        "which has no `{e}`"
+pub(super) fn std_callback_note(cx: &mut Ctx, helper: &str, dom: &Value) -> String {
+    let why = match callback_row(cx, dom) {
+        CallbackRow::None => "which has no `{e}`",
+        CallbackRow::Open | CallbackRow::Fixed { .. } => "whose row is fixed",
     };
+    let param = cx.show(dom);
     format!(
         "`{helper}` doesn't take partial callbacks: its callback has the type `{param}`, \
          {why}, so it must finish"
@@ -3181,14 +3214,14 @@ pub(super) fn total_callback_note(
     if !partial {
         return e;
     }
-    let param = cx.show(dom);
     let note = if in_std {
         format!(
             "{}, and `{}` is partial",
-            std_callback_note(&helper, &param),
+            std_callback_note(cx, &helper, dom),
             name.text
         )
     } else {
+        let param = cx.show(dom);
         format!(
             "`{helper}`'s parameter has the type `{param}`, which must finish, and `{}` is \
              partial",
@@ -3227,11 +3260,11 @@ pub(super) fn total_lambda_note(
     if matches!(crate::interfaces::has_unsolved(cx, dom), Ok(true)) {
         return e;
     }
-    let param = cx.show(dom);
     e.notes.clear();
     e.with_note(if in_std {
-        std_callback_note(&helper, &param)
+        std_callback_note(cx, &helper, dom)
     } else {
+        let param = cx.show(dom);
         format!(
             "`{helper}`'s parameter has the type `{param}`, which must finish, so its callback \
              can't run anything partial"
@@ -3360,7 +3393,7 @@ pub(crate) fn piped_mismatch(cx: &Ctx, piped: &Piped, dom: &Value) -> Diagnostic
 /// nothing in `head` can answer its requests (docs/proposals/partial.md
 /// §7.3.4).
 pub(super) fn partial_callback(
-    cx: &Ctx,
+    cx: &mut Ctx,
     head: &Term,
     arg: &Expr,
     dom: &Value,
@@ -3386,10 +3419,11 @@ pub(super) fn partial_callback(
     // A row that is already open (`| e`), or whose type isn't solved yet,
     // is not one a signature edit can fix: the row variable stands for total
     // rows only.
-    let open = in_std
-        || matches!(crate::interfaces::has_unsolved(cx, dom), Ok(true))
-        || param.contains('|');
-    let mut diagnostic = Diagnostic::error(
+    let row = match crate::interfaces::has_unsolved(cx, dom) {
+        Ok(true) => CallbackRow::Open,
+        _ => callback_row(cx, dom),
+    };
+    let diagnostic = Diagnostic::error(
         "E-PARTIAL-CALLBACK",
         format!("{what} can't be passed to `{helper}` here"),
     )
@@ -3403,32 +3437,35 @@ pub(super) fn partial_callback(
         ),
     );
     if in_std {
-        diagnostic = diagnostic.with_note(std_callback_note(&helper, &param));
-    } else if open {
-        diagnostic = diagnostic.with_note(format!(
-            "`{helper}`'s parameter has the type `{param}`, whose row variable stands only for \
-             total rows here: `{helper}`'s body needs it total, or it's an argument of a data \
-             type, so changing `{helper}`'s signature won't help"
-        ));
-    } else if !param.contains('}') {
-        diagnostic = diagnostic.with_note(format!(
-            "`{helper}`'s parameter has the type `{param}`, which must finish: give it a \
-             `{{Partial | e}}` result and add `| e` to `{helper}`'s own row too"
-        ));
-    } else {
-        // The parameter's type with a row variable added to its last row.
-        let suggested = match param.rfind('}') {
-            Some(i) => format!("{} | e{}", &param[..i], &param[i..]),
-            None => param.clone(),
-        };
-        diagnostic = diagnostic
-            .with_note(format!(
-                "`{helper}`'s parameter has the type `{param}`, whose row is fixed"
-            ))
-            .with_note(format!(
-                "make `{helper}` polymorphic in the rest of the row: give the parameter the type \
-                 `{suggested}`, and add `| e` to `{helper}`'s own row too"
-            ));
+        return Some(diagnostic.with_note(std_callback_note(cx, &helper, dom)));
     }
-    Some(diagnostic)
+    let has = format!("`{helper}`'s parameter has the type `{param}`");
+    Some(match row {
+        CallbackRow::Open => diagnostic.with_note(format!(
+            "{has}, whose row variable stands only for total rows here: `{helper}`'s body needs \
+             it total, or it's an argument of a data type, so changing `{helper}`'s signature \
+             won't help"
+        )),
+        CallbackRow::None => diagnostic.with_note(format!(
+            "{has}, which must finish: give it a `{{Partial | e}}` result and add `Partial` and \
+             `| e` to `{helper}`'s own row too"
+        )),
+        CallbackRow::Fixed { partial, opened } => {
+            // A name for the type, `Step`, has no place for a row variable.
+            let give = match dom {
+                Value::Pi(..) => format!("give the parameter's result the row `{opened}`"),
+                _ => format!(
+                    "write the parameter's type out, not as `{param}`, with the row `{opened}` on \
+                     its result"
+                ),
+            };
+            let own = if partial { "" } else { "`Partial` and " };
+            diagnostic
+                .with_note(format!("{has}, whose row is fixed"))
+                .with_note(format!(
+                    "make `{helper}` polymorphic in the rest of the row: {give}, and add {own}\
+                     `| e` to `{helper}`'s own row too"
+                ))
+        }
+    })
 }

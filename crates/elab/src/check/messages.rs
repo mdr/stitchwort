@@ -243,7 +243,7 @@ impl<'e> Ctx<'e> {
             let shown = shown.rsplit('.').next().unwrap_or(shown).to_string();
             match crate::interfaces::open_argument(&g, instances, *interface, d).ok()? {
                 Some(k) => open.push((shown, k)),
-                None if shown == "Monad" => {
+                None if crate::arrow_bind::monad(self.e) == Some(*interface) => {
                     return Some(self.monad_callback_note(type_name));
                 }
                 None => {

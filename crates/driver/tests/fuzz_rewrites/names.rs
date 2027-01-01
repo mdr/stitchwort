@@ -258,6 +258,8 @@ const WORDS: &[&str] = &[
     "rules",
     "some",
     "tailrec",
+    // `byWalking [unfold f]`.
+    "unfold",
     "update",
 ];
 
@@ -283,16 +285,6 @@ fn unnamed(node: Node<'_>, tokens: &[Token], out: &mut BTreeSet<usize>) {
             let head = head.take_while(|&i| tokens[i].tok != Tok::FatArrow);
             out.extend(head.filter(|&i| tokens[i].tok == Tok::Pipe).map(|i| i + 1));
         }
-        // `| Some a, (Left a | Right a) =>`: an `a` that says again what an
-        // earlier one is, in an alternative, is linked to neither.
-        NodeKind::PatternOr => {
-            let earlier: Vec<_> = (tokens[..first].iter().rev())
-                .take_while(|t| t.tok != Tok::FatArrow)
-                .filter(|t| matches!(t.tok, Tok::Lower(_)))
-                .map(|t| &t.tok)
-                .collect();
-            out.extend((node.token_range()).filter(|&i| earlier.contains(&&tokens[i].tok)));
-        }
         _ => {}
     }
     // Depth: the nesting the parser allows.
@@ -301,28 +293,6 @@ fn unnamed(node: Node<'_>, tokens: &[Token], out: &mut BTreeSet<usize>) {
             unnamed(child, tokens, out);
         }
     }
-}
-
-/// The names of the program's local methods, `def Shape.fits` inside another
-/// definition. `shape.fits` finds one by the type of `shape`, which the walk
-/// over the text that links local names doesn't know, and the lookup doesn't
-/// keep where the method is defined: the use isn't linked.
-fn local_methods(checked: &Checked) -> BTreeSet<&str> {
-    (checked.answers.iter())
-        .filter(|(place, _)| program_file(place).is_some())
-        .flat_map(|(_, file)| &file.refs)
-        .filter(|r| r.kind == "local" && r.name.contains('.'))
-        .map(|r| last(&r.name))
-        .collect()
-}
-
-/// What of the names in a tactic the index may miss.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Tried {
-    No,
-    /// What comes after a dot.
-    Methods,
-    All,
 }
 
 /// The names written in the program that no reference and no declaration
@@ -334,7 +304,6 @@ fn unknown(checked: &Checked) -> Vec<String> {
         .flat_map(|file| &file.outline)
         .map(|item| last(&item.name))
         .collect();
-    let methods = local_methods(checked);
     for (place, file) in &checked.answers {
         let Some(path) = program_file(place) else {
             continue;
@@ -357,8 +326,7 @@ fn unknown(checked: &Checked) -> Vec<String> {
             .chain(file.outline.iter().map(|i| (i.range, &i.name)))
             .collect();
         let starts: BTreeSet<usize> = tree.decls().map(|d| d.token_range().start).collect();
-        let after_dot = |i: usize| i > 0 && tree.tokens()[i - 1].tok == Tok::Dot;
-        let (mut tried, mut then) = (Tried::No, false);
+        let (mut tried, mut then) = (false, false);
         let mut importing = false;
         for (i, token) in tree.tokens().iter().enumerate() {
             match token.tok {
@@ -368,13 +336,12 @@ fn unknown(checked: &Checked) -> Vec<String> {
                 _ => {}
             }
             if starts.contains(&i) {
-                (tried, then) = (Tried::No, false);
+                (tried, then) = (false, false);
             }
             match &token.tok {
-                Tok::KwByWalking => tried = Tried::All,
                 // A local definition's measure is tried on each of its calls.
-                Tok::KwCases | Tok::KwRewrite | Tok::KwDecreasing if tried == Tried::No => {
-                    tried = Tried::Methods;
+                Tok::KwByWalking | Tok::KwCases | Tok::KwRewrite | Tok::KwDecreasing => {
+                    tried = true;
                 }
                 Tok::KwThen => then = true,
                 _ => {}
@@ -421,26 +388,15 @@ fn unknown(checked: &Checked) -> Vec<String> {
                 // `Elector (value := 3)`: a `new` type's field isn't written.
                 let of_new = part == "value"
                     && (tree.tokens().get(i + 1)).is_some_and(|t| t.tok == Tok::ColonEq);
-                // A tactic tries what it is given on goals that it may then
-                // close another way, or not at all. Its references are taken
-                // back with the attempt, and only a plain name's is kept: what
-                // comes after a dot depends on a type that the attempt made.
-                let given_up = match tried {
-                    Tried::No => false,
-                    Tried::Methods => from > start || after_dot(i),
-                    Tried::All => true,
-                };
                 // `cases b then other b` with no case left for `other`, which
                 // needn't be anything.
-                let of_no_case = tried != Tried::No && !declared.contains(part);
+                let of_no_case = tried && !declared.contains(part);
                 let known = part == "_"
                     || WORDS.contains(&part)
-                    || methods.contains(part)
                     || of_library
                     || own_prefix
                     || of_equation
                     || of_new
-                    || given_up
                     || (of_no_case && then)
                     || exact.contains(&at)
                     || within_one();
@@ -560,7 +516,7 @@ fn names(checked: &Checked, kind: Kind) -> Vec<Name> {
 fn of_variable(r: &LiveRef, path: &str) -> Name {
     let [line, column, ..] = r.target.range;
     Name {
-        old: r.name.clone(),
+        old: last(&r.name).to_string(),
         target: Target::At {
             path: path.to_string(),
             line,
@@ -620,7 +576,6 @@ fn named_argument(checked: &Checked, r: &LiveRef) -> bool {
 /// design:
 ///
 /// - the `value` of a `new` type, which isn't written where it is declared;
-/// - a local method, `def Shape.fits` in a definition ([`local_methods`]);
 /// - what is written outside the program, a constructor or a field of a type
 ///   in one with `@[json]`, `@[sql]` or an `Sql.table` (whose columns are named
 ///   after the fields): the rename says how to keep the key. So is the name
@@ -629,12 +584,6 @@ fn named_argument(checked: &Checked, r: &LiveRef) -> bool {
 ///   each of them: one of the names alone can't change;
 /// - a parameter of a type defined together with another, which must have the
 ///   same ones.
-///
-/// And one that a rename refuses for want of a name map: a function or a type
-/// in a program with a recursion that has `Partial`, `def down (n: Nat):
-/// {Partial} Nat := down n`. The compiler makes declarations after it,
-/// `down.Request` and the like, which the kernel holds without their
-/// namespace, where the map has full names.
 fn left_out(checked: &Checked, name: &Name) -> bool {
     let slice = |path: &str, r: [u32; 4]| -> Option<String> {
         let text = checked.live.text(path)?;
@@ -669,13 +618,6 @@ fn left_out(checked: &Checked, name: &Name) -> bool {
             (path, (range[0], range[1]))
         }
     };
-    if matches!(name.target, Target::At { .. }) && name.old.contains('.') {
-        return true;
-    }
-    let partial = (checked.live.text(&path)).is_some_and(|text| text.contains("Partial"));
-    if partial && matches!(name.target, Target::Name(_)) {
-        return true;
-    }
     let Some(file) = (checked.answers.iter())
         .find(|(place, _)| program_file(place) == Some(&path))
         .map(|(_, file)| file)

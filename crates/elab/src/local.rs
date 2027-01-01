@@ -28,7 +28,7 @@ use stitchwort_syntax::ast::{Decl, LocalDef};
 use stitchwort_syntax::{Diagnostic, Kind, Limit};
 
 use crate::Elaborator;
-use crate::check::{Ctx, Result, check_type};
+use crate::check::{Ctx, LocalMethod, Result, check_type};
 use crate::lift::{Draft, LocalDraft, PreadmittedMatch, spine, within};
 use stitchwort_syntax::Span;
 
@@ -185,16 +185,16 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
     Ok(())
 }
 
-/// A local method's namespace key and short name, for `def T.f` written in
-/// a block (docs/proposals/local-methods.md): `T` must name a type with a
-/// namespace, which has no `f` of its own and none from an extension this
-/// file sees (D4041: a clash is an error here, not a shadowing).
+/// The local method `def T.f` written in a block
+/// (docs/proposals/local-methods.md): `T` must name a type with a namespace,
+/// which has no `f` of its own and none from an extension this file sees
+/// (D4041: a clash is an error here, not a shadowing).
 fn method(
     cx: &Ctx,
     name: &stitchwort_syntax::ast::Name,
     qualifier: &str,
     short: &str,
-) -> Result<(String, String)> {
+) -> Result<LocalMethod> {
     let e = cx.e;
     let ns = match e.resolve(qualifier) {
         crate::scope::Resolved::Found { global, rest, .. } if rest.is_empty() => {
@@ -254,7 +254,12 @@ fn method(
         }
         return Err(d);
     }
-    Ok((ns, short.to_string()))
+    e.note_method_type(name);
+    Ok(LocalMethod {
+        ns,
+        short: short.to_string(),
+        at: name.span,
+    })
 }
 
 /// Whether `refs` ([`crate::module::local_refs`]) may refer to the local
@@ -313,16 +318,13 @@ fn components(defs: &[LocalDef]) -> Vec<Vec<usize>> {
     order
 }
 
-/// The type and the name of a local definition that is a method, `T.f`.
-type MethodOf = (String, String);
-
 /// Elaborates one component: every signature, then (with every member's
 /// name in scope) every body, each recorded as a draft. The type of the last
 /// one elaborated is left in `typed`, also where a body then fails.
 fn component(
     cx: &mut Ctx,
     defs: &[LocalDef],
-    (keys, methods): (&[String], &[Option<MethodOf>]),
+    (keys, methods): (&[String], &[Option<LocalMethod>]),
     members: &[usize],
     typed: &RefCell<Option<Value>>,
 ) -> Result<()> {

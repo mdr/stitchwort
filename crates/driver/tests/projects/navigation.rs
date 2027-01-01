@@ -640,6 +640,51 @@ fn rows_and_cases_use_their_variables() {
     }
 }
 
+/// What an attempt was given is known where the attempt was given up, after a
+/// dot too (SW-9336): `cases` tried the lemma on the whole goal, and closed it
+/// by cases.
+#[test]
+fn a_name_after_a_dot_in_an_attempt_given_up_is_known() {
+    let source = "import Std (Nat)\n\n\
+                  type Shape = { side: Nat }\n\n\
+                  theorem Shape.spare ∀ [k: Nat] (shape: Shape) (b: Bool) (h: k = 5): (b ∧ True) = b := cases b\n\n\
+                  theorem tried ∀ (shape: Shape) (b: Bool): (b ∧ True) = b := cases then shape.spare b cases\n";
+    let mut session = Session::navigable();
+    session.load("one.sw", source).expect("checks");
+    let index = index_of(&session);
+    let all = lines(&session, &index, "one.sw");
+    assert_eq!(
+        all.matches("-> Main.Shape.spare [theorem]").count(),
+        2,
+        "{all}"
+    );
+}
+
+/// What `byWalking` is to unfold is a use of it (SW-9336).
+#[test]
+fn what_a_walk_unfolds_is_known() {
+    let source = "import Std (Parse, Option, Nat, Bool)\n\
+                  \n\
+                  def look(): {Parse Nat} Option Nat := Parse.next (n => True)\n\
+                  \n\
+                  @[walk]\n\
+                  theorem givesLook: Parse.Gives Parse.Invariant.any (() => look()) ((v: Option Nat) => True) :=\n\
+                  \x20 Parse.readsWeaken (Parse.readsNext (n => True)) (read value proved => byComputing)\n\
+                  \n\
+                  def once(): {Parse Nat} Option Nat := look()\n\
+                  \n\
+                  def both(): {Parse Nat} Nat :=\n\
+                  \x20 let first := once()\n\
+                  \x20 0\n\
+                  \n\
+                  theorem gives: Parse.Gives Parse.Invariant.any (() => both()) (n => n = 0) := byWalking [unfold once]\n";
+    let mut session = Session::navigable();
+    session.load("one.sw", source).expect("checks");
+    let index = index_of(&session);
+    let all = lines(&session, &index, "one.sw");
+    assert_eq!(all.matches("-> Main.once [def]").count(), 3, "{all}");
+}
+
 /// A name that several cases of one arm bind is one variable, wherever they
 /// are written (SW-9314): in a `match induct`, in a `match` and in a
 /// definition's own arms. A rename changes them all, with the uses in the

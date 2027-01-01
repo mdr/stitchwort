@@ -21,11 +21,12 @@
 
 use std::collections::BTreeMap;
 
+use stitchwort_syntax::tree::{Element, NodeKind};
 use stitchwort_syntax::{SourceMap, Tok, keywords, lex};
 
 use crate::live::{
-    Answers, Edit, LiveProject, Loc, MemberRename, NameMap, Place, Progress, Promise, Scope,
-    equation_segment_renamed, outline_of_library_text,
+    Answers, Edit, FileAnswers, LiveProject, Loc, MemberRename, NameMap, Place, Progress, Promise,
+    Scope, equation_segment_renamed, outline_of_library_text,
 };
 use crate::nav::Range;
 use crate::rewind::Cancelled;
@@ -665,20 +666,21 @@ pub fn plan_rename(
     let mut renames = BTreeMap::new();
     if class == Class::Local
         && let Some(file) = answers.get(&loc.place)
+        && let Some(owner) = owner_of(file, loc.range)
     {
         // A parameter's default is a declaration of its own, named after
         // both (`span.stop%default`).
-        let at = (loc.range[0], loc.range[1]);
-        let owner = (file.outline.iter())
-            .filter(|i| {
-                (i.full_range[0], i.full_range[1]) <= at && at <= (i.full_range[2], i.full_range[3])
-            })
-            .min_by_key(|i| (i.full_range[2] - i.full_range[0], i.full_range[3]));
-        if let Some(owner) = owner {
-            renames.insert(
-                format!("{}.{old}%default", owner.name),
-                format!("{}.{new}%default", owner.name),
-            );
+        renames.insert(
+            format!("{owner}.{old}%default"),
+            format!("{owner}.{new}%default"),
+        );
+        // So is a local definition.
+        let end = (loc.range[2], loc.range[3]);
+        if let Place::Program(path) = &loc.place
+            && let Some(was) = text(path).and_then(|text| local_definition(&text, end, owner))
+            && let Some(start) = was.strip_suffix(&old)
+        {
+            renames.insert(was.clone(), format!("{start}{new}"));
         }
     }
     // A constructor's argument, `| Circle (radius: Nat)`: its name is part of
@@ -712,6 +714,32 @@ pub fn plan_rename(
     // `def Path.extend` in another namespace than `Path`'s: a function of
     // that namespace, named with the type's name.
     if class == Class::Type {
+        // Its local methods, `def Shape.fits` inside a definition.
+        for (place, file) in answers {
+            let Place::Program(path) = place else {
+                continue;
+            };
+            let methods = (file.refs.iter()).filter(|r| {
+                r.kind == "local"
+                    && r.name.contains('.')
+                    && (&r.target.place, r.target.range) == (place, r.range)
+                    && (file.refs.iter()).any(|ty| {
+                        ty.target == loc
+                            && (ty.range[2], ty.range[3] + 1) == (r.range[0], r.range[1])
+                    })
+            });
+            for method in methods {
+                let end = (method.range[2], method.range[3]);
+                let was = owner_of(file, method.range)
+                    .and_then(|owner| local_definition(&text(path)?, end, owner));
+                if let Some(was) = was
+                    && let Some((ty, short)) = was.rsplit_once('.')
+                    && let Some(start) = ty.strip_suffix(&old)
+                {
+                    renames.insert(was.clone(), format!("{start}{new}.{short}"));
+                }
+            }
+        }
         for file in answers.values() {
             for item in &file.outline {
                 let Some((prefix, last)) = item.name.rsplit_once('.') else {
@@ -1237,6 +1265,48 @@ fn written_chain(before: &str) -> String {
 
 fn utf16_len(s: &str) -> u32 {
     s.encode_utf16().count() as u32
+}
+
+/// The full name of the declaration of `file` that `range` is in.
+fn owner_of(file: &FileAnswers, range: Range) -> Option<&str> {
+    let at = (range[0], range[1]);
+    (file.outline.iter())
+        .filter(|i| {
+            (i.full_range[0], i.full_range[1]) <= at && at <= (i.full_range[2], i.full_range[3])
+        })
+        .min_by_key(|i| (i.full_range[2] - i.full_range[0], i.full_range[3]))
+        .map(|i| i.name.as_str())
+}
+
+/// The full name of the local definition whose name ends at `end` in `text`,
+/// under that of the declaration it is in, `owner`: `Shop.total.step.next`
+/// for `next` in `step` in `total`. `None` if none has its name there.
+fn local_definition(text: &str, end: (u32, u32), owner: &str) -> Option<String> {
+    let before = text.split_inclusive('\n').take(end.0 as usize);
+    let line_start: usize = before.map(str::len).sum();
+    let line = text[line_start..].split('\n').next()?;
+    let end = (line_start + utf16_slice(line, 0, end.1)?.len()) as u32;
+    let id = SourceMap::new().add(String::new(), text.to_string());
+    let tree = stitchwort_syntax::parse_tree(id, text, stitchwort_syntax::DEFAULT_STACK);
+    let named = tree.tokens().iter().position(|t| t.span.end == end)?;
+    let mut inside = (tree.decls()).find(|decl| decl.token_range().contains(&named));
+    let mut full = owner.to_string();
+    let mut last = None;
+    while let Some(node) = inside {
+        if last.is_some() && matches!(node.kind(), NodeKind::Def | NodeKind::Theorem) {
+            let keyword = (node.token_range())
+                .find(|&i| matches!(tree.tokens()[i].tok, Tok::KwDef | Tok::KwTheorem))?;
+            let name = tree.tokens().get(keyword + 1)?;
+            full = format!("{full}.{}", &text[name.span.range()]);
+            last = Some(keyword + 1);
+        }
+        last = last.or(Some(usize::MAX));
+        inside = (node.children()).find_map(|child| match child {
+            Element::Node(child) if child.token_range().contains(&named) => Some(child),
+            _ => None,
+        });
+    }
+    (last == Some(named)).then_some(full)
 }
 
 /// The part of `line` between UTF-16 columns `from` and `to`.

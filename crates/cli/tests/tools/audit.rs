@@ -681,6 +681,8 @@ fn a_name_the_library_does_not_have_is_an_error() {
             "did you mean",
         ),
         (&["Std.Nope.nothing"], "Std.Nope.nothing", ""),
+        // Which takes minutes for a name that is there.
+        (&["--coverage", "Std.Bool", "Std.Nope"], "Std.Nope", ""),
         (
             &[joined],
             joined,

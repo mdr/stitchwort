@@ -178,8 +178,8 @@ SCRATCH is your scratch folder; write its path out in commands. Read
   a `--cache-dir` each. Compare steps or CPU time, never elapsed time, and
   after the first working build, not at the end. Work done in `aside` shows in
   a table of its own.
-- `stitchwort test` passes a file whose theorem is wrong if it has no tests:
-  use `check` for proofs. `test --std` is slow; `--machine` or `--native` are
+- `stitchwort test` says nothing of a theorem that is wrong, and fails for a
+  file without tests: use `check` for proofs. `test --std` is slow; `--machine` or `--native` are
   quicker.
 - The doc examples of one library file share a namespace: a name used twice
   clashes, and only `stitchwort dev examples` shows it.

@@ -35,6 +35,7 @@ const KIND_CODES: &[&str] = &[
     "E-REWRITE-BUDGET",
     "E-INSTANCE-BUDGET",
     "E-CASES-BUDGET",
+    "E-PARTIAL-ESCAPE",
 ];
 
 /// Codes whose errors are made only by [`stitchwort_syntax::Diagnostic`]'s
@@ -472,7 +473,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/cases.rs", "|| e.cases_failure().is_some()", 1, "report: which of two errors is given"),
     ("elab/src/cases.rs", "", 1, "adds a note"),
     ("elab/src/check/apply.rs", "E-WALK", 1, "CHOOSES: an argument put off isn't checked again, but a walk that waits is"),
-    ("elab/src/check/apply.rs", "", 8, "adds a note, or words the error"),
+    ("elab/src/check/apply.rs", "", 7, "adds a note, or words the error"),
     ("elab/src/check/checking.rs", "Err(error) if error.code", 1, "CHOOSES: a spread of another type is tried as a list by its instance"),
     ("elab/src/check/checking.rs", "", 5, "adds a note, or which of two errors is given"),
     ("elab/src/check/compare.rs", "", 2, "adds notes, or which of two errors is given"),
