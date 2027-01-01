@@ -531,6 +531,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
 /// they word a message, or say what is shown where two texts would be one.
 #[rustfmt::skip]
 const TEXT_CHOICES: &[(&str, &str, usize, &str)] = &[
+    ("elab/src/auto.rs", "if computed != ", 2, "says what the goal computes to only where the texts differ"),
     ("elab/src/auto.rs", "*s == shown", 1, "a note is given once for each text"),
     ("elab/src/auto.rs", "*v != sought", 1, "words the goal as `x` not being in a list"),
     ("elab/src/cases.rs", "*a == shown", 1, "the splits a message lists, each text once"),
