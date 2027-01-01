@@ -412,13 +412,23 @@ edit), `f.eq.planned` in a proof, and an interface's instance argument named
 at a call, `Area.area [area := linear]` (the method's instance parameter is
 named after the interface, lowercased). A punned field `{ x }` is written
 out as `{ across = x }`, and a field written `{ across = x }` renamed to `x`
-is punned again, so a rename and back restores the text.
+is punned again, so a rename and back restores the text. So is a variable `g`
+in `{ x = g }` that is renamed to `x`.
+
+**Abilities in rows.** A row lists its abilities in one order, in part by
+name ([row-order-control-first.md](row-order-control-first.md)), and the order
+is in the terms and their hashes. A new name that sorts elsewhere means the
+same, so the trial checks the edited project with each renamed ability sorted by
+its old name, compares those hashes, and then checks it again in its own order.
 
 **References added.** The elaborator didn't note two uses: a `new` type's
 name (a type and its constructor of the same name resolve as an ambiguity,
 which `note_name` skipped; it now notes whichever `named` picks), and an
 ability's name in its own operations' rows (`ask: () -> {Ask} Nat`, checked
-by its text only; now noted once the ability is declared).
+by its text only; now noted once the ability is declared). Last, once a module
+is checked, each name written in it that means a declaration and that nothing
+noted is: what was never tried (the `t` of a `cases then t` that closes every
+case without it) names things too.
 
 **Namespaces and file moves.** A namespace is named by its full name or by a
 position in a `namespace` or `import` line's path (the namespace up to the

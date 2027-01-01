@@ -7,6 +7,7 @@ use stitchwort_core::pretty::NameScope;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{apply, eval, force};
 use stitchwort_core::{DataId, Ev, Term, Value};
+use stitchwort_syntax::{FileId, Tok, lex};
 
 /// The parts of a value that a failed comparison shows as a text in place
 /// of their structure, by where they are in the value's term: a value of a
@@ -322,6 +323,36 @@ fn long_numbers(text: &str) -> Vec<std::ops::Range<usize>> {
         }
     }
     found
+}
+
+/// Whether `text`, a value or a term as printed, can be written in a program and
+/// means that value there. Not where the printer left something out (`…`), or
+/// wrote what is no syntax of a program: an unknown (`?`), a name that is hidden
+/// (`n✝`), the compiler's (`%x`) or none at all (`(body of f)`), more than a
+/// line. Asked of the text, not of the term, as a term has parts that the
+/// printer doesn't show and that are inferred when it is read again; and of
+/// what is outside the literals, which are the program's own: `"why?"`.
+pub(crate) fn is_writable(text: &str) -> bool {
+    let Ok(tokens) = lex(FileId::SCRATCH, text) else {
+        return false;
+    };
+    let mut code = String::new();
+    let mut from = 0;
+    for token in &tokens {
+        if matches!(token.tok, Tok::Str(_) | Tok::Char(_)) {
+            let literal = token.span.range();
+            code.push_str(&text[from..literal.start]);
+            from = literal.end;
+        }
+    }
+    code.push_str(&text[from..]);
+    // `%` before a name: one the compiler made (`n % 2` is fine).
+    let made = |after: &str| after.starts_with(|c: char| c.is_alphanumeric() || c == '_');
+    !code.contains(['?', '…', '✝', '\n'])
+        && !["(body of ", "(step of ", "(the type here"]
+            .iter()
+            .any(|s| code.contains(s))
+        && !code.split('%').skip(1).any(made)
 }
 
 /// Whether `text` is one whole number, or `cut` one, of which only the first
@@ -1158,6 +1189,34 @@ mod tests {
         let (mut a, mut b) = (a.to_string(), b.to_string());
         numbers_apart(&mut [&mut a, &mut b]);
         (a, b)
+    }
+
+    /// What a literal holds says nothing of whether the text can be written
+    /// (SW-9350).
+    #[test]
+    fn a_literal_of_any_text_can_be_written() {
+        for text in [
+            r#"f "why?" n"#,
+            "f '?' n",
+            "f '…'",
+            r#"["and…", "n✝", "50%off", "(body of f)", "a\"?"]"#,
+            "n % 2 + 1",
+        ] {
+            assert!(is_writable(text), "{text}");
+        }
+        for text in [
+            "f ?",
+            r#"f "why" ?m"#,
+            "[1, 2, …]",
+            r#"f "cut he…"#,
+            "n✝ + 1",
+            "%x + 1",
+            r#"(body of f) "a""#,
+            "(step of f) x",
+            "a\nb",
+        ] {
+            assert!(!is_writable(text), "{text}");
+        }
     }
 
     /// Long numbers are shown by their ends, and by where they differ if that

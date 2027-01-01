@@ -1474,8 +1474,17 @@ def Pretty.both [auto p: Pretty a] (x y: a): Text := pretty x ++ pretty y
 }
 
 /// A rename of `target`, a full name or the place of the variable first
-/// written so, is accepted and changes nothing that `source` means.
-fn renames_alone(source: &str, target: &str, new: &str) {
+/// written so, is accepted and changes nothing that `source` means. Gives the
+/// renamed text.
+fn renames_alone(source: &str, target: &str, new: &str) -> String {
+    let (mut live, plan) = planned_alone(source, target, new);
+    let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+    assert_eq!(trial.problems, Problems::default(), "{new}");
+    live.keep(trial);
+    live.text("src/one.sw").expect("its text").to_string()
+}
+
+fn planned_alone(source: &str, target: &str, new: &str) -> (LiveProject, rename::RenamePlan) {
     let target = match target.contains('.') {
         true => Target::Name(target.to_string()),
         false => {
@@ -1483,7 +1492,7 @@ fn renames_alone(source: &str, target: &str, new: &str) {
             Target::At {
                 path: "src/one.sw".to_string(),
                 line,
-                column,
+                column: column + u32::from(target.starts_with('(')),
             }
         }
     };
@@ -1498,8 +1507,162 @@ fn renames_alone(source: &str, target: &str, new: &str) {
         .rename_plan(&target, new)
         .unwrap_or_else(|e| panic!("{new}: {e:?}"));
     assert!(plan.caveats.is_empty(), "{new}: {:?}", plan.caveats);
-    let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
-    assert_eq!(trial.problems, Problems::default(), "{new}");
+    (live, plan)
+}
+
+/// A name written where nothing had to try it is renamed too: the `t` of a
+/// `cases then t` that closes every case without it (SW-9347).
+#[test]
+fn a_name_that_was_never_tried_is_renamed() {
+    const SOURCE: &str = "\
+namespace Untried
+
+type Shape = | Disc (side: Nat) | Flat
+
+theorem Shape.fact ∀ (shape: Shape): shape = shape := byComputing
+
+def chosen (shape: Shape): Nat := match shape with | Disc side => side | Flat => 0
+
+theorem whole ∀ (shape: Shape) (b: Bool): (b ∧ True) = b := cases b then Shape.fact shape
+
+theorem dotted ∀ (shape: Shape) (b: Bool): (b ∧ True) = b := cases b then shape.fact
+
+theorem matched ∀ (shape: Shape) (b: Bool): (b ∧ True) = b :=
+  cases b then match shape with
+    | Disc _ => Shape.fact (Disc (chosen shape))
+    | Flat => Shape.fact Flat
+";
+    run(|| {
+        for (target, old, new) in [
+            ("Untried.Shape.fact", "fact", "known"),
+            ("Untried.Shape", "Shape", "Form"),
+            ("Untried.Shape.Disc", "Disc", "Round"),
+            ("Untried.Shape.Flat", "Flat", "Level"),
+            ("Untried.chosen", "chosen", "picked"),
+        ] {
+            let text = renames_alone(SOURCE, target, new);
+            assert_eq!(text, SOURCE.replace(old, new));
+        }
+    });
+}
+
+const ASKING: &str = "\
+namespace Asking
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+ability Log where
+  log: Nat → {Log} ()
+
+def both(): {Ask, Log} Nat :=
+  let n := ask ()
+  log n
+  n + 1
+
+def quiet(): {Ask} Nat := handle both () with
+  | return x => x
+  | log _, k => k ()
+
+def idle(): {Ask} Nat := 3
+
+test \"both\" := (handle quiet () with | return x => x | ask _, k => k 4) == 5
+";
+
+/// A row lists its abilities by name, and that order is in the terms and their
+/// hashes: a new name that sorts elsewhere still means the same (SW-9337).
+#[test]
+fn an_ability_whose_new_name_sorts_elsewhere_is_renamed() {
+    run(|| {
+        for (target, old, new) in [
+            ("Asking.Ask", "Ask", "Zed"),
+            ("Asking.Log", "Log", "Aim"),
+            ("Asking.Ask", "Ask", "Bid"),
+        ] {
+            let text = renames_alone(ASKING, target, new);
+            assert_eq!(
+                text,
+                ASKING
+                    .replace(&format!("{old} "), &format!("{new} "))
+                    .replace(&format!("{old}}}"), &format!("{new}}}"))
+                    .replace(&format!("{old},"), &format!("{new},"))
+            );
+        }
+    });
+}
+
+/// A rename that moves an ability in the rows and also changes what a row
+/// has, or the order that two are handled in, is refused.
+#[test]
+fn a_changed_row_is_refused_beside_an_ability_that_moves() {
+    run(|| {
+        for new in ["Zed", "Bid"] {
+            let (mut live, mut plan) = planned_alone(ASKING, "Asking.Ask", new);
+            let idle = ASKING.find("def idle(): {").unwrap() + "def idle(): {".len();
+            let line = ASKING[..idle].matches('\n').count() as u32;
+            let edit = (plan.edits.iter_mut())
+                .find(|edit| edit.range[0] == line)
+                .expect("the row of `idle`");
+            edit.new_text = "Log".to_string();
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            let changed: Vec<&str> = (trial.problems.changed.iter())
+                .map(|c| c.name.as_str())
+                .collect();
+            assert_eq!(changed, ["idle"], "{new}: {:?}", trial.problems);
+            assert!(
+                trial.problems.diagnostics.is_empty(),
+                "{:?}",
+                trial.problems
+            );
+            // Put back, the project is checked with its own order again.
+            live.restore(trial).unwrap();
+            let plan = live
+                .rename_plan(&Target::Name("Asking.Ask".to_string()), new)
+                .unwrap();
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            assert_eq!(trial.problems, Problems::default(), "{new}");
+        }
+    });
+}
+
+/// `{ x }` is written out where a variable `x` is renamed, and comes back as
+/// it was when it is renamed back (SW-9337).
+#[test]
+fn a_variable_renamed_and_back_leaves_its_puns() {
+    const SOURCE: &str = "\
+namespace Puns
+
+type Point = { x: Nat, y: Nat }
+
+def size: Nat := 3
+
+def make (wide: Nat) (y: Nat): Point := { x = wide, y }
+
+def moved (point: Point) (wide: Nat): Point := { point | x = wide }
+
+def sum (point: Point): Nat := match point with
+  | { x = across, y } => across + y
+
+def same (point: Point) (wide: Nat): (Prop, Nat) := (point.x = wide, 1)
+";
+    run(|| {
+        let text = renames_alone(SOURCE, "wide", "x");
+        assert!(
+            text.contains("def make (x: Nat) (y: Nat): Point := { x, y }"),
+            "{text}"
+        );
+        assert_eq!(renames_alone(&text, "(x: Nat) (y", "wide"), SOURCE);
+        // The other variables called `wide`, whose text is the same.
+        let moved = SOURCE.replacen("wide", "broad", 2);
+        let text = renames_alone(&moved, "wide", "x");
+        assert!(text.contains("(x: Nat): Point := { point | x }"), "{text}");
+        let same = moved.replacen("wide", "broad", 2);
+        let text = renames_alone(&same, "wide", "x");
+        assert!(text.contains("(point.x = x, 1)"), "{text}");
+        let text = renames_alone(SOURCE, "across", "x");
+        assert!(text.contains("| { x, y } => x + y"), "{text}");
+        assert_eq!(renames_alone(&text, "x, y } =>", "across"), SOURCE);
+    });
 }
 
 /// The types of a partial definition's requests and answers are named after
@@ -1543,6 +1706,48 @@ def pong (n: Nat): Nat := match n with | Zero => 0 | Succ m => ping m
             ("first", "initial"),
         ] {
             renames_alone(SOURCE, target, new);
+        }
+    });
+}
+
+/// A library rename puts its new names back in the programs' hashes only if that
+/// moves one of the library's (`stitchwort dev rename-library`). The name of one
+/// of two definitions of one shape that call each other does, as it says which
+/// comes first, and then what uses them has another hash too (SW-9347).
+#[test]
+fn a_name_that_orders_a_group_moves_hashes() {
+    const SOURCE: &str = "\
+namespace Group
+
+def ping (n: Nat): Nat := match n with | Zero => 0 | Succ m => pong m
+
+def pong (n: Nat): Nat := match n with | Zero => 0 | Succ m => ping m
+
+def user (n: Nat): Nat := ping n
+";
+    run(|| {
+        for (target, new, moves) in [
+            ("Group.ping", "zing", true),
+            ("Group.ping", "pang", false),
+            ("Group.user", "zuser", false),
+        ] {
+            let (mut live, plan) = planned_alone(SOURCE, target, new);
+            let plain = live.declaration_hashes();
+            let reversed = plan.promise.reversed();
+            let before = live.declaration_hashes_renamed(reversed.renaming().as_ref());
+            assert_eq!(declhash::names_move(&plain, &before), moves, "{new}");
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            live.keep(trial);
+            let after = live.declaration_hashes();
+            let diff = declhash::compare(&before, &after, &plan.promise);
+            assert_eq!(diff, declhash::HashDiff::default(), "{new}");
+            let user = |all: &[DeclHash], name: &str| {
+                let found = all.iter().find(|d| d.name == name);
+                found.map(|d| d.hash).expect("declared")
+            };
+            if moves {
+                assert_ne!(user(&plain, "Group.user"), user(&after, "Group.user"));
+            }
         }
     });
 }

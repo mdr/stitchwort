@@ -537,7 +537,6 @@ const TEXT_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/cases.rs", "*a == shown", 1, "the splits a message lists, each text once"),
     ("elab/src/check/ctx.rs", "found.left == self.show(a)", 1, "leaves out a note that repeats the message"),
     ("elab/src/check/messages.rs", "", 16, "two sides that print alike are shown in more detail; leaves out notes that repeat"),
-    ("elab/src/closing.rs", "", 3, "an argument whose text can't be written is suggested as `_`"),
     ("elab/src/derive_mark.rs", "if ctor == name", 1, "words how a value is built"),
     ("elab/src/goals.rs", "show(&lemma_target) == target", 1, "a lemma is offered for the goal as shown, beside the comparison of the values"),
     ("elab/src/goals.rs", "", 2, "a goal is shown twice only where the texts differ"),

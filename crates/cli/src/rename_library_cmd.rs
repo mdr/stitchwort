@@ -25,7 +25,7 @@ use std::process::{Command, ExitCode, Stdio};
 use std::rc::Rc;
 
 use serde_json::{Value, json};
-use stitchwort_driver::declhash::{self, DeclHash, DeclKind};
+use stitchwort_driver::declhash::{self, DeclHash};
 use stitchwort_driver::live::{
     Answers, FileAnswers, LiveFile, LiveProject, Place, Progress, Promise, Scope, answers_from,
     apply_edits,
@@ -343,16 +343,18 @@ fn newly_said(before: &[Said], now: &[Said]) -> Vec<Said> {
         .collect()
 }
 
-/// The library's hashes and warnings, loaded from source.
-fn checked_library(reversed: Option<&Promise>) -> Result<Checked, String> {
+/// The library's hashes and warnings, loaded from source, and whether the names
+/// of `reversed` are in some hash.
+fn checked_library(reversed: Option<&Promise>) -> Result<(Checked, bool), String> {
     let renaming = reversed.and_then(Promise::renaming);
-    let (declarations, warnings) = declhash::library_hashes_and_warnings(STACK, renaming.as_ref())?;
-    Ok(Checked {
-        declarations,
-        said: (warnings.into_iter())
+    let library = declhash::library_hashes_and_warnings(STACK, renaming.as_ref())?;
+    let checked = Checked {
+        declarations: library.declarations,
+        said: (library.warnings.into_iter())
             .map(|w| (w.file, w.line, w.code))
             .collect(),
-    })
+    };
+    Ok((checked, library.names_move))
 }
 
 fn to_json(checked: &Checked) -> Value {
@@ -394,7 +396,7 @@ fn after(args: &Args, overlay: &Path) -> Result<(), String> {
         reversed: None,
     };
     let mut found = serde_json::Map::new();
-    found.insert("std".into(), to_json(&checked_library(None)?));
+    found.insert("std".into(), to_json(&checked_library(None)?.0));
     for (folder, files) in &projects {
         let mut live = reading.project(folder, files)?;
         let answers = live.answers();
@@ -639,20 +641,9 @@ fn before(
     programs: &Programs,
     reversed: &Promise,
 ) -> Result<BTreeMap<String, Checked>, String> {
-    let library = checked_library(Some(reversed))?;
-    // A definition's name is in no hash, and the programs are then read from
-    // their caches, unless a type is named after it (a partial one's requests).
-    let hashed = match reversed {
-        Promise::SameMeaning { renames } => {
-            let named = |one: &DeclHash| {
-                (renames.values())
-                    .filter_map(|old| one.name.strip_prefix(old.as_str()))
-                    .any(|rest| rest.starts_with('.'))
-            };
-            (library.declarations.iter()).any(|one| one.kind == DeclKind::Data && named(one))
-        }
-        _ => true,
-    };
+    let (library, names_move) = checked_library(Some(reversed))?;
+    // Where the name is in no hash, the programs are read from their caches.
+    let hashed = names_move || !matches!(reversed, Promise::SameMeaning { .. });
     let unedited = BTreeMap::new();
     let reading = Reading {
         repository,

@@ -1416,16 +1416,66 @@ impl Elaborator {
         }
     }
 
-    /// Walks the syntax of the files of a module about to be elaborated.
-    pub(crate) fn walk_for_navigation(&self, modules: &[&Module]) {
+    /// Notes each name written in the module that nothing noted while it was
+    /// checked: what names it is in was never tried (the `t` of a `cases then
+    /// t` whose cases all closed without it), and a rename must find it all the
+    /// same. So every name that is written and means a declaration is in the
+    /// index, however the code around it was checked. Of a name after a dot
+    /// on a variable only the types say what it is, and it isn't noted here.
+    /// A lookup for this is no use of an import: whether `L-UNUSED-IMPORT`
+    /// calls one unused doesn't depend on an editor's asking.
+    pub(crate) fn note_untried_names(&mut self) {
+        let names = std::mem::take(&mut self.unit.module.written_names);
+        for (file, name) in names {
+            if self.is_noted(&name) {
+                continue;
+            }
+            self.unit.module.file = Some(file);
+            self.scope.while_printing(|| self.note_longest(&name));
+        }
+    }
+
+    /// Whether a reference is noted at `name` or at some of its parts.
+    fn is_noted(&self, name: &ast::Name) -> bool {
         let Some(nav) = &self.present.nav else {
-            return;
+            return true;
+        };
+        let nav = nav.borrow();
+        let dots = name.text.match_indices('.').map(|(at, _)| at);
+        let starts: Vec<usize> = std::iter::once(0)
+            .chain(dots.clone().map(|at| at + 1))
+            .collect();
+        let ends = dots.chain([name.text.len()]);
+        ends.into_iter().any(|end| {
+            (starts.iter().filter(|&&start| start < end)).any(|&start| {
+                let at = Span {
+                    start: name.span.start + start as u32,
+                    end: name.span.start + end as u32,
+                    ..name.span
+                };
+                nav.refs.get(&at).is_some()
+            })
+        })
+    }
+
+    /// Walks the syntax of the files of a module about to be elaborated. The
+    /// names that no variable binds, by file, if they are `wanted`.
+    pub(crate) fn walk_for_navigation(
+        &self,
+        modules: &[&Module],
+        wanted: bool,
+    ) -> Vec<(usize, ast::Name)> {
+        let mut written = Vec::new();
+        let Some(nav) = &self.present.nav else {
+            return written;
         };
         let library = self.unit.loading_prelude || !self.library_stack_is_empty();
         let mut nav = nav.borrow_mut();
-        for module in modules {
+        for (file, module) in modules.iter().enumerate() {
+            let mut names = Vec::new();
             let mut walk = Walk {
                 nav: &mut nav,
+                unbound: wanted.then_some(&mut names),
                 prefix: self.unit.namespace_root.clone(),
                 outline: !library,
                 display: if self.unit.namespace_root.is_empty() {
@@ -1435,7 +1485,9 @@ impl Elaborator {
                 },
             };
             walk.module(module);
+            written.extend(names.into_iter().map(|name| (file, name)));
         }
+        written
     }
 
     /// The index of what was recorded, for the references `wanted` says to include
@@ -2464,6 +2516,8 @@ enum Work<'a> {
 
 struct Walk<'n> {
     nav: &'n mut Recorder,
+    /// Where the names that no variable binds go, if they are wanted.
+    unbound: Option<&'n mut Vec<ast::Name>>,
     prefix: String,
     display: String,
     /// Whether definitions go in the outline: not for library files, whose
@@ -2472,6 +2526,16 @@ struct Walk<'n> {
 }
 
 impl Walk<'_> {
+    /// `name`, which no variable binds. One that the compiler wrote, or whose
+    /// span isn't its text's, is written nowhere.
+    fn unbound(&mut self, name: &ast::Name) {
+        if let Some(names) = &mut self.unbound
+            && (name.span.end - name.span.start) as usize == name.text.len()
+        {
+            names.push(name.clone());
+        }
+    }
+
     fn module(&mut self, module: &Module) {
         let decls = &module.decls;
         let mut i = 0;
@@ -2943,10 +3007,15 @@ impl Walk<'_> {
                             name: name.to_string(),
                             binder,
                         });
+                    } else {
+                        self.unbound(n);
                     }
                     continue;
                 }
                 Work::Pattern(p) => {
+                    if let Pattern::Ctor(ctor, ..) | Pattern::CtorFields { ctor, .. } = p {
+                        self.unbound(ctor);
+                    }
                     match p {
                         Pattern::Var(x) | Pattern::TextRest(x) => {
                             self.nav.note_binder(&x.text, x.span);

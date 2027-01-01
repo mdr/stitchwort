@@ -2192,6 +2192,9 @@ fn attempt_once(
         }
         Err(e) => Err(e),
     };
+    if let (Ok(_), Some(body), 0) = (&result, body, run.tried.get()) {
+        note_untried(cx, &run, body, expected);
+    }
     cx.cases = saved;
     split_or.set(split_or.get() || run.split_or.get());
     run.wants
@@ -2207,6 +2210,30 @@ fn attempt_once(
         }
         result => result,
     }
+}
+
+/// For an editor: checks the `t` of a `cases then t` that closed every case
+/// without it, for what the names in it refer to, and undoes it. What a name
+/// after a dot is depends on the types, and a rename must find it
+/// (`Elaborator::note_untried_names` finds the others).
+#[inline(never)]
+fn note_untried(cx: &mut Ctx, run: &Run, body: &Expr, goal: &Value) {
+    if cx.e.present.nav.is_none() {
+        return;
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let errors = cx.e.attempt.branch_errors.borrow().len();
+    let warnings = cx.e.attempt.lambda_warnings.borrow().len();
+    let mark = cx.mark();
+    // That it fails here is no fault of the program's.
+    let _ = crate::undo::for_a_hint(cx, |cx| {
+        named_aliases(cx, run)?;
+        crate::check::check(cx, body, goal)
+    });
+    cx.reset(mark);
+    crate::trace::truncate(&mut cx.e.attempt.branch_errors.borrow_mut(), errors);
+    crate::trace::truncate(&mut cx.e.attempt.lambda_warnings.borrow_mut(), warnings);
+    snapshot.restore(cx);
 }
 
 /// What the trace calls a try made in this `way`.
