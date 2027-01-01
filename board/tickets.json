@@ -35154,7 +35154,7 @@
     {
       "id": 5432,
       "title": "web/serve.sh's python server fails under load ('The project didn't load' after the first run); use the browser tests' node server for task web:serve, and suggest a free port range for lane servers",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -35163,10 +35163,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5396 (1 Dec 2026).",
+      "body": "From SW-5396 (1 Dec 2026).\n\nweb/serve.sh serves with the browser tests' server, now web/static-server.mjs: 500 of 500 requests at 50 at once, where Python's refused 87 to 156. A taken port names a free one. task web:serve PORT=... was ignored, mended too. The browser tests themselves were not run with the moved server.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
-      "commits": []
+      "updated": "2027-01-01",
+      "commits": [
+        "d7699a0de9"
+      ]
     },
     {
       "id": 5433,
@@ -102345,7 +102347,7 @@
     {
       "id": 9325,
       "title": "The counterexample search makes values and then tests the proof field: read the field for the values that fit it (third of the kind: SW-9027, SW-9293, SW-9324); Char literals aren't collected from the program",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103105,7 +103107,7 @@
     {
       "id": 9368,
       "title": "Library: Set.isEmpty has no twins of Map's new laws (isEmptyEmpty, iff size, iff no member); pairsDiffer with distinctOfPairs (Distinct is no pair is equal) and pairsFilterMap, which trial 21 proved for itself",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103113,10 +103115,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-9360's lane, 1 Jan 2027.",
+      "body": "From SW-9360's lane, 1 Jan 2027.\n\nSet.isEmptyEmpty, isEmptyIffSize, isEmptyIffNotMem; List.neOfMemPairs, distinctOfPairs, memPairsFilterMap (an iff, where trial 21 had one direction). Trial 21's project about 60 lines shorter. Six theorems audited. Model result (two tickets): Sonnet, worked, 23 min (est. 45).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "7f368b4638"
+      ]
     },
     {
       "id": 9369,
