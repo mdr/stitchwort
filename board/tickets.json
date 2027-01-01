@@ -1,5 +1,5 @@
 {
-  "next": 9333,
+  "next": 9335,
   "tickets": [
     {
       "id": 47,
@@ -101804,7 +101804,7 @@
     {
       "id": 9295,
       "title": "Std from trial 19: Parse.RunsOn lemmas for mark, peek and takeWhile; splitting what was joined gives the parts back; Nat.toText is all digits; the lines of joined lines",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101812,10 +101812,14 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "docs/reviews/SW-9283-trial-19-ledger.md, finding 8; the trial's own proofs are in docs/reviews/SW-9283-ledger/src/Ledger/Proofs/Texts.sw and Books.sw. Subcommands in Args are a feature of their own, not part of this.",
+      "body": "docs/reviews/SW-9283-trial-19-ledger.md, finding 8; the trial's own proofs are in docs/reviews/SW-9283-ledger/src/Ledger/Proofs/Texts.sw and Books.sw. Subcommands in Args are a feature of their own, not part of this.\n\nLaws for mark, peek and takeWhile; splitting what was joined (one-character separators); digits of a number's text; lines of joined lines; digits of a date and of a text toNat reads. None weakened; conditions exact (no parts join to an empty text, which splits to one empty part). Trial's proofs 1,389 to 1,275 lines. 27 theorems audited, no existing hash moves, 43 new. Rest: SW-9333, SW-9334. Model result: Sonnet, worked, 25 min (est. 75).",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "d7b9dd70cb",
+        "0e65425dc9",
+        "d725048ab2"
+      ]
     },
     {
       "id": 9296,
@@ -102455,6 +102459,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9315's lane, 1 Jan 2027; the let form does it too.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9333,
+      "title": "stitchwort audit with a name that doesn't exist (or several names in one argument) says audited 0 theorems and exits 0: it should be an error that names it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9295's lane, 1 Jan 2027: a check that checked nothing looked like a pass. Look at the other commands that take names for the same fault (lint, hash, steps:compare was SW-9327). Also: audit by name prepares every std file first, about 3 minutes; say so in library.md or prepare only what the names need.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9334,
+      "title": "Library laws: xs.all (!= c) gives c ∉ xs; a zero-padded number reads back; a set rebuilt from its toList is the same set; Set.containsFromListIff's doc says that it also serves foldLeft insert",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-9295's lane, 1 Jan 2027: the trial wrote a 28-line lemma that Set.containsFromListIff already gives.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
