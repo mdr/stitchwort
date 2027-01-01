@@ -1,5 +1,5 @@
 {
-  "next": 9369,
+  "next": 9370,
   "tickets": [
     {
       "id": 47,
@@ -6097,7 +6097,7 @@
     {
       "id": 1931,
       "title": "[Sonnet] Library load state: a std file that fails to check fails every later request for it with its original errors (today it stays marked loaded and later namespaces get misleading errors)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6110,7 +6110,7 @@
       "epic": "elaborator-kernel",
       "body": "From docs/reviews/code-review-elab-rest.md (ticket 7). F3, F20. D2720 [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; library.rs load state unchanged in kind.\n\nTriage (D3799, 2026-11-29): Failed std file stays marked loaded; needs a repro Size S. Evidence: library.rs load state unchanged in kind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a long-lived session; the CLI loads once",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -36246,7 +36246,7 @@
     {
       "id": 5489,
       "title": "Audit code that finds a type by name alone (as pretty.rs projection_field did, SW-5475): when a program type shares a name with a std type, eager loading picks the std one; list each lookup, switch to the term's own type where it matters, with a repro per fix",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -36257,7 +36257,7 @@
       "epic": "elaborator-kernel",
       "body": "From SW-5475's report, 2 Dec 2026.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -103034,7 +103034,7 @@
     {
       "id": 9364,
       "title": "byComputing proves the law of one's own handler itself where the two sides differ only in how a program that performs nothing was moved: after a failure apply the theorem marked @[moved.pure] and try once more, as loop.moved does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103050,7 +103050,7 @@
     {
       "id": 9365,
       "title": "Design review: a wrong proof is checked in up to 24 passes, mended case by case in 33 sections of error-retry-cost.md; what design would bound the cost of refusing by a small multiple of the right proof",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103058,15 +103058,17 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "A reading lane (Fable, no builds), after SW-9341 and SW-9358. By D4265 the design is questioned at the third bug of a kind.",
+      "body": "A reading lane (Fable, no builds), after SW-9341 and SW-9358. By D4265 the design is questioned at the third bug of a kind.\n\ndocs/proposals/refusal-cost-design.md. No design bounds refusing and accepts all of today; remembering failures ends at the number of passes (15 to 24) times the right proof, which six steps have reached. Recommended: keep each proved part of a proof as a lemma for the whole declaration, sound as any two proofs of one proposition are equal. Orchestrator's calls: that it may accept more is fine; its rule for new retries (section 6) goes into lanes' briefs; stage 0 (counting) goes ahead. Result: Fable, 19 min (est. 90).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "755b0477a8"
+      ]
     },
     {
       "id": 9366,
       "title": "rewrite repeatedly [List.isEmptyAppend] then (one, two, three) warns W-REWRITE-REPEATEDLY-UNSTATED, though showing a join of several parts empty so is natural",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103082,7 +103084,7 @@
     {
       "id": 9367,
       "title": "A match | with its arms on the following lines is a parse error that could say to drop the bar",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103107,6 +103109,22 @@
       ],
       "epic": "std-library",
       "body": "From SW-9360's lane, 1 Jan 2027.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9369,
+      "title": "Kept parts of proofs, stage 0: for a failing proof, count per pass the steps in parts that succeeded, in the one that failed and in the code that joins them (docs/proposals/refusal-cost-design.md 5.5)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Counting only, nothing changes for a user. Stop if joining code is over half the steps on most of the eight repros. With it: a line at the top of error-retry-cost.md that its sections 2 to 6 describe what was not built, and retries.rs's 'at most six' (it lists seven). Building stages 1 and 2 is Matt's to decide, with the counts.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
