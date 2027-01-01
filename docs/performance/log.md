@@ -179,6 +179,30 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 1 Jan 2027
+
+### Numerals shown in a long definition are settled cheaply (SW-9321)
+
+Steps of the checker, measured on Speedwell (before: 5129deb5d2).
+
+- **Problem:** a program of one large `match` took 462 M steps and 62 s.
+- **Cause:** not the `match`. A numeral in a text (`"${1}"`) waits for its type until the definition's end.
+  There the numerals are settled one at a time, and after each one every instance still waiting was tried
+  again, with an error written out and thrown away: quadratic in the numerals, and the `match` checks the
+  numerals of its last arm at 324 leaves.
+- **Change:** an instance whose type is still unknown is known to wait from its type's head alone. Its error
+  is made only if it is the one reported.
+- **Measured:** that program 55.7 M steps, 22 s. Definitions of `let x: Text := "${1}"` lines:
+
+  | Lines | before | after |
+  |---|---|---|
+  | 100 | 306,108 | 49,308 |
+  | 200 | 1,151,758 | 118,158 |
+  | 400 | 4,433,058 (5.7 s) | 285,858 (0.65 s) |
+
+- **Left:** the 22 s are in lifting the program's 325 helpers. By stack samples about a third is
+  `specialise_fills`, which passes over every queued fill for each helper.
+
 ## 29 Dec 2026
 
 ### A mistake at the end of nested `if`s is found once (SW-8750)
