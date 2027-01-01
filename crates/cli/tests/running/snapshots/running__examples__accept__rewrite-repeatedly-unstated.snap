@@ -3,13 +3,24 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [W-REWRITE-REPEATEDLY-UNSTATED] Warning: the proof after `rewrite repeatedly … then` depends on exactly what the rules left
-   ╭─[ accept/rewrite-repeatedly-unstated.sw:8:77 ]
+   ╭─[ accept/rewrite-repeatedly-unstated.sw:9:77 ]
    │
- 8 │ theorem unstated ∀ (xs ys: List Nat) (h: xs = ys): (xs ++ []) ++ [] = ys := rewrite repeatedly [List.appendNil] then h
+ 9 │ theorem unstated ∀ (xs ys: List Nat) (h: xs = ys): (xs ++ []) ++ [] = ys := rewrite repeatedly [List.appendNil] then h
    │                                                                             ─────────────────┬────────────────       ┬  
    │                                                                                              ╰────────────────────────── what this leaves isn't written in the proof
    │                                                                                                                      │  
    │                                                                                                                      ╰── this proves it as it is now
    │ 
-   │ Note: if a rule changes, this step breaks with no goal to compare against; state what is left, `then (t: P)` or a typed `let`, or end with a closer (`arithmetic`, `cases`)
+   │ Note: if a rule changes, this step breaks with no goal to compare against; state what is left, here `then (t: xs = ys)` with this proof as `t`, or end with a closer (`arithmetic`, `cases`)
 ───╯
+[W-REWRITE-REPEATEDLY-UNSTATED] Warning: the proof after `rewrite repeatedly … then` depends on exactly what the rules left
+    ╭─[ accept/rewrite-repeatedly-unstated.sw:16:3 ]
+    │
+ 16 │   rewrite repeatedly [List.isEmptyAppend] then (one, two, three)
+    │   ───────────────────┬──────────────────       ────────┬────────  
+    │                      ╰──────────────────────────────────────────── what this leaves isn't written in the proof
+    │                                                        │          
+    │                                                        ╰────────── this proves it as it is now
+    │ 
+    │ Note: if a rule changes, this step breaks with no goal to compare against; state what is left, here `then (t: (a.isEmpty && b.isEmpty && c.isEmpty) = True)` with this proof as `t`, or write `then cases`, which finds hypotheses such as these itself
+────╯
