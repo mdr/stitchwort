@@ -9518,6 +9518,52 @@ fn spine(expr: &Expr) -> (&Expr, Vec<&Expr>) {
     (head, args)
 }
 
+/// For a call whose head is a call of fewer arguments in brackets, `(compose
+/// double) parse t`: the head and arguments of the two as one call, as a call
+/// that performs nothing is read ([`crate::check::spine`]). Alone, `compose
+/// double` is finished before `parse` is seen, with `double`'s empty row for
+/// the one that both share. Not where the brackets mean something: they finish
+/// a call that leaves defaults out, or what is in them performs. Only in the
+/// declaration's last check ([`crate::last_check`]), so what is accepted
+/// without keeps its term.
+#[inline(never)]
+fn spine_through_brackets<'a>(
+    cx: &Ctx,
+    expr: &'a Expr,
+) -> Result<Option<(&'a Expr, Vec<&'a Expr>)>> {
+    let (mut head, mut args) = spine(expr);
+    let mut call = expr;
+    while let Expr::Bracketed(..) = head {
+        let mut inner = head;
+        while let Expr::Bracketed(e, _) = inner {
+            inner = e;
+        }
+        if !matches!(inner, Expr::App(..))
+            || crate::check::finished_call(cx, call)?.is_some()
+            || runs_in_brackets(cx, head)?.is_some()
+        {
+            return Ok(None);
+        }
+        let (first, mut before) = spine(inner);
+        before.append(&mut args);
+        (head, args, call) = (first, before, inner);
+    }
+    let one_call = match head {
+        Expr::Var(name) => !matches!(head_type(cx, name), HeadType::Op),
+        Expr::Field(..) => true,
+        _ => false,
+    };
+    if !one_call || std::ptr::eq(call, expr) {
+        return Ok(None);
+    }
+    let last_check = &cx.e.decl.last_check;
+    if !last_check.arguments_first() {
+        last_check.note_lambda(expr.span());
+        return Ok(None);
+    }
+    Ok(Some((head, args)))
+}
+
 /// `expr`, if it is a call of an ability's operation by its name.
 #[inline(never)]
 fn operation_call(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<Option<(Term, Value)>> {
@@ -9555,7 +9601,10 @@ struct AppParts<'a> {
 impl<'a> AppParts<'a> {
     #[inline(never)]
     fn of(cx: &mut Ctx, expr: &'a Expr) -> Result<Box<AppParts<'a>>> {
-        let (head, args) = spine(expr);
+        let (head, args) = match spine_through_brackets(cx, expr)? {
+            Some(whole) => whole,
+            None => spine(expr),
+        };
         // `C.f`, one name that is a method called on `C`, is elaborated as the
         // dot call it is.
         let head = match head {
