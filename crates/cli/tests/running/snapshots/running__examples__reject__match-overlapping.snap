@@ -3,20 +3,15 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-MATCH-MOTIVE] Error: one scrutinee of this `match` is part of another, which this version can't generalise
-   ╭─[ reject/match-overlapping.sw:3:34 ]
+   ╭─[ reject/match-overlapping.sw:6:61 ]
    │
- 3 │ ╭─▶ def overlap (n: Nat): Nat := 1 + match Succ n, Succ (Succ n) with
- 4 │ ├─▶   | _, _ => 0
-   │ │                   
-   │ ╰─────────────────── this `match`
-   │
-   ├─[ reject/match-overlapping.sw:3:34 ]
-   │
- 3 │ def overlap (n: Nat): Nat := 1 + match Succ n, Succ (Succ n) with
-   │                                        ───┬──  ──────┬─────  
-   │                                           ╰────────────────── this is part of
-   │                                                      │       
-   │                                                      ╰─────── this
+ 6 │ theorem overlap ∀ (f: Nat → Nat) (n: Nat): f n + 0 = f n := match f n, f (f n) with | _, _ => byComputing
+   │                                                             ───────┬──────┬───────┬──────────────────────  
+   │                                                                    ╰─────────────────────────────────────── this is part of
+   │                                                                           │       │                        
+   │                                                                           ╰──────────────────────────────── this
+   │                                                                                   │                        
+   │                                                                                   ╰──────────────────────── this `match`
    │ 
    │ Note: a top-level helper with a written signature can always do what this `match` would: define one and call it
 ───╯

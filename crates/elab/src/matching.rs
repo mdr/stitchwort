@@ -1318,6 +1318,33 @@ fn without_carried(
     scrutinees: &[Scrutinee],
     alts: &[Alt],
 ) -> Option<(Vec<Scrutinee>, Vec<Alt>, String)> {
+    let carried = carried_columns(cx, scrutinees, alts)?;
+    let keep = |column: &usize| !carried[*column];
+    let names: Vec<String> = (scrutinees.iter().zip(&carried))
+        .filter(|(_, carried)| **carried)
+        .map(|(s, _)| match &s.expr {
+            Expr::Var(x) => format!("`{}`", x.text),
+            _ => unreachable!("a carried scrutinee is a name"),
+        })
+        .collect();
+    let scrutinees = (scrutinees.iter().enumerate())
+        .filter(|(column, _)| keep(column))
+        .map(|(_, s)| s.clone())
+        .collect();
+    let alts = (alts.iter())
+        .map(|alt| Alt {
+            patterns: (alt.patterns.iter().enumerate())
+                .filter(|(column, _)| keep(column))
+                .map(|(_, p)| p.clone())
+                .collect(),
+            ..alt.clone()
+        })
+        .collect();
+    Some((scrutinees, alts, names.join(", ")))
+}
+
+/// Which scrutinees [`without_carried`] leaves out: some, and not all.
+fn carried_columns(cx: &Ctx, scrutinees: &[Scrutinee], alts: &[Alt]) -> Option<Vec<bool>> {
     let carried: Vec<bool> = (scrutinees.iter().enumerate())
         .map(|(column, s)| {
             let Expr::Var(x) = &s.expr else {
@@ -1344,28 +1371,7 @@ fn without_carried(
     if !carried.contains(&true) || !carried.contains(&false) {
         return None;
     }
-    let keep = |column: &usize| !carried[*column];
-    let names: Vec<String> = (scrutinees.iter().zip(&carried))
-        .filter(|(_, carried)| **carried)
-        .map(|(s, _)| match &s.expr {
-            Expr::Var(x) => format!("`{}`", x.text),
-            _ => unreachable!("a carried scrutinee is a name"),
-        })
-        .collect();
-    let scrutinees = (scrutinees.iter().enumerate())
-        .filter(|(column, _)| keep(column))
-        .map(|(_, s)| s.clone())
-        .collect();
-    let alts = (alts.iter())
-        .map(|alt| Alt {
-            patterns: (alt.patterns.iter().enumerate())
-                .filter(|(column, _)| keep(column))
-                .map(|(_, p)| p.clone())
-                .collect(),
-            ..alt.clone()
-        })
-        .collect();
-    Some((scrutinees, alts, names.join(", ")))
+    Some(carried)
 }
 
 /// A result the parser wrote into a clause lambda: `Some e` and the last
@@ -1547,21 +1553,26 @@ fn read_columns(
     // Read only for an expression scrutinee with no name: it walks every arm.
     let mut calls_itself = None;
     for s in scrutinees {
+        let mut again = None;
         if let Some(level) = variable(cx, s) {
             let Expr::Var(x) = &s.expr else {
                 unreachable!()
             };
-            if columns
-                .iter()
-                .any(|c| matches!(c, Column::Var(Some(l), _) if *l == level))
-            {
-                return Err(motive_error(
-                    span,
-                    format!("`{}` is matched twice in this `match`", x.text),
-                ));
+            again = columns.iter().find_map(|c| match c {
+                Column::Var(Some(l), first) if *l == level => Some(if first.text == x.text {
+                    format!("`{}` is matched twice in this `match`", x.text)
+                } else {
+                    format!(
+                        "`{}` is `{}`, which this `match` matches too",
+                        x.text, first.text
+                    )
+                }),
+                _ => None,
+            });
+            if again.is_none() {
+                columns.push(Column::Var(Some(level), x.clone()));
+                continue;
             }
-            columns.push(Column::Var(Some(level), x.clone()));
-            continue;
         }
         let before = crate::Elaborator::before_proposition(cx);
         let snapshot = crate::undo::Snapshot::take(cx);
@@ -1644,7 +1655,12 @@ fn read_columns(
             on_path: true,
             hidden_equation: false,
             stated,
+            again,
+            overlaps: false,
         });
+    }
+    if exprs.len() > 1 && carried_columns(cx, scrutinees, alts).is_none() {
+        exprs.iter_mut().for_each(|s| s.overlaps = true);
     }
     cx.statement_arms = statement_arms;
     Ok(Box::new(Columns { columns, exprs }))
@@ -1748,6 +1764,14 @@ struct Scrut {
     /// The proposition a named one states, where it is matched as the
     /// `Bool` that decides it ([`crate::check::Stated`]).
     stated: Option<Term>,
+    /// For a variable that an earlier scrutinee is too, perhaps by another
+    /// name (`| p => match o, p with` in a `match o`): what to say of it if
+    /// the `match` refines it.
+    again: Option<String>,
+    /// Whether it may be part of another where the `match` refines neither:
+    /// not beside one only carried along, without which the `match` is
+    /// checked again ([`without_carried`]).
+    overlaps: bool,
     /// Whether it is looked for inside calls on the path to it
     /// ([`crate::unfold_path`]): not for a computation `match reify` made,
     /// whose arms' goals then show the handlers' insides rather than
@@ -2064,6 +2088,8 @@ fn one_scrutinee(
         on_path,
         hidden_equation: false,
         stated: None,
+        again: None,
+        overlaps: false,
     }])
 }
 
@@ -2171,6 +2197,8 @@ fn guard_bound(
             on_path: true,
             hidden_equation: false,
             stated: None,
+            again: None,
+            overlaps: false,
         }];
         let mut read = Read::default();
         if blocker(cx, &exprs, goal, base, None, &mut read)?.is_some() || read.too_large.is_some() {
@@ -3347,6 +3375,21 @@ fn generalised_read(
     let (mut normals, unread, cut) = case_phase(&g, "generalise: compute the scrutinee", || {
         normals(cx, &exprs, &type_terms, &goal_term, base)
     })?;
+    // Whether what the scrutinee computes to is in what the `match` refines.
+    // Where neither of two that overlap is, there is nothing to generalise,
+    // so nothing to choose between them for: each is a value the arms take
+    // apart, as a helper's arguments would be.
+    let refines = |normal: &Term| {
+        let found = [Some(normal)];
+        any_occurs(&found, &goal_term) || type_terms.iter().any(|ty| any_occurs(&found, ty))
+    };
+    for (s, normal) in exprs.iter().zip(&normals) {
+        if let (Some(again), Some(normal)) = (&s.again, normal)
+            && refines(normal)
+        {
+            return Err(motive_error(span, again));
+        }
+    }
     // The first version's limitations (§4.4).
     for (i, a) in exprs.iter().enumerate() {
         for (j, b) in exprs.iter().enumerate() {
@@ -3357,7 +3400,9 @@ fn generalised_read(
             let (Some(a_normal), Some(b_normal)) = (&normals[i], &normals[j]) else {
                 unreachable!("read back in full")
             };
-            if occurs(a_normal, b_normal) {
+            if occurs(a_normal, b_normal)
+                && !(a.overlaps && !refines(a_normal) && !refines(b_normal))
+            {
                 return Err(motive_error(
                     span,
                     "one scrutinee of this `match` is part of another, which this version \

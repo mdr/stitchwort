@@ -137,3 +137,47 @@ fn false_and_constants_are_written_out() {
 fn sides_of_an_equation_keep_true() {
     statement("(a = True) = (b = True)", "(a = True) = (b = True)");
 }
+
+/// The left of `=` isn't read against a type, so there the `Bool` `n != 3`
+/// is printed with its type, or it would read back as the proposition
+/// (SW-9302): each statement's printed form, on hover, is loaded in its place.
+#[test]
+fn a_test_of_inequality_left_of_equals_has_its_type() {
+    let program = |body: &str| {
+        format!(
+            "import Std (Bool, Nat, List, Option)\n\n\
+             def stated (a: Bool) (n: Nat) (xs: List Nat) (h: {body}): Nat :=\n\
+             \x20 let given := h\n\
+             \x20 0\n"
+        )
+    };
+    let shown = |body: &str| {
+        let source = program(body);
+        let mut session = Session::navigable();
+        if let Err(errors) = session.load("test.sw", &source) {
+            panic!("{body}: {errors:#?}");
+        }
+        let at = source.find("given").expect("the local");
+        let index = stitchwort_driver::nav::index_of(&session);
+        let held = (index.refs.iter()).find(|r| {
+            r.span.file.index() == session.elab.std_file_count() && r.span.start as usize == at
+        });
+        held.and_then(|r| r.ty.clone()).expect("a type on hover")
+    };
+    for (body, expected) in [
+        ("((n != 3): Bool) = True", "(n != 3: Bool) = True"),
+        ("((xs != []): Bool) = False", "(xs != []: Bool) = False"),
+        ("((n != 3): Bool) = a", "(n != 3: Bool) = a"),
+        ("((n != 3): Bool) = (n != 4)", "(n != 3: Bool) = (n != 4)"),
+        ("((n != 3): Bool) ≠ a", "(n != 3: Bool) ≠ a"),
+        (
+            "(Some (n != 3): Option Bool) = Some a",
+            "(Some (n != 3): Option Bool) = Some a",
+        ),
+        ("a = (n != 3)", "a = (n != 3)"),
+        ("(a && n != 3) = True", "(a && n != 3) = True"),
+    ] {
+        assert_eq!(shown(body), expected, "printing {body}");
+        assert_eq!(shown(expected), expected, "reading {expected} back");
+    }
+}

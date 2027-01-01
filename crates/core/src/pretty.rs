@@ -2098,7 +2098,7 @@ enum Expect {
     /// known.
     Known,
     /// The left of an `=` that will carry the equation's type if brackets
-    /// inside it need one ([`Printer::eq_lhs`]).
+    /// or a `!=` inside it need one ([`Printer::eq_lhs`]).
     Root,
 }
 
@@ -2113,6 +2113,18 @@ impl Expect {
     }
 }
 
+/// What a parameter of a definition says of the argument it is given
+/// ([`Printer::params`]).
+enum Param {
+    /// It is a `Vec` or a `NonEmptyList`, which fixes the type of brackets.
+    Brackets,
+    /// It is a field, `.id`, and no argument before it says of what: this is
+    /// its type, `FieldOf Guest Nat`.
+    Field(Term),
+    /// Nothing that how the argument is written needs.
+    Open,
+}
+
 struct Printer<'g> {
     g: &'g Ev<'g>,
     /// What fixes the type of the next term printed ([`Printer::print_as`]);
@@ -2123,7 +2135,7 @@ struct Printer<'g> {
     here: Cell<Expect>,
     /// How many terms [`Printer::go`] is inside.
     inside: Cell<usize>,
-    /// Whether brackets under an [`Expect::Root`] were printed bare.
+    /// Whether brackets or a `!=` under an [`Expect::Root`] were printed bare.
     root_used: Cell<bool>,
     /// Whether something was too deeply nested to print, and shown as `…`.
     elided: Cell<bool>,
@@ -2469,6 +2481,12 @@ impl<'g> Printer<'g> {
             if here == Expect::Unknown {
                 return self.typed_with_holes(names, term);
             }
+            self.root_used.set(true);
+        }
+        // The left of `=` isn't read against a type, so there `a != b` is the
+        // proposition, and the `Bool` needs its type written:
+        // `(a != b: Bool) = True`.
+        if here == Expect::Root && self.tests_unequal(term) {
             self.root_used.set(true);
         }
         let saved = self.here.replace(here);
@@ -3421,7 +3439,7 @@ impl<'g> Printer<'g> {
                         // Printing the receiver again would double the work
                         // at each receiver in a chain of such calls.
                         Dot::Declined(receiver) => {
-                            let fixed = self.bracket_params(head);
+                            let fixed = self.params(head, term, &args);
                             let head = self.print(names, head, Prec::App);
                             let head = format!("{head} {receiver}");
                             let (text, _) = self.applied_to(
@@ -3440,7 +3458,7 @@ impl<'g> Printer<'g> {
                 if let Some(shown) = self.lifted_match(names, term) {
                     return (shown, Prec::Atom);
                 }
-                let fixed = self.bracket_params(head);
+                let fixed = self.params(head, term, &args);
                 let head = self.print(names, head, Prec::App);
                 self.applied_to(names, head, &args, &fixed)
             }
@@ -4427,8 +4445,11 @@ impl<'g> Printer<'g> {
     /// `NonEmptyList` printed in brackets would read back as a `List`, since
     /// nothing else fixes the equation's type (the right side takes its type
     /// from the left), the side carries `ty`: `([x, ..v]: Vec Nat (Succ n))`,
-    /// `(Some [x, ..v]: Option (Vec Nat (Succ n)))`. Without `ty`, brackets
-    /// carry their own type's head, with holes ([`Expect::Unknown`]).
+    /// `(Some [x, ..v]: Option (Vec Nat (Succ n)))`. So does a side with the
+    /// `Bool` `a != b`, which would read back as the proposition:
+    /// `(a != b: Bool) = True`, `(Some (a != b): Option Bool) = Some True`.
+    /// Without `ty`, brackets carry their own type's head, with holes
+    /// ([`Expect::Unknown`]).
     fn eq_lhs(&self, names: &mut Vec<Name>, ty: Option<&Term>, lhs: &Term) -> String {
         let Some(ty) = ty else {
             return self.print_as(names, lhs, Prec::Range, Expect::Unknown);
@@ -4514,6 +4535,15 @@ impl<'g> Printer<'g> {
             ),
             _ => true,
         }
+    }
+
+    /// Whether `term` is the `Bool` that `a != b` computes, which prints so.
+    fn tests_unequal(&self, term: &Term) -> bool {
+        let (head, args) = full_spine(term.strip_loc());
+        matches!(head.strip_loc(), Term::Def(id)
+            if self.g.env.registry().loaded_def(Builtin::Holds) == Some(*id))
+            && matches!(args[..], [(prop, Icit::Implicit), _]
+                if self.negated(prop).is_some_and(|p| matches!(p.strip_loc(), Term::Eq(..))))
     }
 
     /// Whether `t` is the constructor `ctor` with no fields.
@@ -6037,23 +6067,27 @@ impl<'g> Printer<'g> {
     }
 
     /// [`Printer::applied`] for `args` passed to the explicit parameters
-    /// `fixed` describes ([`Printer::bracket_params`]).
+    /// `params` describes ([`Printer::params`]).
     fn applied_to(
         &self,
         names: &mut Vec<Name>,
         head: String,
         args: &[&Term],
-        fixed: &[bool],
+        params: &[Param],
     ) -> (String, Prec) {
         let mut text = head;
         for (i, arg) in args.iter().enumerate() {
-            let expect = if fixed.get(i).copied().unwrap_or(false) {
-                Expect::Known
-            } else {
-                Expect::Unknown
-            };
             text.push(' ');
-            text.push_str(&self.print_as(names, arg, Prec::Atom, expect));
+            text.push_str(&match params.get(i) {
+                Some(Param::Brackets) => self.print_as(names, arg, Prec::Atom, Expect::Known),
+                // The section is in brackets of its own.
+                Some(Param::Field(ty)) => {
+                    let section = self.print(names, arg, Prec::Atom);
+                    let ty = self.print(names, ty, Prec::Arrow);
+                    format!("({}: {ty})", section.trim_matches(['(', ')']))
+                }
+                Some(Param::Open) | None => self.print_as(names, arg, Prec::Atom, Expect::Unknown),
+            });
         }
         (
             text,
@@ -6065,26 +6099,75 @@ impl<'g> Printer<'g> {
         )
     }
 
-    /// For each explicit parameter of the definition `head`, whether its
-    /// type is a `Vec` or a `NonEmptyList`, which fixes the type of brackets
-    /// passed to it. Empty for any other head.
-    fn bracket_params(&self, head: &Term) -> Vec<bool> {
+    /// What each explicit parameter of the definition `head` says of the
+    /// argument `term`, a call of it with the explicit arguments `args`,
+    /// passes. Empty for any other head.
+    fn params(&self, head: &Term, term: &Term, args: &[&Term]) -> Vec<Param> {
         let Term::Def(id) = head.strip_loc() else {
             return Vec::new();
         };
-        let mut fixed = Vec::new();
+        let mut params = Vec::new();
         let mut ty = self.g.def(*id).ty.strip_loc();
         while let Term::Pi(_, icit, domain, codomain, _) = ty {
             if *icit == Icit::Explicit {
-                fixed.push(matches!(
-                    domain.strip_loc(),
-                    Term::Data(d, _) if is_loaded(self.g, Builtin::Vec, *d)
-                        || is_loaded(self.g, Builtin::NonEmptyList, *d)
-                ));
+                params.push(match domain.strip_loc() {
+                    Term::Data(d, _)
+                        if is_loaded(self.g, Builtin::Vec, *d)
+                            || is_loaded(self.g, Builtin::NonEmptyList, *d) =>
+                    {
+                        Param::Brackets
+                    }
+                    _ => Param::Open,
+                });
             }
             ty = codomain.strip_loc();
         }
-        fixed
+        for (i, arg) in args.iter().enumerate().take(params.len()) {
+            if field_section(self.g, arg).is_some()
+                && let Some(ty) = self.field_type(*id, term, i)
+            {
+                params[i] = Param::Field(ty);
+            }
+        }
+        params
+    }
+
+    /// The type of the field that `term`, a call of `id`, passes for explicit
+    /// parameter `at`, if no argument before it says of which record type it
+    /// is: `.id` alone may then be a function when read back, or nothing. A
+    /// call shown with a dot, `(Sql.is 3).on .id`, isn't asked: what it is in
+    /// nearly always says which record type.
+    fn field_type(&self, id: DefId, term: &Term, at: usize) -> Option<Term> {
+        let (_, args) = full_spine(term.strip_loc());
+        let mut before: Vec<(Icit, &Term)> = Vec::new();
+        let mut ty = self.g.def(id).ty.strip_loc();
+        let mut explicit = 0;
+        while let Term::Pi(_, icit, domain, codomain, _) = ty {
+            if *icit == Icit::Explicit && explicit == at {
+                let Term::Data(field, of) = domain.strip_loc() else {
+                    return None;
+                };
+                // The parameter that a part of the type is.
+                let param = |t: &Term| match t.strip_loc() {
+                    Term::Var(i) => before.len().checked_sub(i + 1),
+                    _ => None,
+                };
+                let [row, value] = &of[..] else { return None };
+                let (row, value) = (param(row)?, param(value)?);
+                let said = before[row].0 == Icit::Explicit
+                    || (before.iter().enumerate().skip(row + 1))
+                        .any(|(i, (icit, ty))| *icit == Icit::Explicit && ty.mentions(i - row - 1));
+                let given = |i: usize| args.get(i).map(|(arg, _)| Rc::new((*arg).clone()));
+                return match said {
+                    true => None,
+                    false => Some(Term::Data(*field, vec![given(row)?, given(value)?])),
+                };
+            }
+            explicit += usize::from(*icit == Icit::Explicit);
+            before.push((*icit, domain));
+            ty = codomain.strip_loc();
+        }
+        None
     }
 
     /// A `J` the compiler built ([`Term::transport`]) as what it
