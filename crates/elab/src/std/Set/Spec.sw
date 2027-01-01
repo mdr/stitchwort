@@ -987,6 +987,24 @@ theorem Set.notEmptyOfMem ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: ke
       let zero: Set.size s = 0 := empty.read
       Void.impossible (arithmetic [Set.sizePositive s key present])
 
+--| The empty set is empty.
+theorem Set.isEmptyEmpty ∀ [auto ord: Ord k]: (Set.empty: Set k).isEmpty := byComputing
+
+--| A set is empty just when its size is 0.
+theorem Set.isEmptyIffSize ∀ (s: Set k [ord := o]): s.isEmpty ↔ s.size = 0 :=
+  { forward = .read, backward = zero => zero }
+
+--| A set is empty just when it has no element.
+theorem Set.isEmptyIffNotMem ∀ [auto ord: Ord k] (s: Set k): s.isEmpty ↔ (∀ (key: k) => key ∉ s) := {
+  forward = none => key held => Bool.falseNotTrue (Eq.trans (Set.notEmptyOfMem s key held).flipped none),
+  backward = no =>
+    match empty: s.isEmpty with
+      | True => byComputing
+      | False =>
+        let (key, held) := Set.memOfNotEmpty s empty
+        (no key held).impossible
+}
+
 theorem Set.unionEmpty ∀ [auto ord: Ord k] (a: Set k): Set.union a Set.empty = a :=
   Set.ext (Set.union a Set.empty) a (key => rewrite Set.containsUnion a key Set.empty then Bool.orFalse (key ∈ a))
 
