@@ -164,7 +164,7 @@ theorem otherTerm ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Map v k) 
       let single: terms = Map.empty.insert x Mul.one := Map.ext terms (Map.empty.insert x Mul.one) (key =>
         if same: key = x then rewrite same, atX, Map.getInsert x Mul.one Map.empty
         else
-          rewrite Map.getInsertOther x Mul.one key same Map.empty, Map.getEmpty key then
+          rewrite Map.getInsertOther Map.empty x Mul.one key same, Map.getEmpty key then
             match g: terms.get key with
               | None => byComputing
               | Some c =>
@@ -194,7 +194,7 @@ theorem fixEntry ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
       let atY: coef difference.terms y + Mul.one * c = Add.zero := calc coef difference.terms y + Mul.one * c
         _ = coef difference.terms y + Mul.one * coef row.terms y := rewrite got
         _ = coef fix.terms y := coefMinusAdd fix row Mul.one y
-        _ = Add.zero := rewrite Map.getInsertOther x Mul.one y apart Map.empty
+        _ = Add.zero := rewrite Map.getInsertOther Map.empty x Mul.one y apart
       let cNonzero := nonzero x row g y c got
       let differenceAt: coef difference.terms y ≠ Add.zero := zero =>
         cNonzero
@@ -237,7 +237,7 @@ theorem balancedInsertFresh ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto fiel
     (termsTotalAgree (a.insert x value) a Add.zero e.terms.toList (y c member =>
       let got := (Map.memToList e.terms y c).forward member
       let apart: y ≠ x := same => Option.someNotNone c (Eq.trans got.flipped (rewrite same then fresh))
-      rewrite Map.getInsertOther x value y apart a))
+      rewrite Map.getInsertOther a x value y apart))
     balanced
 
 --| What `Linear.solve` reads off a row: its variable and value, if the row is `x = c`.
@@ -300,7 +300,7 @@ theorem Linear.solveFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: 
         _ = space.scale (coef fix.terms x) (valueOr w x) := rewrite Map.getInsert x Mul.one Map.empty
         _ = total w fix.terms :=
           (totalSingle w x fix.terms (y apart =>
-            rewrite Map.getInsertOther x Mul.one y apart Map.empty then VectorSpace.scaleZeroLeft _)).flipped
+            rewrite Map.getInsertOther Map.empty x Mul.one y apart then VectorSpace.scaleZeroLeft _)).flipped
         _ = value := balanced fix (List.memAppendRight fix sorted [fix] (Inl byComputing))
       (
         w,

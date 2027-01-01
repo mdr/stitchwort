@@ -61,8 +61,8 @@ theorem totalIndicator ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Map 
               _ = coef (m.insert y c) x := got.flipped
           else
             let zero: valueOr [space := VectorSpace.ofField] (indicator x) y = Add.zero :=
-              rewrite Map.getInsertOther x Mul.one y same Map.empty
-            let kept: coef (m.insert y c) x = coef m x := rewrite Map.getInsertOther y c x (eq => same eq.flipped) m
+              rewrite Map.getInsertOther Map.empty x Mul.one y same
+            let kept: coef (m.insert y c) x = coef m x := rewrite Map.getInsertOther m y c x (eq => same eq.flipped)
             calc total [space := VectorSpace.ofField] (indicator x) m
               + c * valueOr [space := VectorSpace.ofField] (indicator x) y
               _ = coef m x + c * Add.zero := rewrite before then Eq.cong ((t: k) => coef m x + c * t) zero
@@ -269,7 +269,7 @@ theorem reducedInsert ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Fie
     q r got ne =>
       let mapped: (solved.get q).map (clearRow pivot row) = Some r := calc (solved.get q).map (clearRow pivot row)
         _ = cleared.get q := (Map.getMap solved q (clearRow pivot row)).flipped
-        _ = (cleared.insert pivot.variable row).get q := (Map.getInsertOther pivot.variable row q ne cleared).flipped
+        _ = (cleared.insert pivot.variable row).get q := (Map.getInsertOther cleared pivot.variable row q ne).flipped
         _ = Some r := got
       match g: solved.get q with | Some other => (other, Both byComputing (Option.someInjective mapped))
   p r got =>
@@ -408,7 +408,7 @@ theorem reduceBack ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field 
             let ne: key ≠ pivot.variable := same =>
               Option.someNotNone _ (Eq.trans got.flipped (rewrite same then fresh))
             let atNext: next.get key = Some (clearRow pivot row r) := calc next.get key
-              _ = cleared.get key := Map.getInsertOther pivot.variable row key ne cleared
+              _ = cleared.get key := Map.getInsertOther cleared pivot.variable row key ne
               _ = (solved.get key).map (clearRow pivot row) := Map.getMap solved key (clearRow pivot row)
               _ = Some (clearRow pivot row r) := rewrite got
             clearBack pivot row r a (nextBalanced _ ((Map.memValues next _).backward (key, atNext))) rowBalanced
@@ -434,12 +434,12 @@ theorem totalSingle ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: Ve
       let restBefore: ∀ (z: v) => z ≠ x → space.scale (coef m z) (valueOr a z) = Add.zero := z ne =>
         if same: z = y then rewrite same, coefY then VectorSpace.scaleZeroLeft (valueOr a y)
         else
-          let kept: coef (m.insert y c) z = coef m z := rewrite Map.getInsertOther y c z same m
+          let kept: coef (m.insert y c) z = coef m z := rewrite Map.getInsertOther m y c z same
           rewrite <- kept then rest z ne
       rewrite totalInsertNew a m y c fresh, before restBefore then
         if same: y = x then rewrite <- same, coefY, VectorSpace.scaleZeroLeft (valueOr a y), coefNew then Add.zeroAdd _
         else
-          let kept: coef (m.insert y c) x = coef m x := rewrite Map.getInsertOther y c x (eq => same eq.flipped) m
+          let kept: coef (m.insert y c) x = coef m x := rewrite Map.getInsertOther m y c x (eq => same eq.flipped)
           let gone: space.scale c (valueOr a y) = Add.zero := rewrite <- coefNew then rest y same
           rewrite kept, gone then Add.addZero _)
     terms

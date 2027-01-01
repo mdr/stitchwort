@@ -173,6 +173,12 @@ theorem List.lengthReplicate ∀ (x: a) (n: Nat): List.length (List.replicate n 
   | Zero => byComputing
   | Succ n => Eq.cong Succ (List.lengthReplicate x n)
 
+--| Copies of an `x` that passes `p` all pass it.
+theorem List.allReplicate ∀ (count: Nat) (x: a) (p: a → Bool) (holds: p x): (List.replicate count x).all p :=
+  match count with
+    | Zero => byComputing
+    | Succ more => rewrite holds, List.allReplicate more x p holds
+
 --| A list whose elements are all `x` is `replicate` of its length.
 theorem List.replicateLengthOfAll ∀ [auto eq: DecEq a] (x: a) (xs: List a)
     (all: xs.all (y => y == x) = True):

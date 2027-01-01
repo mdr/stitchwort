@@ -1062,6 +1062,27 @@ theorem Parse.runsOnPeek ∀ (input: List t): Parse.RunsOn (() => Parse.peek()) 
 --| [`Parse.runsOnPeek`] as a [`Parse.Runs`]: `peek` reads no items.
 theorem Parse.runsPeek ∀ (rest: List t): Parse.Runs (() => Parse.peek()) [] rest rest.head := Parse.runsOnPeek rest
 
+--| `ensure` whose check holds reads nothing and goes on.
+theorem Parse.runsOnEnsure ∀ (ok: Bool) (message: Text) (input: List t) (holds: ok):
+    Parse.RunsOn (() => Parse.ensure ok message) input input () :=
+  rewrite holds then Parse.runsPure () input
+
+--| [`Parse.runsOnEnsure`] as a [`Parse.Runs`]: `ensure` reads no items.
+theorem Parse.runsEnsure ∀ (ok: Bool) (message: Text) (rest: List t) (holds: ok):
+    Parse.Runs (() => Parse.ensure ok message) [] rest () :=
+  Parse.runsOnEnsure ok message rest holds
+
+--| `ensureAt` whose check holds reads nothing and goes on, whatever mark it would have reported at.
+--| So after `let at := Parse.mark()` ([`Parse.runsOnMark`]) the mark needs no facts.
+theorem Parse.runsOnEnsureAt ∀ (at: Parse.Mark t) (ok: Bool) (message: Text) (input: List t) (holds: ok):
+    Parse.RunsOn (() => Parse.ensureAt at ok message) input input () :=
+  rewrite holds then Parse.runsPure () input
+
+--| [`Parse.runsOnEnsureAt`] as a [`Parse.Runs`]: `ensureAt` reads no items.
+theorem Parse.runsEnsureAt ∀ (at: Parse.Mark t) (ok: Bool) (message: Text) (rest: List t) (holds: ok):
+    Parse.Runs (() => Parse.ensureAt at ok message) [] rest () :=
+  Parse.runsOnEnsureAt at ok message rest holds
+
 --| What the steps of a repetition read, one after another.
 def Parse.joinReads: (steps: List (List t, a)) → List t
   | [] => []
@@ -2380,6 +2401,13 @@ theorem Parse.declinesPeek ∀ (k: Option t → {Parse t} b) (input: List t)
       = Parse.runFrom state (() => (Parse.optional (() => k input.head), Parse.mark())) :=
       rewrite starts
     Eq.trans step (declines state starts honest)
+
+--| A parser that takes a mark declines where what follows declines from every mark that has
+--| `input` left: the mark reads nothing ([`Parse.runsOnMark`]).
+theorem Parse.declinesMark ∀ (j: Parse.Mark t → {Parse t} a) (input: List t)
+    (each: ∀ (mark: Parse.Mark t) => mark.rest = input → Parse.Declines (() => j mark) input):
+    Parse.Declines (() => j (Parse.mark())) input :=
+  state starts honest => each state.at starts state starts honest
 
 --| `optional p` followed by `j` declines where `p` declines (so `optional p`
 --| gives `None` without reading) and `j None` declines.

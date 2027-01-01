@@ -205,6 +205,60 @@ theorem Text.splitJoinChars ∀ (separator: Char) (field: List Char) (fields: Li
         Text.splitCharsAt separator field (Text.joinChars separator next later) (absent field (Inl byComputing))
       rewrite ih at cut then cut
 
+--| No field of `Text.splitChars` holds the separator.
+theorem Text.splitCharsAbsent ∀ (separator: Char) (chars: List Char):
+    ∀ (field ∈ [(Text.splitChars separator chars).fst, ..(Text.splitChars separator chars).snd]) => separator ∉ field :=
+  match chars with
+    | [] => field member =>
+      match member with
+        | Inl same => rewrite <- same then (among => among)
+        | Inr among => among.impossible
+    | [char, ..rest] =>
+      let earlier := Text.splitCharsAbsent separator rest
+      match split: Text.splitChars separator rest with
+        | MkPair first others =>
+          match same: char == separator with
+            | True => field member =>
+              match member with
+                | Inl empty => rewrite <- empty then (among => among)
+                | Inr among => earlier field among
+            | False => field member =>
+              match member with
+                | Inl grown =>
+                  rewrite <- grown then
+                    (match
+                      | Inl equal =>
+                        let itself: (separator == separator) = True := byDecision
+                        let clash := rewrite equal, itself at same then same
+                        cases
+                      | Inr within => earlier first (Inl byComputing) within)
+                | Inr among => earlier field (Inr among)
+
+--| A text among `Text.textsOf fields` has one of the fields as its characters.
+theorem Text.memTextsOf ∀ (text: Text) (fields: List (List Char))
+    (member: text ∈ Text.textsOf fields):
+    text.toList ∈ fields :=
+  match fields with
+    | [field, ..later] =>
+      match member with
+        | Inl same => Inl (Eq.cong Text.toList same)
+        | Inr among => Inr (Text.memTextsOf text later among)
+
+--| No piece of `Text.splitList` holds the separator: `"a,b".splitList ','` gives "a" and "b".
+--| This is the premise [`Text.splitListJoin`] asks for.
+theorem Text.splitListAbsent ∀ (text: Text) (separator: Char):
+    ∀ (piece ∈ text.splitList separator) => separator ∉ piece.toList :=
+  piece member =>
+    match text with
+      | MkText chars =>
+        let absent := Text.splitCharsAbsent separator chars
+        match Text.splitChars separator chars with
+          | MkPair first others =>
+            let listed: piece ∈ [MkText first, ..Text.textsOf others] := member
+            match listed with
+              | Inl same => rewrite <- same then absent first (Inl byComputing)
+              | Inr among => absent piece.toList (Inr (Text.memTextsOf piece others among))
+
 --| A text without the separator splits into itself alone.
 theorem Text.splitListNone ∀ (text: Text) (separator: Char)
     (absent: separator ∉ text.toList):
@@ -1022,6 +1076,24 @@ theorem Text.containsCharsSelf ∀ (chars: List Char): Text.containsChars chars 
     (Eq.trans
       (Eq.cong (Text.startsWithChars chars) (List.appendNil chars)).flipped
       (Text.startsWithCharsAppend [] chars))
+
+--| Characters hold a needle of one character exactly when that character is among them: what
+--| [`Text.splitOnAbsent`] says for a separator of one character.
+theorem Text.containsCharsSingle ∀ (char: Char) (chars: List Char): Text.containsChars [char] chars ↔ char ∈ chars :=
+  match chars with
+    | [] => { forward = found => cases, backward = .impossible }
+    | [head, ..rest] =>
+      let later := Text.containsCharsSingle char rest
+      match hit: Text.sameChar char head with
+        | True => { forward = _ => Inl (Text.sameCharSound char head hit).flipped, backward = _ => byComputing }
+        | False => {
+          forward = found => Inr (later.forward found),
+          backward = match
+            | Inl same =>
+              let clash := rewrite same, Text.sameCharRefl char at hit then hit
+              cases
+            | Inr among => later.backward among
+        }
 
 --| What the tail of the characters contains, the characters contain.
 theorem Text.containsCharsCons ∀ (needle: List Char) (c: Char) (cs: List Char)

@@ -148,15 +148,15 @@ theorem totalInsert ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: Ve
         if e: other = x then rewrite e then Eq.trans (Map.getInsert x c terms) (Map.getInsert x c base).flipped
         else
           calc (terms.insert x c).get other
-            _ = terms.get other := Map.getInsertOther x c other e terms
+            _ = terms.get other := Map.getInsertOther terms x c other e
             _ = base.get other := (Map.getRemoveOther terms x other e).flipped
-            _ = (base.insert x c).get other := (Map.getInsertOther x c other e base).flipped)
+            _ = (base.insert x c).get other := (Map.getInsertOther base x c other e).flipped)
       let restored: terms = base.insert x old := Map.ext terms (base.insert x old) (other =>
         if e: other = x then rewrite e then Eq.trans got (Map.getInsert x old base).flipped
         else
           calc terms.get other
             _ = base.get other := (Map.getRemoveOther terms x other e).flipped
-            _ = (base.insert x old).get other := (Map.getInsertOther x old other e base).flipped)
+            _ = (base.insert x old).get other := (Map.getInsertOther base x old other e).flipped)
       calc total a (terms.insert x c) + space.scale old (valueOr a x)
         _ = total a base + space.scale c (valueOr a x) + space.scale old (valueOr a x) :=
           rewrite replaced, totalInsertNew a base x c gone
@@ -246,7 +246,7 @@ theorem givenFoldTotal ∀ [auto ordV: Ord v] [auto field: Field k] [auto space:
           let next: LinearEquation v k d := { acc | terms = acc.terms.insert x c }
           let freshNext: ∀ (x': v) (c': k) => (x', c') ∈ rest → next.terms.get x' = None := x' c' member =>
             let apart: x' ≠ x := same => distinct.left (rewrite <- same then List.memMap rest (x', c') member Pair.fst)
-            Eq.trans (Map.getInsertOther x c x' apart acc.terms) (freshRest x' c' member)
+            Eq.trans (Map.getInsertOther acc.terms x c x' apart) (freshRest x' c' member)
           let result := Map.Spec.foldLeft (givenStep known) next rest
           let before: total a result.terms + acc.constant
             = total a next.terms + result.constant + termsTotal a Add.zero rest :=
@@ -749,7 +749,7 @@ theorem totalInsertWith ∀ [auto ordV: Ord v] [auto field: Field k] [auto space
   let same: Map.insertWith terms x c Add.add = terms.insert x new := Map.ext _ _ (key =>
     if at: key = x then
       rewrite at then Eq.trans (Map.getInsertWithCombine terms x c Add.add) (Map.getInsert x new terms).flipped
-    else Eq.trans (Map.getInsertWithOther terms x c key at Add.add) (Map.getInsertOther x new key at terms).flipped)
+    else Eq.trans (Map.getInsertWithOther terms x c key at Add.add) (Map.getInsertOther terms x new key at).flipped)
   let split: space.scale new y = space.scale c y + space.scale old y := match got: terms.get x with
     | None => rewrite VectorSpace.scaleZeroLeft y, Add.addZero (space.scale c y)
     | Some o => space.addScale c o y
