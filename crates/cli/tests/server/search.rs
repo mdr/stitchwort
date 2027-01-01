@@ -603,8 +603,8 @@ fn exit_codes_say_found_none_or_refused() {
 }
 
 /// The query log (S1d): with `--log FILE` each search appends one line of
-/// JSON, an error too; the overloaded `++` is searched as lists and texts
-/// (SW-927), and the log has both readings.
+/// JSON, an error too; the overloaded `++` is searched as lists, texts and bytes
+/// (SW-927), and the log has every reading.
 #[test]
 fn the_query_log_gets_a_line_per_search() {
     let dir = folder("log");
@@ -629,7 +629,11 @@ fn the_query_log_gets_a_line_per_search() {
     assert_eq!(first["query"], "_ ++ _ = _");
     assert_eq!(
         first["elaborated"],
-        serde_json::json!(["List.append _ _ = _", "Text.append _ _ = _"])
+        serde_json::json!([
+            "List.append _ _ = _",
+            "Text.append _ _ = _",
+            "Bytes.append _ _ = _"
+        ])
     );
     let results = first["results"].as_array().unwrap();
     assert_eq!(results.len(), 3, "{first}");
