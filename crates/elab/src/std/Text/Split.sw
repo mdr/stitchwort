@@ -1,5 +1,6 @@
 --| `Text.split` and `Text.splitOn`, which cut a text at a separator into a `NonEmptyList` of
---| pieces (there is always at least one), and the lemma that joining the pieces gives the text back.
+--| pieces (there is always at least one), and the lemmas that joining the pieces gives the text back
+--| and that no piece holds the separator.
 -- Its own file, not part of Text/Text.sw, because the pieces are a `NonEmptyList` and
 -- NonEmptyList/NonEmptyList.sw needs the sorting lemmas, which need the toolkit.
 
@@ -40,6 +41,11 @@ theorem Text.splitJoin ∀ (texts: NonEmptyList Text) (separator: Char)
     (Eq.trans
       (Text.splitToList (Text.join texts.toList separator) separator)
       (Text.splitListJoin texts.toList separator texts.toListNotNil absent))
+
+--| No piece of `Text.split` holds the separator: the premise [`Text.splitJoin`] asks for.
+theorem Text.splitAbsent ∀ (text: Text) (separator: Char):
+    ∀ (piece ∈ (Text.split text separator).toList) => separator ∉ piece.toList :=
+  rewrite Text.splitToList text separator then Text.splitListAbsent text separator
 
 --| The loop of `Text.splitOn`, reading the characters. `cur` is the current
 --| piece's characters, newest first, `acc` the finished pieces, newest first,
@@ -311,6 +317,80 @@ theorem Text.joinWithSplitOn ∀ (text sep: Text): Text.joinWith (Text.splitOn t
     | MkText [] => rewrite Text.joinWithSingle (MkText (Text.toList text)) (MkText []) then Text.fromToList text
     | MkText [first, ..rest] =>
       rewrite Text.splitOnLoopJoin first rest [] [] (Text.toList text) Zero then Text.fromToList text
+
+--| No piece `Text.splitOnLoop` returns holds `sep`, when no finished piece in `acc` does and the
+--| current piece takes in no occurrence: whatever of the input still to be read (`seen`, its start)
+--| holds no `sep`, the current piece followed by it holds none either. The proof follows the loop: a
+--| character goes onto the current piece only where `sep` doesn't start, so it goes onto `seen` too.
+theorem Text.splitOnLoopAbsent ∀ (sep: List Char)
+    (some: sep ≠ [])
+    (n: Nat) (cur: List Char) (acc: List Text) (chars: List Char) (skip: Nat)
+    (done: ∀ (piece ∈ acc) => Text.containsChars sep piece.toList = False)
+    (current: ∀ (seen after: List Char) (parts: List.drop chars skip = seen ++ after) (without: Text.containsChars sep
+        seen
+      = False) => Text.containsChars sep (cur.reverseOnto seen) = False):
+    ∀ (piece ∈ (Text.splitOnLoop sep n cur acc chars skip).toList) => Text.containsChars sep piece.toList = False :=
+  let nothing: Text.containsChars sep [] = False := match sep with
+    | [] => (some byComputing).impossible
+    | [_, .._] => byComputing
+  match chars, skip with
+    | [], _ =>
+      let last: Text.containsChars sep (cur.reverseOnto []) = False := current [] [] (List.dropNil skip) nothing
+      piece member =>
+        let listed: piece ∈ [MkText (cur.reverseOnto []), ..acc] :=
+          (List.memReverse piece [MkText (cur.reverseOnto []), ..acc]).forward
+            (rewrite NonEmptyList.reverseToList { head = MkText (cur.reverseOnto []), tail = acc } at member then
+              member)
+        match listed with
+          | Inl same => rewrite <- same then last
+          | Inr earlier => done piece earlier
+    | [_, ..rest], Succ more => Text.splitOnLoopAbsent sep some n cur acc rest more done current
+    | [char, ..rest], Zero =>
+      match hit: Text.startsWithChars sep [char, ..rest] with
+        | True =>
+          let finished: Text.containsChars sep (cur.reverseOnto []) = False :=
+            current [] [char, ..rest] byComputing nothing
+          Text.splitOnLoopAbsent sep some n []
+            [MkText (cur.reverseOnto []), ..acc]
+            rest
+            n
+            (piece member =>
+              match member with
+                | Inl same => rewrite <- same then finished
+                | Inr earlier => done piece earlier)
+            (seen after parts without => without)
+        | False => Text.splitOnLoopAbsent sep some n [char, ..cur] acc rest Zero done (seen after parts without =>
+          let whole: [char, ..rest] = [char, ..seen] ++ after := Eq.cong (Cons char) parts
+          let apart: Text.startsWithChars sep [char, ..seen] = False :=
+            match short: Text.startsWithChars sep [char, ..seen] with
+              | False => byComputing
+              | True =>
+                let longer := Text.startsWithCharsAppendRight sep [char, ..seen] after short
+                rewrite <- whole, hit at longer then cases
+          current [char, ..seen] after whole (rewrite apart then without))
+
+--| No piece of `Text.splitOn` holds the separator, whatever its length: occurrences that overlap are
+--| taken left to right, so `"aaa".splitOn "aa"` is `["", "a"]`. Only an empty separator, which
+--| splits nothing, is held by the one piece. For a separator of one character,
+--| [`Text.containsCharsSingle`] says this as `∉`.
+theorem Text.splitOnAbsent ∀ (text sep: Text)
+    (some: sep ≠ ""):
+    ∀ (piece ∈ (text.splitOn sep).toList) => ¬(piece.contains sep) :=
+  match sep with
+    | MkText [] => (some byComputing).impossible
+    | MkText [first, ..rest] =>
+      let absent :=
+        Text.splitOnLoopAbsent
+          [first, ..rest]
+          (List.consNotNil first rest)
+          (List.length rest)
+          []
+          []
+          text.toList
+          Zero
+          (piece member => member.impossible)
+          (seen after parts without => without)
+      piece member held => Bool.trueNotFalse (held.flipped.trans (absent piece member))
 
 test "splitOn joins back" :=
   Text.joinWith (Text.splitOn "a, b" ", ").toList ", " == "a, b"

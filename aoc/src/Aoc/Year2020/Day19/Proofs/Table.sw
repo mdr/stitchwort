@@ -14,7 +14,7 @@ theorem tableGet ∀ (entries: List (Nat, Rule)) (number: Nat): (ruleTable entri
         | True => rewrite same.read then Map.getInsert number rule (ruleTable later)
         | False =>
           Eq.trans
-            (Map.getInsertOther entryNumber rule number (equal => same.read equal.flipped) (ruleTable later))
+            (Map.getInsertOther (ruleTable later) entryNumber rule number (equal => same.read equal.flipped))
             (tableGet later number)
 
 --| The table finds the rule the list does.

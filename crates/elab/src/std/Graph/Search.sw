@@ -277,7 +277,7 @@ def Graph.mapCosts [auto ord: Ord v]: Graph.Costs v (Map v Nat) := {
   set = table vertex cost => table.insert vertex cost,
   getEmpty = vertex => Map.getEmpty vertex,
   getSet = table vertex cost => Map.getInsert vertex cost table,
-  getSetOther = table vertex cost other apart => Map.getInsertOther vertex cost other apart table
+  getSetOther = table vertex cost other apart => Map.getInsertOther table vertex cost other apart
 }
 
 --| Whether the table has a cost for `vertex`.
@@ -432,7 +432,7 @@ theorem Numbering.Table.insertUnnumbered ∀ [auto ord: Ord v] (numbering: Numbe
     numbering.number other = None :=
   match same: other == vertex with
     | True => rewrite same.read then unnumbered
-    | False => kept other (rewrite Map.getInsertOther vertex cost other same.read rest at there then there)
+    | False => kept other (rewrite Map.getInsertOther rest vertex cost other same.read at there then there)
 
 --| The table with `vertex` given `cost`. The array is changed in place when
 --| nothing else holds the table.
@@ -503,7 +503,7 @@ theorem Numbering.Table.getSetAtOther ∀ [auto ord: Ord v] (numbering: Numberin
     | None =>
       match otherNumbered: numbering.number other with
         | Some j => byComputing
-        | None => Map.getInsertOther vertex cost other apart table.rest
+        | None => Map.getInsertOther table.rest vertex cost other apart
 
 --| Costs kept by number in an array, for the vertices `numbering` numbers, and in
 --| a `Map` for the rest: what [`Graph.distances`] uses when given a numbering.
@@ -1081,7 +1081,7 @@ theorem Graph.Cells.getSetOther ∀ (table: Graph.Cells) (i cost j: Nat)
     (table.set i cost).get j = table.get j :=
   if inside: i < table.cells.size then
     rewrite inside, Array.sizeSet table.cells i (cost + 1), Array.getOrSetOther table.cells i (cost + 1) j 0 apart
-  else rewrite Bool.falseOfNotTrue _ inside, Map.getInsertOther i cost j apart table.beyond
+  else rewrite Bool.falseOfNotTrue _ inside, Map.getInsertOther table.beyond i cost j apart
 
 --| Costs by number, with `size` cells.
 def Graph.cellCosts (size: Nat): Graph.Costs Nat Graph.Cells := {

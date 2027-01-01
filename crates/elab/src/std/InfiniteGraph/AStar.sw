@@ -1762,7 +1762,7 @@ theorem InfiniteGraph.aStarPathRelaxTrails ∀ [auto ord: Ord v] (graph: Infinit
                   let (Witness trail (Both there good)) := before vertex found unchanged
                   Witness trail
                     (Both
-                      (Eq.trans (Map.getInsertOther next (trailOf next weight) vertex same.read trails) there)
+                      (Eq.trans (Map.getInsertOther trails next (trailOf next weight) vertex same.read) there)
                       good))
 
 --| The state of A* with paths: the state of `aStarFrom`, each vertex `best`

@@ -340,7 +340,7 @@ theorem Set.containsDifference ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set
 theorem Set.containsInsertOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (ne: other ≠ key):
     Set.contains (Set.insert s key) other = (other ∈ s) :=
-  rewrite Map.getInsertOther key () other ne s.items
+  rewrite Map.getInsertOther s.items key () other ne
 
 --| `insertNew` is a `contains` and then an `insert`, in one walk.
 theorem Set.insertNewEq ∀ [auto ord: Ord k] (set: Set k) (key: k):
@@ -419,7 +419,8 @@ theorem Set.containsFromList ∀ [auto ord: Ord k] (key: k) (xs: List k):
     Set.contains (Set.fromList xs) key = List.any xs (x => Map.Spec.sameKey key x) :=
   Set.containsFoldInsert Set.empty key xs
 
---| `contains` on a set built from a list is membership.
+--| `contains` on a set built from a list is membership. This serves a fold that builds the set too:
+--| `xs.foldLeft Set.empty Set.insert` is `Set.fromList xs` by computing.
 theorem Set.containsFromListIff ∀ [auto ord: Ord k] (xs: List k) (key: k): (key ∈ Set.fromList xs) ↔ (key ∈ xs) := {
   forward = there =>
     let found: xs.any (x => Map.Spec.sameKey key x) := rewrite Set.containsFromList key xs at there then there
@@ -623,6 +624,14 @@ theorem Set.memToListFromList ∀ [auto ord: Ord k] (xs: List k) (key: k):
 --| Two sets holding the same keys are equal.
 theorem Set.extIff ∀ [auto ord: Ord k] (s t: Set k) (same: ∀ (key: k) => (key ∈ s) ↔ (key ∈ t)): s = t :=
   Set.ext s t (key => Bool.eqOf (key ∈ s) (key ∈ t) (same key).forward (same key).backward)
+
+--| A set built again from its list of keys is the same set.
+theorem Set.fromListToList ∀ [auto ord: Ord k] (set: Set k): Set.fromList set.toList = set :=
+  Set.extIff (Set.fromList set.toList) set (key =>
+    {
+      forward = there => (Set.memToList set key).forward ((Set.containsFromListIff set.toList key).forward there),
+      backward = there => (Set.containsFromListIff set.toList key).backward ((Set.memToList set key).backward there)
+    })
 
 --| After an insert, a set holds the key inserted and what it held before.
 theorem Set.containsInsertElim ∀ [auto ord: Ord k] (s: Set k) (key other: k)

@@ -120,6 +120,40 @@ theorem Text.toNatSomeDigits ∀ (text: Text) (number: Nat)
     match digits: (text.toList ≠ [] ∧ text.toList.all Parse.isDigit: Bool) with
       | True => Both digits.read.left.read.read digits.read.right
 
+--| A text that `toNat` reads has its number as the value of its digits.
+theorem Text.toNatSomeValue ∀ (text: Text) (number: Nat)
+    (reads: text.toNat = Some number):
+    Parse.digitsValue text.toList = number :=
+  let known: (Text.fromList text.toList).toNat = Some number := reads
+  rewrite Text.toNatDigits at known then
+    match digits: (text.toList ≠ [] ∧ text.toList.all Parse.isDigit: Bool) with | True => Option.someInjective known
+
+--| Leading zeros don't change the value of digits: "007" is 7.
+theorem Parse.digitsValueZeros ∀ (count: Nat) (digits: List Char):
+    Parse.digitsValue (List.replicate count '0' ++ digits) = Parse.digitsValue digits :=
+  match count with
+    | Zero => byComputing
+    | Succ more => Parse.digitsValueZeros more digits
+
+--| A number written out, with zeros in front up to `width` characters, reads back:
+--| `(7.toText.padLeft 3 '0').toNat` is `Some 7`. A number already that long gets no zeros.
+--|
+--| The padded text is zeros then the number's own digits: all digits, at least one, and of the
+--| same value.
+theorem Text.toNatPadLeftZero ∀ (number width: Nat): (number.toText.padLeft width '0').toNat = Some number :=
+  let read := Text.toNatToText number
+  let (some, all) := Text.toNatSomeDigits number.toText number read
+  let zeros := List.replicate (width - number.toText.toList.length) '0'
+  let chars := zeros ++ number.toText.toList
+  let nonEmpty: chars ≠ [] := List.appendNotNilRight zeros number.toText.toList some
+  let digits: chars.all Parse.isDigit :=
+    List.allAppendTrue zeros number.toText.toList Parse.isDigit (List.allReplicate _ '0' Parse.isDigit byComputing) all
+  let value: Parse.digitsValue chars = number :=
+    Eq.trans (Parse.digitsValueZeros _ number.toText.toList) (Text.toNatSomeValue number.toText number read)
+  let readable: (chars ≠ [] ∧ chars.all Parse.isDigit: Bool) = True := (DecEq.trueOfNe nonEmpty, digits)
+  let padded: (Text.fromList chars).toNat = Some number := rewrite Text.toNatDigits chars, readable, value
+  padded
+
 --| `digit` reads one digit and gives its value.
 theorem Parse.readsDigit [inv: Parse.Invariant Char]:
     Parse.ReadsIn inv Parse.digit (read d => ∃ (char: Char) => read = [char] ∧ char.toDigit = Some d) :=

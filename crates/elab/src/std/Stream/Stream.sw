@@ -941,7 +941,7 @@ theorem Stream.seenInsert ∀ [auto ord: Ord a] (g: Nat → a) (i: Nat) (x: a) (
     (rewrite h at got then
       (rewrite h then
         (rewrite Map.getInsert x i seen at got then (rewrite <- Option.someInjective got then Both arithmetic here))))
-  else (rewrite Map.getInsertOther x i y h seen at got then (let r := inv y j got; Both arithmetic r.right))
+  else (rewrite Map.getInsertOther seen x i y h at got then (let r := inv y j got; Both arithmetic r.right))
 
 --| What the seen-map of `findRepeat` holds before position `i`.
 --| * `positions`: each value in the map is at the position it maps to, which is below `i`.
@@ -980,12 +980,12 @@ theorem Stream.seenOkInsert ∀ [auto ord: Ord a] (g: Nat → a) (i: Nat) (seen:
                  Exists.elim c (m cm =>
                    Option.noneNotSome m
                      (miss.flipped.trans (rewrite h at h2 then (rewrite h2 at cm then cm))))).impossible))))
-      else (rewrite Map.getInsertOther (g i) i y h seen at got then ok.firstSeen y j got k hk)),
+      else (rewrite Map.getInsertOther seen (g i) i y h at got then ok.firstSeen y j got k hk)),
     covers = (k hk =>
       if h: g k = g i then (rewrite h then Witness i (Map.getInsert (g i) i seen))
       else
         Exists.elim (ok.covers k (if hh: k = i then (h (rewrite hh)).impossible else arithmetic)) (m cm =>
-          Witness m ((Map.getInsertOther (g i) i (g k) h seen).trans cm))),
+          Witness m ((Map.getInsertOther seen (g i) i (g k) h).trans cm))),
     distinct = (x y hxy hy h2 =>
       if h: y = i then
         (let hx: x < i := arithmetic;

@@ -29,7 +29,7 @@ theorem lineAfterAdd ∀ (lines: Map Nat (Set Nat)) (line item key other: Nat):
         match isItem: other == item with
           | True => rewrite isItem.read, Set.containsInsert item (lines.getOr line Set.empty)
           | False => rewrite Set.containsInsertOther (lines.getOr line Set.empty) item other isItem.read
-    | False => rewrite Map.getInsertOther line (lines.getOr line Set.empty |> .insert item) key onLine.read lines
+    | False => rewrite Map.getInsertOther lines line (lines.getOr line Set.empty |> .insert item) key onLine.read
 
 --| Adding an obstruction adds it to its row and column.
 theorem addRepresents ∀ (sightlines: Sightlines) (has: Position → Bool)

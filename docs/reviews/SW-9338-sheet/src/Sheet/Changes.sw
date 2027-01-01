@@ -157,7 +157,7 @@ theorem settleSettled ∀ (sheet: Sheet) (work: Work) (path: List Cell) (cell: C
     → after.outcomes.get other = Some outcome :=
     other outcome found =>
       let apart: other ≠ cell := same => match (rewrite same at found then fresh.flipped.trans found) with | ()
-      (Map.getInsertOther _ _ _ apart work.outcomes).trans found
+      (Map.getInsertOther work.outcomes _ _ _ apart).trans found
   let stays: ∀ (use: Cell) => Known sheet work use → Known sheet after use := use =>
     knownStays sheet work after use grows
   let still: ∀ (formula: Formula) => (∀ (use ∈ formula.uses) => Known sheet work use)
@@ -173,7 +173,7 @@ theorem settleSettled ∀ (sheet: Sheet) (work: Work) (path: List Cell) (cell: C
             | Inr blank =>
               match (rewrite same at blank then blank.flipped.trans given) with
                 | ()
-        (Eq.cong (.getOrElse (Ok Blank)) (Map.getInsertOther _ _ _ apart work.outcomes)).flipped)
+        (Eq.cong (.getOrElse (Ok Blank)) (Map.getInsertOther work.outcomes _ _ _ apart)).flipped)
   other outcome found =>
     if same: other = cell then
       let here := rewrite same, Map.getInsert at found then found
@@ -206,7 +206,7 @@ theorem settleSettled ∀ (sheet: Sheet) (work: Work) (path: List Cell) (cell: C
                   (freeClean sheet work use (free use member) settled).right.right)
             )
     let before: work.outcomes.get other = Some outcome :=
-      (Map.getInsertOther _ _ _ same work.outcomes).flipped.trans found
+      (Map.getInsertOther work.outcomes _ _ _ same).flipped.trans found
     match settled other outcome before with
       | Inl circular => Inl circular
       | Inr (own, has, grounded, known, value, clean) =>
@@ -287,11 +287,11 @@ theorem visitProgress ∀ (sheet: Sheet) (work: Work) (rest: Map Cell Formula) (
               settled = settleSettled sheet before path cell formula given absent inner.settled waiting inner.known,
               grows = other outcome has =>
                 let apart: other ≠ cell := same => match (rewrite same at has then fresh.flipped.trans has) with | ()
-                (Map.getInsertOther _ _ _ apart before.outcomes).trans (inner.grows other outcome has),
+                (Map.getInsertOther before.outcomes _ _ _ apart).trans (inner.grows other outcome has),
               only = other missing =>
                 let apart: other ≠ cell := same =>
                   match (rewrite same at missing then missing.flipped.trans found) with | ()
-                (Map.getInsertOther _ _ _ apart before.outcomes).trans
+                (Map.getInsertOther before.outcomes _ _ _ apart).trans
                   (inner.only other ((Map.getRemoveOther rest _ _ apart).trans missing)),
               known = only (Inl (Inl (Map.containsInsertSame _ cell _)))
             }
@@ -414,7 +414,7 @@ theorem onlyDependants ∀ (sheet: Sheet) (changed: Cell) (formula: Formula) (ce
     (free: ¬DependsOn sheet cell changed):
     (Work.of (sheet.put changed formula)).read cell = (Work.of sheet).read cell :=
   let other := sheet.put changed formula
-  let same: SameBut changed sheet other := cell apart => (Map.getInsertOther _ _ _ apart sheet.formulas).flipped
+  let same: SameBut changed sheet other := cell apart => (Map.getInsertOther sheet.formulas _ _ _ apart).flipped
   let back: SameBut changed other sheet := cell apart => (same cell apart).flipped
   match given: sheet.formulas.get cell with
     | None => readSame same apart free (Nothing _ given)

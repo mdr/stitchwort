@@ -404,6 +404,18 @@ theorem List.allOfMem ∀ (p: a → Prop) (xs: List a) (h: ∀ (x ∈ xs) => p x
   | [] => Trivial
   | [z, ..zs] => Both (h z (Inl byComputing)) (List.allOfMem p zs (x inZs => h x (Inr inZs)))
 
+--| `all (!= x)` says that `x` isn't among the elements: `[1, 2].all (!= 3)` gives `3 ∉ [1, 2]`.
+theorem List.allNeIff ∀ [auto eq: DecEq a] (x: a) (xs: List a): xs.all (!= x) ↔ x ∉ xs := match xs with
+  | [] => { forward = _ => (member => member), backward = _ => byComputing }
+  | [head, ..rest] => {
+    forward = all =>
+      (match
+        | Inl same => (DecEq.neTrue all.left same).impossible
+        | Inr later => (List.allNeIff x rest).forward all.right later),
+    backward = absent =>
+      (DecEq.trueOfNe (same => absent (Inl same)), (List.allNeIff x rest).backward (later => absent (Inr later)))
+  }
+
 --| A `flatMap` of distinct lists has no repeats if the list mapped over has none
 --| and the lists apart: `key` says which element of `xs` each result came from.
 theorem List.distinctFlatMap ∀ (f: a → List b) (key: b → a) (xs: List a)

@@ -20,7 +20,7 @@ theorem repairedHolds ∀ (program: Program) (index: Nat) (instruction: Instruct
           Eq.flipped (List.getSet program.instructions index instruction below)
       | False =>
         let differ: position ≠ index := same => d.read same
-        rewrite Map.getInsertOther index instruction position differ program.code.byPosition,
+        rewrite Map.getInsertOther program.code.byPosition index instruction position differ,
             List.getSetOther program.instructions index instruction position differ then
           Map.getByPosition program.instructions position)
 

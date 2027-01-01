@@ -169,6 +169,35 @@ theorem lengthMapList ∀ (f: a → b) (xs: List a): (mapList f xs).length = xs.
 
 `(mapList f xs).length` in the `[x, ..rest]` case computes to `Succ (mapList f rest).length`, so `Eq.cong Succ` of the hypothesis is the proof.
 
+## A relation defined by cases
+
+Some facts hold because of one of several reasons, and a reason can rest on another fact of the same kind: there is a way from `a` to `c` if there is one step, or a step to `b` and a way on from there. That is a `type` whose result is `Prop`, with one constructor for each reason. The arguments that vary come after the colon:
+
+<!-- snippet: proofs.sw#relation -->
+```stitchwort
+def Next (low high: Nat): Prop := high = low + 1
+
+-- A way from one number to another, of one step or more.
+type Reaches (edge: Nat → Nat → Prop): (from to: Nat) → Prop =
+  | Directly (from to: Nat) (step: edge from to): Reaches edge from to
+  | Through (from middle to: Nat) (step: edge from middle) (more: Reaches edge middle to): Reaches edge from to
+
+theorem twoSteps: Reaches Next 0 2 := Through 0 1 2 byComputing (Directly 1 2 byComputing)
+```
+
+A constructor builds a proof, and is given what its reason needs. A `match` on a proof goes by cases on the reason, and a theorem may call itself on a proof that was a part of the one it was given, here `more`. That is induction on how the fact came to be:
+
+<!-- snippet: proofs.sw#relation-cases -->
+```stitchwort
+theorem goesUp ∀ [low high: Nat] (way: Reaches Next low high): low < high := match way with
+  | Directly _ _ step => rewrite step then arithmetic
+  | Through _ _ _ step more =>
+    let beyond := goesUp more
+    rewrite step at beyond then arithmetic
+```
+
+A function to `Bool` is still the better way to state a fact that a program can work out ([Decisions and facts](#decisions-and-facts)). A relation is for one that has choices in it, several ways to reach the same conclusion.
+
 ## Rewriting and chains
 
 `rewrite p then t` uses an equation `p: a = b` to replace `a` with `b` in the goal, then proves what's left with `t`. With no `then`, what's left must hold by computing. Several rules are applied in order:
@@ -1690,6 +1719,36 @@ The walk splits where the program does (the `match` and the `if`, keeping the co
 The same step proves that two runs of a parser agree (`Parse.Follows same alike (() => p x) (() => p y)`): it walks both runs side by side, takes one lemma for each pair of calls, splits once where both runs split on the same value, and stops, showing both, where the two runs' code takes different shapes.
 
 A function without a lemma is not looked into unless you ask: `byWalking [unfold helper]`. When the walk can't go on, `E-WALK` names the call, or the leaf, and shows the goal there. Details: [the syntax reference](../syntax.md#bywalking).
+
+## What a printer writes reads back: `Parse.Runs`
+
+A program that writes something down and reads it later wants a theorem saying that what it wrote reads as what it was. `Parse.Runs p read rest value` says that the parser `p`, on input that starts with `read` and goes on as `rest`, succeeds: it reads exactly `read` and gives `value`. Each piece of a parser has such a lemma (`Parse.runsChar`, `Parse.runsNat`, `Parse.runsNatText` for a number as `toText` writes it, `Parse.runsEnsure` for a check that holds, `Parse.runsSepBy1`, …), and `stitchwort search Parse.Runs` lists them. A parser that does one thing after another is proved by putting its pieces' lemmas in the same order:
+
+<!-- snippet: proofs.sw#reads-back -->
+```stitchwort
+def pageRange(): {Parse Char} (Nat, Nat) :=
+  let first := Parse.nat()
+  Parse.char '-'
+  let last := Parse.nat()
+  (first, last)
+
+def written (first last: Nat): List Char := first.toText.toList ++ ['-', ..last.toText.toList]
+
+theorem pageRangeRuns ∀ (first last: Nat) (rest: List Char)
+    (stops: rest.takeWhile Parse.isDigit = []):
+    Parse.Runs pageRange (written first last) rest (first, last) :=
+  rewrite List.appendAssoc first.toText.toList ['-', ..last.toText.toList] rest then
+    Parse.runsOnThen
+      (Parse.runsNatText first _ byComputing)
+      (Parse.runsOnThen
+        (Parse.runsChar '-' _)
+        (Parse.runsOnMap (last => (first, last)) (Parse.runsNatText last rest stops)))
+
+theorem pageRangeReadsBack ∀ (first last: Nat): Parse.run (written first last) pageRange = Ok (first, last) :=
+  Parse.runsRun _ _ _ (pageRangeRuns first last [] byComputing)
+```
+
+`Parse.runsOnThen` takes the lemma for the next call, then the one for everything after it, and `Parse.runsOnMap` is for the value built at the end. Each lemma says what it needs of the input that follows: `nat` takes all the digits there are, so what comes after a number mustn't start with one. Here that is a `-` after the first number, which computes, and the premise `stops` after the second. So `pageRangeRuns` is stated for any `rest`, and a parser that has a page range inside it can use it as one piece. `written` has its brackets the way the text groups them, and `List.appendAssoc` moves them to where the chain takes the first number off the front. `Parse.runsRun` then gives the statement about the whole input, where nothing follows.
 
 ## The goal at any point, from the command line
 
