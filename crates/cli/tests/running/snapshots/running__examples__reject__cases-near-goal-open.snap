@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES-BUDGET] Error: `cases` made more than 64 cases without closing them all
+    ╭─[ reject/cases-near-goal-open.sw:24:3 ]
+    │
+ 24 │   cases
+    │   ──┬──  
+    │     ╰──── this `cases`
+    │ 
+    │ Note 1: it split on 9: `early`, `g`, `f`, `e`, `d`, `c`, `b`, `a`, `late`
+    │ 
+    │ Note 2: the first case still open: early = False, g = False, f = False, e = True, d = True, c = True, b = True
+    │ 
+    │ Note 3: every variable it split has a finite type (`early : Bool`, `g : Bool`, `f : Bool`, `e : Bool`, `d : Bool`, `c : Bool`, `b : Bool`, `a : Bool`, `late : Bool`): to check every value by computing instead, state it as a `Bool` function `p` of one record or pair holding them and prove `p v = True` by `Finite.check p byComputing v` (`import Std (Finite)`)
+    │ 
+    │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+    │ 
+    │ Note 5: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
+    │ 
+    │ Note 6: what is left once only what the goal waits for is split, and what the facts about the same variables wait for: choose False n (Succ n) = n, in the case early = False, late = False
+────╯
