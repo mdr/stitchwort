@@ -9,11 +9,19 @@ expression: output
     │   ──┬──  
     │     ╰──── this `cases`
     │ 
-    │ Note 1: `refusal` is replaced by `UnknownToken`: an equation `cases` took apart says they are equal
+    │ Note 1: this statement is false; a counterexample:
+    │           header = Some "Bearer "
+    │           refusal = UnknownToken
+    │         `whoIs header = Err refusal` holds
+    │         `refusal = NoToken` is false at those values:
+    │           left:  UnknownToken
+    │           right: NoToken
     │ 
-    │ Note 2: goal: UnknownToken = NoToken
+    │ Note 2: `refusal` is replaced by `UnknownToken`: an equation `cases` took apart says they are equal
     │ 
-    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ Note 3: goal: UnknownToken = NoToken
     │ 
-    │ Note 4: 16 other cases were closed (15 by computation, 1 by contradiction)
+    │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 5: 16 other cases were closed (15 by computation, 1 by contradiction)
 ────╯
