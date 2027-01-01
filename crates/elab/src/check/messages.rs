@@ -2333,7 +2333,12 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     if alike && others.is_none() {
         error = cx.with_alike_updates_note_in(error, &sides);
     }
-    if let Some(note) = stuck_side_note(cx, a, b) {
+    let settled = sides.iter().find_map(|side| {
+        crate::reading::settled_if_note(cx, cx.shown_of(side), cx.normal_of(side))
+    });
+    if let Some(note) = settled {
+        error = error.with_note(note);
+    } else if let Some(note) = stuck_side_note(cx, a, b) {
         error = error.with_note(note);
         if let Some(note) = match_not_inside_note(cx, &sides) {
             error = error.with_note(note);

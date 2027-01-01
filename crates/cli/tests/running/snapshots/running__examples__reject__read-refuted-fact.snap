@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Function` has no field or function `read`
+   ╭─[ reject/read-refuted-fact.sw:6:85 ]
+   │
+ 6 │ theorem refuted ∀ (a b: Nat) (same: a = b) (fact: ¬((a == b) = True)): Void := fact.read same
+   │                                                                                     ──┬─  
+   │                                                                                       ╰─── looked in `Not` or `Function`
+   │ 
+   │ Note: `fact` takes a proof of `a == b`, and a proof of what that says will do: apply it without the `.read`, `fact proof`
+───╯

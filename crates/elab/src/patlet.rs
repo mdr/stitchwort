@@ -37,8 +37,12 @@
 //! `match`, so a proof that checked as a `match` still does, with the same
 //! errors; the `let`s inside that `match` are kept as `match`es
 //! ([`Ctx::kept_matches`]), so a failure deep inside costs a check more per
-//! `let` around it, rather than doubling with each. Patterns with anything but variables, `_`, tuples,
-//! records and such constructors stay `match`es.
+//! `let` around it, rather than doubling with each. A pair or a record of
+//! data written out, `let (a, b) := (x, y)`, is tried as projections first in the same
+//! way, its names being its parts to the rest of the proof as with a `let`
+//! for each: as a `match` nothing would say that `a` is `x`, which the goal
+//! needn't mention (SW-9343). Patterns with anything but variables, `_`,
+//! tuples, records and such constructors stay `match`es.
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::force;
@@ -335,10 +339,13 @@ pub(crate) fn check_let(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Optio
                 None => {
                     let (term, ty) = infer(cx, value)?;
                     let (term, ty) = insert(cx, term, ty)?;
+                    // The names of data written out are its parts, as in a
+                    // `let` for each: shown to the rest of the proof.
+                    lets.opaque = in_proof && !(written_out(value) && !proposition(cx, &ty)?);
                     bind(cx, None, term, ty, &mut lets)?
                 }
             };
-            if in_proof && !proposition(cx, &cx.types[level])? {
+            if in_proof && lets.opaque && !proposition(cx, &cx.types[level])? {
                 return Ok(None);
             }
             if !destructure(cx, pattern, level, &mut lets)? {
@@ -368,15 +375,25 @@ pub(crate) fn check_let(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Optio
 }
 
 /// The `let`s a pattern `let` makes, outermost first, as (name, type,
-/// value) terms. In a proof they are `opaque`: the rest of the proof sees
-/// each as a variable of its type, as the `match`'s arm would, rather than
-/// as its projection. Checked with the values hidden, the body checks with
-/// them shown too, which is how the kernel reads the `let`s; and a later
-/// `match` or `rewrite` doesn't carry the projections along or read them
-/// back, which made proofs slower than the `match` (SW-4629).
+/// value) terms. In a proof they are `opaque`, unless they take apart data
+/// written out: the rest of the proof sees each as a variable of its type,
+/// as the `match`'s arm would, rather than as its projection. Checked with
+/// the values hidden, the body checks with them shown too, which is how the
+/// kernel reads the `let`s; and a later `match` or `rewrite` doesn't carry
+/// the projections along or read them back, which made proofs slower than
+/// the `match` (SW-4629).
 struct Lets {
     items: Vec<(Name, Term, Term)>,
     opaque: bool,
+}
+
+/// Whether `e` is a tuple or a record written out, `(x, y)`, with or without
+/// its type.
+fn written_out(mut e: &Expr) -> bool {
+    while let Expr::Ann(inner, ..) = e {
+        e = inner;
+    }
+    matches!(e, Expr::Tuple(..) | Expr::Record { .. })
 }
 
 /// The variable `e` names, if it's one (a local definition isn't).
