@@ -8405,8 +8405,8 @@ fn audit(
     // The library's own tests count towards its coverage.
     let mut session = if args.coverage && std_only {
         let mut first = new_session(false);
-        if let Some(root) = first_not_in_library(&mut first, targets) {
-            return not_in_library(&first, root);
+        if let Err(code) = all_in_library(&mut first, targets) {
+            return code;
         }
         discard(first);
         started(Session::try_with_library_tests())
@@ -8511,8 +8511,8 @@ fn audit(
     // The library's files load as programs need them: for its theorems, those
     // that declare one asked about, with all that they need. What proves a
     // definition may be in any file, so coverage takes every one.
-    if let Some(root) = first_not_in_library(&mut session, &roots) {
-        return not_in_library(&session, root);
+    if let Err(code) = all_in_library(&mut session, &roots) {
+        return code;
     }
     for root in roots.iter().filter(|r| is_std_target(r)) {
         let mut library = session.elab.load_libraries_under(root);
@@ -8687,15 +8687,20 @@ fn in_library(session: &Session, root: &str) -> bool {
     session.elab.library_has(root) || (ev.env.def_ids()).any(|id| is_under(ev.def(id).path(), root))
 }
 
-/// The first of `roots` that the library doesn't have, found before all of it
-/// is loaded for the others, which takes minutes.
-fn first_not_in_library<'a>(session: &mut Session, roots: &'a [String]) -> Option<&'a String> {
-    (roots.iter().filter(|root| is_std_target(root))).find(|root| {
-        // What is wrong with its files is said where they are loaded to be used.
-        session.elab.load_libraries_under(root).is_ok()
-            && !in_library(session, root)
-            && !session.elab.library_may_time(root)
-    })
+/// Whether the library has each of `roots` that is of it, asked before all of
+/// it is loaded for the others, which takes minutes. The error is printed: what
+/// is wrong with a library file is told only the first time it is loaded.
+fn all_in_library(session: &mut Session, roots: &[String]) -> Result<(), ExitCode> {
+    for root in roots.iter().filter(|root| is_std_target(root)) {
+        if let Err(diagnostics) = session.elab.load_libraries_under(root) {
+            report(&session.sources, &diagnostics);
+            return Err(ExitCode::FAILURE);
+        }
+        if !in_library(session, root) && !session.elab.library_may_time(root) {
+            return Err(not_in_library(session, root));
+        }
+    }
+    Ok(())
 }
 
 fn not_in_library(session: &Session, root: &str) -> ExitCode {
