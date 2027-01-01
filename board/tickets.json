@@ -1,5 +1,5 @@
 {
-  "next": 9354,
+  "next": 9362,
   "tickets": [
     {
       "id": 47,
@@ -102816,7 +102816,7 @@
     {
       "id": 9352,
       "title": "Trial 21: a shift rota worked out by search (who works when, within rules), with Stitchwort's abilities for the choices, written by a newcomer from the guide alone, its rules proved",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102824,10 +102824,12 @@
         "impact:high"
       ],
       "epic": "docs-tutorials",
-      "body": "Another kind than trials 1 to 20: backtracking, a handler of one's own, a result that is checked by a proof.",
+      "body": "Another kind than trials 1 to 20: backtracking, a handler of one's own, a result that is checked by a proof.\n\n615 lines of program, five proofs (1,383 lines), in 53 min; no wrong answer, no crash. One description of the search gives the first rota, a count and the fairest. Findings are SW-9354 to SW-9361. Model result: Opus, worked, 53 min (est. 110).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "5c2e1f1d79"
+      ]
     },
     {
       "id": 9353,
@@ -102841,6 +102843,134 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-9341 (1 Jan 2027), docs/proposals/error-retry-cost.md section 32. Now: 6 steps 40 M steps, 5 s; without a rewrite in the last step 149 M, 17 s; 10 steps 210 M, 24 s.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9354,
+      "title": "An error below rewrite h at fact, inside match h: f x with, is reported at the rewrite, which is right: rewrite found no f x (any type error below, not an unknown name)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 1: docs/reviews/SW-9352-probes/masked-small.sw, masked-error.sw; fine in masked-plain-at.sw, masked-in-goal.sw, masked-unknown-name.sw. Reproduced 1 Jan 2027.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9355,
+      "title": "byComputing on a handler's own law (options.flatMap resume) is refused with both sides printed the same, and the note names no way on: Effect.translateNoOp proves it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 2: docs/reviews/SW-9352-probes/handler-law.sw, handler-law-once.sw, handler-law-twice.sw. Also the guide (chapter 8 or 10) and docs/syntax.md don't name it. Reproduced 1 Jan 2027.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9356,
+      "title": "match h: f x leaves f x in the goal and says nothing where f x computes to a pair; a proof broke so when a parser got an optional word",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 4: docs/reviews/SW-9352-probes/match-keeps-goal.sw, match-replaces-goal.sw, match-no-longer-replaces.patch. Kin: SW-8419, SW-8742, SW-8884 (W-MATCH-NOT-FOUND). First find out what the match should do; the warning is the least.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9357,
+      "title": "cases splits what has nothing to do with the goal: 18 to 73 s to refuse, and a right proof 22 s (225 M steps) that is quick with less in scope",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-search",
+      "body": "Trial 21, finding 3: docs/reviews/SW-9352-probes/cases-wanders.sw, cases-right.sw, slow-right-cases.patch. Kin: SW-8818 (done), SW-8686 (open).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9358,
+      "title": "A wrong step in the middle of a proof takes 37 to 49 s to refuse, the right proof 4.5 s: measure again with SW-9341's mend",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 5: docs/reviews/SW-9352-probes/slow-wrong-step.patch on docs/reviews/SW-9352-rota.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9359,
+      "title": "Small misleading messages of trial 21: one mistake in an ability makes every use an error; an arm taken by an inner match is called a qualified name; a proof field is called data; byComputing as a pattern quietly is a variable; no lambda suggested for a record proposition partly applied; importing an operation doesn't say where it is",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 6: docs/reviews/SW-9352-probes/ability-cascade.sw, dangling-arm.sw.txt, prop-elim.sw, pattern-by-computing.sw, partial-record-prop.sw.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9360,
+      "title": "Library: when ++, filterMap and flatMap give an empty list; two different members of a list are in pairs one way round or the other",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Trial 21, finding 7.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9361,
+      "title": "Library, a design: a ready-made ability for choosing among options, with the list of all its answers and its laws (188 lines in trial 21 that every such program would write again)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "docs/reviews/SW-9352-rota/src/Rota/Choose.sw and Answers.sw. A new public part of the library: a design first, and Matt's to choose.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
