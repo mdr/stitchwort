@@ -11325,7 +11325,7 @@
     {
       "id": 2631,
       "title": "[Sonnet] Rename R4: rename oracle tests: rename every name of the examples and projects (sampled), hashes unchanged; round trip; in the daily tier (generalises SW-686's local renames)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101507,7 +101507,7 @@
     {
       "id": 9278,
       "title": "stitchwort uses misses a reused clause lambda that doesn't write the name, such as one reaching an instance through an operator",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -101809,7 +101809,7 @@
     {
       "id": 9295,
       "title": "Std from trial 19: Parse.RunsOn lemmas for mark, peek and takeWhile; splitting what was joined gives the parts back; Nat.toText is all digits; the lines of joined lines",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102375,7 +102375,7 @@
     {
       "id": 9327,
       "title": "task steps:compare on a library file says check failed for both compilers and then 0 moved, which reads as a pass: fail, and name the command that works",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
