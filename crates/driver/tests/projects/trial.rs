@@ -1546,6 +1546,125 @@ theorem matched ∀ (shape: Shape) (b: Bool): (b ∧ True) = b :=
     });
 }
 
+const ASKING: &str = "\
+namespace Asking
+
+ability Ask where
+  ask: () → {Ask} Nat
+
+ability Log where
+  log: Nat → {Log} ()
+
+def both(): {Ask, Log} Nat :=
+  let n := ask ()
+  log n
+  n + 1
+
+def quiet(): {Ask} Nat := handle both () with
+  | return x => x
+  | log _, k => k ()
+
+def idle(): {Ask} Nat := 3
+
+test \"both\" := (handle quiet () with | return x => x | ask _, k => k 4) == 5
+";
+
+/// A row lists its abilities by name, and that order is in the terms and their
+/// hashes: a new name that sorts elsewhere still means the same (SW-9337).
+#[test]
+fn an_ability_whose_new_name_sorts_elsewhere_is_renamed() {
+    run(|| {
+        for (target, old, new) in [
+            ("Asking.Ask", "Ask", "Zed"),
+            ("Asking.Log", "Log", "Aim"),
+            ("Asking.Ask", "Ask", "Bid"),
+        ] {
+            let text = renames_alone(ASKING, target, new);
+            assert_eq!(
+                text,
+                ASKING
+                    .replace(&format!("{old} "), &format!("{new} "))
+                    .replace(&format!("{old}}}"), &format!("{new}}}"))
+                    .replace(&format!("{old},"), &format!("{new},"))
+            );
+        }
+    });
+}
+
+/// A rename that moves an ability in the rows and also changes what a row
+/// has, or the order that two are handled in, is refused.
+#[test]
+fn a_changed_row_is_refused_beside_an_ability_that_moves() {
+    run(|| {
+        for new in ["Zed", "Bid"] {
+            let (mut live, mut plan) = planned_alone(ASKING, "Asking.Ask", new);
+            let idle = ASKING.find("def idle(): {").unwrap() + "def idle(): {".len();
+            let line = ASKING[..idle].matches('\n').count() as u32;
+            let edit = (plan.edits.iter_mut())
+                .find(|edit| edit.range[0] == line)
+                .expect("the row of `idle`");
+            edit.new_text = "Log".to_string();
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            let changed: Vec<&str> = (trial.problems.changed.iter())
+                .map(|c| c.name.as_str())
+                .collect();
+            assert_eq!(changed, ["idle"], "{new}: {:?}", trial.problems);
+            assert!(
+                trial.problems.diagnostics.is_empty(),
+                "{:?}",
+                trial.problems
+            );
+            // Put back, the project is checked with its own order again.
+            live.restore(trial).unwrap();
+            let plan = live
+                .rename_plan(&Target::Name("Asking.Ask".to_string()), new)
+                .unwrap();
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            assert_eq!(trial.problems, Problems::default(), "{new}");
+        }
+    });
+}
+
+/// `{ x }` is written out where a variable `x` is renamed, and comes back as
+/// it was when it is renamed back (SW-9337).
+#[test]
+fn a_variable_renamed_and_back_leaves_its_puns() {
+    const SOURCE: &str = "\
+namespace Puns
+
+type Point = { x: Nat, y: Nat }
+
+def size: Nat := 3
+
+def make (wide: Nat) (y: Nat): Point := { x = wide, y }
+
+def moved (point: Point) (wide: Nat): Point := { point | x = wide }
+
+def sum (point: Point): Nat := match point with
+  | { x = across, y } => across + y
+
+def same (point: Point) (wide: Nat): (Prop, Nat) := (point.x = wide, 1)
+";
+    run(|| {
+        let text = renames_alone(SOURCE, "wide", "x");
+        assert!(
+            text.contains("def make (x: Nat) (y: Nat): Point := { x, y }"),
+            "{text}"
+        );
+        assert_eq!(renames_alone(&text, "(x: Nat) (y", "wide"), SOURCE);
+        // The other variables called `wide`, whose text is the same.
+        let moved = SOURCE.replacen("wide", "broad", 2);
+        let text = renames_alone(&moved, "wide", "x");
+        assert!(text.contains("(x: Nat): Point := { point | x }"), "{text}");
+        let same = moved.replacen("wide", "broad", 2);
+        let text = renames_alone(&same, "wide", "x");
+        assert!(text.contains("(point.x = x, 1)"), "{text}");
+        let text = renames_alone(SOURCE, "across", "x");
+        assert!(text.contains("| { x, y } => x + y"), "{text}");
+        assert_eq!(renames_alone(&text, "x, y } =>", "across"), SOURCE);
+    });
+}
+
 /// The types of a partial definition's requests and answers are named after
 /// it, and a type's name is in its hash (SW-9335). So is which comes first of
 /// two definitions that call each other and are otherwise the same, which

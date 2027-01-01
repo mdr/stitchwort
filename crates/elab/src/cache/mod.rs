@@ -1117,6 +1117,9 @@ impl Elaborator {
         if self.options.no_equations {
             modes.push_str(" no equations");
         }
+        for (name, sorts_as) in &self.options.row_names {
+            modes.push_str(&format!(" {name} sorts as {sorts_as}"));
+        }
         // The variable, or `--full-goals`.
         if stitchwort_core::pretty::full_terms() {
             modes.push_str(" full terms");

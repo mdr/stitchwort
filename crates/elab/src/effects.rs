@@ -38,6 +38,7 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use stitchwort_core::partial::Primitive;
@@ -95,6 +96,31 @@ pub struct RowOrder {
     pub outside_library: bool,
     /// The full logical name (`Std.IO`, `Main.Counter`, `Day05.Log`).
     pub path: String,
+}
+
+impl crate::Elaborator {
+    /// The abilities that sort elsewhere among the others once `renamed` gives
+    /// each its new full name: every renamed one's new name, with its old
+    /// ([`crate::state::Options::row_names`]), or none if the order is kept. A
+    /// row is a list for the kernel, so a name that moves an ability moves it in
+    /// the terms and their hashes, though a row means the same in any order.
+    pub fn reordered_by(&self, renamed: impl Fn(&str) -> String) -> BTreeMap<String, String> {
+        let mut now: Vec<&RowOrder> = self.tables.abilities.iter().map(|a| &a.order).collect();
+        now.sort();
+        let then: Vec<RowOrder> = (now.iter())
+            .map(|order| RowOrder {
+                path: renamed(&order.path),
+                ..(*order).clone()
+            })
+            .collect();
+        if then.is_sorted() {
+            return BTreeMap::new();
+        }
+        (then.into_iter().zip(now))
+            .filter(|(new, old)| new.path != old.path)
+            .map(|(new, old)| (new.path, old.path.clone()))
+            .collect()
+    }
 }
 
 /// A row: abilities (each at most once), then a tail, and whether it's

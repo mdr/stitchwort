@@ -7,6 +7,7 @@
 //! The ones that change what elaborating a library file gives are part of
 //! the check cache's key ([`Options::cache_key`]).
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use stitchwort_core::budget::Limits;
@@ -54,6 +55,11 @@ pub struct Options {
     /// entries are the same; a namespace's keys hold this
     /// (`cache::Elaborator::namespace_modes`).
     pub no_equations: bool,
+    /// The names that abilities sort by in a row, by the full names they have,
+    /// where the two differ: a rename's trial puts the renamed ones where they
+    /// were, to compare the rows with those of before
+    /// ([`crate::Elaborator::reordered_by`]). A namespace's keys hold this.
+    pub row_names: BTreeMap<String, String>,
     /// Whether `decide` also decides from the unfolded proposition
     /// (`STITCHWORT_DECIDE_BOTH=1`), and says on standard error where the
     /// two decisions differ.
@@ -193,6 +199,7 @@ impl Options {
             build,
             // Not a library file's: `namespace_modes` has it.
             no_equations: _,
+            row_names: _,
             decide_both,
             // The core's entry keeps the lints it gave under `library_lints`.
             library_lints,
