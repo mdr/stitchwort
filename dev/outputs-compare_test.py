@@ -66,6 +66,19 @@ class OutputsCompare(unittest.TestCase):
         self.assertEqual(lines[0], f"== {self.folder}/examples/b.sw: exit 0 to 1")
         self.assertEqual(lines[2:], [" one", "-two", "+three", "1 differ, 1 the same"])
 
+    def test_where_nothing_would_be_compared_it_fails(self):
+        base = self.compiler("base", "echo one")
+        (self.folder / "examples/empty").mkdir()
+        (self.folder / "std/core").mkdir(parents=True)
+        (self.folder / "std/Nat").mkdir()
+        (self.folder / "std/Nat/Arith.sw").write_text("")
+        for path, why in (("examples/empty", "no .sw file in"), ("std/Nat", "check --std Nat/Arith.sw"),
+                          ("std/Nat/Arith.sw", "check --std Nat/Arith.sw")):
+            done = subprocess.run([sys.executable, str(SCRIPT), base, base, str(self.folder / path)],
+                                  capture_output=True, text=True, timeout=60)
+            self.assertEqual((done.returncode, done.stdout), (1, ""))
+            self.assertIn(why, done.stderr)
+
     def test_a_command_that_is_stopped_is_neither_the_same_nor_different(self):
         slow = self.compiler("slow", "[ $file = a.sw ] || exec sleep 30")
         done = self.compare("--seconds", "1", slow, slow)

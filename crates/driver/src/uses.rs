@@ -10,7 +10,7 @@ use serde::Serialize;
 use stitchwort_core::assumption::Decl;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::{DefId, Ev};
-use stitchwort_syntax::{FileId, SourceMap, decl_ranges, lex_recovering};
+use stitchwort_syntax::{FileId, SourceMap, Span, decl_ranges, lex_recovering};
 
 use crate::audit::Generated;
 use crate::driver::Session;
@@ -82,60 +82,120 @@ impl Mentions {
     }
 }
 
-/// Which declarations write a name in their text, by its last part.
-struct Writes<'a> {
+/// A word of a source file, and the byte it starts at.
+type Word<'a> = (usize, &'a str);
+
+/// The declarations of the source files read so far, as words.
+struct Written<'a> {
     sources: &'a SourceMap,
-    short: &'a str,
-    /// The byte range of each declaration of a file read so far that does.
-    files: HashMap<FileId, Vec<std::ops::Range<usize>>>,
+    files: HashMap<FileId, Vec<Vec<Word<'a>>>>,
 }
 
-impl Writes<'_> {
-    /// Whether the declaration around byte `at` of `file` does.
-    fn around(&mut self, file: FileId, at: usize) -> bool {
-        let (sources, short) = (self.sources, self.short);
-        let writers = self.files.entry(file).or_insert_with(|| {
-            let text = &sources.get(file).text;
-            let tokens = lex_recovering(file, text).tokens;
-            let named = |word: &str| word.rsplit('.').next() == Some(short);
+impl<'a> Written<'a> {
+    /// The words of the declaration around the start of `span`.
+    fn around(&mut self, span: Span) -> &[Word<'a>] {
+        let sources = self.sources;
+        let declarations = self.files.entry(span.file).or_insert_with(|| {
+            let text = &sources.get(span.file).text;
+            let tokens = lex_recovering(span.file, text).tokens;
             (decl_ranges(&tokens).unwrap_or_default().into_iter())
-                .filter_map(|declaration| {
-                    let tokens = tokens.get(declaration)?;
-                    let (first, last) = (tokens.first()?, tokens.last()?);
+                .filter_map(|declaration| tokens.get(declaration))
+                .map(|tokens| {
                     (tokens.iter())
-                        .any(|t| text.get(t.span.range()).is_some_and(named))
-                        .then_some(first.span.start as usize..last.span.end as usize)
+                        .filter_map(|t| Some((t.span.start as usize, text.get(t.span.range())?)))
+                        .filter(|(_, word)| !word.trim().is_empty())
+                        .collect()
                 })
                 .collect()
         });
-        writers.iter().any(|w| w.contains(&at))
+        let at = span.start as usize;
+        let next = declarations
+            .partition_point(|words| words.first().is_some_and(|(start, _)| *start <= at));
+        next.checked_sub(1).map_or(&[], |i| &declarations[i])
+    }
+
+    /// The arms of the `match` at `span`.
+    fn arms(&mut self, span: Span) -> Vec<Word<'a>> {
+        (self.around(span).iter())
+            .filter(|(at, _)| span.range().contains(at))
+            .skip_while(|(_, word)| *word != "|")
+            .copied()
+            .collect()
     }
 }
 
+/// Whether `text` has `arms` in it, perhaps with other names for what they
+/// bind.
+fn has_arms(text: &[Word], arms: &[Word]) -> bool {
+    !arms.is_empty()
+        && text
+            .windows(arms.len())
+            .any(|part| same_but_names(part, arms))
+}
+
+/// Whether two texts of as many words are the same once one's variables, and
+/// other names in lower case, are renamed to the other's.
+fn same_but_names(a: &[Word], b: &[Word]) -> bool {
+    let (mut to, mut from) = (HashMap::default(), HashMap::default());
+    a.iter().zip(b).all(|((_, a), (_, b))| {
+        let ((a, after_a), (b, after_b)) = (head(a), head(b));
+        let may_differ = [a, b]
+            .iter()
+            .all(|word| word.starts_with(|c: char| c.is_lowercase()));
+        after_a == after_b
+            && (a == b || may_differ)
+            && *to.entry(a).or_insert(b) == b
+            && *from.entry(b).or_insert(a) == a
+    })
+}
+
+/// A dotted name's first part, and the rest.
+fn head(word: &str) -> (&str, &str) {
+    word.split_at(word.find('.').unwrap_or(word.len()))
+}
+
 impl Session {
-    /// Whether `id` mentions `target` through helpers lifted out of other
-    /// declarations: the call of one is all that is left of a clause lambda
-    /// that those declarations write too (SW-5213).
-    fn mentions_through_helpers(
+    /// Whether `id`, of the declaration around `at`, mentions `target` by a
+    /// clause lambda that it writes, where that is the helper of another
+    /// declaration that wrote it before: the helper's call is all that is left
+    /// of it (SW-5213). Mentioning the helper isn't enough, since a proof about
+    /// a function mentions the function's: the text says which it is, by the
+    /// lambda's arms or the name of `target`, whose last part is `short`.
+    fn writes_helper_of_another(
         &self,
         g: &Ev,
         mentions: &Mentions,
-        lifted: &BTreeSet<usize>,
-        id: DefId,
-        target: DefId,
+        lifted: &HashMap<DefId, Span>,
+        written: &mut Written,
+        (id, at): (DefId, Span),
+        (target, short): (DefId, &str),
     ) -> bool {
-        let mut seen = BTreeSet::from([id]);
-        let mut pending = vec![id];
-        let mut hit = false;
-        while let Some(next) = pending.pop() {
-            mentions.of(g, next, &mut |used| {
-                hit |= used == target && next != id;
-                if lifted.contains(&used.0) && seen.insert(used) {
-                    pending.push(used);
-                }
-            });
-        }
-        hit
+        let mut helpers = BTreeSet::new();
+        mentions.of(g, id, &mut |used| {
+            if used != id && lifted.contains_key(&used) {
+                helpers.insert(used);
+            }
+        });
+        helpers.into_iter().any(|helper| {
+            let mut seen = BTreeSet::from([helper]);
+            let mut pending = vec![helper];
+            let mut hit = false;
+            while let Some(next) = pending.pop() {
+                mentions.of(g, next, &mut |used| {
+                    hit |= used == target;
+                    if lifted.contains_key(&used) && seen.insert(used) {
+                        pending.push(used);
+                    }
+                });
+            }
+            if !hit {
+                return false;
+            }
+            let arms = written.arms(lifted[&helper]);
+            let text = written.around(at);
+            let named = |(_, word): &Word| word.rsplit('.').next() == Some(short);
+            text.iter().any(named) || has_arms(text, &arms)
+        })
     }
 
     /// The definitions of `namespaces` (project namespaces as loaded) whose
@@ -162,17 +222,16 @@ impl Session {
     /// The declarations in `namespaces` whose checked terms mention
     /// `target`, sorted by namespace and place. A clause lambda written as
     /// in a declaration before it is that one's helper, whose mentions are
-    /// this one's too if its text has the name: a proof about a function
-    /// mentions the function's helpers without having written them.
+    /// this one's too ([`Self::writes_helper_of_another`]).
     pub fn users_of(&self, namespaces: &[String], target: DefId) -> Vec<User> {
         let g = self.elab.ev();
         let made = Generated::new(&g);
         let mentions = Mentions::new(self);
-        let lifted = self.elab.lifted_helpers();
+        let lifted: HashMap<DefId, Span> = self.elab.lifted_matches().collect();
         let target_path = g.def(target).path().to_string();
-        let mut writes = Writes {
+        let short = target_path.rsplit('.').next().unwrap_or_default();
+        let mut written = Written {
             sources: &self.sources,
-            short: target_path.rsplit('.').next().unwrap_or_default(),
             files: HashMap::default(),
         };
         let mut seen = BTreeSet::new();
@@ -196,10 +255,16 @@ impl Session {
                 mentions.of(&g, id, &mut |used| {
                     hit |= used == target;
                 });
-                let span = g.def(user).span();
+                let by = (id, g.def(user).span());
                 if !hit
-                    && !(writes.around(span.file, span.start as usize)
-                        && self.mentions_through_helpers(&g, &mentions, &lifted, id, target))
+                    && !self.writes_helper_of_another(
+                        &g,
+                        &mentions,
+                        &lifted,
+                        &mut written,
+                        by,
+                        (target, short),
+                    )
                 {
                     continue;
                 }

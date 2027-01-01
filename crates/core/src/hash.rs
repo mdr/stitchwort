@@ -344,6 +344,10 @@ pub struct Renaming {
     /// (a derived `Show`'s `"Circle"` and `", radius = "`), by the
     /// definition's new full name: each new text to the old.
     literals: crate::collections::HashMap<String, Vec<Literal>>,
+    /// Those of the derived `Show`s made for a type inside another's,
+    /// `Rose.%m1%show` for the `W (Rose a)` in a `Rose`, whose names don't
+    /// say of which type they are.
+    nested: Vec<Literal>,
     hashes: std::cell::RefCell<crate::collections::HashMap<HashKey, ContentHash>>,
     interfaces: std::cell::RefCell<crate::collections::HashMap<DefId, ContentHash>>,
 }
@@ -365,13 +369,21 @@ impl Renaming {
         (self.fields).insert((data.to_string(), new.to_string()), old.to_string());
     }
 
-    /// Hashes the text literal `new` in definition `def` (its new full
-    /// name) as `old`: for a generated definition that writes a renamed
-    /// name out, such as a derived `Show`, which prints constructors' and
-    /// fields' names.
-    pub fn literal(&mut self, def: &str, new: &str, old: &str) {
-        (self.literals.entry(def.to_string()).or_default())
-            .push((new.chars().collect(), old.chars().collect()));
+    /// Hashes the text literal `new` as `old` in the derived `Show` of data
+    /// type `data` (its new full name), which writes constructors' and
+    /// fields' names out, and in those made for it inside another type.
+    pub fn shown(&mut self, data: &str, new: &str, old: &str) {
+        let literal: Literal = (new.chars().collect(), old.chars().collect());
+        (self.literals.entry(format!("{data}.%show")).or_default()).push(literal.clone());
+        self.nested.push(literal);
+    }
+
+    fn literals_of(&self, def: &str) -> &[Literal] {
+        let last = def.rsplit('.').next().unwrap_or(def);
+        if last.starts_with("%m") && last.ends_with("%show") {
+            return &self.nested;
+        }
+        self.literals.get(def).map_or(&[], Vec::as_slice)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -902,7 +914,7 @@ impl<'g> Hasher<'g> {
     fn declaration(&mut self, id: DefId) -> Result<()> {
         let def = self.g.def(id);
         self.literals = match self.mode {
-            Mode::Renamed(r) => r.literals.get(&*def.path).map_or(&[], Vec::as_slice),
+            Mode::Renamed(r) => r.literals_of(&def.path),
             _ => &[],
         };
         if self.mode.proofless() && self.proof_result(id)? {

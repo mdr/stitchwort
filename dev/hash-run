@@ -190,7 +190,9 @@ def main():
     if not targets:
         if unknown:
             print(unmatched(unknown, 0, True))
-        return 2 if unknown or not args.names else 0
+        elif not args.update:
+            print("hash-run: failed: nothing was compared")
+        return 2 if unknown or not args.names or not args.update else 0
     base_std = args.base and (args.base_std or args.base.resolve().parent / "std")
     if args.base and not (args.base.is_file() and base_std.is_dir()):
         refuse(f"no compiler {args.base}, or no library {base_std} (BASE_STD=DIR)", 2)

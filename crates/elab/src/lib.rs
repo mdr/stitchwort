@@ -1810,7 +1810,12 @@ impl Elaborator {
     /// them, and an edit can renumber them, so their names don't say which
     /// helper is which across an edit.
     pub fn lifted_helpers(&self) -> std::collections::BTreeSet<usize> {
-        self.tables.lifted.iter().map(|(id, _)| id.0).collect()
+        self.lifted_matches().map(|(id, _)| id.0).collect()
+    }
+
+    /// [`Self::lifted_helpers`], each with the `match` it was lifted from.
+    pub fn lifted_matches(&self) -> impl Iterator<Item = (DefId, Span)> + '_ {
+        self.tables.lifted.iter().copied()
     }
 
     /// Each ability's dispatcher (`A.elim`, which a handler applies to its

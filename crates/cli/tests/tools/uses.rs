@@ -167,10 +167,6 @@ fn dead_lists_a_pair_of_theorems_that_only_refer_to_each_other() {
     );
 }
 
-/// The local definition `go` is refused once in the arm after `| 3 =>`
-/// (its `n` has no mark there) and defined again with the marks kept
-/// (SW-7343): the kernel holds both `E.localDef.go`, and only the second is
-/// the one the scope names. `uses` doesn't list the abandoned one.
 /// SW-5236: `restated` writes `firstBig`'s clause lambda again, which makes it
 /// `firstBig`'s helper, and is a user of what the lambda calls all the same.
 /// `foundIn` mentions that helper too, by its proof, but writes no lambda.
@@ -203,6 +199,43 @@ fn a_clause_lambda_written_again_uses_what_it_calls() {
     }
 }
 
+/// As [`a_clause_lambda_written_again_uses_what_it_calls`], where the lambda
+/// reaches the definition by an operator and so never writes its name, and is
+/// written again with another name for what it binds.
+#[test]
+fn a_clause_lambda_written_again_uses_what_its_operators_call() {
+    let dir = TempFolder::new("stitchwort-uses-operator");
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        dir.join("src/a.sw"),
+        "namespace A\n\nimport Std (List, Ord)\n\n\
+         type Item = { price: Nat }\n\n\
+         theorem Item.same ∀ (x y: Item) (h: x.price = y.price): x = y := match x, y with\n  \
+         | { price = p1 }, { price = p2 } => rewrite h\n\n\
+         instance Item.instOrd: Ord Item := Ord.byKey ((item: Item) => item.price) Item.same\n\n\
+         def firstLow (k: Item) (xs: List Item): Option Item := xs.find (match | p => p < k)\n\n\
+         theorem restated ∀ (k: Item) (xs: List Item) (none: firstLow k xs = None)\n    \
+         : xs.find (match | item => item < k) = None := none\n\n\
+         theorem foundIn ∀ (k: Item) (xs: List Item) (x: Item) (found: firstLow k xs = Some x)\n    \
+         : x ∈ xs :=\n  let (_, member) := List.findSome xs _ x found\n  member\n",
+    )
+    .unwrap();
+    let out = stitchwort_cached(&dir, &["uses", "A.Item.instOrd"]);
+    let stdout = text(&out.stdout);
+    assert!(
+        stdout.contains("`A.Item.instOrd` is used by 2:"),
+        "{stdout}{}",
+        text(&out.stderr)
+    );
+    assert!(stdout.contains("A.firstLow "), "{stdout}");
+    assert!(stdout.contains("A.restated "), "{stdout}");
+}
+
+/// The local definition `go` is refused once in the arm after `| 3 =>`
+/// (its `n` has no mark there) and defined again with the marks kept
+/// (SW-7343): the kernel holds both `E.localDef.go`, and only the second is
+/// the one the scope names. `uses` doesn't list the abandoned one.
 #[test]
 fn an_abandoned_local_definition_is_not_listed_as_unused_or_dead() {
     let dir = TempFolder::new("stitchwort-uses-retry");

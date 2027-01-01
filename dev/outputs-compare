@@ -44,10 +44,15 @@ def programs(paths):
     for path in paths:
         if not path.exists():
             sys.exit(f"outputs-compare: no {path}")
+        if any(p.name == "std" and (p / "core").is_dir() for p in (path.resolve(), *path.resolve().parents)):
+            sys.exit(f"outputs-compare: {path} is the library's, which each compiler refuses as a program: compare what "
+                     "`stitchwort check --std Nat/Arith.sw` says with each, or its steps with dev/steps-compare")
         if path.is_file() or (path / "stitchwort.yaml").is_file():
             found.append(path)
+        elif files := sorted(path.glob("*.sw")):
+            found += files
         else:
-            found += sorted(path.glob("*.sw"))
+            sys.exit(f"outputs-compare: no .sw file in {path}, and no stitchwort.yaml")
     return found
 
 
