@@ -357,6 +357,7 @@ fn start(cx: &mut Ctx, walk: &Walk, expected: &Value) -> Result<Term> {
                     && matches!(&**x, Expr::Var(_)) =>
             {
                 let Expr::Var(n) = &**x else { unreachable!() };
+                cx.e.note_name(n);
                 Item::Unfold(n.text.clone())
             }
             other => Item::Lemma(other.clone()),

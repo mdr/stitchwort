@@ -967,13 +967,12 @@ impl<'e> Ctx<'e> {
         self.bind_local_method(name, None, term, ty);
     }
 
-    /// [`Ctx::bind_local`], for a local method if `method` is its type's
-    /// namespace key and short name: dot notation on a value of that type
-    /// finds it too ([`Ctx::local_method`]).
+    /// [`Ctx::bind_local`], for a local method if there is a `method`: dot
+    /// notation on a value of its type finds it too ([`Ctx::local_method`]).
     pub(crate) fn bind_local_method(
         &mut self,
         name: &str,
-        method: Option<(String, String)>,
+        method: Option<LocalMethod>,
         term: Term,
         ty: Value,
     ) {
@@ -991,17 +990,22 @@ impl<'e> Ctx<'e> {
     /// Whether a local method of any type is called `field`.
     pub(crate) fn has_local_method(&self, field: &str) -> bool {
         let mut methods = self.locals.iter().filter_map(|l| l.method.as_ref());
-        methods.any(|(_, method)| method == field)
+        methods.any(|method| method.short == field)
     }
 
     /// The local method `field` on the type whose namespace key is `ns`, if
-    /// one is in scope: its term in the current context, and its type.
-    pub(crate) fn local_method(&self, ns: &str, field: &str) -> Result<Option<(Term, Value)>> {
-        let Some(local) = self.locals.iter().rev().find(|l| {
-            l.method
-                .as_ref()
-                .is_some_and(|(n, f)| n == ns && f == field)
-        }) else {
+    /// one is in scope: its term in the current context, its type, and where
+    /// its name is written.
+    pub(crate) fn local_method(
+        &self,
+        ns: &str,
+        field: &str,
+    ) -> Result<Option<(Term, Value, Span)>> {
+        let found = self.locals.iter().rev().find_map(|l| {
+            let method = l.method.as_ref()?;
+            (method.ns == ns && method.short == field).then_some((l, method.at))
+        });
+        let Some((local, at)) = found else {
             return Ok(None);
         };
         if !self
@@ -1011,7 +1015,7 @@ impl<'e> Ctx<'e> {
             return Ok(None);
         }
         let term = local.term.shift(&self.g(), self.level() - local.base, 0)?;
-        Ok(Some((term, local.ty.clone())))
+        Ok(Some((term, local.ty.clone(), at)))
     }
 
     /// The local definition `name` refers to, if it does: one bound after
@@ -1034,6 +1038,7 @@ impl<'e> Ctx<'e> {
     pub(crate) fn note_local_use(&self, name: &AstName, ty: &Value) {
         if self.local_entry(&name.text).is_some() {
             self.e.note_local(self, name, ty);
+            self.e.note_method_type(name);
         } else {
             self.e.note_name(name);
         }

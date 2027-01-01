@@ -38,10 +38,11 @@ pub(crate) struct Recorder {
     /// references it noted. Separate from `refs`' own log, which only
     /// serves the session's checkpoints and doesn't log while none is open.
     pub(crate) ref_log: Vec<(Span, Option<Noted>)>,
-    /// The references that undone attempts took back since the last flush
-    /// and that go by the written name alone, whatever its type. What nothing
-    /// noted again by then is kept from here: `cases then lemma b` may prove
-    /// its goal without `lemma`, but names it, and a rename must find it.
+    /// The references that undone attempts took back since the last flush.
+    /// What nothing noted again by then is kept from here: `cases then
+    /// lemma b` may prove its goal without `lemma`, but names it, and a rename
+    /// must find it. What a name after a dot is depends on the types that the
+    /// attempt made: the first attempt's is kept.
     given_up: Vec<(Span, Noted)>,
     /// Where each part of a name that is a dot call is written, by the
     /// name's span and the part's text, until the next flush
@@ -594,6 +595,12 @@ pub struct ScopeName {
     pub import: Option<(String, String)>,
 }
 
+/// The `fits` of a local method's name, `Shape.fits`: what a reference to it
+/// is, next to the one to `Shape`. `None` for any other local name.
+pub fn method_part(local: &str) -> Option<String> {
+    local.rsplit_once('.').map(|(_, last)| last.to_string())
+}
+
 pub struct NavRef {
     pub span: Span,
     /// The reference is the last component of this dotted name: the span
@@ -756,7 +763,7 @@ impl Elaborator {
         {
             while nav.ref_log.len() > len {
                 let (at, old) = nav.ref_log.pop().expect("longer than len");
-                let taken = nav.refs.get(&at).filter(|n| n.dot.is_none()).cloned();
+                let taken = nav.refs.get(&at).cloned();
                 match old {
                     Some(old) => nav.refs.insert(at, old),
                     None => {
@@ -1145,6 +1152,44 @@ impl Elaborator {
                     nav.pending.push((at, PendingType::of(cx, ty), false));
                 }
             }
+        }
+    }
+
+    /// The local method whose name is written at `binder`, found by `.field`.
+    /// The walk, which links the other local names, doesn't know the type of
+    /// what is before the dot.
+    pub(crate) fn note_local_method(&self, field: &ast::Name, binder: Span) {
+        let at = self.part_at(field.span, &field.text);
+        if let Some(nav) = &self.present.nav {
+            let mut nav = nav.borrow_mut();
+            if nav.generated != 0 || nav.locals.iter().any(|l| l.span == at) {
+                return;
+            }
+            // Its name as written, which the walk gave it.
+            let name = (nav.binders.iter().rev())
+                .find(|b| b.span == binder)
+                .map(|b| b.name.clone());
+            nav.locals.extend(name.map(|name| LocalUse {
+                span: at,
+                name,
+                binder,
+            }));
+        }
+    }
+
+    /// The `Shape` of a local method's name, `Shape.fits`, where it is defined
+    /// or used.
+    pub(crate) fn note_method_type(&self, name: &ast::Name) {
+        if let Some((owner, _)) = name.text.rsplit_once('.')
+            && (name.span.end - name.span.start) as usize == name.text.len()
+        {
+            self.note_name(&ast::Name {
+                text: owner.to_string(),
+                span: Span {
+                    end: name.span.start + owner.len() as u32,
+                    ..name.span
+                },
+            });
         }
     }
 
@@ -1730,7 +1775,7 @@ impl Elaborator {
             let noted = nav.local_type(local.span);
             refs.push(NavRef {
                 span: local.span,
-                dot: None,
+                dot: method_part(&local.name),
                 target: match field {
                     Some(i) => NavTarget::Symbol(i),
                     None => NavTarget::Binder {
@@ -1874,15 +1919,18 @@ impl Elaborator {
             if !files_in(binder.span.file) || guesses.contains(&binder.span) {
                 continue;
             }
-            if !taken.insert((binder.span.file, binder.span.start))
-                && !field_refs.contains(&binder.span)
-            {
+            let dot = method_part(&binder.name);
+            let start = match &dot {
+                Some(last) => binder.span.end.saturating_sub(last.len() as u32),
+                None => binder.span.start,
+            };
+            if !taken.insert((binder.span.file, start)) && !field_refs.contains(&binder.span) {
                 continue;
             }
             let noted = nav.local_type(binder.span);
             refs.push(NavRef {
                 span: binder.span,
-                dot: None,
+                dot,
                 target: NavTarget::Binder {
                     name: binder.name.clone(),
                     span: binder.binder,
@@ -2877,16 +2925,22 @@ impl Walk<'_> {
                     if first.starts_with('%') {
                         continue;
                     }
-                    if let Some(&binder) = bound.get(first).and_then(|s| s.last()) {
-                        let end = n.span.start + u32::try_from(first.len()).unwrap_or(0);
-                        let span = if first.len() == n.text.len() {
+                    // A local method's name has a dot, `Shape.fits`.
+                    let ends = (n.text.match_indices('.').map(|(at, _)| at)).chain([n.text.len()]);
+                    let found = (ends.map(|end| &n.text[..end])).find_map(|start| {
+                        let binder = bound.get(start)?.last()?;
+                        Some((start, *binder))
+                    });
+                    if let Some((name, binder)) = found {
+                        let end = n.span.start + u32::try_from(name.len()).unwrap_or(0);
+                        let span = if name.len() == n.text.len() {
                             n.span
                         } else {
                             Span::new(n.span.file, n.span.start, end)
                         };
                         self.nav.locals.push(LocalUse {
                             span,
-                            name: first.to_string(),
+                            name: name.to_string(),
                             binder,
                         });
                     }

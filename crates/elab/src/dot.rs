@@ -777,7 +777,8 @@ fn dot_on_reading(
         Ok(Lookup::Method(method)) => {
             return method_bind(cx, recv, field, args, method, rterm, rty);
         }
-        Ok(Lookup::Local(term, ty)) => {
+        Ok(Lookup::Local(term, ty, at)) => {
+            cx.e.note_local_method(field, at);
             return local_method_call(cx, recv, field, args, (term, ty), rterm, rty);
         }
         // A field of a test fact is the field of what it reads as: `h.left`
@@ -801,7 +802,8 @@ fn dot_on_reading(
                 Ok(Lookup::Method(method)) => {
                     return method_bind(cx, recv, field, args, method, rterm, rty);
                 }
-                Ok(Lookup::Local(term, ty)) => {
+                Ok(Lookup::Local(term, ty, at)) => {
+                    cx.e.note_local_method(field, at);
                     return local_method_call(cx, recv, field, args, (term, ty), rterm, rty);
                 }
                 Err(e) if !e.is_unknown_field() => return Err(e),
@@ -1503,9 +1505,9 @@ enum Lookup {
     /// ([`crate::arrow_bind::Via::Method`]).
     Method(DefId),
     /// A local method in scope (docs/proposals/local-methods.md): its
-    /// term in the current context and its type. It takes
-    /// the receiver as its first explicit argument.
-    Local(Term, Value),
+    /// term in the current context, its type, and where its name is written.
+    /// It takes the receiver as its first explicit argument.
+    Local(Term, Value, Span),
 }
 
 /// Finds `T.f` for the receiver's type `ty`: the first head in the view
@@ -1793,8 +1795,8 @@ fn find_in_view(
                 // A local method is looked for first at each head; it can't
                 // share a name with the type's own or an extension, which
                 // its definition checks (`local::define`).
-                if let Some((term, ty)) = cx.local_method(&ns, &field.text)? {
-                    return Ok(Lookup::Local(term, ty));
+                if let Some((term, ty, at)) = cx.local_method(&ns, &field.text)? {
+                    return Ok(Lookup::Local(term, ty, at));
                 }
                 let key = format!("{ns}.{}", field.text);
                 let shown_key = scope::display(&key).to_string();
