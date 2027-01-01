@@ -102551,7 +102551,7 @@
     {
       "id": 9337,
       "title": "Rename: an ability whose new name sorts elsewhere in a row is refused; { x } comes back from a rename and its reverse as { x = x }; an @[json] type is refused (could be a notice: its name stands in the published API document)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102733,7 +102733,7 @@
     {
       "id": 9347,
       "title": "A rename leaves stale a name written in a then that cases never tried: it is in no index (cases.rs, near line 2202)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102768,7 +102768,7 @@
     {
       "id": 9349,
       "title": "With import Board (Board as Grid), Board.Board works in a def's type but is unknown in a test, and the note suggests Grid.Board; def Board.double could be accepted if imports were placed before qualified names are registered",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102784,7 +102784,7 @@
     {
       "id": 9350,
       "title": "closing.rs:723: a suggested argument that holds a text with a question mark is written as _ (read from the code, not reproduced)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
