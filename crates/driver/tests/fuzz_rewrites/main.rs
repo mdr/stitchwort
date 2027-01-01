@@ -7,7 +7,7 @@
 //!
 //! | Name | What it does | Not where |
 //! |---|---|---|
-//! | `local` | gives a variable, a parameter or a pattern's variable a name used nowhere | a call names an argument so; the function performs `Partial`; or it is a local function |
+//! | `local` | gives a variable, a parameter or a pattern's variable a name used nowhere | a call names an argument so; the function performs `Partial`; it is a local function; or a `byWalking` says a name that it may get from it |
 //! | `shadow` | gives it the name of a definition of the file | the same; the declaration mentions that; or the variable is a type, or is one the header generalises over, which it doesn't over a definition's name |
 //! | `brackets` | puts brackets round an argument, an operand or a body | |
 //! | `curry` | writes `f x y` as `(f x) y` | an argument is given by name or by a pipe; `f` is a constructor or one of `Quot`'s; or a `match induct` is on it |
@@ -362,6 +362,18 @@ fn a_renamed_variable_may_end_only_its_own_shadow_warning() {
     for [was, now, left] in rows {
         let found = without_ended_shadows(shadows(was), &shadows(now), &[renamed("x")]);
         assert_eq!(found, shadows(left), "{was:?} then {now:?}");
+    }
+}
+
+/// The names that a walk gives what a variable `found` holds are left alone, and
+/// others are not (SW-9330).
+#[test]
+fn a_walk_names_things_after_the_variables_of_its_code() {
+    for said in ["found", "found1", "foundFacts", "foundTwin"] {
+        assert!(sites::names_what_walks(said, "found"), "{said}");
+    }
+    for said in ["foundling", "fount", "first", "found_"] {
+        assert!(!sites::names_what_walks(said, "found"), "{said}");
     }
 }
 
