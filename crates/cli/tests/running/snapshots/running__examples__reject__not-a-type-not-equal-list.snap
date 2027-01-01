@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-TYPE] Error: in a statement, `!=` is the proposition, not a `Bool`
+   ╭─[ reject/not-a-type-not-equal-list.sw:7:45 ]
+   │
+ 7 │ theorem aList ∀ (x y: Nat) (xs: List Nat): (x != y) = xs := ?
+   │                                             ───┬──    ─┬  
+   │                                                ╰────────── this `!=` is `Not (… = …)`, a proposition, so this `=` compares propositions
+   │                                                        │  
+   │                                                        ╰── but this has type `List Nat`
+───╯

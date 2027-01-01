@@ -7210,20 +7210,46 @@ fn run_or_pass(cx: &mut Ctx, value: &Expr, row: &Row, ty: &Value) -> Result<(Ter
     }
 }
 
-/// The type `ann` that a `let` writes, and its value as `checks` checks it
-/// against that type.
+/// `first`, which checks something against `written`, a type in the program;
+/// or where that fails, `again`, which has to elaborate `written` afresh.
 ///
 /// In a partial recursive definition a call of the definition itself is a
 /// request only it can answer, in no row that can be written: `let next: Nat →
-/// {Partial} Nat := n => search (n + 1)` in `search`. Where the value doesn't
-/// fit the type as written, it is checked once more with those requests in
-/// each `{Partial}` row of the type, as they are in the row found for a `let`
-/// without one. What the `let` is then given to has to allow them, as there.
+/// {Partial} Nat := n => search (n + 1)` in `search`, or `def next (n: Nat):
+/// {Partial} Nat := …` there. So the second time those requests are in each
+/// `{Partial}` row of the type, as they are in the row found for a `let`
+/// without one. What is then given the value has to allow them, as there.
+pub(crate) fn allowing_own_calls<'e, T>(
+    cx: &mut Ctx<'e>,
+    written: &Expr,
+    first: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+    again: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+) -> Result<T> {
+    let decl = &cx.e.decl;
+    if decl.recursion.is_none() || decl.own_calls_in_rows.get() || !ends_partial(written) {
+        return first(cx);
+    }
+    let before = crate::undo::Snapshot::boxed(cx);
+    let failed = match first(cx) {
+        Err(e) if !crate::undo::fatal(&e) && e.kind != stitchwort_syntax::Kind::OpenGoal => e,
+        checked => return checked,
+    };
+    crate::retries::once_more(
+        cx,
+        (crate::retries::Site::OwnCallsInRows, written.span()),
+        |decl| &decl.own_calls_in_rows,
+        (before, failed),
+        again,
+    )
+}
+
+/// The type `ann` written for a value, a `let`'s or one in brackets, and the
+/// value as `checks` checks it against that type ([`allowing_own_calls`]).
 #[inline(never)]
-fn with_own_calls<'e, T>(
+pub(crate) fn with_own_calls<'e, T>(
     cx: &mut Ctx<'e>,
     ann: &Expr,
-    checks: impl Fn(&mut Ctx<'e>, &Value) -> Result<T>,
+    checks: impl Fn(&mut Ctx<'e>, &(Term, Value)) -> Result<T>,
 ) -> Result<((Term, Value), Result<T>)> {
     let written = |cx: &mut Ctx<'e>| -> Result<(Term, Value)> {
         let term = crate::Elaborator::settled_annotation(cx, ann)?;
@@ -7231,29 +7257,18 @@ fn with_own_calls<'e, T>(
         Ok((term, value))
     };
     let ty = written(cx)?;
-    let decl = &cx.e.decl;
-    if decl.recursion.is_none() || decl.own_calls_in_rows.get() || !ends_partial(ann) {
-        let checked = checks(cx, &ty.1);
-        return Ok((ty, checked));
-    }
-    let before = crate::undo::Snapshot::boxed(cx);
-    let failed = match checks(cx, &ty.1) {
-        Err(e) if !crate::undo::fatal(&e) && e.kind != stitchwort_syntax::Kind::OpenGoal => e,
-        checked => return Ok((ty, checked)),
-    };
-    let again = crate::retries::once_more(
+    let checked = allowing_own_calls(
         cx,
-        (crate::retries::Site::OwnCallsInRows, ann.span()),
-        |decl| &decl.own_calls_in_rows,
-        (before, failed),
+        ann,
+        |cx| Ok((None, checks(cx, &ty)?)),
         |cx| {
             let ty = written(cx)?;
-            let checked = checks(cx, &ty.1)?;
-            Ok((ty, checked))
+            let checked = checks(cx, &ty)?;
+            Ok((Some(ty), checked))
         },
     );
-    Ok(match again {
-        Ok((ty, checked)) => (ty, Ok(checked)),
+    Ok(match checked {
+        Ok((again, checked)) => (again.unwrap_or(ty), Ok(checked)),
         Err(e) => (ty, Err(e)),
     })
 }
@@ -7293,7 +7308,7 @@ fn let_value(
     let rows = rows_before_let(cx, ann, value)?;
     let (term, ty, effectful) = match ann {
         Some(ann) => {
-            let ((ty_term, ty), checked) = with_own_calls(cx, ann, |cx, ty| {
+            let ((ty_term, ty), checked) = with_own_calls(cx, ann, |cx, (_, ty)| {
                 let plain = if !may_perform(cx, value)? {
                     Plain::Computation
                 } else if row.is_empty() && !unsure(cx, value)? {
@@ -11234,16 +11249,17 @@ fn comp_compound(
             Expr::List(pure, *span)
         }
         Expr::Ann(e, ty, _) => {
-            let (ty, _) = check_type(cx, ty)?;
-            let ty = cx.eval(&ty)?;
-            // An annotation that is a computation type says `e` is one: it
-            // is checked as written, not run and compared with the result
-            // type (D1140 (a)).
-            if is_comp_type(cx, &ty)? {
-                let v = check(cx, e, &ty)?;
-                return Ok((done(cx, row, &ty, v)?, ty));
-            }
-            return Ok((comp_check(cx, e, row, &ty)?, ty));
+            let ((_, ty), checked) = with_own_calls(cx, ty, |cx, (_, ty)| {
+                // An annotation that is a computation type says `e` is one:
+                // it is checked as written, not run and compared with the
+                // result type (D1140 (a)).
+                if is_comp_type(cx, ty)? {
+                    let v = check(cx, e, ty)?;
+                    return done(cx, row, ty, v);
+                }
+                comp_check(cx, e, row, ty)
+            })?;
+            return Ok((checked?, ty));
         }
         _ => unreachable!("only called on compound expressions"),
     };
@@ -11715,7 +11731,8 @@ fn let_binds(
     let before = cx.mark();
     let (term, ty, ty_term, written) = match ann {
         Some(ann) => {
-            let ((ty_term, ty), checked) = with_own_calls(cx, ann, |cx, ty| check(cx, value, ty))?;
+            let ((ty_term, ty), checked) =
+                with_own_calls(cx, ann, |cx, (_, ty)| check(cx, value, ty))?;
             let term = match checked {
                 Ok(term) => term,
                 Err(e) => return Err(let_value_failed(cx, before, looked, value, e)?),

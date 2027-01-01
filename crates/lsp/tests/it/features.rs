@@ -1257,6 +1257,52 @@ fn a_note_into_a_library_file_is_placed_by_its_open_text() {
     });
 }
 
+/// SW-9284: a note already shown moves with the library file's text, with no
+/// edit of the program: as it is typed in, and back when it is closed.
+#[test]
+fn a_note_shown_moves_when_only_the_library_file_is_edited() {
+    big_stack(|| {
+        let mut s =
+            Session::open("namespace Demo\nimport Std (IO)\n\ntype Bare = { value: args }\n");
+        let (uri, read) = library_file("core/IO.sw");
+        let noted = |s: &Session| -> Vec<(u64, u64)> {
+            let related = (s.diagnostics.iter())
+                .filter_map(|d| d["relatedInformation"].as_array())
+                .flatten()
+                .filter(|r| r["location"]["uri"] == uri.as_str());
+            let places: Vec<Value> = related.map(|r| r["location"].clone()).collect();
+            common::locations(&places.into())
+        };
+        let (line, column) = common::start_of(&read, "args: () → {IO} List Text", 0);
+        let messages = |s: &Session| -> Vec<Value> {
+            s.diagnostics.iter().map(|d| d["message"].clone()).collect()
+        };
+        let said = messages(&s);
+        assert_eq!(noted(&s), [(line, column)]);
+        s.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "stitchwort", "version": 1,
+                   "text": format!("-- One line.\n{read}")}}),
+        );
+        s.settle();
+        assert_eq!(noted(&s), [(line + 1, column)]);
+        s.notify(
+            "textDocument/didChange",
+            json!({"textDocument": {"uri": uri, "version": 2},
+                   "contentChanges": [{"text": format!("-- One line,\n-- and another.\n{read}")}]}),
+        );
+        s.settle();
+        assert_eq!(noted(&s), [(line + 2, column)]);
+        s.notify(
+            "textDocument/didClose",
+            json!({"textDocument": {"uri": uri}}),
+        );
+        s.settle();
+        assert_eq!(noted(&s), [(line, column)]);
+        assert_eq!(messages(&s), said);
+    });
+}
+
 /// The hover at the first `needle` of `text`, which must elaborate: a
 /// source with errors can give no hover at all, which would pass for a
 /// hover that finds nothing.

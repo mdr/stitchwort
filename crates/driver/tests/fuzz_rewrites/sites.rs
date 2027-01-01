@@ -127,6 +127,14 @@ fn place<'f>(node: Node<'f>, parent: Option<usize>, decl: usize, out: &mut Vec<P
     }
 }
 
+/// Whether `said`, in a walk, may be the name that the walk gives a value or a
+/// fact of the variable `name` of the code it walks: `found`, `found1`,
+/// `foundFacts`, `foundTwin` (docs/syntax.md, "byWalking").
+pub fn names_what_walks(said: &str, name: &str) -> bool {
+    said.strip_prefix(name)
+        .is_some_and(|rest| !rest.starts_with(|c: char| c.is_lowercase() || c == '_'))
+}
+
 fn first_leaf(node: Node<'_>) -> Option<Leaf<'_>> {
     let mut first = None;
     node.for_each_leaf(&mut |leaf| {
@@ -221,6 +229,14 @@ impl Program<'_> {
                 said.extend(self.names(&self.range(p.node)));
             }
         }
+        // The names in a walk: its `then` may say one that a variable of the
+        // code it walks gives it, which nothing in the index says.
+        let walked: Vec<(Range<usize>, &str)> = (nodes.iter())
+            .filter(|p| p.node.kind() == NodeKind::Walk)
+            .flat_map(|p| &self.tree.tokens()[p.node.token_range()])
+            .filter(|t| matches!(t.tok, Tok::Lower(_)))
+            .map(|t| (t.span.range(), &self.text[t.span.range()]))
+            .collect();
         let own: Vec<&str> = (self.nav.symbols.iter())
             .filter(|s| s.span.file == self.file)
             .map(|s| &self.text[s.span.range()])
@@ -271,6 +287,9 @@ impl Program<'_> {
             if !written
                 || unsure.contains(&start)
                 || said.contains(name.as_str())
+                || (walked.iter()).any(|(at, said)| {
+                    names_what_walks(said, name) && !held.iter().any(|(h, _)| h == at)
+                })
                 || !name.starts_with(|c: char| c.is_lowercase())
             {
                 continue;
