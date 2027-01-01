@@ -22,7 +22,8 @@
 //!
 //! **What stays equal.** For every rewrite: the program is accepted, each of
 //! its tests ends as it did, and the warnings (`W-…`) are the same, but that
-//! `shadow` may warn of the name it hides. Each declaration keeps its content
+//! `shadow` may warn of the name it hides, and `local` may end that warning of
+//! the variable it renames. Each declaration keeps its content
 //! hash, but for `let`, whose terms hold the `let`, and `type`: the term of a
 //! value read with no type known may keep the type found for it. Nor are any
 //! compared in a case where `curry`, `pipe` or `dot-pipe` rewrites a
@@ -302,14 +303,66 @@ fn difference(kind: Kind, sites: &[Site], before: &Checked, after: &Load) -> Opt
         out.sort();
         out
     };
-    let was = warnings(before);
+    let mut was = warnings(before);
     let now = warnings(after);
+    if kind == Kind::Local {
+        was = without_ended_shadows(was, &now, sites);
+    }
     if was != now {
         let lost: Vec<_> = was.iter().filter(|w| !now.contains(w)).collect();
         let new: Vec<_> = now.iter().filter(|w| !was.contains(w)).collect();
         return Some(format!("warnings: lost {lost:?}, new {new:?}"));
     }
     None
+}
+
+/// `was` without the warnings that a renamed variable hides another, as far as
+/// `now` has fewer of them: the new name hides nothing. One that is new is still
+/// a difference.
+fn without_ended_shadows(
+    was: Vec<(String, String)>,
+    now: &[(String, String)],
+    sites: &[Site],
+) -> Vec<(String, String)> {
+    let of_renamed = |(code, message): &(String, String)| {
+        code == "W-LAMBDA-SHADOW"
+            && (sites.iter().filter_map(|s| s.renamed.as_ref()))
+                .any(|(_, old)| message.contains(&format!("`{old}`")))
+    };
+    let mut left = now.to_vec();
+    (was.into_iter())
+        .filter(|w| match left.iter().position(|n| n == w) {
+            Some(at) => {
+                left.swap_remove(at);
+                true
+            }
+            None => !of_renamed(w),
+        })
+        .collect()
+}
+
+#[test]
+fn a_renamed_variable_may_end_only_its_own_shadow_warning() {
+    let shadow = |name: &str| ("W-LAMBDA-SHADOW".to_string(), format!("`{name}` hides it"));
+    let renamed = |old: &str| Site {
+        edits: Vec::new(),
+        holds: Vec::new(),
+        what: String::new(),
+        renamed: Some(("fresh".to_string(), old.to_string())),
+        same_terms: true,
+    };
+    let shadows = |names: &[&str]| names.iter().map(|n| shadow(n)).collect::<Vec<_>>();
+    let rows: [[&[&str]; 3]; 4] = [
+        // The variables warned of before, after, and what is left to compare.
+        [&["x"], &[], &[]],
+        [&["x", "x"], &["x"], &["x"]],
+        [&["x", "y"], &[], &["y"]],
+        [&[], &["x"], &[]],
+    ];
+    for [was, now, left] in rows {
+        let found = without_ended_shadows(shadows(was), &shadows(now), &[renamed("x")]);
+        assert_eq!(found, shadows(left), "{was:?} then {now:?}");
+    }
 }
 
 /// The first word of a [`difference`]: what shrinking keeps.
