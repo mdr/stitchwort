@@ -1,0 +1,11 @@
+--- a/src/Rota/Reading.sw
++++ b/src/Rota/Reading.sw
+@@ -113,7 +113,7 @@
+         let (clean, same) := okOnly _ _ _ _ read
+         let (_, others) := (emptyParts _ _).forward clean
+         let (once, _) := (emptyParts _ _).forward others
+-        (once, (rewrite both, <- same))
++        (once, (rewrite <- same))
+ 
+ theorem problemOnce ∀ (input: Text) (problem: Problem)
+     (read: Read.problem input = Ok problem):

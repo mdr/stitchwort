@@ -720,13 +720,9 @@ impl Elaborator {
             return Ok(if premise { Arg::Open } else { Arg::Unsolved });
         };
         let text = self.show_with_vars(&goal.vars, &solution)?;
-        let unwritable = text.contains(['?', '…', '✝', '\n'])
-            || text.contains("(body of ")
-            || text.starts_with("the type here");
-        Ok(if unwritable {
-            Arg::Infer
-        } else {
-            Arg::Given(text)
+        Ok(match crate::shown::is_writable(&text) {
+            true => Arg::Given(text),
+            false => Arg::Infer,
         })
     }
 

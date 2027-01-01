@@ -1,0 +1,20 @@
+--- a/src/Rota/Reading.sw
++++ b/src/Rota/Reading.sw
+@@ -63,12 +63,11 @@
+     let (x, y, near, isOne, isOther) := pairsFilterMap _ _ one other pair
+     let (i, j, far, wasX, wasY) := pairsFilterMap _ _ x y near
+     let grow := indexesGrow 0 input.lines i j far
+-    arithmetic [
+-      lineRead _ _ one isOne,
+-      lineRead _ _ other isOther,
+-      lineNumbered _ _ _ i.snd x wasX,
+-      lineNumbered _ _ _ j.snd y wasY
+-    ]
++    let sameOne: x.line = one.line := cases
++    let sameOther: y.line = other.line := cases
++    let lineX: i.fst + 1 = x.line := cases
++    let lineY: j.fst + 1 = y.line := cases
++    arithmetic
+ 
+ theorem flatMapEmpty ∀ (f: a → List b) (xs: List a) (none: (xs.flatMap f).isEmpty) (x: a)
+     (isIn: x ∈ xs):

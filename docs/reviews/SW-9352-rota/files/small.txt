@@ -1,0 +1,16 @@
+# A ward for three days.
+person Ada: nurse, doctor
+person Bo: nurse; away Tue
+person Cy: nurse
+person Di: doctor, nurse
+
+shift Mon 07:00-15:00 nurse 2
+shift Mon 22:00-06:00 nurse 1
+shift Tue 07:00-15:00 nurse 1
+shift Tue 09:00-17:00 doctor 1
+shift Wed 07:00-15:00 nurse 2
+
+at most 5 shifts a week
+at least 11 hours between shifts
+at most 2 nights in a row
+apart Ada Bo

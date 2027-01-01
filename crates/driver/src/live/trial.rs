@@ -988,6 +988,7 @@ impl LiveProject {
             None,
         );
         let diagnostics_before = self.diagnostic_keys(promise);
+        let reordered = (self.session.elab).reordered_by(|ability| promise.renamed(ability));
 
         let mut before = BTreeMap::new();
         for (path, text) in edited {
@@ -999,32 +1000,76 @@ impl LiveProject {
             before.insert(path.clone(), old);
             self.set_text(&path, Some(text));
         }
-        // Every edited namespace and what uses it is elaborated again: a
-        // fill ahead may take the whole lot at once, as `check --jobs` does.
-        self.expect_fresh = affected;
-        let finished = self.finish();
-        self.expect_fresh.clear();
-        if let Err(Cancelled) = finished {
+        let compared = self.check_and_compare(
+            &affected,
+            reordered,
+            diagnostics_before,
+            &hashes_before,
+            promise,
+        );
+        let Ok((problems, accepted)) = compared else {
             for (path, text) in before {
                 self.set_text(&path, Some(text));
             }
             return Err(Cancelled);
-        }
-        let mut problems = Problems {
-            diagnostics: self.new_diagnostics(diagnostics_before),
-            changed: Vec::new(),
-            loads: Vec::new(),
         };
-        let mut accepted = Accepted::default();
-        if self.fatal.is_empty() {
-            (problems.changed, accepted) = self.changed_meaning(&hashes_before, promise);
-        }
         Ok(TrialOutcome::Checked(Trial {
             problems,
             proofs_changed: accepted.theorems,
             proofs_only: accepted.others,
             before,
         }))
+    }
+
+    /// Checks the edited project, and compares it with what it was. Where the
+    /// rename moves abilities in the rows (`reordered`), the meanings are
+    /// compared with each of them where it was, as the terms hold a row's order,
+    /// and the project is then checked again as it will be.
+    fn check_and_compare(
+        &mut self,
+        affected: &BTreeSet<String>,
+        reordered: BTreeMap<String, String>,
+        diagnostics_before: DiagnosticKeys,
+        hashes_before: &BTreeMap<String, Hashed>,
+        promise: &Promise,
+    ) -> Result<(Problems, Accepted), Cancelled> {
+        let twice = !reordered.is_empty();
+        self.session.elab.options.row_names = reordered;
+        let checked = self.finish_fresh(affected);
+        self.session.elab.options.row_names.clear();
+        checked?;
+        let mut problems = Problems {
+            diagnostics: self.new_diagnostics(diagnostics_before.clone()),
+            changed: Vec::new(),
+            loads: Vec::new(),
+        };
+        let mut accepted = Accepted::default();
+        if self.fatal.is_empty() {
+            (problems.changed, accepted) = self.changed_meaning(hashes_before, promise);
+        }
+        if twice {
+            let first = self.steps.iter().position(|s| affected.contains(&s.name));
+            self.rewind_to(first.unwrap_or(0));
+            self.dirty = true;
+            self.finish_fresh(affected)?;
+            // What fails only with the abilities where they were was compared
+            // with nothing, so that is a problem too.
+            let now = self.new_diagnostics(diagnostics_before);
+            if !now.is_empty() {
+                problems.diagnostics = now;
+            }
+        }
+        Ok((problems, accepted))
+    }
+
+    /// [`Self::finish`], where every one of the `affected` namespaces is
+    /// elaborated again: a fill ahead may take the whole lot at once, as
+    /// `check --jobs` does.
+    fn finish_fresh(&mut self, affected: &BTreeSet<String>) -> Result<(), Cancelled> {
+        self.expect_fresh = affected.clone();
+        let finished = self.finish();
+        self.expect_fresh.clear();
+        finished
     }
 
     /// Keeps a trial's edits, as checked.
@@ -1269,10 +1314,7 @@ impl LiveProject {
 
     /// The diagnostics now, each as (path, code, declaration after the
     /// promise's renames), with how many there are of each.
-    fn diagnostic_keys(
-        &self,
-        promise: &Promise,
-    ) -> BTreeMap<(String, &'static str, Option<String>), usize> {
+    fn diagnostic_keys(&self, promise: &Promise) -> DiagnosticKeys {
         let mut outlines = Outlines::default();
         let mut keys = BTreeMap::new();
         for placed in self.placed_diagnostics() {
@@ -1294,10 +1336,7 @@ impl LiveProject {
 
     /// The diagnostics now that aren't among `before` (by file, code and
     /// declaration, counting each).
-    fn new_diagnostics(
-        &self,
-        mut before: BTreeMap<(String, &'static str, Option<String>), usize>,
-    ) -> Vec<NewDiagnostic> {
+    fn new_diagnostics(&self, mut before: DiagnosticKeys) -> Vec<NewDiagnostic> {
         let mut outlines = Outlines::default();
         let mut out = Vec::new();
         for placed in self.placed_diagnostics() {
@@ -1653,6 +1692,9 @@ impl LiveProject {
         Declarations { by_name }
     }
 }
+
+/// How many diagnostics there are of each file, code and declaration.
+type DiagnosticKeys = BTreeMap<(String, &'static str, Option<String>), usize>;
 
 /// The declarations whose hash moved as the promise allows: theorems whose
 /// proof changed, and (under [`Promise::ProofsOnly`]) the others.

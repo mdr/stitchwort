@@ -1,0 +1,15 @@
+person Ada: nurse, doctor
+person Bo nurse
+person Ada: nurse
+shift Mon 07:00-15:70 nurse 2
+shift Mon 07:00-15:00 nurse 2
+shift Mon 07:00-15:00 nurse 1
+shift Mon 15:00-22:00 nurse 0
+shift Mun 15:00-22:00 nurse 1
+at most five shifts a week
+at most 4 shifts a week
+at most 3 shifts a week
+apart Ada Ada
+apart Ada Zed
+hello
+person Cy: nurse; away Mon,, Tue

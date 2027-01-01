@@ -505,6 +505,22 @@ pub fn plan_rename(
                 {
                     range[3] += value;
                 }
+                // And so is `{ f = g }` where the variable `g` is renamed to
+                // `f`.
+                if class != Class::Field
+                    && !r.pun
+                    && r.range == range
+                    && range[0] == range[2]
+                    && let Some(line) = line_of(path, range[0])
+                    && let Some(field) = punned_field(&line, range, new)
+                    && (file.refs.iter()).any(|other| {
+                        other.kind == "field"
+                            && other.name_range
+                                == [range[0], field, range[0], field + utf16_len(new)]
+                    })
+                {
+                    range[1] = field;
+                }
                 sites.insert((place.clone(), range), text.to_string());
             } else if class != Class::Local
                 && r.kind != "local"
@@ -1249,6 +1265,21 @@ fn pun_value(after: &str, name: &str) -> Option<u32> {
         return None;
     }
     Some(utf16_len(&after[..after.len() - rest.len()]))
+}
+
+/// If the value at `range` of `line` is all that the field `name` of a record
+/// is given, `{ name = value }`, where the field's name starts, in UTF-16 units.
+/// `(p.name = value, …)` isn't one.
+fn punned_field(line: &str, range: Range, name: &str) -> Option<u32> {
+    let after = utf16_slice(line, range[3], utf16_len(line))?.trim_start_matches(' ');
+    if !(after.starts_with(',') || after.starts_with('}')) {
+        return None;
+    }
+    let before = utf16_slice(line, 0, range[1])?.trim_end_matches(' ');
+    let before = before.strip_suffix('=')?.trim_end_matches(' ');
+    let before = before.strip_suffix(name)?;
+    let around = before.trim_end_matches(' ');
+    (around.is_empty() || around.ends_with(['{', ',', '|'])).then(|| utf16_len(before))
 }
 
 /// The qualified name `before` ends with: its trailing run of name

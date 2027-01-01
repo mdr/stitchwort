@@ -1,0 +1,8 @@
+person Ada: nurse, doctor
+person Bo: nurse; away Tue
+person Cy: nurse
+person Di: porter
+shift Mon 07:00-15:00 nurse 2
+shift Mon 22:00-06:00 nurse 1
+shift Tue 07:00-15:00 nurse 2
+apart Ada Cy
