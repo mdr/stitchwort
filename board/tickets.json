@@ -1,5 +1,5 @@
 {
-  "next": 9351,
+  "next": 9353,
   "tickets": [
     {
       "id": 47,
@@ -102497,7 +102497,7 @@
     {
       "id": 9334,
       "title": "Library laws: xs.all (!= c) gives c ∉ xs; a zero-padded number reads back; a set rebuilt from its toList is the same set; Set.containsFromListIff's doc says that it also serves foldLeft insert",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102505,10 +102505,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-9295's lane, 1 Jan 2027: the trial wrote a 28-line lemma that Set.containsFromListIff already gives.",
+      "body": "From SW-9295's lane, 1 Jan 2027: the trial wrote a 28-line lemma that Set.containsFromListIff already gives.\n\nList.allNeIff, Text.toNatPadLeftZero (and Parse.runsNatPadLeft), Set.fromListToList, the doc of Set.containsFromListIff.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "f00c7742e2"
+      ]
     },
     {
       "id": 9335,
@@ -102689,7 +102691,7 @@
     {
       "id": 9345,
       "title": "Library: Map.removeSmaller, Parse.Runs law for ensureAt, pieces of splitOn don't hold the separator, one argument order for Map.getInsertOther and Map.getRemoveOther",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102697,15 +102699,19 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 8. With SW-9334.",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 8. With SW-9334.\n\nMap.removeSmaller, laws for ensure and ensureAt, no piece of split, splitList or splitOn holds the separator (any but an empty one), Map.getInsertOther takes the map first. Trial's project 58 lines shorter with them. 23 theorems audited; 44 hashes new, 65 moved (the argument order). Model result (three tickets): Sonnet, worked, 19 min (est. 60).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "f00c7742e2",
+        "26a7f39d16",
+        "4ebb358878"
+      ]
     },
     {
       "id": 9346,
       "title": "Guide: a relation defined by cases (type Reaches ...: (from to: Nat) -> Prop) and the way to the Parse.Runs laws are missing",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102713,10 +102719,12 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 9: ind.sw.",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 9: ind.sw.\n\nChapter 10: a relation defined by cases, and what a printer writes reads back with Parse.Runs; both checked examples.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "0879827b46"
+      ]
     },
     {
       "id": 9347,
@@ -102781,6 +102789,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9348's lane, 1 Jan 2027.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9351,
+      "title": "Map.getInsert takes key, value, map and Set.containsInsert key, set, where getRemove and the ...Other laws take the collection first; a match | with its arms on the following lines is a parse error that could say to drop the bar",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-9345's lane, 1 Jan 2027.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9352,
+      "title": "Trial 21: a shift rota worked out by search (who works when, within rules), with Stitchwort's abilities for the choices, written by a newcomer from the guide alone, its rules proved",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Another kind than trials 1 to 20: backtracking, a handler of one's own, a result that is checked by a proof.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
