@@ -1,5 +1,5 @@
 {
-  "next": 9362,
+  "next": 9364,
   "tickets": [
     {
       "id": 47,
@@ -102551,7 +102551,7 @@
     {
       "id": 9337,
       "title": "Rename: an ability whose new name sorts elsewhere in a row is refused; { x } comes back from a rename and its reverse as { x = x }; an @[json] type is refused (could be a notice: its name stands in the published API document)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102559,10 +102559,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2631's lane, 1 Jan 2027. The @[json] refusal stays for now (orchestrator's call).",
+      "body": "From SW-2631's lane, 1 Jan 2027. The @[json] refusal stays for now (orchestrator's call).\n\nA rename that moves an ability in the rows is compared with it where it was, then checked again as it will be; a real change of a row in the same edit is still refused (test). { x } comes back.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "621b44ff3a"
+      ]
     },
     {
       "id": 9338,
@@ -102733,7 +102735,7 @@
     {
       "id": 9347,
       "title": "A rename leaves stale a name written in a then that cases never tried: it is in no index (cases.rs, near line 2202)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102741,10 +102743,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-9335's lane, 1 Jan 2027: cases b then Shape.fact shape. Also left: a library rename that reorders a mutual group of one shape reports project hashes as changed and is refused.",
+      "body": "From SW-9335's lane, 1 Jan 2027: cases b then Shape.fact shape. Also left: a library rename that reorders a mutual group of one shape reports project hashes as changed and is refused.\n\nGeneral rule in one place (nav.rs note_untried_names): each written name that no variable binds and nothing noted is noted once the module is checked; an untried then is also checked aside for an editor. rename-library asks whether the names move a hash. Model result (four tickets): Opus, worked, 67 min (est. 75).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "07a5af0f90"
+      ]
     },
     {
       "id": 9348,
@@ -102768,7 +102772,7 @@
     {
       "id": 9349,
       "title": "With import Board (Board as Grid), Board.Board works in a def's type but is unknown in a test, and the note suggests Grid.Board; def Board.double could be accepted if imports were placed before qualified names are registered",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102776,15 +102780,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9343's lane, 1 Jan 2027.",
+      "body": "From SW-9343's lane, 1 Jan 2027.\n\ndef Grid.triple made App.Board a namespace that hid the project's Board for the rest of the file. A name not in the module's own namespace is now looked up where it was before.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "69ef3bf307"
+      ]
     },
     {
       "id": 9350,
       "title": "closing.rs:723: a suggested argument that holds a text with a question mark is written as _ (read from the code, not reproduced)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102792,10 +102798,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9348's lane, 1 Jan 2027.",
+      "body": "From SW-9348's lane, 1 Jan 2027.\n\nshown::is_writable reads the text as tokens and skips what literals hold; goals.rs had the same fault and uses it too.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "19da745713"
+      ]
     },
     {
       "id": 9351,
@@ -102971,6 +102979,38 @@
       ],
       "epic": "std-library",
       "body": "docs/reviews/SW-9352-rota/src/Rota/Choose.sw and Answers.sw. A new public part of the library: a design first, and Matt's to choose.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9362,
+      "title": "Board.triple means namespace Board's own triple before def Grid.triple (import Board (Board as Grid)) and the new function after it, in one file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9349, 1 Jan 2027: the meaning of a name depends on the order of the file. Mending it changes what some file means.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9363,
+      "title": "Rename leaves two kinds of name: rename-library of an ability that sorts elsewhere is probably still refused (read from the code), and x.f on a variable in code that checking never reached (after a failed rewrite) stays stale",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Left by SW-9337 and SW-9347, 1 Jan 2027. rename-library itself was not run after SW-9347's second half.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
