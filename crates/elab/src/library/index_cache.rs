@@ -353,5 +353,6 @@ fn decode(body: &[u8], core: &str, files: &[(&str, &str)], stack: usize) -> Read
         owner,
         dots_by_short,
         moved_loops: std::sync::OnceLock::new(),
+        moved_pure: std::sync::OnceLock::new(),
     })
 }

@@ -139,8 +139,9 @@ pub(crate) const THUNK_ETA: &str = "thunk.eta";
 
 /// `@[moved.pure]`, in the standard library only: the theorem is the equation
 /// of a program that performs nothing, moved to other abilities, with its
-/// result. The note for two sides that differ in such a move names it
-/// (`moves_note` in `check/messages.rs`). The name is provisional.
+/// result. `byComputing` rewrites with it where its sides differ in such a move
+/// ([`crate::moved_pure`]), and the note for two that do names it (`moves_note`
+/// in `check/messages.rs`). The name is provisional.
 pub(crate) const MOVED_PURE: &str = "moved.pure";
 
 /// `@[auto.help "TEXT"]`, in the standard library only: a note for an error

@@ -3312,6 +3312,13 @@ impl Elaborator {
         if own.is_some() && (is(&PREPEND_LIST) || is(&APPEND_LIST)) {
             return false;
         }
+        if is(&HANDLER_MARKER) {
+            let file = library
+                .filter(|_| own.is_none())
+                .and_then(|index| index.moved_pure());
+            needs.files.extend(file.map(|(_, file)| *file));
+            return false;
+        }
         let applied: Option<&[ast::Name]> = if is(&RING_MARKER) {
             Some(&*crate::ring::GENERIC_NAMES)
         } else if is(&AND_SIDES_MARKER) {
@@ -6424,6 +6431,16 @@ pub(crate) static RING_MARKER: std::sync::LazyLock<ast::Name> =
         span: Span::NOWHERE,
     });
 
+/// A reference no declaration can have: a handler with a clause for an operation
+/// is here. A program's module loads the library's equation of a program that
+/// performs nothing ([`crate::moved_pure`]), with which `byComputing` proves the
+/// handler's laws, there and in the modules that use it. A library file names it.
+pub(crate) static HANDLER_MARKER: std::sync::LazyLock<ast::Name> =
+    std::sync::LazyLock::new(|| ast::Name {
+        text: "%handler".to_string(),
+        span: Span::NOWHERE,
+    });
+
 /// A reference no declaration can have: a walk (`byWalking`) is here. It
 /// uses the `@[walk]` lemmas in sight without writing their names, so
 /// `check --only` keeps them ([`crate::project::plan_theorems`]).
@@ -7364,6 +7381,11 @@ fn names_watching<'a>(
                 clauses,
                 ..
             } => {
+                if matches!(expr, Expr::Handle { .. })
+                    && clauses.iter().any(|c| matches!(c, Clause::Op { .. }))
+                {
+                    out.push(Ref::Name(&HANDLER_MARKER));
+                }
                 let mut steps = vec![Work::Expr(body)];
                 for clause in clauses {
                     match clause {

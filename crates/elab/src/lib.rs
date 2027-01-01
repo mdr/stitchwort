@@ -139,6 +139,7 @@ pub mod metrics;
 mod missing;
 mod module;
 mod moved_loop;
+mod moved_pure;
 mod named;
 mod nav;
 mod nested_match;
@@ -1676,6 +1677,7 @@ impl Elaborator {
         std::sync::LazyLock::force(&module::REWRITE_MARKER);
         std::sync::LazyLock::force(&module::RING_MARKER);
         std::sync::LazyLock::force(&module::AND_SIDES_MARKER);
+        std::sync::LazyLock::force(&module::HANDLER_MARKER);
         std::sync::LazyLock::force(&ring::GENERIC_NAMES);
         std::sync::LazyLock::force(&module::MEMBERSHIP);
         std::sync::LazyLock::force(&module::RANGE);

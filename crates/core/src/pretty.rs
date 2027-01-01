@@ -780,6 +780,14 @@ pub struct MovesApart {
     pub nested: bool,
 }
 
+impl MovesApart {
+    /// Whether it is a computation that performs nothing, which is its result
+    /// wherever it is moved, and nothing around it is moved.
+    pub fn is_pure(&self) -> bool {
+        self.from.is_empty() && !self.nested
+    }
+}
+
 /// The first place where `a` and `b` differ, if that is in how the compiler
 /// moved one computation between rows of abilities, which isn't printed:
 /// `c ()` in `{A, C}` and then `{A, B, C}`, against `{A, B, C}` at once.

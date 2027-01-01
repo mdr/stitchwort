@@ -249,6 +249,8 @@ pub struct LibraryIndex {
     dots_by_short: HashMap<String, Vec<DotTarget>>,
     /// [`LibraryIndex::moved_loops`], once asked for.
     pub(crate) moved_loops: OnceLock<Vec<(String, usize)>>,
+    /// [`LibraryIndex::moved_pure`], once asked for.
+    pub(crate) moved_pure: OnceLock<Option<(String, usize)>>,
 }
 
 /// A library function `T.f` that a dot call `x.f` might mean.
@@ -394,6 +396,21 @@ impl LibraryIndex {
         })
     }
 
+    /// The equation of a program that performs nothing, moved to other
+    /// abilities, with its result ([`crate::moved_pure`]), by full name, with its
+    /// file.
+    pub(crate) fn moved_pure(&self) -> Option<&(String, usize)> {
+        let found = self.moved_pure.get_or_init(|| {
+            let (name, _) = self
+                .marked(crate::attributes::MOVED_PURE)
+                .into_iter()
+                .next()?;
+            let file = self.owner(&name)?;
+            Some((name, file))
+        });
+        found.as_ref()
+    }
+
     /// The index of a core and library files given as text, for tests of
     /// the index and of the loader. Rejects a name declared twice.
     pub fn build(
@@ -476,6 +493,7 @@ impl LibraryIndex {
             owner,
             dots_by_short,
             moved_loops: OnceLock::new(),
+            moved_pure: OnceLock::new(),
         };
 
         // The edges: each reference resolved to the file that owns it, by

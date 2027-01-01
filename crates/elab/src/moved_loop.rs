@@ -63,7 +63,7 @@ const TRY_STEPS: u64 = 20_000_000;
 
 /// The name of the hypothesis that is the equation: not one a program can
 /// write.
-const MOVED: &str = "%moved";
+pub(crate) const MOVED: &str = "%moved";
 
 /// Whether `expr` may be a law given its arguments.
 fn may_be_law(expr: &Expr) -> bool {
@@ -206,7 +206,7 @@ fn with_what_fails(
 }
 
 /// `rewrite equation then law` against `goal`.
-fn moved_then(cx: &mut Ctx, equation: DefId, law: &Expr, goal: &Value) -> Result<Term> {
+pub(crate) fn moved_then(cx: &mut Ctx, equation: DefId, law: &Expr, goal: &Value) -> Result<Term> {
     let g = cx.g();
     let span = law.span();
     let mark = cx.mark();

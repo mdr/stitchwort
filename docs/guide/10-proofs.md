@@ -1694,7 +1694,7 @@ theorem visitsCountAtMostOne ∀ (count: Nat) (token: Option Text): (visit count
 
 `match reify` splits on the first thing a computation does. For a helper that can only throw or fail that is all it does. A helper that is answered and carries on (it reads the state, then decides) needs a law about its handler, as `State.runThen` is for `State.run`.
 
-For a handler of your own, such a law says what one operation does to the rest of the program, `rest`, a function of what the operation answers. Where the clause calls `resume` itself, `byComputing` proves it. Where it hands `resume` to a loop, as `oneOf` does here to give an answer for each option, `byComputing` is refused and one `rewrite` proves it:
+For a handler of your own, such a law says what one operation does to the rest of the program, `rest`, a function of what the operation answers. `byComputing` proves it, whether the clause calls `resume` itself or hands it to a loop, as `oneOf` does here to give an answer for each option:
 
 <!-- snippet: proofs.sw#handler-law -->
 ```stitchwort
@@ -1708,10 +1708,10 @@ def answers (prog: () → {Choose} a): List a :=
 
 theorem answersEach ∀ (options: List Nat) (rest: Nat → {Choose} a):
     answers (() => rest (Choose.oneOf options)) = options.flatMap (option => answers (() => rest option)) :=
-  rewrite Effect.translateNoOp
+  byComputing
 ```
 
-Computed, the two sides print the same. They differ in how the handled program, which has nothing left to perform, was moved to other abilities, and that isn't printed. `Effect.translateNoOp` says that such a program is its result wherever it is moved.
+With a loop there is a step that doesn't compute. The handled program, which has nothing left to perform, was moved to other abilities on one side and not on the other, and that isn't printed. The library's `Effect.translateNoOp` says that such a program is its result wherever it is moved, and `byComputing` uses it when that is where the two sides differ. In the middle of a longer proof, where the goal isn't closed yet, `rewrite Effect.translateNoOp` does the same step by itself.
 
 ## Walking effectful code: `byWalking`
 

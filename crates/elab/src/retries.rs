@@ -3,7 +3,7 @@
 //! docs/proposals/error-retry-cost.md).
 //!
 //! A retry is elaborating something again, after it failed or, for the
-//! last, came out in a form to improve. Forty-three sites do:
+//! last, came out in a form to improve. Forty-four sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -43,6 +43,7 @@
 //! | `test_fallible` | a test, as a computation that may fail or give up, if its error is that an ability isn't allowed (`Kind::Ability`; `test_body.rs`, D4044, D4045; not counted) |
 //! | `test_performs` | the same after any other error, which may be that a call in it wasn't run (`test_body.rs`, SW-9309) |
 //! | `loop_moved` | a law that failed against a goal waiting for a loop moved whole into a larger row, against the goal with the move inside the loop (`moved_loop.rs`, SW-8873) |
+//! | `moved_pure` | a `byComputing` whose sides differ in how a program that performs nothing was moved to other abilities, with its result in its place (`moved_pure.rs`, SW-9364) |
 //! | `tactic_afresh` | a tactic on its goal computed again, after it failed on one made before an unknown in it was solved (`queue::again_afresh`, SW-1844) |
 //! | `said_where` | the body as far as a `match` that the error is in an arm of, once it has failed for good, to say what the goal asks there; it always "fails" (`said_where.rs`, SW-8872) |
 //! | `both_branches` | the body, once it has failed for good in a branch or the condition of an `if`, or in a line with others below it, for the mistakes in what it didn't come to (`both_branches.rs`, SW-8899, SW-8920, SW-8932), or in an argument whose first arm gave it its type, for those against the parameter's (SW-8929) |
@@ -140,6 +141,7 @@ pub(crate) enum Site {
     NoFieldsTaken,
     TestPerforms,
     LoopMoved,
+    MovedPure,
     TacticAfresh,
     SaidWhere,
     BothBranches,
@@ -149,7 +151,7 @@ pub(crate) enum Site {
     OwnCallsInRows,
 }
 
-const N: usize = 43;
+const N: usize = 44;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -188,6 +190,7 @@ const NAMES: [&str; N] = [
     "no_fields_taken",
     "test_performs",
     "loop_moved",
+    "moved_pure",
     "tactic_afresh",
     "said_where",
     "both_branches",
@@ -306,6 +309,7 @@ impl Site {
             | Site::NoFieldsTaken
             | Site::TestPerforms
             | Site::LoopMoved
+            | Site::MovedPure
             | Site::TacticAfresh
             | Site::SaidWhere
             | Site::BothBranches
