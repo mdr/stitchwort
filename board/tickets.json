@@ -1,5 +1,5 @@
 {
-  "next": 9325,
+  "next": 9328,
   "tickets": [
     {
       "id": 47,
@@ -11325,7 +11325,7 @@
     {
       "id": 2631,
       "title": "[Sonnet] Rename R4: rename oracle tests: rename every name of the examples and projects (sampled), hashes unchanged; round trip; in the daily tier (generalises SW-686's local renames)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -11337,7 +11337,7 @@
       "epic": "editor-playground",
       "body": "docs/proposals/refactoring.md §3.3 (SW-2626). D3467. Needs R3 (SW-2629). Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Rename oracle tests over examples and projects. Size M. Evidence: rename command exists; no rename oracle test (grep crates/*/tests)",
       "created": "2026-11-10",
-      "updated": "2026-11-29",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -101504,7 +101504,7 @@
     {
       "id": 9278,
       "title": "stitchwort uses misses a reused clause lambda that doesn't write the name, such as one reaching an instance through an operator",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101514,7 +101514,7 @@
       "epic": "dev-loop-speed",
       "body": "From SW-5236, 31 Dec 2026, from reading crates/driver/src/uses.rs (Writes): no program yet.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
@@ -101784,7 +101784,7 @@
     {
       "id": 9294,
       "title": "Small messages from trial 19: .impossible's advice means cases without a name; (_ == path) as a function; a condition ∀ (x ∈ xs) => … doesn't mention xs.all; cases [keep key] suggests a match with brackets; search prints parameters that don't parse; W-REWRITE-UNCONFIRMED's advice is missing from the error",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101792,10 +101792,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "docs/reviews/SW-9283-trial-19-ledger.md, findings 6 and 9; docs/reviews/SW-9283-probes/impossible.sw.",
+      "body": "docs/reviews/SW-9283-trial-19-ledger.md, findings 6 and 9; docs/reviews/SW-9283-probes/impossible.sw.\n\nAll six mended, each advice tried in a program.",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "10fe901754"
+      ]
     },
     {
       "id": 9295,
@@ -102212,7 +102214,7 @@
     {
       "id": 9319,
       "title": "Some (xs != []) = Some True is silently read as an equation between propositions, not between Bools",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102220,15 +102222,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9302's lane, 1 Jan 2027. What is on the left of = isn't read against a type, so a != inside a constructor is the proposition; the right side's True then follows it. Look for what docs/syntax.md says first.",
+      "body": "Found by SW-9302's lane, 1 Jan 2027. What is on the left of = isn't read against a type, so a != inside a constructor is the proposition; the right side's True then follows it. Look for what docs/syntax.md says first.\n\nOrchestrator's call: a plain bug. A comparison inside a constructor, list or pair waits for the other side, whether or not there is a number in it; = and two comparisons stay between propositions. examples/accept/comparison-inside-side.sw is the table. 193 examples with such comparisons keep their hashes. More than 4 comparisons deep it is as before.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "99836dffcc"
+      ]
     },
     {
       "id": 9320,
       "title": "(xs != [1]) = True is accepted in a statement and (xs != []) = True is not",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102236,10 +102240,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9302's lane, 1 Jan 2027.",
+      "body": "Found by SW-9302's lane, 1 Jan 2027.\n\n(xs != ys) = True, (x = y) = True, (x ∈ xs) = True are read as Bools, as (x < y) = True was (SW-944). (f != g) = True on functions is E-AUTO-NONE now.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "99836dffcc"
+      ]
     },
     {
       "id": 9321,
@@ -102292,7 +102298,7 @@
     {
       "id": 9324,
       "title": "The counterexample search takes no text literals from the program: a type that few texts fit (code == EUR || code == GBP) has no values, and check --counterexamples says none in 221 cases (sizes up to 0), which reads as evidence",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102300,7 +102306,57 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9293, 1 Jan 2027. Numbers in the program are taken as values already (Inputs::with_constants in crates/elab/src/counterexample/inputs.rs); do the same for texts. And where a type had no values the line must say so, not count cases.",
+      "body": "Left by SW-9293, 1 Jan 2027. Numbers in the program are taken as values already (Inputs::with_constants in crates/elab/src/counterexample/inputs.rs); do the same for texts. And where a type had no values the line must say so, not count cases.\n\nThe texts that a program names (statement, what it calls, match patterns, fields of its types; 16 at most, up to 40 characters) are values that the search tries, and numbers in type fields too. A type with no values is named in the verdict. Model result (four tickets): Opus, worked, 61 min (est. 80).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "a6f676d902"
+      ]
+    },
+    {
+      "id": 9325,
+      "title": "The counterexample search makes values and then tests the proof field: read the field for the values that fit it (third of the kind: SW-9027, SW-9293, SW-9324); Char literals aren't collected from the program",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9324's lane, 1 Jan 2027. D4265: a design look before the next case is mended. The verdict names the type that got no value now, so it isn't silent.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9326,
+      "title": "(x != y) = xs, with xs a list, advises writing the Bool, which can't help there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9319's lane, 1 Jan 2027.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9327,
+      "title": "task steps:compare on a library file says check failed for both compilers and then 0 moved, which reads as a pass: fail, and name the command that works",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-9324's lane, 1 Jan 2027. A check that compares nothing must not look like one that found nothing.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
