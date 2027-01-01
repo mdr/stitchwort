@@ -102497,7 +102497,7 @@
     {
       "id": 9334,
       "title": "Library laws: xs.all (!= c) gives c ∉ xs; a zero-padded number reads back; a set rebuilt from its toList is the same set; Set.containsFromListIff's doc says that it also serves foldLeft insert",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102623,7 +102623,7 @@
     {
       "id": 9341,
       "title": "A wrong last step of a chain of proof steps is refused ever more slowly with each step before it: 7, 11, 17, 31 s, where the right one takes 1 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102641,7 +102641,7 @@
     {
       "id": 9342,
       "title": "rewrite List.appendNil at whole runs out of budget (E-REWRITE-BUDGET) though the rule with its list given works at once, and its two notes print the same expression",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102697,7 +102697,7 @@
     {
       "id": 9345,
       "title": "Library: Map.removeSmaller, Parse.Runs law for ensureAt, pieces of splitOn don't hold the separator, one argument order for Map.getInsertOther and Map.getRemoveOther",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102717,7 +102717,7 @@
     {
       "id": 9346,
       "title": "Guide: a relation defined by cases (type Reaches ...: (from to: Nat) -> Prop) and the way to the Parse.Runs laws are missing",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
