@@ -362,6 +362,9 @@ pub struct SearchLog {
     /// good, as that depends on what an operation answers.
     pub results: usize,
     pub unanswered: usize,
+    /// A type in an input that no value was found of, since its proof fields
+    /// held for none tried: every input tried is one without it.
+    pub no_values_of: Option<String>,
     /// The largest total size enumerated, and the size random inputs grew
     /// to.
     pub enumerated_size: usize,
@@ -532,6 +535,8 @@ struct Checker {
     /// The numbers the statement and the program it reaches compare
     /// against, and one either side of each.
     constants: Vec<BigUint>,
+    /// The texts written in the same places.
+    texts: Vec<String>,
     hypotheses: usize,
     /// The hypotheses as shown, `b <= a`.
     shown_hypotheses: Vec<String>,
@@ -1588,7 +1593,12 @@ impl Elaborator {
             Some((c, Sought::Result)) => vec![&c.comp],
             Some((c, Sought::BadResult)) => vec![&c.comp, &c.property],
         };
-        let constants = self.constants(hypotheses_so_far.iter().chain(subjects));
+        let types = steps.iter().filter_map(|step| match step {
+            Step::Data { ty, .. } => Some(ty),
+            _ => None,
+        });
+        let (constants, texts) =
+            self.constants(hypotheses_so_far.iter().chain(subjects).chain(types));
         let term = assemble(&cx, steps, conclusion, decided, hypotheses).map_err(failed)?;
         let claim = match &about {
             Some((computation, Sought::BadResult)) => {
@@ -1630,6 +1640,7 @@ impl Elaborator {
             derived,
             mentioned,
             constants,
+            texts,
             params,
             hypotheses,
             shown_hypotheses,
@@ -1654,8 +1665,9 @@ impl Elaborator {
         let budget = spent.budget;
         log.hypotheses = checker.shown_hypotheses.clone();
         log.rejected_by = vec![0; checker.hypotheses];
-        let mut inputs =
-            Inputs::new(self, g, 4 * budget.inputs).with_constants(checker.constants.clone());
+        let mut inputs = Inputs::new(self, g, 4 * budget.inputs)
+            .with_constants(checker.constants.clone())
+            .with_texts(&checker.texts);
         let mut plans = Vec::new();
         let mut taken = Vec::new();
         let making = Making::listing(self, budget);
@@ -1799,6 +1811,7 @@ impl Elaborator {
             log.held_shape = log.tried_shape;
         }
         log.results = checker.results.get();
+        log.no_values_of = inputs.without_values(&plans);
         let (mut input, mut fast, phase) = found?;
         log.found_by = Some(phase);
         // That there is such an input is all that is asked.
@@ -2109,19 +2122,31 @@ impl Elaborator {
         })
     }
 
-    /// The numbers over [`RANDOM_SIZE`] written in `parts` and in the
-    /// bodies of the program's definitions they reach (not the library's),
-    /// each with the number before and after it: at most
-    /// [`MAX_CONSTANTS`] of them, from at most [`MAX_CONSTANT_DEFS`]
-    /// definitions, the statement's own first.
-    fn constants<'t>(&self, parts: impl Iterator<Item = &'t Term>) -> Vec<BigUint> {
+    /// The numbers over [`RANDOM_SIZE`] written in `parts`, in the bodies of
+    /// the program's definitions they reach and in the fields of its types (not
+    /// the library's), each with the number before and after it; and the texts
+    /// of up to [`MAX_TEXT_CHARS`] characters. At most [`MAX_CONSTANTS`] of
+    /// each, from at most [`MAX_CONSTANT_DEFS`] definitions and types, the
+    /// statement's own first.
+    fn constants<'t>(&self, parts: impl Iterator<Item = &'t Term>) -> (Vec<BigUint>, Vec<String>) {
         let g = &self.ev();
         let floor = BigUint::from(RANDOM_SIZE);
         let mut found: Vec<BigUint> = Vec::new();
+        let mut texts: Vec<String> = Vec::new();
         let mut seen: Vec<DefId> = Vec::new();
+        let mut types: Vec<stitchwort_core::DataId> = Vec::new();
         let mut pending: Vec<Rc<Term>> = parts.map(|t| Rc::new(t.clone())).collect();
         pending.reverse();
+        let mut text = |text: String| {
+            if (1..=MAX_TEXT_CHARS).contains(&text.chars().count())
+                && texts.len() < MAX_CONSTANTS
+                && !texts.contains(&text)
+            {
+                texts.push(text);
+            }
+        };
         while let Some(term) = pending.pop() {
+            matched_texts(g, &term, &mut text);
             for (t, _) in term.subterms() {
                 let mut number = |n: &BigUint| {
                     if *n > floor && found.len() < MAX_CONSTANTS && !found.contains(n) {
@@ -2131,7 +2156,21 @@ impl Elaborator {
                 match t {
                     Term::Nat(n) => number(n),
                     Term::NumCase(_, arms, _) => arms.iter().for_each(|arm| number(&arm.value)),
-                    Term::Def(id) if seen.len() < MAX_CONSTANT_DEFS && !seen.contains(id) => {
+                    Term::Chars(chars) => text(chars.as_slice().iter().collect()),
+                    Term::Data(id, _)
+                        if seen.len() + types.len() < MAX_CONSTANT_DEFS && !types.contains(id) =>
+                    {
+                        let data = g.data(*id);
+                        if !data.path().starts_with("Std.") {
+                            types.push(*id);
+                            for (_, ty) in data.ctors().iter().flat_map(|c| &c.fields) {
+                                pending.insert(0, Rc::new(ty.clone()));
+                            }
+                        }
+                    }
+                    Term::Def(id)
+                        if seen.len() + types.len() < MAX_CONSTANT_DEFS && !seen.contains(id) =>
+                    {
                         seen.push(*id);
                         let def = g.def(*id);
                         if !def.name().starts_with("Std.")
@@ -2152,7 +2191,7 @@ impl Elaborator {
                 }
             }
         }
-        out
+        (out, texts)
     }
 
     /// `checker` applied to `input` on the reference evaluator, within
@@ -2603,11 +2642,58 @@ fn always(g: &stitchwort_core::Ev) -> Option<DefId> {
     None
 }
 
-/// The most numbers [`Elaborator::constants`] collects, and the most
-/// definitions it reads them from: a search is a few thousand inputs, so a
-/// handful of numbers, each drawn often, is what it can use.
+/// The texts that `body`, a definition's, matches against (`| "EUR" => …`, `|
+/// "no. " ++ rest => …`), which it does a character at a time. Of texts that
+/// begin alike, the longest.
+fn matched_texts(g: &stitchwort_core::Ev, body: &Term, found: &mut dyn FnMut(String)) {
+    let registry = g.env.registry();
+    let is_char = |term: &Term| matches!(term.strip_loc(), Term::Case(_, d, _) if registry.is_data(Builtin::Char, *d));
+    // Each part of the case tree still to read, the characters matched on the
+    // way there, and whether it is what follows one's constructor.
+    let mut pending = vec![(body, String::new(), false)];
+    while let Some((term, so_far, in_char)) = pending.pop() {
+        match term.strip_loc() {
+            Term::Lam(_, _, body, _) => pending.push((body, so_far, false)),
+            Term::Case(_, d, branches) => {
+                let bodies = || branches.iter().filter_map(|b| b.body.as_deref());
+                let goes_on = registry.is_data(Builtin::List, *d) && bodies().any(is_char);
+                if is_char(term) || goes_on {
+                    pending.extend(bodies().map(|b| match is_char(term) || is_char(b) {
+                        true => (b, so_far.clone(), is_char(term)),
+                        false => (b, String::new(), false),
+                    }));
+                } else {
+                    if !so_far.is_empty() {
+                        found(so_far);
+                    }
+                    pending.extend(bodies().map(|b| (b, String::new(), false)));
+                }
+            }
+            Term::NumCase(_, arms, default) => {
+                pending.push((default, String::new(), false));
+                for arm in arms.iter().rev() {
+                    let c = (u32::try_from(&*arm.value).ok())
+                        .filter(|_| in_char)
+                        .and_then(char::from_u32);
+                    let so_far = c.map_or_else(String::new, |c| format!("{so_far}{c}"));
+                    pending.push((&arm.body, so_far, false));
+                }
+            }
+            _ if !so_far.is_empty() => found(so_far),
+            _ => {}
+        }
+    }
+}
+
+/// The most numbers, and the most texts, [`Elaborator::constants`] collects, and
+/// the most definitions and types it reads them from: a search is a few thousand
+/// inputs, so a handful of numbers, each drawn often, is what it can use.
 const MAX_CONSTANTS: usize = 16;
 const MAX_CONSTANT_DEFS: usize = 64;
+
+/// The longest text it collects: a longer one is a file's contents or a
+/// message, and would make every input with it slow to run.
+const MAX_TEXT_CHARS: usize = 40;
 
 /// Adds to `derived` what the hypothesis `prop`, numbered `index` and under
 /// `binders`, gives parameters by: each part of a `P ∧ Q` that does, or it

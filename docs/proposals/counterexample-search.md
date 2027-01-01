@@ -290,7 +290,7 @@ inputs, which is why the random phase exists.
 | `Nat` | 0, 1, 2, … | edge values: `2^32`, `2^64 − 1`, `2^64` (the fast runtime switches representation at a machine word, `value.rs:24-28` [checked]) |
 | `Int` | 0, 1, −1, 2, −2, … | ±`2^63` and neighbours |
 | `Char` | `'a'`, `'b'`, `'0'`, `' '` | any scalar value, including non-ASCII |
-| `Text` | `""`, `"a"`, `"b"`, `"ab"`, `"aa"` over a small alphabet | random strings, including a non-ASCII character and a surrogate-pair one |
+| `Text` | `""`, `"a"`, `"b"`, `"ab"`, `"aa"` over a small alphabet, and the texts that the program names, each counted as if its characters were `'a'`s, eight at most (SW-9324) | random strings, including a non-ASCII character and a surrogate-pair one |
 | `Float` | `0.0`, `1.0`, `-1.0` | `-0.0`, NaN, ±infinity (D701 makes NaN one value [checked: `value.rs:33-35`]) |
 | `List a`, `Option a`, `Pair a b`, `Result a e` | from constructors (§5.4) | lengths up to the size |
 | `Fin n` (`n` known) | 0 … n−1 | — |

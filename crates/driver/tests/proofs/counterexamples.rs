@@ -1137,3 +1137,74 @@ fn a_rare_proof_field_leaves_steps_to_run_the_inputs() {
         assert!(searched[0].note.is_some(), "{:?}", searched[0].log);
     });
 }
+
+/// The texts and the numbers that a type's proof field and a program name are
+/// among the inputs, so a type that few of them fit has values (SW-9324).
+#[test]
+fn texts_in_the_program_are_inputs() {
+    let text = "import Std (Nat, Text)\n\n\
+        type Currency = { code: Text, known: code == \"EUR\" || code == \"GBP\" }\n\n\
+        type Port = { number: Nat, known: number == 8080 || number == 443 }\n\n\
+        type Seat = { row: Nat, known: row == 20 || row == 30 }\n\n\
+        def greeting (line: Text): Nat := match line with\n  \
+        | \"hello there\" => 1\n  | \"hi, \" ++ name => 2\n  | _ => 0\n\n\
+        theorem euro ∀ (c: Currency): c.code = \"EUR\" := byComputing\n\n\
+        theorem secure ∀ (p: Port): p.number = 443 := byComputing\n\n\
+        theorem front ∀ (s: Seat): s.row = 20 := byComputing\n\n\
+        theorem compared ∀ (s: Text): (s == \"no such key\") = False := byComputing\n\n\
+        theorem silent ∀ (s: Text): greeting s = 0 := byComputing\n\n\
+        theorem wordless ∀ (s: Text): (greeting s == 1) = False := byComputing\n";
+    let (_, log) = search_source("texts", text.to_string(), true);
+    let of = |name: &str| {
+        let searched = log.iter().find(|l| l.theorem == name);
+        found(searched.expect("searched"))
+    };
+    assert_eq!(of("euro"), ["c = { code = \"GBP\", known = byComputing }"]);
+    assert_eq!(of("secure"), ["p = { number = 8080, known = byComputing }"]);
+    assert_eq!(of("front"), ["s = { row = 30, known = byComputing }"]);
+    assert_eq!(of("compared"), ["s = \"no such key\""]);
+    assert_eq!(of("silent"), ["s = \"hi, \""]);
+    assert_eq!(of("wordless"), ["s = \"hello there\""]);
+}
+
+/// Where no value was found of a type, the verdict says so, and isn't a count of
+/// the inputs without one (SW-9324).
+#[test]
+fn a_type_that_no_value_was_found_of_is_named() {
+    let text = "import Std (List, Nat)\n\n\
+        type Never = { n: Nat, known: n < 5 && n > 7 }\n\n\
+        type Ticket = { seat: Never, price: Nat, paid: price > 0 }\n\n\
+        theorem alone ∀ (x: Ticket): x.price = 3 := byComputing\n\n\
+        theorem listed ∀ (xs: List Ticket) (k: Nat): xs.length + k < 3 + k := byComputing\n\n\
+        theorem held ∀ (xs: List Never) (some: xs.length = 2): xs = [] := byComputing\n";
+    with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        let _ = session.load("never", text);
+        let searched = session.search_theorems(ON_REQUEST, &|_| true);
+        let lines: Vec<(Verdict, String)> = searched.iter().map(|s| s.verdict()).collect();
+        assert!(searched.iter().all(|s| s.is_weak()), "{lines:?}");
+        assert_eq!(
+            lines[0],
+            (
+                Verdict::Inconclusive,
+                "inconclusive (no value of `Never` was found, so no input was tried)".to_string()
+            )
+        );
+        for (line, verdict, start) in [
+            (&lines[1], Verdict::NoneFound, "none in "),
+            (
+                &lines[2],
+                Verdict::NeverHeld,
+                "gave up: the hypotheses held in 0 of ",
+            ),
+        ] {
+            assert_eq!(line.0, verdict, "{lines:?}");
+            assert!(line.1.starts_with(start), "{lines:?}");
+            assert!(
+                line.1
+                    .contains("but no value of `Never` was found, so only inputs without one"),
+                "{lines:?}"
+            );
+        }
+    });
+}

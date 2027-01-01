@@ -19,7 +19,7 @@ use std::rc::Rc;
 
 use crate::Elaborator;
 use crate::check::{Ctx, quote_internal};
-use stitchwort_core::collections::HashMap;
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{apply, conv, eval, force, same_term};
 use stitchwort_core::{BigUint, DataId, DefId, Ev, Icit, Name, ProofMark, Sort, Term, Value};
@@ -235,11 +235,23 @@ pub struct Inputs<'g> {
     /// program and the statement compare against, and one either side of
     /// each ([`Inputs::with_constants`]).
     constants: Vec<BigUint>,
+    /// The texts written in the program and the statement, listed and drawn
+    /// among the values of `text` ([`Inputs::with_texts`]).
+    texts: Vec<Term>,
+    /// The plan of the library's `Text`.
+    text: Option<usize>,
+    /// The data plans that a value has been made of.
+    built: RefCell<HashSet<usize>>,
 }
 
 /// One random number in this many is one of the statement's constants,
-/// where it has any.
+/// where it has any; and one random text one of its texts.
 const CONSTANT_ODDS: u64 = 3;
+
+/// The most characters that a text of the program counts in its size. Listing
+/// ends after eight sizes in a row without an input, so a type that only one
+/// long text fits is still listed.
+const TEXT_SIZE: usize = 8;
 
 impl<'g> Inputs<'g> {
     pub fn new(e: &'g Elaborator, g: &'g Ev<'g>, tier_cap: usize) -> Self {
@@ -251,7 +263,44 @@ impl<'g> Inputs<'g> {
             tiers: RefCell::new(HashMap::default()),
             tier_cap,
             constants: Vec::new(),
+            texts: Vec::new(),
+            text: None,
+            built: RefCell::default(),
         }
+    }
+
+    /// These inputs, with `texts` among the values of `Text`: a `Currency`
+    /// that is `"EUR"` or `"GBP"` has no others, and a program goes its own
+    /// way for the texts it is written to look for.
+    pub fn with_texts(mut self, texts: &[String]) -> Self {
+        let registry = self.g.env.registry();
+        if let (Some((text, _)), Some(list), Some(char_)) = (
+            registry.loaded_ctor(Builtin::MkText),
+            registry.data(Builtin::List),
+            registry.data(Builtin::Char),
+        ) {
+            self.texts = (texts.iter())
+                .map(|t| {
+                    let chars = t.chars().map(|c| char_term(char_, c)).collect();
+                    Term::ctor(text, 0, vec![list_term(list, chars)])
+                })
+                .collect();
+        }
+        self
+    }
+
+    /// The size of `value`, if it is one of the program's texts: one for the
+    /// text and one a character, whichever the characters are, so that they are
+    /// listed among the short texts.
+    fn size_of_written(&self, plan: usize, value: &Term) -> Option<usize> {
+        if self.text != Some(plan) || !self.texts.iter().any(|t| same_term(t, value)) {
+            return None;
+        }
+        let chars = match value.strip_loc() {
+            Term::Ctor(_, _, fields) => fields.first().and_then(|chars| list_items(chars)),
+            _ => None,
+        };
+        Some(1 + chars.map_or(0, |chars| chars.len().min(TEXT_SIZE)))
     }
 
     /// These inputs, with `constants` among the random numbers: a tariff's
@@ -315,6 +364,9 @@ impl<'g> Inputs<'g> {
         match plan {
             Some(plan) => {
                 self.plans[at] = plan;
+                if library(Builtin::Text) {
+                    self.text = Some(at);
+                }
                 Some(at)
             }
             None => {
@@ -598,9 +650,56 @@ impl<'g> Inputs<'g> {
         }
     }
 
+    /// A type that one of `plans` has in it and that no value was made of,
+    /// as it is shown: for each value tried, a proof field didn't hold. Of
+    /// several, one that isn't made of another.
+    pub fn without_values(&self, plans: &[usize]) -> Option<String> {
+        let built = self.built.borrow();
+        let missing = |p: usize| match &self.plans[p] {
+            Plan::Data { ctors, .. } => {
+                let proofs = |c: &Vec<Field>| c.iter().any(|f| matches!(f, Field::Proof { .. }));
+                !built.contains(&p) && ctors.iter().any(proofs)
+            }
+            _ => false,
+        };
+        let within = |plan: usize| {
+            let mut seen = Vec::new();
+            self.reaches(plan, &mut |p| {
+                seen.push(p);
+                false
+            });
+            seen
+        };
+        let found: Vec<usize> = (plans.iter())
+            .flat_map(|p| within(*p))
+            .filter(|p| missing(*p))
+            .collect();
+        let innermost = |p: &usize| {
+            within(*p)
+                .iter()
+                .all(|inner| inner == p || !missing(*inner))
+        };
+        let at = found
+            .iter()
+            .copied()
+            .find(innermost)
+            .or(found.first().copied())?;
+        let Plan::Data { data, args, .. } = &self.plans[at] else {
+            return None;
+        };
+        let cx = Ctx::new(self.e, self.g.data(*data).span());
+        Some(cx.show(&Value::Data(*data, args.clone().into())))
+    }
+
     /// Constructor `c` of data plan `plan` with data fields `parts`, its
     /// proof fields made: `None` if one doesn't hold.
     fn build(&self, plan: usize, c: usize, parts: Vec<Term>) -> Option<Term> {
+        let value = self.build_value(plan, c, parts)?;
+        self.built.borrow_mut().insert(plan);
+        Some(value)
+    }
+
+    fn build_value(&self, plan: usize, c: usize, parts: Vec<Term>) -> Option<Term> {
         let Plan::Data {
             data, args, ctors, ..
         } = &self.plans[plan]
@@ -736,6 +835,22 @@ impl<'g> Inputs<'g> {
                 }
                 values
             }
+        };
+        let values = match self.text == Some(plan) && !self.texts.is_empty() {
+            true => {
+                let mut values: Vec<Term> = (values.into_iter())
+                    .filter(|v| self.size_of_written(plan, v).is_none_or(|own| own == size))
+                    .collect();
+                for text in &self.texts {
+                    if self.size_of_written(plan, text) == Some(size)
+                        && !values.iter().any(|v| same_term(v, text))
+                    {
+                        values.push(text.clone());
+                    }
+                }
+                values
+            }
+            false => values,
         };
         let values = Rc::new(values);
         self.tiers.borrow_mut().insert((plan, size), values.clone());
@@ -911,7 +1026,9 @@ impl<'g> Inputs<'g> {
             if empty_sizes > 8 {
                 // Out of steps, sizes are empty that needn't be.
                 let all = self.g.machine.budget.exhausted().is_none()
-                    && !plans.iter().any(|p| self.more_at_random(*p));
+                    && !plans
+                        .iter()
+                        .any(|p| self.more_at_random(*p, out.is_empty()));
                 return (out, largest, all);
             }
         }
@@ -955,6 +1072,9 @@ impl<'g> Inputs<'g> {
         *built += 1;
         if depth > MAX_DEPTH || *built > MAX_RANDOM_VALUES {
             return None;
+        }
+        if self.text == Some(plan) && !self.texts.is_empty() && rng.one_in(CONSTANT_ODDS) {
+            return Some(self.texts[rng.upto(self.texts.len() - 1)].clone());
         }
         match &self.plans[plan] {
             Plan::Pending | Plan::Failed => None,
@@ -1236,6 +1356,12 @@ impl<'g> Inputs<'g> {
         let value = value.strip_loc();
         let atom = |total: usize| Size { total, shape: 0 };
         let nat = |n: &BigUint| usize::try_from(n).unwrap_or(usize::MAX);
+        if let Some(size) = self.size_of_written(plan, value) {
+            return Size {
+                total: size,
+                shape: size,
+            };
+        }
         match &self.plans[plan] {
             Plan::Pending | Plan::Failed => Size::default(),
             Plan::Nat => atom(nat_of(value).map_or(0, nat)),
@@ -1577,7 +1703,7 @@ impl<'g> Inputs<'g> {
     /// one): the value of `Map.fromList xs` is its tree, and a proof is
     /// erased in a value.
     pub fn shown_as_term(&self, plan: usize) -> bool {
-        self.reaches(plan, &|p| match p {
+        self.reaches(plan, &mut |p| match &self.plans[p] {
             Plan::Fin { .. } | Plan::Map { .. } | Plan::Vec { .. } => true,
             Plan::Data { ctors, .. } => ctors
                 .iter()
@@ -1588,15 +1714,19 @@ impl<'g> Inputs<'g> {
     }
 
     /// Whether random inputs of plan `plan` can be ones enumeration never
-    /// makes, even when it makes all it can (a non-ASCII `Char`, a NaN).
-    fn more_at_random(&self, plan: usize) -> bool {
-        self.reaches(plan, &|p| {
-            matches!(p, Plan::Char { .. } | Plan::Float { .. })
+    /// makes, even when it makes all it can (a non-ASCII `Char`, a NaN); with
+    /// none made, or with numbers that the program names, a number too: `n ==
+    /// 8080 || n == 443` holds for none of the sizes tried.
+    fn more_at_random(&self, plan: usize, none_made: bool) -> bool {
+        self.reaches(plan, &mut |p| match self.plans[p] {
+            Plan::Char { .. } | Plan::Float { .. } => true,
+            Plan::Nat | Plan::Int { .. } => none_made || !self.constants.is_empty(),
+            _ => false,
         })
     }
 
     /// Whether `test` holds for plan `plan` or one of its parts.
-    fn reaches(&self, plan: usize, test: &dyn Fn(&Plan) -> bool) -> bool {
+    fn reaches(&self, plan: usize, test: &mut dyn FnMut(usize) -> bool) -> bool {
         let mut seen = Vec::new();
         let mut pending = vec![plan];
         while let Some(plan) = pending.pop() {
@@ -1604,11 +1734,10 @@ impl<'g> Inputs<'g> {
                 continue;
             }
             seen.push(plan);
-            let p = &self.plans[plan];
-            if test(p) {
+            if test(plan) {
                 return true;
             }
-            match p {
+            match &self.plans[plan] {
                 Plan::Vec { elem, .. } => pending.push(*elem),
                 Plan::Map { list, .. } => pending.push(*list),
                 Plan::Data { ctors, .. } => {
