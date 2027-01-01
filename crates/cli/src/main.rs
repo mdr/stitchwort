@@ -1358,9 +1358,11 @@ enum Command {
         /// With --at: how many matching declarations to try
         #[arg(long, value_name = "N", default_value_t = 50)]
         candidates: usize,
-        /// With --at: how long checking may take, as `10s` or `500ms`
-        #[arg(long, value_name = "TIME", default_value = "10s")]
-        time: String,
+        /// How long the search may take, as `30s` or `500ms`, once the library
+        /// and the project are loaded: comparing declarations (20s if not
+        /// given), or with --at, comparing and checking (10s)
+        #[arg(long, value_name = "TIME")]
+        time: Option<String>,
         #[command(flatten)]
         cache: CacheArgs,
     },
@@ -2775,6 +2777,12 @@ fn run(mut cli: Cli) -> ExitCode {
                     Some(&namespace),
                 );
             }
+            let default = if at.is_some() { "10s" } else { "20s" };
+            let time = time.as_deref().unwrap_or(default);
+            let Some(time) = parse_duration(time) else {
+                eprintln!("error: --time takes a time such as `10s` or `500ms`, not `{time}`");
+                return ExitCode::from(2);
+            };
             if let Some(at) = at {
                 if query.is_some() || file.is_some() {
                     eprintln!(
@@ -2782,10 +2790,6 @@ fn run(mut cli: Cli) -> ExitCode {
                     );
                     return ExitCode::from(2);
                 }
-                let Some(time) = parse_duration(&time) else {
-                    eprintln!("error: --time takes a time such as `10s` or `500ms`, not `{time}`");
-                    return ExitCode::from(2);
-                };
                 let options = stitchwort_driver::search_at::AtOptions {
                     limit,
                     max_candidates: candidates,
@@ -2823,6 +2827,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 all,
                 limit,
                 within,
+                time: Some(time),
             };
             search(
                 &query,

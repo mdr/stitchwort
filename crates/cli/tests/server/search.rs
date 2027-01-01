@@ -209,6 +209,24 @@ fn theorems_definitions_and_constructors_are_searched_and_marked() {
     assert!(!out.contains("theorem"), "{out}");
 }
 
+/// SW-9296: a search that runs out of time answers with what it has, and says
+/// that it stopped and how to narrow it.
+#[test]
+fn a_search_past_its_time_says_that_it_stopped() {
+    let dir = project("time");
+    let (_, report) = json(&dir, &["_ = _", "--time", "1ms"]);
+    assert_eq!(report["budget"]["exhausted"], false, "{report}");
+    let warning = report["warnings"][0].as_str().unwrap();
+    assert!(
+        warning.starts_with("the search stopped after 1ms, before"),
+        "{warning}"
+    );
+    assert!(warning.contains("`--in Std.List`"), "{warning}");
+    let (_, report) = json(&dir, &["Shape.scale _ _ = _", "--time", "120s"]);
+    assert_eq!(report["budget"]["exhausted"], true, "{report}");
+    assert_eq!(report["warnings"], serde_json::json!([]), "{report}");
+}
+
 /// What the compiler makes with a type (`T.iso`) follows everything written
 /// about it, unless the query asks for its own type. A field's accessor is
 /// made with the type too, and stays where it was (SW-8360).
