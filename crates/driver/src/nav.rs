@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
 use stitchwort_core::collections::HashMap;
-use stitchwort_elab::{NavIndex, NavTarget};
+use stitchwort_elab::{NavIndex, NavTarget, method_part};
 use stitchwort_syntax::{
     Counterexample, Diagnostic, FileId, GoalData, MissingCases, Severity, SourceMap, Span,
     SuggestedImport, Tok,
@@ -715,7 +715,7 @@ pub fn index_data_within(
                 RefTarget::Binder {
                     name: name.clone(),
                     file,
-                    range: range(&mut lines, sources, *span, None),
+                    range: range(&mut lines, sources, *span, method_part(name).as_deref()),
                 }
             }
         };

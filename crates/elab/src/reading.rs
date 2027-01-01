@@ -1686,11 +1686,29 @@ pub(crate) fn dot_read(
     }
 }
 
-/// What a `.read` gave, to be given arguments (`h.read k`). A fact `e =
-/// False` whose test has no reading of its own gives a lambda
+/// What a `.read` gave, to be given arguments (`h.read k`). Where the first
+/// layer is a test fact again, which takes none, it reads on to the first
+/// that is a function, up to [`UNFOLD_LIMIT`] layers: `(a != b) = True` reads
+/// as `(a == b) = False`, and that as `a ≠ b`. With no such layer it is what
+/// the `.read` gave.
+///
+/// A fact `e = False` whose test has no reading of its own gives a lambda
 /// ([`refutes`]), whose type can't be inferred in a call's head: it is
 /// named there, `(let read: ¬e := …; read) k`.
-pub(crate) fn as_function(cx: &Ctx, (term, ty): (Term, Value)) -> Result<(Term, Value)> {
+pub(crate) fn as_function(cx: &Ctx, read: (Term, Value)) -> Result<(Term, Value)> {
+    let is_function =
+        |ty: &Value| Ok::<_, Diagnostic>(matches!(force(&cx.g(), ty.clone())?, Value::Pi(..)));
+    let mut last = read.clone();
+    for _ in 1..UNFOLD_LIMIT {
+        if is_function(&last.1)? {
+            break;
+        }
+        match hypothesis_reads(cx, &last.0, &last.1)? {
+            Some(next) => last = next,
+            None => break,
+        }
+    }
+    let (term, ty) = if is_function(&last.1)? { last } else { read };
     if !matches!(term, Term::Lam(..)) {
         return Ok((term, ty));
     }
@@ -2430,6 +2448,118 @@ pub(crate) fn bool_equation_note(
         "`{name}` is a test fact, used here as an equation between `Bool`s; `{name}.read` is `{}`",
         cx.show(&prop)
     )))
+}
+
+/// For a side of a failed `byComputing`, `shown` with its calls written as
+/// calls and `normal` computed: where an `if` in it waits for a test that a
+/// named hypothesis settles, the note saying that computing doesn't use one,
+/// and what does. A proof's own `if h: c` gives such a hypothesis and is
+/// easily taken to decide the program's `if` on the same test (SW-9343).
+pub(crate) fn settled_if_note(
+    cx: &Ctx,
+    shown: Option<&Term>,
+    normal: Option<&Term>,
+) -> Option<String> {
+    if cx.e.only_tested() {
+        return None;
+    }
+    let found = crate::check::within_read_work(&cx.g(), || {
+        for t in [shown, normal].into_iter().flatten() {
+            for test in waiting_tests(cx, t)? {
+                if let Some(name) = settled_by(cx, &test)? {
+                    return Ok::<_, Diagnostic>(Some((name, cx.show(&test.says))));
+                }
+            }
+        }
+        Ok(None)
+    });
+    let (name, test) = found.ok()???;
+    Some(format!(
+        "`{name}` settles the `if` on `{test}`, but computing uses no hypothesis, and a proof's \
+         own `if` doesn't decide the program's: write `cases` here, which uses `{name}`"
+    ))
+}
+
+/// The test an `if` waits for: the proposition it is on, and its opposite.
+struct WaitingTest {
+    says: Value,
+    opposite: Option<Value>,
+}
+
+/// The tests of the `if`s in `t`, not under a binder; `&&` and `||`, which
+/// are `if`s too, aren't ones.
+fn waiting_tests(cx: &Ctx, t: &Term) -> Result<Vec<WaitingTest>> {
+    let g = &cx.g();
+    let reg = g.env.registry();
+    let mut found = Vec::new();
+    for (sub, under) in t.subterms() {
+        let Term::App(..) = sub else { continue };
+        let (Term::Def(f), args) = sub.spine() else {
+            continue;
+        };
+        if under > 0 || args.len() < 4 {
+            continue;
+        }
+        // As written, or computed to the helper that waits for its test.
+        if Some(*f) == reg.def(Builtin::ElimDec) || Some(*f) == crate::carry::elim_helper(g) {
+            found.push(WaitingTest {
+                says: cx.eval(args[0])?,
+                opposite: None,
+            });
+        } else if Some(*f) == reg.def(Builtin::IfThenElse)
+            && let Some((TestHead::Def(_), _)) = written_head_args(g, sub)
+        {
+            let [says, opposite] = [Builtin::True, Builtin::False].map(|b| {
+                let (d, c) = reg.ctor(b)?;
+                Some(Term::Eq(
+                    Some(Rc::new(Term::Data(d, Vec::new()))),
+                    Rc::new(args[1].clone()),
+                    Rc::new(Term::Ctor(d, c, Vec::new())),
+                ))
+            });
+            if let (Some(says), Some(opposite)) = (says, opposite) {
+                found.push(WaitingTest {
+                    says: cx.eval(&says)?,
+                    opposite: Some(cx.eval(&opposite)?),
+                });
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// The latest hypothesis with a name that says `test` holds, or that it
+/// doesn't, as it is or as a reading of it.
+fn settled_by(cx: &Ctx, test: &WaitingTest) -> Result<Option<String>> {
+    let g = &cx.g();
+    let mut props = vec![test.says.clone()];
+    props.extend(reading_layers(cx, &test.says)?);
+    let mut opposites: Vec<Value> = test.opposite.iter().cloned().collect();
+    if let Some(opposite) = &test.opposite {
+        opposites.extend(reading_layers(cx, opposite)?);
+    }
+    let not = g.env.registry().def(Builtin::Not);
+    for prop in &props {
+        if let Some(not) = not {
+            let prop = cx.quote_folded(prop)?;
+            opposites.push(cx.eval(&Term::app(Term::Def(not), prop))?);
+        }
+    }
+    props.extend(opposites);
+    for level in (0..cx.level()).rev() {
+        let Some(name) = cx.name_of_level(level) else {
+            continue;
+        };
+        if name.starts_with(['%', '_']) || !crate::patlet::proposition(cx, &cx.types[level])? {
+            continue;
+        }
+        for prop in &props {
+            if conv(g, cx.level(), &cx.types[level], prop)? {
+                return Ok(Some(name.to_string()));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// For `E-NOT-A-FUNCTION` on `h` applied to an argument, where `h`'s type is

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARTIAL-CALLBACK] Error: `loop` can't be passed to `useP` here
+   ╭─[ reject/partial-callback-named-type.sw:8:42 ]
+   │
+ 8 │ def loop (n: Nat): {Partial} Nat := useP loop n
+   │                                          ──┬─  
+   │                                            ╰─── `loop` calls `loop`, so as a value it makes requests that only `loop`'s own definition can answer
+   │ 
+   │ Note 1: `useP`'s parameter has the type `Step`, whose row is fixed
+   │ 
+   │ Note 2: make `useP` polymorphic in the rest of the row: write the parameter's type out, not as `Step`, with the row `{Partial | e}` on its result, and add `| e` to `useP`'s own row too
+───╯

@@ -375,7 +375,8 @@ fn an_accepted_declaration_never_prints_an_error() {
          def Ph (u: Type) (n: Nat): Prop := n = n\n\n\
          theorem ph ∀ (p: () → {{Src t}} a) (n: Nat): Ph t n := byComputing\n\n\
          def natSrc(): {{Src Nat}} Nat := Src.next()\n\n\
-         theorem anotherWay: Ph Char 0 :=\n{}  ph natSrc 0\n",
+         theorem anotherWay: Ph Char 0 :=\n{}  ph natSrc 0\n\n\
+         test \"two\" := 1 + 1 == 2\n",
         BUSY.repeat(6)
     );
     let dir = project("taken-back", &[("back.sw", &source)]);

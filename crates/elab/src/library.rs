@@ -2646,6 +2646,17 @@ impl Elaborator {
             .collect())
     }
 
+    /// The paths of [`Self::library_files_named`], none if it names none.
+    pub fn library_paths_named(&self, target: &str) -> Vec<String> {
+        let Some(lib) = &self.session.library else {
+            return Vec::new();
+        };
+        let files = self.library_files_named(target).unwrap_or_default();
+        (files.into_iter())
+            .map(|f| lib.index.files[f].path.clone())
+            .collect()
+    }
+
     /// The library files not loaded here that declare one of `names` (each
     /// in full or without its `Std.`) and need one of the files `used` (paths under `std/`), or all that
     /// declare one if `used` is `None`: what an edit of those files, or of

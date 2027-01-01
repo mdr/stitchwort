@@ -4538,7 +4538,7 @@ impl Elaborator {
                     && !unprovable
                     && !in_statement(span)
                     && let Some(owner) = crate::equations::written_owner(&self.ev(), &bare)
-                    && let Some(offer) = self.reify_offer(owner)
+                    && let Some(offer) = self.reify_offer(&d, owner)
                 {
                     if !offers.iter().any(|(o, _)| o == owner) {
                         offers.push((owner.to_string(), offer));
@@ -4588,7 +4588,7 @@ impl Elaborator {
         if matches!(d.code, "E-CASES" | "E-CASES-BUDGET") {
             let mut kept = Vec::new();
             for owner in owners.drain(..) {
-                match self.reify_offer(&owner) {
+                match self.reify_offer(&d, &owner) {
                     Some(_) if unprovable => {}
                     Some(offer) => {
                         offers.retain(|(o, _)| *o != owner);
@@ -4677,38 +4677,26 @@ impl Elaborator {
         self.explain_computed_match(d)
     }
 
-    /// The note for a proof stuck inside the definition `owner`, if `owner`
+    /// The note for `d`, a proof stuck inside the definition `owner`, if `owner`
     /// performs abilities in a closed row: `match reify` on a call of it
     /// splits on what the call did. `None` for a pure definition, an open or
     /// bare row, and `Partial`, which `reify` refuses (`E-REIFY`).
-    fn reify_offer(&self, owner: &str) -> Option<String> {
+    fn reify_offer(&self, d: &Diagnostic, owner: &str) -> Option<String> {
         let def = self.kernel.def(self.lookup_def(owner)?);
-        let mut arguments = String::new();
-        let mut rest = def.ty();
-        while let Term::Pi(x, i, _, b, _) = rest.strip_loc() {
-            if *i == Icit::Explicit {
-                arguments.push(' ');
-                arguments.push_str(x.as_ref());
-            }
-            rest = b;
-        }
-        let shown = self.show(&self.eval(def.ty()).ok()?);
-        let result = shown.rsplit(" → ").next()?;
-        let row = result.strip_prefix('{')?.split_once('}')?.0;
-        // A result that is itself a function in brackets shows its own row
-        // last: that row isn't this definition's.
-        let closed = !result.ends_with(')')
-            && row.starts_with(char::is_uppercase)
-            && !row.contains('|')
-            && !row.split(", ").any(|ability| ability == "Partial");
-        if !closed {
+        let cx = Ctx::new(self, d.primary_span()?);
+        let ty = self.eval(def.ty()).ok()?;
+        let (parameters, row) = crate::effects::stage_performed(&cx, &ty)?;
+        let closed = row.tail.is_none() && row.div.is_none() && !row.partial;
+        if !closed || row.labels.is_empty() {
             return None;
         }
+        let arguments: String = parameters.iter().map(|x| format!(" {x}")).collect();
+        let row = crate::effects::show_row(&cx, &row);
         Some(format!(
-            "the goal is stuck inside `{owner}`, which performs `{{{row}}}`: to split on what a \
+            "the goal is stuck inside `{owner}`, which performs `{row}`: to split on what a \
              call of it did, without going into it, write `match reify (() => {owner}{arguments}) \
              with` (with the call's own arguments), then `| return result => …` and a clause \
-             for each operation of `{{{row}}}`, written as a handler's; in each clause every \
+             for each operation of `{row}`, written as a handler's; in each clause every \
              such call in the goal is what it did, under whatever handlers. It splits on the \
              first thing the call does (docs/syntax.md, \"Proofs about effectful code\")"
         ))

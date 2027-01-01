@@ -6,7 +6,10 @@
 //! literal of a code that a maker of its own gives its kind or fact
 //! ([`MADE_IN_ONE_PLACE`]), fails this scan, naming the file and line. So does a choice by any other error's code,
 //! which has no kind yet (`E-TYPE-MISMATCH`, `E-REFL`; SW-8345): give the
-//! error a kind, or a fact such as `did_not_apply`, and read that. A warning's or a hint's code is what it is,
+//! error a kind, or a fact such as `did_not_apply`, and read that. So does a
+//! choice by what a value or a term prints as (`cx.show(a) == cx.show(b)`,
+//! `shown.rsplit(" → ")`; SW-9348): compare the values, or walk the type. A
+//! text that reaches a function as an argument isn't followed there. A warning's or a hint's code is what it is,
 //! and is not looked at.
 //!
 //! Message-shaping readers keyed on public codes stay (§2.2, D2772). The
@@ -35,6 +38,7 @@ const KIND_CODES: &[&str] = &[
     "E-REWRITE-BUDGET",
     "E-INSTANCE-BUDGET",
     "E-CASES-BUDGET",
+    "E-PARTIAL-ESCAPE",
 ];
 
 /// Codes whose errors are made only by [`stitchwort_syntax::Diagnostic`]'s
@@ -57,6 +61,9 @@ enum Rule {
     AnyCode,
     /// A read of message, label or note text.
     Text,
+    /// A choice by what a value or a term prints as
+    /// ([`decides_on_printed_text`]).
+    PrintedText,
     /// A literal of one of [`MADE_IN_ONE_PLACE`].
     HandMade,
 }
@@ -67,6 +74,7 @@ impl Rule {
             Rule::Code => "code decision on a code that has a kind",
             Rule::AnyCode => "decision on an error's code (give the error a kind, and read that)",
             Rule::Text => "decision on message text",
+            Rule::PrintedText => "decision on a printed value or term (compare the values)",
             Rule::HandMade => "a code that only a maker writes (use Diagnostic's)",
         }
     }
@@ -76,6 +84,7 @@ impl Rule {
             Rule::Code => "code",
             Rule::AnyCode => "any code",
             Rule::Text => "text",
+            Rule::PrintedText => "printed text",
             Rule::HandMade => "hand made",
         }
     }
@@ -472,7 +481,7 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/cases.rs", "|| e.cases_failure().is_some()", 1, "report: which of two errors is given"),
     ("elab/src/cases.rs", "", 1, "adds a note"),
     ("elab/src/check/apply.rs", "E-WALK", 1, "CHOOSES: an argument put off isn't checked again, but a walk that waits is"),
-    ("elab/src/check/apply.rs", "", 8, "adds a note, or words the error"),
+    ("elab/src/check/apply.rs", "", 7, "adds a note, or words the error"),
     ("elab/src/check/checking.rs", "Err(error) if error.code", 1, "CHOOSES: a spread of another type is tried as a list by its instance"),
     ("elab/src/check/checking.rs", "", 5, "adds a note, or which of two errors is given"),
     ("elab/src/check/compare.rs", "", 2, "adds notes, or which of two errors is given"),
@@ -515,6 +524,29 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/subset.rs", "", 1, "words the error"),
     ("elab/src/type_arguments.rs", "", 1, "words the error"),
     ("elab/src/walk/mod.rs", "", 1, "report: a walk's own error is given as it is"),
+];
+
+/// The choices by what a value or a term prints as ([`Rule::PrintedText`])
+/// that stand, as in [`CODE_CHOICES`]. None picks what is checked or tried:
+/// they word a message, or say what is shown where two texts would be one.
+#[rustfmt::skip]
+const TEXT_CHOICES: &[(&str, &str, usize, &str)] = &[
+    ("elab/src/auto.rs", "if computed != ", 2, "says what the goal computes to only where the texts differ"),
+    ("elab/src/auto.rs", "*s == shown", 1, "a note is given once for each text"),
+    ("elab/src/auto.rs", "*v != sought", 1, "words the goal as `x` not being in a list"),
+    ("elab/src/cases.rs", "*a == shown", 1, "the splits a message lists, each text once"),
+    ("elab/src/check/ctx.rs", "found.left == self.show(a)", 1, "leaves out a note that repeats the message"),
+    ("elab/src/check/messages.rs", "", 16, "two sides that print alike are shown in more detail; leaves out notes that repeat"),
+    ("elab/src/closing.rs", "", 3, "an argument whose text can't be written is suggested as `_`"),
+    ("elab/src/derive_mark.rs", "if ctor == name", 1, "words how a value is built"),
+    ("elab/src/goals.rs", "show(&lemma_target) == target", 1, "a lemma is offered for the goal as shown, beside the comparison of the values"),
+    ("elab/src/goals.rs", "", 2, "a goal is shown twice only where the texts differ"),
+    ("elab/src/interfaces.rs", "dictionary || cx.show", 1, "two sides that print alike are shown with what is hidden"),
+    ("elab/src/interfaces.rs", "Some(interface) == show(e)", 1, "not a text: `show` is the interface here"),
+    ("elab/src/numbers.rs", "show(value)", 2, "not a value of the program: a double's exact digits"),
+    ("elab/src/numbers.rs", "cx.show_term(a) != cx.show_term(b)", 1, "the first parts of two types that are shown differently"),
+    ("elab/src/rewrite.rs", "", 3, "says what a term computes to, or that it is cut short, only where the texts differ"),
+    ("elab/src/rewrite/repeatedly.rs", "written != computed", 1, "says what the goal computes to only where the texts differ"),
 ];
 
 fn char_lit_len(cs: &[char], i: usize) -> Option<usize> {
@@ -674,6 +706,105 @@ fn reads_message_text(code: &str) -> bool {
     false
 }
 
+/// Whether `name` is a function that prints a value or a term.
+fn prints(name: &str) -> bool {
+    ["show", "shown", "render"].contains(&name)
+        || name.starts_with("show_")
+        || name.starts_with("term_for_message")
+}
+
+/// What follows a printed text where it is looked into.
+const LOOKS_INTO_A_TEXT: &[&str] = &[
+    ".contains(",
+    ".starts_with(",
+    ".ends_with(",
+    ".strip_prefix(",
+    ".strip_suffix(",
+    ".split",
+    ".rsplit",
+    ".find(",
+    ".rfind(",
+    ".parse",
+];
+
+/// The printed texts in `code`, each with what stands before and after it: a
+/// call of a function that [`prints`], or one of the `names` bound to one.
+/// What only passes the text on (`?`, `.as_str()`) belongs to it.
+fn printed_texts<'c>(code: &'c str, names: &BTreeSet<String>) -> Vec<(&'c str, &'c str)> {
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let Some(start) = code[at..].find(in_name).map(|i| at + i) {
+        let end = (code[start..].find(|c| !in_name(c))).map_or(code.len(), |i| start + i);
+        at = end;
+        let (name, mut after) = (&code[start..end], &code[end..]);
+        let before = &code[..start];
+        if prints(name) && after.starts_with('(') {
+            let mut depth = 0;
+            let Some(close) = after.char_indices().find_map(|(i, c)| {
+                depth += i32::from(c == '(') - i32::from(c == ')');
+                (depth == 0).then_some(i)
+            }) else {
+                continue;
+            };
+            after = &after[close + 1..];
+        } else if !names.contains(name) || before.ends_with('.') {
+            continue;
+        }
+        while let Some(rest) = ["?", ".as_str()", ".trim()", ".ok()", ".unwrap_or_default()"]
+            .iter()
+            .find_map(|pass| after.strip_prefix(pass))
+        {
+            after = rest;
+        }
+        // The path the call is made by: `cx.`, `self.e.`, `&`.
+        found.push((
+            before.trim_end_matches(|c| in_a_path(c) || "&*(".contains(c)),
+            after,
+        ));
+    }
+    found
+}
+
+/// Whether what a text is asked for is only how it came out, which nothing but
+/// the text says: whether it has a space (to put it in brackets), was cut
+/// short, or is a `_`.
+fn asks_of_the_layout(asked: &str) -> bool {
+    ["' '", "'…'", "\"…\"", "\"_\"", "'-'", "'`'"]
+        .iter()
+        .any(|sign| asked.starts_with(sign))
+}
+
+/// Whether `code`, a line or a chain of lines joined, decides by what a value
+/// or a term prints as: looks into the text, or compares it. Two values that
+/// print alike needn't be the same, and one value prints in several ways.
+fn decides_on_printed_text(code: &str, names: &BTreeSet<String>) -> bool {
+    (printed_texts(code, names).iter()).any(|(before, after)| {
+        let after = after.trim_start();
+        let before = before.trim_end();
+        (LOOKS_INTO_A_TEXT.iter().chain(&["==", "!="]))
+            .filter_map(|look| after.strip_prefix(look))
+            .any(|asked| !asks_of_the_layout(asked.trim_start()))
+            || before.ends_with("==")
+            || before.ends_with("!=")
+    })
+}
+
+/// The name a `let` in `code` binds, and whether it is to a printed text.
+fn bound_to_a_text(code: &str) -> Option<(String, bool)> {
+    let (_, rest) = code.split_once("let ")?;
+    let (pattern, value) = rest.split_once('=')?;
+    let pattern = pattern
+        .trim()
+        .trim_start_matches("Some(")
+        .trim_start_matches("Ok(");
+    let name = pattern.trim_start_matches("mut ").trim_end_matches(')');
+    let name = name.split(':').next().unwrap_or(name).trim();
+    let printed = (printed_texts(value, &BTreeSet::new()).iter())
+        .any(|(before, after)| before.trim().is_empty() && [";", "", " else {"].contains(after));
+    Some((name.to_string(), printed))
+}
+
 /// What stands before and after each `op` in `code`.
 fn sides_of<'c>(code: &'c str, op: &'static str) -> impl Iterator<Item = (&'c str, &'c str)> {
     (code.match_indices(op)).map(move |(at, _)| (&code[..at], &code[at + op.len()..]))
@@ -820,6 +951,9 @@ fn scan_source(
     let mut chain = String::new();
     let mut reported = false;
     let mut code_reported = false;
+    let mut text_reported = false;
+    // The names bound to a printed text in the function so far.
+    let mut texts = BTreeSet::new();
     for (idx, raw) in source.lines().enumerate() {
         let stripped = strip_comment(raw);
         let trimmed_raw = raw.trim();
@@ -885,6 +1019,7 @@ fn scan_source(
                 chain = stripped_trim.to_string();
                 reported = false;
                 code_reported = false;
+                text_reported = false;
             }
             // One finding an expression: a code with a kind is one already.
             code_reported |= has_a_kind;
@@ -894,6 +1029,32 @@ fn scan_source(
                     file: rel.to_string(),
                     line: line_no,
                     rule: Rule::AnyCode,
+                    text: stripped_trim.to_string(),
+                });
+            }
+            if stripped_trim.contains("fn ") {
+                texts.clear();
+            }
+            // rustfmt may put what a `let` binds on the next line.
+            let bound = match prev.trim_start().starts_with("let ") && prev.ends_with('=') {
+                true => format!("{} {stripped_trim}", prev.trim_start()),
+                false => chain.clone(),
+            };
+            if let Some((name, printed)) = bound_to_a_text(&bound) {
+                match printed {
+                    true => texts.insert(name),
+                    false => texts.remove(&name),
+                };
+            }
+            if rel.starts_with("crates/elab/")
+                && !text_reported
+                && decides_on_printed_text(&chain, &texts)
+            {
+                text_reported = true;
+                findings.push(Finding {
+                    file: rel.to_string(),
+                    line: line_no,
+                    rule: Rule::PrintedText,
                     text: stripped_trim.to_string(),
                 });
             }
@@ -1229,6 +1390,52 @@ fn a_decision_on_an_errors_code_is_found() {
 }
 
 #[test]
+fn a_decision_on_a_printed_value_is_found() {
+    for (found, source) in [
+        (1, "let same = |a, b| cx.show(a) == cx.show(b);"),
+        (1, "if other != &self.e.show_term(&t) {"),
+        (1, "cx.show(&ty)\n    .starts_with('{')"),
+        (
+            1,
+            "let row = self.show(&self.eval(ty)?).rsplit(\" \").next()?;",
+        ),
+        (
+            1,
+            "let shown = self.show(&self.eval(ty).ok()?);\nlet row = shown.rsplit(\" \").next()?;",
+        ),
+        (
+            1,
+            "let text =\n    self.show_with_vars(vars, &t)?;\nif text.contains('?') {",
+        ),
+        (1, "render(cx, &a) == render(cx, &b)"),
+        (
+            0,
+            "let shown = cx.show(&ty);\nnotes.push(format!(\"{shown}\"));",
+        ),
+        (
+            0,
+            "let shown = cx.show(&ty);\nlet shown = name;\nif shown == other {",
+        ),
+        (
+            0,
+            "let shown = cx.show(&ty);\n}\nfn next(shown: &str) {\nif shown == other {",
+        ),
+        (0, "if at.shown == other {"),
+        (0, "self.seen.insert(cx.show(&ty)) == fresh"),
+    ] {
+        let mut findings = Vec::new();
+        scan_source(
+            "crates/elab/src/a.rs",
+            source,
+            &BTreeSet::new(),
+            &mut findings,
+        );
+        assert_eq!(findings.len(), found, "{source}");
+        assert!(findings.iter().all(|f| f.rule == Rule::PrintedText));
+    }
+}
+
+#[test]
 fn no_code_or_message_text_decisions() {
     let root = workspace_root();
     let mut files = BTreeSet::new();
@@ -1252,10 +1459,15 @@ fn no_code_or_message_text_decisions() {
         scan_file(&root, path, &not_errors, &mut findings);
     }
 
-    let choices: Vec<Allowed> = (CODE_CHOICES.iter())
-        .map(|&(file, needle, count, reason)| Allowed {
+    let by_code = CODE_CHOICES.iter().map(|choice| (Rule::AnyCode, choice));
+    let by_text = TEXT_CHOICES
+        .iter()
+        .map(|choice| (Rule::PrintedText, choice));
+    let choices: Vec<Allowed> = by_code
+        .chain(by_text)
+        .map(|(rule, &(file, needle, count, reason))| Allowed {
             file,
-            rule: Rule::AnyCode,
+            rule,
             needle,
             count,
             reason,

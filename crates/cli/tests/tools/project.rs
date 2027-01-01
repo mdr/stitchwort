@@ -822,6 +822,49 @@ fn test_warns_when_a_target_matches_no_tests() {
     );
 }
 
+/// Whatever was to be tested: a file, a file of a project, one namespace of
+/// several, all of a project, a library file (SW-9339). In JSON too.
+#[test]
+fn test_fails_for_each_target_without_tests() {
+    let some = "namespace Some\n\ntest \"one\" := 1 == 1\n";
+    let bare = "namespace Bare\n\ndef x: Nat := 1\n";
+    let both = [
+        ("stitchwort.yaml", "sources: [src]\n"),
+        ("src/Bare.sw", bare),
+        ("src/Some.sw", some),
+        ("loose/none.sw", "def x: Nat := 1\n"),
+    ];
+    let dir = project("test_each", &both);
+    let nothing = project("test_nothing", &both[..2]);
+    for (dir, args, said) in [
+        (&dir, &["loose/none.sw"][..], "no tests in 'loose/none.sw'"),
+        (&dir, &["src/Bare.sw"], "no tests in 'src/Bare.sw'"),
+        (
+            &dir,
+            &["src/Some.sw", "src/Bare.sw"],
+            "no tests in 'src/Bare.sw'",
+        ),
+        (&dir, &["Some", "Bare"], "no tests matched 'Bare'"),
+        (&nothing, &[], "no tests in the project"),
+        (
+            &dir,
+            &["--std", "Nat/Arith.sw", "Bool/Time.sw"],
+            "no tests in 'Bool/Time.sw'",
+        ),
+    ] {
+        let output = stitchwort(dir, &[&["test"], args].concat());
+        let err = err(&output);
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {err}");
+        assert_eq!(err.matches("warning: no tests").count(), 1, "{err}");
+        assert!(err.contains(said), "{args:?}: {err}");
+        let output = stitchwort(dir, &[&["test", "--json"], args].concat());
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        assert!(out(&output).contains("\"ok\":false"), "{}", out(&output));
+    }
+    let output = stitchwort(&dir, &["test"]);
+    assert_eq!(output.status.code(), Some(0), "{}", err(&output));
+}
+
 /// The roguelike's proofs (games/rogue/), with seven holes in `match`
 /// branches on `isStairs` and `isWall` added: the goals show the calls as
 /// the proofs wrote them, `isStairs state.player = False`, not the dungeon

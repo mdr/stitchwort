@@ -514,7 +514,7 @@ const GROUPED: &[(&str, &[&str])] = &[
     ),
     (
         "crates/elab/src/omega/explain.rs",
-        &["atom_name", "remainder", "render", "render_parts"],
+        &["atom_name", "render", "render_parts"],
     ),
     (
         "crates/elab/src/omega/read.rs",

@@ -40,8 +40,7 @@ test "csv quotes what needs it" := printed "A1 = \"a, \"\"b\"\"\"\nB1 = 1/3" ["c
 test "every mistake, where it is" :=
   printed "A1 = 1 +\nA2 = 2\n\nA2 = summ(A1:A3)\nA2 = 3" ["show"] |> .toEither |> .right |> .map .lines
     == Some ["line 1, column 9: expected '-', a number, '\"', a cell, a function or '(', got the end of the line",
-      "line 4, column 6: there is no function called 'summ'; expected '(', got 's'",
-      "line 5, column 1: A2 is already given on line 2"]
+      "line 4, column 6: there is no function called 'summ'", "line 5, column 1: A2 is already given on line 2"]
 
 test "from the left, products first" :=
   valueOf ["A1 = 10 - 4 - 3"] == Ok "3"

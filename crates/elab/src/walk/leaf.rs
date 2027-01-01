@@ -122,7 +122,7 @@ pub(super) fn leaf(cx: &mut Ctx, id: u32, info: &NodeInfo, expected: &Value) -> 
         .enumerate())
     .filter_map(|(at, item)| match item {
         Item::Lemma(e) => Some((at, e.clone())),
-        Item::Unfold(_) => None,
+        Item::Unfold(..) => None,
     })
     .collect();
     let tries: Vec<(usize, Expr)> = if has_unknown(cx, expected)? {

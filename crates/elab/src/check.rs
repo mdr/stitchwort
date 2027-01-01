@@ -470,10 +470,19 @@ pub(crate) struct LocalName {
     pub base: usize,
     pub ty: Value,
     /// For a local method (`def Shape.fitsHere …`, docs/proposals/
-    /// local-methods.md): the namespace key of the type it's on, as dot
-    /// notation names it ([`crate::dot::global_namespace`]), and its short
-    /// name.
-    pub method: Option<(String, String)>,
+    /// local-methods.md): what dot notation finds it by.
+    pub method: Option<LocalMethod>,
+}
+
+/// A local method, `def Shape.fitsHere …`.
+#[derive(Clone)]
+pub(crate) struct LocalMethod {
+    /// The namespace key of the type it's on, as dot notation names it
+    /// ([`crate::dot::global_namespace`]).
+    pub ns: String,
+    pub short: String,
+    /// Where its name is written, `Shape.fitsHere`.
+    pub at: Span,
 }
 
 /// A [`Ctx`] without its elaborator, kept by a queued check to be resumed

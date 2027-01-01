@@ -1837,6 +1837,14 @@ pub(crate) fn show_row(cx: &Ctx, row: &Row) -> String {
     }
 }
 
+/// The closed row `row` opened for a partial callback, as written:
+/// `{Partial, Fail | e}`.
+pub(crate) fn show_opened_row(cx: &Ctx, row: &Row) -> String {
+    let labels = row.labels.iter().map(|l| label_shown(cx, l));
+    let parts: Vec<String> = ["Partial".to_string()].into_iter().chain(labels).collect();
+    format!("{{{} | e}}", parts.join(", "))
+}
+
 /// A recursive call of the partial group being described, used where
 /// nothing can answer its requests (docs/proposals/partial.md §7.3.4).
 pub(crate) fn escape(cx: &Ctx) -> Diagnostic {
@@ -4699,6 +4707,32 @@ fn look_aside<T>(cx: &Ctx, look: impl FnOnce() -> Result<T>) -> Option<T> {
 /// [`comp_parts`] for the words of an error ([`look_aside`]).
 pub(crate) fn comp_parts_aside(cx: &Ctx, ty: &Value) -> Option<(Row, Value)> {
     look_aside(cx, || comp_parts(cx, ty)).flatten()
+}
+
+/// For the words of an error ([`look_aside`]), a definition of type `ty`:
+/// the names of its explicit parameters, up to its first stage, and the row
+/// that stage performs. `None` for one that performs nothing.
+pub(crate) fn stage_performed(cx: &Ctx, ty: &Value) -> Option<(Vec<Name>, Row)> {
+    look_aside(cx, || {
+        let g = cx.g();
+        let mut ty = ty.clone();
+        let mut level = cx.level();
+        let mut explicit = Vec::new();
+        loop {
+            if let Some((row, _)) = comp_parts_at(cx, level, &ty)? {
+                return Ok(Some((explicit, row)));
+            }
+            let Value::Pi(name, icit, dom, cod, _) = force(&g, ty)? else {
+                return Ok(None);
+            };
+            if icit == Icit::Explicit {
+                explicit.push(name);
+            }
+            ty = cod.apply(&g, cx.var_at(level, &dom))?;
+            level += 1;
+        }
+    })
+    .flatten()
 }
 
 /// A parameter of a call's head, for [`param_types`].
