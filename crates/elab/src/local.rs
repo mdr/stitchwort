@@ -17,6 +17,7 @@
 //! meaning those definitions (`preadmit`). Elaboration is deterministic, so
 //! the second attempt meets them in the same contexts.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -168,10 +169,18 @@ fn define(cx: &mut Ctx, defs: &[LocalDef]) -> Result<()> {
     }
     for members in components(defs) {
         let (_, ty, ..) = signature(&defs[members[0]]);
-        let elaborate = |cx: &mut Ctx| component(cx, defs, &keys, &methods, &members);
+        let left = Cell::new(false);
+        let elaborate = |cx: &mut Ctx| {
+            let typed = RefCell::new(None);
+            let done = component(cx, defs, (&keys, &methods), &members, &typed);
+            match typed.take() {
+                Some(ty) => crate::effects::note_rows_left(cx, &ty, &left, done),
+                None => done,
+            }
+        };
         // One that performs `Partial` stands alone: of several that call each
         // other, `component` refuses it.
-        crate::effects::allowing_own_calls(cx, ty, elaborate, elaborate)?;
+        crate::effects::allowing_own_calls(cx, (ty, &left), elaborate, elaborate)?;
     }
     Ok(())
 }
@@ -304,14 +313,18 @@ fn components(defs: &[LocalDef]) -> Vec<Vec<usize>> {
     order
 }
 
+/// The type and the name of a local definition that is a method, `T.f`.
+type MethodOf = (String, String);
+
 /// Elaborates one component: every signature, then (with every member's
-/// name in scope) every body, each recorded as a draft.
+/// name in scope) every body, each recorded as a draft. The type of the last
+/// one elaborated is left in `typed`, also where a body then fails.
 fn component(
     cx: &mut Ctx,
     defs: &[LocalDef],
-    keys: &[String],
-    methods: &[Option<(String, String)>],
+    (keys, methods): (&[String], &[Option<MethodOf>]),
     members: &[usize],
+    typed: &RefCell<Option<Value>>,
 ) -> Result<()> {
     let e = cx.e;
     let base = cx.level();
@@ -367,6 +380,8 @@ fn component(
         let (name, ty, _, span) = signature(&defs[i]);
         let ty = local_type(cx, ty, span)?;
         let value = cx.eval(&ty)?;
+        let (ty, value) = crate::effects::type_allowing_own_calls(cx, (ty, value))?;
+        *typed.borrow_mut() = Some(value.clone());
         let meta = cx.metas().new_meta(name.span);
         cx.metas().freeze_meta(meta);
         e.attempt

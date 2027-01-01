@@ -7283,6 +7283,23 @@ fn uses(
         }
     };
     if unused {
+        // Any name that declarations are under, as their full names have it.
+        let holds = |name: &str| {
+            let ev = session.elab.ev();
+            let mut paths = (order.iter())
+                .flat_map(|ns| session.elab.namespace_def_range(ns))
+                .map(|id| ev.def(stitchwort_core::DefId(id)).path());
+            order.iter().any(|ns| is_under(ns, name))
+                || paths.any(|path| **path != *name && is_under(path, name))
+        };
+        if let Some(unknown) = names.iter().find(|name| !holds(name)) {
+            eprintln!("error: there's no namespace `{unknown}` in the project");
+            note_nearest(
+                stitchwort_elab::project::nearest_theorem(order.iter().cloned(), unknown),
+                unknown,
+            );
+            return ExitCode::from(2);
+        }
         let users = if dead {
             let mut root_ids = Vec::new();
             for name in roots {
@@ -8486,19 +8503,29 @@ fn audit(
     // that declare one asked about, with all that they need. What proves a
     // definition may be in any file, so coverage takes every one.
     for root in roots.iter().filter(|r| is_std_target(r)) {
-        let mut library = match args.coverage {
-            true => session.elab.load_all_libraries(),
-            false => session.elab.load_libraries_under(root),
+        let mut library = session.elab.load_libraries_under(root);
+        // What was made with a declaration is in no list of the library's names.
+        let there = |session: &Session| {
+            let ev = session.elab.ev();
+            session.elab.library_has(root)
+                || (ev.env.def_ids()).any(|id| is_under(ev.def(id).path(), root))
         };
         // Some theorems are made only when a file asks for them (a time's), and
         // that may be another than the one that declares what they are about.
         if library.is_ok()
-            && audit::theorems(&session.elab.ev(), &|path| is_under(path, root)).is_empty()
+            && (there(&session) || session.elab.library_may_time(root))
+            && (args.coverage
+                || audit::theorems(&session.elab.ev(), &|path| is_under(path, root)).is_empty())
         {
             library = session.elab.load_all_libraries();
         }
         if let Err(diagnostics) = library {
             report(&session.sources, &diagnostics);
+            return ExitCode::FAILURE;
+        }
+        if !there(&session) {
+            eprintln!("error: there's no `{root}` in the standard library");
+            note_nearest(session.elab.nearest_library_name(root), root);
             return ExitCode::FAILURE;
         }
     }
@@ -8649,6 +8676,16 @@ fn allowed_or_default(allowed: Option<Vec<String>>) -> BTreeSet<String> {
         .collect()
 }
 
+/// The note under the error that there's no `name`: what it may have been meant
+/// for, if anything.
+fn note_nearest(nearest: Option<String>, name: &str) {
+    if let Some(near) = nearest {
+        eprintln!("  note: did you mean `{near}`?");
+    } else if name.contains(char::is_whitespace) {
+        eprintln!("  note: give each name as an argument of its own");
+    }
+}
+
 /// Audits the theorems of a loaded session: those under `roots` and those
 /// `named` (each must be found), or with neither, every one outside the
 /// library. In a file, a name is as written in it (`foo`, not `Main.foo`).
@@ -8676,6 +8713,16 @@ fn audit_loaded(
             && !without.iter().any(|a| matches(&a.name, name))
         {
             eprintln!("error: there's no theorem `{name}`");
+            let g = session.elab.ev();
+            let theorems = (g.env.def_ids())
+                .map(|id| g.def(id))
+                .filter(|def| def.theorem() && !def.path().starts_with("Std."))
+                .map(|def| if file { def.name() } else { def.path() }.to_string())
+                .filter(|theorem| !theorem.contains('%'));
+            note_nearest(
+                stitchwort_elab::project::nearest_theorem(theorems, name),
+                name,
+            );
             return Err(ExitCode::FAILURE);
         }
     }
@@ -8908,6 +8955,7 @@ fn fmt_command(files: &[PathBuf], check: bool, project: Option<&Path>) -> ExitCo
     let mut paths = Vec::new();
     let mut stdin = false;
     let mut skipped = Vec::new();
+    let mut failure = false;
     if files.is_empty() {
         let Some(project) = locate_project(project, "format", "fmt hello.sw") else {
             return ExitCode::FAILURE;
@@ -8927,7 +8975,12 @@ fn fmt_command(files: &[PathBuf], check: bool, project: Option<&Path>) -> ExitCo
             if file == Path::new("-") {
                 stdin = true;
             } else if file.is_dir() {
-                for path in sw_files_in(file) {
+                let found = sw_files_in(file);
+                if found.is_empty() {
+                    eprintln!("error: there's no .sw file in {}", file.display());
+                    failure = true;
+                }
+                for path in found {
                     if deliberately_unformatted(&path) {
                         skipped.push(path);
                     } else {
@@ -8945,7 +8998,6 @@ fn fmt_command(files: &[PathBuf], check: bool, project: Option<&Path>) -> ExitCo
         }
     }
 
-    let mut failure = false;
     let mut would_change = false;
     if stdin {
         let mut text = String::new();
@@ -10220,13 +10272,9 @@ fn report(sources: &SourceMap, diagnostics: &[Diagnostic]) {
 
 /// `dev fmt-tree`: the formatter's report over files and folders.
 fn fmt_tree_command(paths: &[PathBuf], print: bool) -> ExitCode {
-    let mut files = Vec::new();
-    for path in paths {
-        if let Err(e) = sw_files(path, &mut files) {
-            eprintln!("error: {}: {e}", path.display());
-            return ExitCode::FAILURE;
-        }
-    }
+    let Some(files) = sw_files_of(paths) else {
+        return ExitCode::FAILURE;
+    };
     let mut total = stitchwort_fmt::printer::TreeStats::default();
     let (mut refused, mut failed, mut unstable) = (0, 0, 0);
     let (mut long_before, mut long_after) = (0, 0);
@@ -10285,13 +10333,9 @@ fn fmt_tree_command(paths: &[PathBuf], print: bool) -> ExitCode {
 
 /// `dev tokens`: the tokens with trivia after rule N, one line a token.
 fn tokens_command(paths: &[PathBuf]) -> ExitCode {
-    let mut files = Vec::new();
-    for path in paths {
-        if let Err(e) = sw_files(path, &mut files) {
-            eprintln!("error: {}: {e}", path.display());
-            return ExitCode::FAILURE;
-        }
-    }
+    let Some(files) = sw_files_of(paths) else {
+        return ExitCode::FAILURE;
+    };
     let id = SourceMap::new().next_id();
     let mut status = ExitCode::SUCCESS;
     for file in &files {
@@ -10647,13 +10691,9 @@ fn cache_compare_command(a: &Path, b: &Path) -> ExitCode {
 }
 
 fn doc_command(paths: &[PathBuf]) -> ExitCode {
-    let mut files = Vec::new();
-    for path in paths {
-        if let Err(e) = sw_files(path, &mut files) {
-            eprintln!("error: {}: {e}", path.display());
-            return ExitCode::FAILURE;
-        }
-    }
+    let Some(files) = sw_files_of(paths) else {
+        return ExitCode::FAILURE;
+    };
     let mut status = ExitCode::SUCCESS;
     for file in &files {
         let text = match std::fs::read_to_string(file) {
@@ -10686,13 +10726,9 @@ fn doc_command(paths: &[PathBuf]) -> ExitCode {
 
 /// `dev passes`: the tree after each tidy pass, per file.
 fn passes_command(paths: &[PathBuf]) -> ExitCode {
-    let mut files = Vec::new();
-    for path in paths {
-        if let Err(e) = sw_files(path, &mut files) {
-            eprintln!("error: {}: {e}", path.display());
-            return ExitCode::FAILURE;
-        }
-    }
+    let Some(files) = sw_files_of(paths) else {
+        return ExitCode::FAILURE;
+    };
     let id = SourceMap::new().next_id();
     let mut status = ExitCode::SUCCESS;
     for file in &files {
@@ -10714,6 +10750,24 @@ fn passes_command(paths: &[PathBuf]) -> ExitCode {
     status
 }
 
+/// The `.sw` files under `paths`, for a `dev` command; `None`, with the error
+/// printed, if one can't be read or has none.
+fn sw_files_of(paths: &[PathBuf]) -> Option<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    for path in paths {
+        let before = files.len();
+        if let Err(e) = sw_files(path, &mut files) {
+            eprintln!("error: {}: {e}", path.display());
+            return None;
+        }
+        if files.len() == before {
+            eprintln!("error: there's no .sw file in {}", path.display());
+            return None;
+        }
+    }
+    Some(files)
+}
+
 /// The `.sw` files under `path`, in name order.
 fn sw_files(path: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     if path.is_dir() {
@@ -10733,13 +10787,9 @@ fn sw_files(path: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 /// `dev tree --expression`: each file parsed as one expression, its tree
 /// printed, or `error: MESSAGE` on standard error if it doesn't parse.
 fn expression_tree_command(paths: &[PathBuf]) -> ExitCode {
-    let mut files = Vec::new();
-    for path in paths {
-        if let Err(e) = sw_files(path, &mut files) {
-            eprintln!("error: {}: {e}", path.display());
-            return ExitCode::FAILURE;
-        }
-    }
+    let Some(files) = sw_files_of(paths) else {
+        return ExitCode::FAILURE;
+    };
     let id = SourceMap::new().next_id();
     let mut status = ExitCode::SUCCESS;
     for file in &files {
@@ -10768,13 +10818,9 @@ fn tree_command(
     parse_only: bool,
     spans: bool,
 ) -> ExitCode {
-    let mut files = Vec::new();
-    for path in paths {
-        if let Err(e) = sw_files(path, &mut files) {
-            eprintln!("error: {}: {e}", path.display());
-            return ExitCode::FAILURE;
-        }
-    }
+    let Some(files) = sw_files_of(paths) else {
+        return ExitCode::FAILURE;
+    };
     let mut texts = Vec::new();
     for file in &files {
         match std::fs::read_to_string(file) {

@@ -43,6 +43,7 @@ mod number_patterns;
 mod open_counts;
 mod operators;
 mod other_arms;
+mod own_calls;
 mod pipe_forms;
 mod postponement;
 mod prelude_errors;
