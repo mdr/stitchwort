@@ -226,6 +226,38 @@ fn a_function_for_a_type_named_as_its_namespace() {
     passes(&load(&files));
 }
 
+/// A function added to an imported type makes a namespace of the type's name
+/// here, `Board.Extra.Board`. The project's `Board` is found after it as before
+/// it, in a type, a body and a test (SW-9349).
+#[test]
+fn a_function_added_to_a_type_hides_no_namespace_of_its_name() {
+    let board = "namespace Board\n\ntype Board = { side: Nat }\n\n\
+                 def Board.area (b: Board): Nat := b.side * b.side\n\n\
+                 def least: Nat := 1\n";
+    let extra = |end: &str| {
+        format!(
+            "namespace Board.Extra\n\nimport Board (Board as Grid)\n\n\
+             def before (b: Board.Board): Nat := b.side\n\n\
+             def Grid.triple (b: Board.Board): Nat := b.side * 3\n\n\
+             def after (b: Board.Board): Nat := Board.Board.area b + Board.least\n\n\
+             test \"typed\" := ((b: Board.Board) => b.side) {{ side = 3 }} == 3\n\n\
+             test \"area\" := Board.Board.area {{ side = 3 }} == 9\n\n\
+             test \"own\" := Board.triple {{ side = 3 }} == 9\n\n\
+             test \"written\" := Board.Board.triple {{ side = 3 }} == Grid.triple {{ side = 3 }}\n{end}"
+        )
+    };
+    passes(&load(&[("board.sw", board), ("extra.sw", &extra(""))]));
+    // What isn't there is said by names that are.
+    let wrong = extra("\ntest \"wrong\" := Board.double { side = 3 } == 6\n");
+    let found = errors(&[("board.sw", board), ("extra.sw", &wrong)]);
+    assert_eq!(codes(&found), ["E-UNKNOWN-NAME"], "{found:#?}");
+    let note = (found[0].notes.iter()).find(|n| n.contains("this file imports"));
+    assert_eq!(
+        note.expect("the other name"),
+        "this file imports `Board.Board` as `Grid`: write the name it has here"
+    );
+}
+
 #[test]
 fn a_failed_declaration_stops_only_what_uses_it() {
     let lib = "namespace Lib\n\ndef f: Nat := True\n\ndef k: Nat := 1\n";
