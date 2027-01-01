@@ -55,6 +55,16 @@ def swapDeep (): {State Game} () := swap ()
 def swapAndMark (n: Nat): {State Game} () :=
   swapDeep ()
   markDeep n
+def putBack (game: Game): {State Game} () := State.put game
+def putBackDeep (game: Game): {State Game} () := putBack game
+def putBackLate (n: Nat) (game: Game): {State Game} () := match n with
+  | Zero => State.put game
+  | Succ k => putBackLate k game
+def markOften (n: Nat): {State Game} () := match n with
+  | Zero => ()
+  | Succ k =>
+    mark k
+    markOften k
 def pick (k: Nat) (old: Game) (new: Game): Game := match k with
   | Zero =>
     let first := old.cells.getOr 1 0
@@ -675,6 +685,37 @@ fn changes_and_reads_several_calls_away_are_warned_of() {
             1,
             1,
         ),
+    ];
+    check_rows(&rows);
+}
+
+/// An old state put back in an arm, or by a function called, is what the handler
+/// holds from then on, also where something else holds it all through the call
+/// (SW-9307).
+#[test]
+fn a_state_put_back_in_an_arm_or_by_a_call_is_known_to_be_old() {
+    let put = "match n with\n  | Zero => ()\n  | Succ m => State.put old";
+    let put_below = "match n with\n  | Zero => ()\n  | Succ m => match m with\n    | Zero => State.put old\n    | Succ _ => ()";
+    let counted = "let n := old.turn - 2";
+    let all_new = "State.modify (g => start 5)";
+    let old_f = "let f: Nat → Nat := (i: Nat) => i + old.turn";
+    let set_f = "State.modify (g => { g | cells = g.cells.set 1 (f 2) })";
+    let from_old = "match n with\n  | Zero => ()\n  | Succ m => State.modify (setFrom old)";
+    let rows: [(&[&str], u64, usize); 11] = [
+        // A function that only reads the old state gives nothing of it back.
+        (&[SET, "State.modify (setFrom old)", SET_OLD_TURN], 1, 1),
+        (&[counted, SET, from_old, SET_OLD_TURN], 1, 1),
+        (&[counted, SET, old_f, put, set_f], 2, 2),
+        (&[counted, SET, old_f, put_below, set_f], 2, 2),
+        (&[SET, "putBack old", SET_OLD_TURN], 2, 2),
+        (&[SET, "putBackDeep old", SET_OLD_TURN], 2, 2),
+        (&[SET, "putBackLate 2 old", SET_OLD_TURN], 2, 2),
+        // Where the whole of it was new before.
+        (&[counted, all_new, put, SET_OLD_TURN], 1, 1),
+        (&[all_new, "putBack old", SET_OLD_TURN], 1, 1),
+        // Given only to be read, and the change after it is in place.
+        (&[SET, "markFrom old 1", SET_OLD_TURN], 1, 1),
+        (&[all_new, "markOften 2", SET_OLD_TURN], 0, 0),
     ];
     check_rows(&rows);
 }

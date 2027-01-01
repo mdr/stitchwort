@@ -19,6 +19,7 @@
 //! and `<` are its instances', as on any type with them. What it adds is
 //! numerals, decimals read exactly, and `/` (`Rat.div`).
 
+use std::cell::Cell;
 use std::rc::Rc;
 use stitchwort_core::Ev;
 
@@ -1237,6 +1238,8 @@ struct Leaf<'a> {
     /// An operand of `=` that is a computation: inferred without running it
     /// (D1140 (a), docs/proposals/effect-polymorphism.md).
     passed: bool,
+    /// Waits for the other sides ([`Reading::OthersFirst`]).
+    aside: bool,
     state: State,
 }
 
@@ -1288,10 +1291,25 @@ struct Group<'a> {
     subs: bool,
     negs: bool,
     muls: bool,
-    /// An equation read again with its comparison sides as `Bool`s
-    /// ([`group_tried`]): a side that is `<` or `<=` doesn't decide the
-    /// group's type, and is checked against the type the others decide.
-    bool_comparisons: bool,
+    /// How the sides of an equation are read.
+    reading: Reading,
+}
+
+/// How the sides of an equation (`=`, `!=`, `==`) that is or has a comparison
+/// are read ([`group`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Reading {
+    /// In order, each on its own until one decides the group's type: a
+    /// comparison is a proposition.
+    #[default]
+    AsWritten,
+    /// As written, but a side with a comparison inside that would decide on a
+    /// type of propositions (`Some (a < b)` on `Option Prop`), or that is a
+    /// pair with one in it, waits until no other side decides (SW-9319).
+    OthersFirst,
+    /// A side that is a comparison doesn't decide, and is checked against the
+    /// type the others decide: a `Bool`, or there is none (SW-944).
+    BoolComparisons,
 }
 
 /// What decided the group's type, for error messages.
@@ -1400,6 +1418,7 @@ impl<'a> Group<'a> {
             op,
             bare: any_literal(expr),
             passed: false,
+            aside: false,
             state: State::Waiting,
         });
         Node::Leaf(self.leaves.len() - 1)
@@ -1528,9 +1547,9 @@ impl<'a> Group<'a> {
     }
 
     /// Whether leaf `i` waits for the others to decide the group's type: a
-    /// comparison side read as a `Bool` ([`Group::bool_comparisons`]).
+    /// comparison side read as a `Bool` ([`Reading::BoolComparisons`]).
     fn waits(&self, i: usize) -> bool {
-        self.bool_comparisons && is_order(self.leaves[i].expr)
+        self.reading == Reading::BoolComparisons && is_proposition(self.leaves[i].expr)
     }
 
     /// Whether the group has numeric syntax, so that it defaults to `Nat`.
@@ -1583,43 +1602,89 @@ pub(crate) fn group(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Resu
     // (the other side is a `Bool`, as in `(m < k) = (m < k && b)`), with
     // everything it did undone, the comparison sides are read as `Bool`s,
     // as if written `((m < k): Bool)` (SW-944). If that fails too, the
-    // first error is reported.
-    if let Expr::Binary(BinOp::Eq | BinOp::Ne(_), a, b, _) = expr
-        && (is_order(a) || is_order(b))
-        && cx.e.decl.late_literals.get() == 0
-    {
-        let snapshot = crate::undo::Snapshot::take(cx);
-        let first = match group_literals(cx, expr, expected, false) {
+    // first error is reported, unless nothing decides a comparison.
+    //
+    // A comparison inside a side (`Some (m < k) = Some b`) waits for the
+    // other side from the start (SW-9319), and the equation is read as
+    // written if that fails.
+    let Expr::Binary(BinOp::Eq | BinOp::Ne(_) | BinOp::EqEq, a, b, _) = expr else {
+        return group_literals(cx, expr, expected, Reading::AsWritten, &Cell::new(false));
+    };
+    let as_sides = comparison_side(a) || comparison_side(b);
+    if !(as_sides || has_comparison(a) || has_comparison(b)) || cx.e.decl.late_literals.get() != 0 {
+        return group_literals(cx, expr, expected, Reading::AsWritten, &Cell::new(false));
+    }
+    let set_aside = Cell::new(false);
+    let mut snapshot = crate::undo::Snapshot::take(cx);
+    let mut first = match group_literals(cx, expr, expected, Reading::OthersFirst, &set_aside) {
+        Err(e) if !crate::undo::fatal(&e) && !snapshot.drafted_since(cx) => e,
+        done => return done,
+    };
+    if set_aside.get() {
+        snapshot.restore(cx);
+        snapshot = crate::undo::Snapshot::take(cx);
+        first = match group_literals(cx, expr, expected, Reading::AsWritten, &set_aside) {
             Err(e) if !crate::undo::fatal(&e) && !snapshot.drafted_since(cx) => e,
-            done => return done,
-        };
-        let said = snapshot.restore_saying(cx);
-        let again = crate::undo::Snapshot::take(cx);
-        return match group_literals(cx, expr, expected, true) {
-            Err(e) if !crate::undo::fatal(&e) => {
-                let second = again.restore_saying(cx).with(e);
-                Err(said.again_after(cx, first, &second))
-            }
-            done => crate::retries::ran_out_after(&first, done),
+            done => return crate::retries::ran_out_after(&first, done),
         };
     }
-    group_literals(cx, expr, expected, false)
+    if !as_sides {
+        return Err(first);
+    }
+    let said = snapshot.restore_saying(cx);
+    let again = crate::undo::Snapshot::take(cx);
+    match group_literals(cx, expr, expected, Reading::BoolComparisons, &set_aside) {
+        Err(e) if !crate::undo::fatal(&e) => {
+            // That nothing decides a side is why it can't be a `Bool`.
+            let undecided = e.kind == ErrorKind::NoInstance;
+            let second = again.restore_saying(cx).with(e);
+            if undecided {
+                return Err(second);
+            }
+            Err(said.again_after(cx, first, &second))
+        }
+        done => crate::retries::ran_out_after(&first, done),
+    }
 }
 
-/// Whether `expr` is `a < b` or `a <= b` (`>` and `>=` are written with
-/// them).
-fn is_order(expr: &Expr) -> bool {
-    matches!(expr, Expr::Binary(BinOp::Lt | BinOp::Le, ..))
+/// Whether `expr` is a comparison that is a proposition: `a = b`, `a != b`,
+/// `a < b`, `a <= b` (`>` and `>=` are written with them), `x ∈ c` or `a ⊆ b`.
+fn is_proposition(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::Binary(
+            BinOp::Eq | BinOp::Ne(_) | BinOp::Lt | BinOp::Le | BinOp::In | BinOp::Subset,
+            ..
+        )
+    )
+}
+
+/// Whether `expr`, a side of an equation, is a comparison to read again as a
+/// `Bool`. Not one with such a side itself, which has been read twice already:
+/// each level of `((a = b) = c) = d` would double the work.
+fn comparison_side(expr: &Expr) -> bool {
+    match expr {
+        Expr::Binary(_, a, b, _) => {
+            is_proposition(expr) && !is_proposition(a) && !is_proposition(b)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `expr` isn't a comparison but has one inside.
+fn has_comparison(expr: &Expr) -> bool {
+    !is_proposition(expr) && contains(expr, is_proposition)
 }
 
 fn group_literals(
     cx: &mut Ctx,
     expr: &Expr,
     expected: Option<&Value>,
-    bool_comparisons: bool,
+    reading: Reading,
+    set_aside: &Cell<bool>,
 ) -> Result<(Term, Value)> {
     let group_in = |cx: &mut Ctx, expr: &Expr, expected: Option<&Value>| {
-        group_with(cx, expr, expected, bool_comparisons)
+        group_with(cx, expr, expected, reading, set_aside)
     };
     if !matches!(expr, Expr::Neg(_, _, NegForm::Argument)) {
         return group_in(cx, expr, expected);
@@ -1733,15 +1798,14 @@ pub(crate) fn long_chain_note(expr: &Expr, e: Diagnostic) -> Diagnostic {
 type Sides = (Node, Option<Node>);
 
 /// The group `expr` taken apart into its leaves, none elaborated yet: the
-/// group, its comparison if it is one, and its sides. With
-/// `bool_comparisons`, its comparison sides are read as `Bool`s (SW-944).
+/// group, its comparison if it is one, and its sides.
 fn prepare<'a>(
     cx: &mut Ctx,
     expr: &'a Expr,
-    bool_comparisons: bool,
+    reading: Reading,
 ) -> Result<(Group<'a>, Option<BinOp>, Sides)> {
     let mut g = Group {
-        bool_comparisons,
+        reading,
         ..Group::default()
     };
     let (top, sides) = match expr {
@@ -1775,6 +1839,36 @@ fn prepare<'a>(
     Ok((g, top, sides))
 }
 
+/// A comparison with a `_` for a side where a function is expected, in which
+/// `_` may have been meant for its argument (`xs.any (_ == path)`): `e`, its
+/// type mismatch, with the section that says it.
+pub(crate) fn hole_compared_note(expr: &Expr, e: Diagnostic) -> Diagnostic {
+    let Expr::Binary(op, a, b, _) = expr else {
+        return e;
+    };
+    // An error inside a side is about that, not about the comparison.
+    if e.is_resource() || e.primary_span() != Some(expr.span()) {
+        return e;
+    }
+    let op = op_text(*op);
+    let (section, body) = match (&**a, &**b) {
+        (Expr::Hole(_), Expr::Hole(_)) => return e,
+        (Expr::Hole(_), other) => {
+            let other = crate::queue::syntax(other);
+            (format!("({op} {other})"), format!("x {op} {other}"))
+        }
+        (other, Expr::Hole(_)) => {
+            let other = crate::queue::syntax(other);
+            (format!("({other} {op})"), format!("{other} {op} x"))
+        }
+        _ => return e,
+    };
+    e.with_note(format!(
+        "a `_` stands for a value that the compiler is to work out, not for a function's \
+         argument: leave it out, `{section}`, or name the argument, `x => {body}`"
+    ))
+}
+
 /// For `_ + 1` where a function is expected, as if `_` were its parameter.
 const HOLE_AS_PARAMETER: &str = "a `_` stands for a value that the compiler is to work out, not \
                                  for a function's argument: name the argument, as in `n => n + 1`";
@@ -1792,9 +1886,10 @@ fn group_with(
     cx: &mut Ctx,
     expr: &Expr,
     expected: Option<&Value>,
-    bool_comparisons: bool,
+    reading: Reading,
+    set_aside: &Cell<bool>,
 ) -> Result<(Term, Value)> {
-    let (mut g, top, sides) = prepare(cx, expr, bool_comparisons)?;
+    let (mut g, top, sides) = prepare(cx, expr, reading)?;
     // Comparisons constrain their operands, not their result.
     let expected = if top.is_some() { None } else { expected };
     let what = what(top);
@@ -1892,7 +1987,7 @@ fn group_with(
             continue;
         }
         if !g.waits(i) {
-            decided = infer_leaf(cx, &mut g, i, equality)?;
+            decided = infer_or_set_aside(cx, &mut g, i, equality, set_aside)?;
         }
     }
     if quantities && let Some((q, i)) = inferred_quantity(cx, &g)? {
@@ -1934,8 +2029,13 @@ fn group_with(
         }
     }
 
-    // 4. Pass 2: the rest, except bare literals.
-    for i in 0..g.leaves.len() {
+    // 4. Pass 2: the rest, except bare literals. One that waits for the others
+    // ([`Reading::OthersFirst`]) is left for a second round.
+    let count = g.leaves.len();
+    for (last, i) in (0..count)
+        .map(|i| (false, i))
+        .chain((0..count).map(|i| (true, i)))
+    {
         if g.leaves[i].bare || !matches!(g.leaves[i].state, State::Waiting) {
             continue;
         }
@@ -1984,9 +2084,12 @@ fn group_with(
                 let term = check_leaf(cx, &g, i, &t, decider, what)?;
                 g.leaves[i].state = State::Done(term);
             }
-            None if g.waits(i) => {}
+            None if g.waits(i) || (g.leaves[i].aside && !last) => {}
             None => {
-                decided = infer_leaf(cx, &mut g, i, equality)?;
+                decided = match last {
+                    true => infer_leaf(cx, &mut g, i, equality)?,
+                    false => infer_or_set_aside(cx, &mut g, i, equality, set_aside)?,
+                };
                 if quantities && let Some((q, i)) = inferred_quantity(cx, &g)? {
                     let decider = Decider::Leaf(i);
                     return quantity::group(
@@ -2070,7 +2173,7 @@ fn group_with(
         }
     }
     let Some((t, decider)) = decided else {
-        if g.bool_comparisons {
+        if g.reading == Reading::BoolComparisons {
             return Err(Diagnostic::error(
                 "E-TYPE-MISMATCH",
                 "no side of the equation decides its type",
@@ -2231,7 +2334,7 @@ fn queue_group(
     let item = NumberGroup {
         expr: expr.clone(),
         decimal: g.has_decimal(),
-        bool_comparisons: g.bool_comparisons,
+        reading: g.reading,
         states: g.leaves.into_iter().map(|l| l.state).collect(),
         expected: expected.cloned(),
         t: t.clone(),
@@ -2246,8 +2349,8 @@ struct NumberGroup {
     expr: Expr,
     /// Whether it has a decimal literal, which sets its default.
     decimal: bool,
-    /// As the group was read (SW-944).
-    bool_comparisons: bool,
+    /// As the group was read.
+    reading: Reading,
     states: Vec<State>,
     expected: Option<Value>,
     t: Value,
@@ -2260,7 +2363,7 @@ impl crate::queue::Check for NumberGroup {
     }
 
     fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
-        let (mut g, top, sides) = prepare(cx, &self.expr, self.bool_comparisons)?;
+        let (mut g, top, sides) = prepare(cx, &self.expr, self.reading)?;
         for (leaf, state) in g.leaves.iter_mut().zip(&self.states) {
             leaf.state = state.clone();
         }
@@ -2483,6 +2586,88 @@ fn equation(cx: &mut Ctx, op: BinOp, a: Term, b: Term, t: &Value) -> Result<(Ter
 /// undoes what it did (`undo.rs`) and gives `None`.
 pub(crate) fn attempt<T>(cx: &mut Ctx, f: impl FnOnce(&mut Ctx) -> Result<T>) -> Result<Option<T>> {
     crate::undo::attempt(cx, f)
+}
+
+/// [`infer_leaf`], unless leaf `i` is to wait for the other sides
+/// ([`Reading::OthersFirst`]): then it is left as it was, and `set_aside` says
+/// so. That a number literal in it makes a leaf wait (`has_number`) must not be
+/// what decides whether `Some (x != y) = Some True` is between `Bool`s.
+fn infer_or_set_aside(
+    cx: &mut Ctx,
+    g: &mut Group,
+    i: usize,
+    equality: bool,
+    set_aside: &Cell<bool>,
+) -> Result<Option<(Value, Decider)>> {
+    let expr = g.leaves[i].expr;
+    if g.reading != Reading::OthersFirst || !equality || !has_comparison(expr) {
+        return infer_leaf(cx, g, i, equality);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let found = infer_leaf(cx, g, i, equality);
+    let waits = match &found {
+        Ok(Some((ty, _))) => of_propositions(cx, ty)?,
+        Ok(None) => false,
+        // A pair's parts are data, so one with a comparison can't be inferred.
+        Err(e) => !crate::undo::fatal(e) && contains(expr, pairs_a_comparison),
+    };
+    // Each level of equations inside equations that waits is read twice.
+    if !waits || nested_comparisons(expr) > MAX_NESTED || snapshot.drafted_since(cx) {
+        return found;
+    }
+    snapshot.restore(cx);
+    g.leaves[i].state = State::Waiting;
+    g.leaves[i].aside = true;
+    set_aside.set(true);
+    Ok(None)
+}
+
+/// How many comparisons deep a side may be and still wait for the others.
+const MAX_NESTED: usize = 4;
+
+/// How many comparisons, each inside the one before, `expr` has: 2 for `Some
+/// (Some (a < b) = Some c)`.
+fn nested_comparisons(expr: &Expr) -> usize {
+    let found = std::cell::RefCell::new(Vec::new());
+    contains(expr, |e| {
+        if is_proposition(e) {
+            found.borrow_mut().push(e.span());
+        }
+        false
+    });
+    let mut found = found.into_inner();
+    found.sort_by_key(|s| (s.start, std::cmp::Reverse(s.end)));
+    let (mut around, mut deepest) = (Vec::new(), 0);
+    for span in found {
+        while around.last().is_some_and(|end| *end < span.end) {
+            around.pop();
+        }
+        around.push(span.end);
+        deepest = deepest.max(around.len());
+    }
+    deepest
+}
+
+fn pairs_a_comparison(expr: &Expr) -> bool {
+    matches!(expr, Expr::Tuple(a, b, _) if is_proposition(a) || is_proposition(b))
+}
+
+/// Whether `ty` is a type of data made of propositions: `Option Prop`, `List
+/// (Option Prop)`.
+fn of_propositions(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    let Value::Data(_, args) = force(&g, ty.clone())? else {
+        return Ok(false);
+    };
+    let mut pending: Vec<Value> = args.to_vec();
+    while let Some(arg) = pending.pop() {
+        match force(&g, arg)? {
+            Value::Sort(Sort::Prop) => return Ok(true),
+            Value::Data(_, args) => pending.extend(args.iter().cloned()),
+            _ => {}
+        }
+    }
+    Ok(false)
 }
 
 /// Infers leaf `i` (steps 2 and 4): the decision it makes, if any. A leaf

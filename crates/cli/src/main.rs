@@ -4908,7 +4908,7 @@ fn search_counterexamples(
     let mut weak = 0;
     for (search, (verdict, line)) in searches.iter().zip(verdicts) {
         counts[verdict as usize] += 1;
-        if verdict == Verdict::NoneFound && search.weak_evidence().is_some() {
+        if verdict == Verdict::NoneFound && search.is_weak() {
             weak += 1;
         }
         if !shown(search, verdict) {

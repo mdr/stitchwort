@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-NONE] Error: no way to decide `f ≠ g`
+   ╭─[ reject/not-equal-nothing-decides.sw:6:34 ]
+   │
+ 6 │ theorem apart (f g: Nat → Nat): (f != g) = True := byComputing
+   │                                  ───┬──  
+   │                                     ╰──── this is a proposition, and nothing decides it
+   │ 
+   │ Note: a `Bool` is expected here, and a proposition is turned into one only if it has a decision procedure: an `instance` returning `Decidable …`
+───╯

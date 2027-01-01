@@ -883,6 +883,40 @@ fn a_numeral_let_does_not_stop_the_walk_being_reused() {
     });
 }
 
+/// Each numeral in a text (`"${n}"`) waits for its type until the end of the
+/// definition, and each that is settled there has the others asked about
+/// again: in a few steps, with no message made (SW-9321). Before, 400 such
+/// lines took 3.8 times the steps of 200, 4.4 M.
+#[test]
+fn numerals_shown_in_a_long_block_are_settled_cheaply() {
+    isolated("numerals_shown_in_a_long_block_are_settled_cheaply", || {
+        const ROOMY: usize = 256 * 1024 * 1024;
+        with_stack(ROOMY, || {
+            let block = |n: usize| {
+                let lines: String = (1..=n)
+                    .map(|i| format!("  let x{i}: Text := \"${{{i}}}\"\n"))
+                    .collect();
+                format!("def f (a: Text): Text :=\n{lines}  x{n}\n")
+            };
+            let mut session = Session::for_stack(ROOMY);
+            let mark = session.mark();
+            let mut steps = |n: usize| {
+                let before = session.elab.kernel.machine.budget.total_work();
+                assert_eq!(first_error(&mut session, "x.sw", &block(n)), None);
+                let taken = session.elab.kernel.machine.budget.total_work() - before;
+                session.rewind(&mark);
+                taken
+            };
+            // Once unmeasured, for what the library's first use takes.
+            steps(10);
+            let (small, large) = (steps(200), steps(400));
+            println!("{small} steps for 200 lines, {large} for 400");
+            assert!(large < small * 3, "{small} then {large}");
+            assert!(large < 1_000_000, "{large}");
+        });
+    });
+}
+
 /// A pattern `let` is a `match` whose alternative holds the rest of the
 /// block (docs/proposals/syntax-conveniences.md §5.5), so those nest too.
 #[test]

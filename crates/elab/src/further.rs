@@ -401,6 +401,12 @@ impl Checks {
         }
     }
 
+    /// Whether a try since the last [`Checks::begin_leaves`] has left something
+    /// to [`Checks::allowed_alone`].
+    pub(crate) fn leaves(&self) -> bool {
+        self.noted_alone.get()
+    }
+
     /// Before a try of which [`Checks::end_leaves`] tells whether it left
     /// something to [`Checks::allowed_alone`].
     pub(crate) fn begin_leaves(&self) -> bool {

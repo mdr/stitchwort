@@ -1524,6 +1524,7 @@ impl Elaborator {
             operation_values: context.values,
             changes_by: Vec::new(),
             hands_back: Vec::new(),
+            gives_nothing: HashSet::default(),
             operand: None,
             verdicts: Vec::new(),
             told: Vec::new(),
@@ -2043,6 +2044,10 @@ struct An<'a> {
     changes_by: Vec<DataId>,
     /// [`Summary::hands_back`], in the order met.
     hands_back: Vec<DataId>,
+    /// The uses, by their nodes, in functions given to operations that leave
+    /// nothing with the handler but what is new and what it held already
+    /// ([`Leaves::holds_no_other`]).
+    gives_nothing: HashSet<usize>,
     /// A function (its node) that a computation answers with, and that a bind
     /// then gives to this operation, with its type ([`An::note_operand`]).
     operand: Option<(usize, (DataId, usize), Rc<Term>)>,
@@ -2135,6 +2140,19 @@ enum Leaves {
     Fields { new: Vec<Step>, same: Vec<Step> },
 }
 
+impl Leaves {
+    /// Whether each field of a value of fields `all` is new or what it was.
+    fn holds_no_other(&self, all: Option<&[Step]>) -> bool {
+        match (self, all) {
+            (Leaves::New, _) => true,
+            (Leaves::Fields { new, same }, Some(all)) => {
+                all.iter().all(|s| new.contains(s) || same.contains(s))
+            }
+            (Leaves::Fields { .. }, None) => false,
+        }
+    }
+}
+
 /// The parameter of a function given to an operation, as a [`Root`].
 const GIVEN: usize = usize::MAX;
 
@@ -2221,11 +2239,22 @@ impl Replaced {
         of
     }
 
-    /// Leaves out the fields that are no longer new after a call that has left
-    /// the value as `left` says, these counted.
+    /// Leaves out what is no longer new after a call that has left the value as
+    /// `left` says, this counted.
     fn narrow(&mut self, left: &[Replaced]) {
-        if let (Some(new), Some(still)) = (&mut self.new, Replaced::parts(left)) {
-            new.retain(|s| still.contains(s));
+        match (&mut self.new, Replaced::parts(left)) {
+            (Some(new), Some(still)) => new.retain(|s| still.contains(s)),
+            (None, Some(still)) => self.new = Some(still),
+            (_, None) => {}
+        }
+    }
+
+    /// Whether all that `before` says is new is so by `after` too.
+    fn keeps(before: &[Replaced], after: &[Replaced]) -> bool {
+        match (Replaced::parts(before), Replaced::parts(after)) {
+            (_, None) => true,
+            (None, Some(_)) => false,
+            (Some(before), Some(after)) => before.iter().all(|s| after.contains(s)),
         }
     }
 
@@ -3821,6 +3850,13 @@ impl An<'_> {
             let given_any = matches!(peel(t), Term::App(..));
             let start = self.end(t, lf).saturating_sub(usize::from(given_any));
             if let (Term::Def(named), given) = crate::time::spine(peel(t)) {
+                replacing = Some(*named).filter(|named| {
+                    self.e.analysable(*named) && given.len() + 1 == self.e.call_arity(*named)
+                });
+                if let (Some(named), Some(ty)) = (replacing, ty) {
+                    let left = self.left_by(named, ty);
+                    self.note_gives_nothing(t, &left, ty, lf);
+                }
                 let own = self.operand_own(ability, (ptr(peel(t)), start), ty, lf);
                 for v in &mut self.verdicts[before..] {
                     let the_handlers = v.reason == Reason::FieldFunction
@@ -3838,13 +3874,13 @@ impl An<'_> {
                         (v.reason, v.at) = why;
                     }
                 }
-                replacing = Some(*named).filter(|named| {
-                    self.e.analysable(*named) && given.len() + 1 == self.e.call_arity(*named)
-                });
             }
             self.note_inside(before, &callers(self, start));
             if let (Some(named), Some(ty)) = (replacing, ty) {
-                self.note_replaced_by((ability, op), ptr(peel(t)), named, ty, lf);
+                let node = ptr(peel(t));
+                let closure = lf.closure_of.get(&node).copied().flatten();
+                let left = self.left_by(named, ty);
+                self.replaces((ability, op), (node, closure), left, ty, lf);
             } else {
                 self.keep_new(ability, |_| false);
             }
@@ -4103,6 +4139,7 @@ impl An<'_> {
                                 o.key == h.key
                                     && o.idx < start
                                     && !except.iter().any(|r| r.by == o.ptr)
+                                    && !self.gives_nothing.contains(&o.ptr)
                                     && !only_read(o, v.closures, Held::Given, lf)
                             })
                         })
@@ -4170,22 +4207,27 @@ impl An<'_> {
             let same = others.into_iter().filter(|s| is_same(*s)).collect();
             Leaves::Fields { new, same }
         };
+        self.note_gives_nothing(body, &left, ty, lf);
         let closure = lf.closure_flows.get(&node).and_then(|(outer, _)| *outer);
         self.replaces(operation, (node, closure), left, ty, lf);
     }
 
-    /// [`Self::note_replaced`] for the definition `named`, given its first
-    /// arguments if any, by what its result may share.
-    fn note_replaced_by(
-        &mut self,
-        operation: (DataId, usize),
-        node: usize,
-        named: DefId,
-        ty: &Term,
-        lf: &Leaf,
-    ) {
+    /// Notes the uses in `t`, a function of type `ty` given to an operation, if
+    /// all that it leaves is `left` ([`An::gives_nothing`]).
+    fn note_gives_nothing(&mut self, t: &Term, left: &Leaves, ty: &Term, lf: &Leaf) {
+        if left.holds_no_other(self.state_steps(ty).as_deref()) {
+            let inside: HashSet<usize> = t.subterms().map(|(t, _)| ptr(t)).collect();
+            let uses = lf.occs.iter().map(|o| o.ptr).filter(|p| inside.contains(p));
+            self.gives_nothing.extend(uses);
+        }
+    }
+
+    /// What the definition `named`, a function of type `ty` once given its
+    /// first arguments if any, leaves with the handler: by what its result may
+    /// share.
+    fn left_by(&self, named: DefId, ty: &Term) -> Leaves {
         let of = self.e.call_arity(named) - 1;
-        let left = match &self.e.summary_so_far(named).result {
+        match &self.e.summary_so_far(named).result {
             Res::Fresh => Leaves::New,
             Res::Unknown => Leaves::Fields {
                 new: Vec::new(),
@@ -4212,9 +4254,7 @@ impl An<'_> {
                 let same = others.into_iter().filter(is_same).collect();
                 Leaves::Fields { new, same }
             }
-        };
-        let closure = lf.closure_of.get(&node).copied().flatten();
-        self.replaces(operation, (node, closure), left, ty, lf);
+        }
     }
 
     /// Notes that the function at `node`, of type `ty` and in the closure
@@ -4315,14 +4355,17 @@ impl An<'_> {
         lf: &Leaf,
     ) -> (Option<Why>, Vec<Reached>) {
         let mut reached = Vec::new();
-        if let Some(FromCaller {
-            kept: Some(why), ..
-        }) = value.caller
-        {
-            return (Some(why), reached);
+        let mut kept = value.caller.and_then(|c| c.kept);
+        // That it is held says nothing of which arguments are it.
+        let answered = |kept: Option<Why>| kept.is_some() && call.is_none();
+        if answered(kept) {
+            return (kept, reached);
         }
         for holder in value.holders.iter().filter(|h| !lf.unread(h.key)) {
             for o in lf.occs.iter().filter(|o| o.key == holder.key) {
+                if answered(kept) {
+                    return (kept, reached);
+                }
                 let why = holder.why.unwrap_or_else(|| {
                     let reason = if o.closures > value.closures {
                         Reason::Captured
@@ -4332,7 +4375,8 @@ impl An<'_> {
                     (reason, self.place_of(o, &[]))
                 });
                 if o.idx >= start {
-                    return (Some(why), reached);
+                    kept.get_or_insert(why);
+                    continue;
                 }
                 let Some((flow, held)) = goes_on(o, value.closures, holder.held, lf) else {
                     continue;
@@ -4341,11 +4385,11 @@ impl An<'_> {
                 if self.held_from(from, start, call, lf, &mut |by, held| {
                     reached.push(Reached { by, held, why });
                 }) {
-                    return (Some(why), reached);
+                    kept.get_or_insert(why);
                 }
             }
         }
-        (None, reached)
+        (kept, reached)
     }
 
     /// Whether what the use at the node `from.2` put into the flow `from.0` is
@@ -4362,7 +4406,11 @@ impl An<'_> {
     ) -> bool {
         let mut seen: HashSet<(usize, Held, usize)> = HashSet::default();
         let mut work = vec![from];
+        let mut kept = false;
         while let Some((at, held, by)) = work.pop() {
+            if kept && call.is_none() {
+                return true;
+            }
             if !seen.insert((at, held, by)) {
                 continue;
             }
@@ -4372,21 +4420,24 @@ impl An<'_> {
                 continue;
             }
             if at == 0 || lf.end.get(&flow.node).is_none_or(|end| *end > start) {
-                return true;
+                kept = true;
+                continue;
             }
             if !flow.may_hold(held) {
                 continue;
             }
             match flow.to {
                 To::Outer => work.push((flow.outer, held, by)),
-                To::Handler => return true,
+                To::Handler => kept = true,
                 To::Variable(key) => {
                     let Some(closures) = lf.bound_inside(key) else {
-                        return true;
+                        kept = true;
+                        continue;
                     };
                     for o in lf.occs.iter().filter(|o| o.key == key) {
                         if o.idx >= start {
-                            return true;
+                            kept = true;
+                            continue;
                         }
                         let on = goes_on(o, closures, held, lf);
                         work.extend(on.map(|(flow, held)| (flow, held, o.ptr)));
@@ -4394,7 +4445,7 @@ impl An<'_> {
                 }
             }
         }
-        false
+        kept
     }
 
     /// Whether the leaf's result may hold an array of a value that goes into
@@ -4449,9 +4500,10 @@ impl An<'_> {
         lf: &Leaf,
     ) {
         let def = self.e.kernel.def(callee);
-        // One that changes no array may still move one from a field to another.
+        // One that changes no array may still move one from a field to another,
+        // or give back to the handler what was read from it.
         let mut moves: Vec<DataId> = (self.operation_values.iter())
-            .filter(|v| v.replaced.iter().any(|r| r.new.is_some()))
+            .filter(|v| !v.replaced.is_empty())
             .map(|v| v.ability)
             .collect();
         moves.retain(|a| {
@@ -4459,8 +4511,10 @@ impl An<'_> {
         });
         let lifted = def.name().contains(".%match");
         let Some(changes_by) = changes_by.filter(|_| self.tell) else {
-            for ability in moves {
-                self.keep_new(ability, |_| false);
+            for value in &mut self.operation_values {
+                if moves.contains(&value.ability) {
+                    value.replaced.clear();
+                }
             }
             return;
         };
@@ -4477,7 +4531,12 @@ impl An<'_> {
             let mut holders = Vec::new();
             for (k, (a, _)) in args.iter().enumerate() {
                 for (x, _) in a.subterms() {
-                    holders.extend(reached.iter().filter(|r| r.by == ptr(x)).map(|r| Holder {
+                    // Of a value held all through the call, only what the callee
+                    // can give back to the handler is still of interest.
+                    let passed = (reached.iter())
+                        .filter(|r| r.by == ptr(x))
+                        .filter(|r| kept.is_none() || r.held != Held::Function);
+                    holders.extend(passed.map(|r| Holder {
                         key: (0, k),
                         held: r.held,
                         why: (r.held == Held::Function).then_some(r.why),
@@ -4553,7 +4612,8 @@ impl An<'_> {
     /// again with them, once for each set of values that it is asked with.
     ///
     /// A function met again inside itself with the same values copies nothing
-    /// that the first of the two doesn't. Past [`LOOKS`] or [`LOOKS_DEEP`] one
+    /// that the first of the two doesn't, and is taken to leave new what was so
+    /// before it. If the first turns out not to, nothing is. Past [`LOOKS`] or [`LOOKS_DEEP`] one
     /// that changes an array of theirs (`changes_by`) counts as copying it.
     fn look(
         &self,
@@ -4578,9 +4638,15 @@ impl An<'_> {
         let deep = looks.open.borrow().len() >= LOOKS_DEEP;
         if again || deep || looks.begun.get() >= LOOKS {
             looks.assumed.set(true);
-            return Looked {
-                copies: !again && values.iter().any(|v| changes_by.contains(&v.ability)),
-                left: nothing_new,
+            return match again {
+                true => Looked {
+                    copies: false,
+                    left: Some(values.into_iter().map(|v| v.replaced).collect()),
+                },
+                false => Looked {
+                    copies: values.iter().any(|v| changes_by.contains(&v.ability)),
+                    left: nothing_new,
+                },
             };
         }
         looks.begun.set(looks.begun.get() + 1);
@@ -4591,9 +4657,12 @@ impl An<'_> {
         };
         let found = (self.e).analyse_body(callee, body, self.owning, self.ctors, true, context);
         looks.open.borrow_mut().pop();
+        let as_assumed = !looks.assumed.get()
+            || (found.left.iter().flatten().zip(&values))
+                .all(|(left, v)| Replaced::keeps(&v.replaced, left));
         let looked = Looked {
             copies: !found.inside.is_empty(),
-            left: found.left,
+            left: if as_assumed { found.left } else { nothing_new },
         };
         let outermost = looks.open.borrow().is_empty();
         let mut table = table.borrow_mut();

@@ -68,9 +68,11 @@ use crate::check::{
 use crate::lift::replace_with;
 use crate::matching::same;
 use crate::undo::{Snapshot, fatal};
+pub(crate) use not_found::NotFound;
 
 mod as_written;
 mod in_calls;
+mod not_found;
 mod repeatedly;
 pub use repeatedly::{Closer, ExpandedRule, Expansion, RuleSource, expand_call, expand_file};
 pub(crate) use repeatedly::{NO_RULES, RuleSet, UNUSED_RULE};
@@ -2564,6 +2566,16 @@ fn rewrite_once(
     let mut skipped = under::Skipped::default();
     let level = cx.level();
     let open = equation.open(&lhs_term);
+    let search = match open || repeated.is_some() {
+        true => None,
+        false => not_found::Start::take(cx, rule, index, place, &written, *remaining),
+    };
+    if let Some(search) = &search
+        && let Some(error) = search.known(cx, &equation, goal, remaining)?
+    {
+        note_missed(cx, rule);
+        return Err(error);
+    }
     let written_only = repeated.is_some_and(|r| r.written_only);
     let mut again = None;
     let passed_key = key.clone();
@@ -2853,13 +2865,20 @@ fn rewrite_once(
         &goal_value,
         &found,
     );
-    {
-        let mut places = cx.e.decl.rewrite_places.borrow_mut();
-        if places.chained.contains(&rule.span) {
-            places.missed = Some(rule.span);
-        }
+    note_missed(cx, rule);
+    let error = replaced_by_match(cx, &equation.lhs, place, error);
+    if let Some(search) = search {
+        search.keep(cx, &equation, goal, &error, *remaining)?;
     }
-    Err(replaced_by_match(cx, &equation.lhs, place, error))
+    Err(error)
+}
+
+/// Notes that `rule` found nothing, if it is one of several.
+fn note_missed(cx: &Ctx, rule: &RewriteRule) {
+    let mut places = cx.e.decl.rewrite_places.borrow_mut();
+    if places.chained.contains(&rule.span) {
+        places.missed = Some(rule.span);
+    }
 }
 
 /// Rewrites the goal `current`, whose term is beside it, at each of `sites`, a
@@ -5306,6 +5325,7 @@ pub(crate) struct KeptMotive {
 }
 
 /// A [`Place`] that owns its target's name.
+#[derive(PartialEq, Eq)]
 enum KeptPlace {
     Goal,
     Target(Option<String>),

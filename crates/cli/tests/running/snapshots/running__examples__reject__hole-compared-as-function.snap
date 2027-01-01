@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/hole-compared-as-function.sw:6:61 ]
+   │
+ 6 │ def has (path: Text) (paths: List Text): Bool := paths.any (_ == path)
+   │                                                             ────┬────  
+   │                                                                 ╰────── expected `Text → {_} Bool`, but this has type `Bool`
+   │ 
+   │ Note: a `_` stands for a value that the compiler is to work out, not for a function's argument: leave it out, `(== path)`, or name the argument, `x => x == path`
+───╯

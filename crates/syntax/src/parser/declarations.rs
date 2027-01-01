@@ -683,8 +683,16 @@ impl Parser<'_> {
             names.join(" ")
         );
         if self.peek() != Some(&Tok::Colon) {
+            let note = match (self.peek(), &names[..]) {
+                // As a `∀` in a type may have it, and `search` shows types.
+                (Some(Tok::KwIn), [name]) if !implicit => format!(
+                    "write `({name}: …)`, and what it is a member of as a parameter after it: \
+                     `(isIn: {name} ∈ …)`; `({name} ∈ …)` is for a `∀` or `∃` inside a type"
+                ),
+                _ => format!("write `{written}{close}`"),
+            };
             return Err(error(self.here(), "a parameter needs a type")
-                .with_note(format!("write `{written}{close}`"))
+                .with_note(note)
                 .into());
         }
         self.bump();

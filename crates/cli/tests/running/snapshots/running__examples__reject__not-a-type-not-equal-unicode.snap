@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-NOT-A-TYPE] Error: in a statement, `≠` is the proposition, not a `Bool`
-   ╭─[ reject/not-a-type-not-equal-unicode.sw:3:53 ]
+   ╭─[ reject/not-a-type-not-equal-unicode.sw:3:49 ]
    │
- 3 │ theorem notEqualIsNot (a: Nat) (b: Nat) (d: Bool): (a ≠ b) = !d := byComputing
-   │                                                     ──┬──    ─┬  
-   │                                                       ╰────────── this `≠` is `Not (… = …)`, a proposition, so this `=` compares propositions
+ 3 │ theorem notEqualIsNot (a b: Nat) (c d: Bool): ((a < b) ≠ c) = d := byComputing
+   │                                                 ─────┬────    ┬  
+   │                                                      ╰─────────── this `≠` is `Not (… = …)`, a proposition, so this `=` compares propositions
    │                                                               │  
    │                                                               ╰── but this isn't a proposition
    │ 
