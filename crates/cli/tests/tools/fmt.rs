@@ -160,6 +160,23 @@ fn formats_a_folder() {
     assert_eq!(std::fs::read_to_string(&unformatted).unwrap(), FORMATTED);
 }
 
+/// A folder with no source file is likely a wrong path: `--check` of it isn't
+/// a pass (SW-9333). What else is named is still done.
+#[test]
+fn a_folder_with_no_source_files_is_an_error() {
+    let dir = temp("folder-empty");
+    std::fs::create_dir(dir.join("empty")).unwrap();
+    std::fs::write(dir.join("a.sw"), UNFORMATTED).unwrap();
+    for args in [&["fmt", "--check", "empty"][..], &["fmt", "empty", "a.sw"]] {
+        let output = stitchwort(&dir, args, None);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let err = String::from_utf8_lossy(&output.stderr);
+        assert!(err.contains("there's no .sw file in empty"), "{err}");
+    }
+    let done = std::fs::read_to_string(dir.join("a.sw")).unwrap();
+    assert_eq!(done, FORMATTED);
+}
+
 /// A folder walk leaves hidden folders alone, but a hidden folder named
 /// itself is still walked.
 #[test]

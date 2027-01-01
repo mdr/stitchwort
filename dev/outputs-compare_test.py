@@ -57,6 +57,14 @@ class OutputsCompare(unittest.TestCase):
         done = self.compare(str(self.folder / "examples"), new)
         self.assertIn("no compiler at", done.stderr)
 
+    def test_a_folder_with_no_sources_is_an_error(self):
+        base = self.compiler("base", "echo one")
+        for source in (self.folder / "examples").glob("*.sw"):
+            source.unlink()
+        done = self.compare(base, base)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("no .sw file in", done.stderr)
+
     def test_a_changed_line_and_a_changed_exit_code_are_shown_under_the_file(self):
         base = self.compiler("base", "echo one; echo two")
         new = self.compiler("new", "echo one; [ $file = a.sw ] && echo two && exit; echo three; exit 1")

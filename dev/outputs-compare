@@ -47,7 +47,10 @@ def programs(paths):
         if path.is_file() or (path / "stitchwort.yaml").is_file():
             found.append(path)
         else:
-            found += sorted(path.glob("*.sw"))
+            inside = sorted(path.glob("*.sw"))
+            if not inside:
+                sys.exit(f"outputs-compare: no .sw file in {path}")
+            found += inside
     return found
 
 

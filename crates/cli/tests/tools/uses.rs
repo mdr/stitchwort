@@ -374,3 +374,18 @@ fn a_definition_only_its_own_recursion_uses_is_unused() {
     let dead = listed(&answer(&dead)["dead"]);
     assert_eq!(dead, "R.climb R.halve R.nested R.ping R.pong");
 }
+
+/// A namespace the project doesn't have holds nothing unused, which isn't an
+/// answer to the question (SW-9333).
+#[test]
+fn unused_in_a_namespace_the_project_does_not_have_is_an_error() {
+    let dir = project("unused-unknown");
+    for names in [&["Nope"][..], &["B", "Nope"], &["--dead", "Nope"]] {
+        let args: Vec<&str> = ["uses", "--unused"].iter().chain(names).copied().collect();
+        let out = stitchwort(&dir, &args);
+        let stderr = text(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{names:?}: {stderr}");
+        assert!(stderr.contains("there's no namespace `Nope`"), "{stderr}");
+        assert!(out.stdout.is_empty(), "{names:?}: {}", text(&out.stdout));
+    }
+}
