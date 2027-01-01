@@ -1,5 +1,5 @@
 {
-  "next": 9331,
+  "next": 9333,
   "tickets": [
     {
       "id": 47,
@@ -101606,7 +101606,7 @@
     {
       "id": 9284,
       "title": "A note already shown in the editor that points into a library file moves only when its error is published again, not when only the library file is edited",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101614,10 +101614,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Left by SW-9277, 31 Dec 2026.",
+      "body": "Left by SW-9277, 31 Dec 2026.\n\nEditing a library file moves the notes that point into it at once, with nothing checked again.",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "dedb8d1e7b"
+      ]
     },
     {
       "id": 9285,
@@ -101802,7 +101804,7 @@
     {
       "id": 9295,
       "title": "Std from trial 19: Parse.RunsOn lemmas for mark, peek and takeWhile; splitting what was joined gives the parts back; Nat.toText is all digits; the lines of joined lines",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -101812,13 +101814,13 @@
       "epic": "std-library",
       "body": "docs/reviews/SW-9283-trial-19-ledger.md, finding 8; the trial's own proofs are in docs/reviews/SW-9283-ledger/src/Ledger/Proofs/Texts.sw and Books.sw. Subcommands in Args are a feature of their own, not part of this.",
       "created": "2026-12-31",
-      "updated": "2026-12-31",
+      "updated": "2027-01-01",
       "commits": []
     },
     {
       "id": 9296,
       "title": "stitchwort search can fall back to comparing every declaration and take minutes: four searches in one command passed 170 s, similar ones later took 4 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -101826,10 +101828,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Trial 19 (SW-9283), friction; no cause known. Reproduce first; a limit on the fallback, said in the output, may be enough.\n\nNot reproduced by SW-9317's lane, 1 Jan 2027: three searches comparing every declaration took 2 to 3 s each, one at a time. Not tried: several in one command, the trial's own patterns. Plain search sets no deadline; the engine supports one.",
+      "body": "Trial 19 (SW-9283), friction; no cause known. Reproduce first; a limit on the fallback, said in the output, may be enough.\n\nNot reproduced by SW-9317's lane, 1 Jan 2027: three searches comparing every declaration took 2 to 3 s each, one at a time. Not tried: several in one command, the trial's own patterns. Plain search sets no deadline; the engine supports one.\n\nThe trial's 13 minutes were the Mac asleep (pmset log, 31 Dec 13:56 to 14:09). Patterns that are costly to compute did take 24 to 36 s: a search stops after 20 s, prints what it found and says so; --time changes that (orchestrator's call).",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "dcb33fa6b5"
+      ]
     },
     {
       "id": 9297,
@@ -102150,7 +102154,7 @@
     {
       "id": 9315,
       "title": "In a Partial definition, a local def next (m: Nat): {Partial} Nat that calls it is refused, and so is a lambda with its type in brackets, where a let with that type is accepted",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102158,10 +102162,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9303, 31 Dec 2026: scratchpad keep-9300/typed-helper-local-def-and-ascription.sw, localDef and bracketed.",
+      "body": "Left by SW-9303, 31 Dec 2026: scratchpad keep-9300/typed-helper-local-def-and-ascription.sw, localDef and bracketed.\n\nA local def, a lambda with its type in brackets and a let go one way (effects::allowing_own_calls). A total definition that calls itself through a helper stays refused. Rest: SW-9331, SW-9332. Model result (five tickets): Opus, worked, 54 min (est. 80).",
       "created": "2026-12-31",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "bc3ef61ae6"
+      ]
     },
     {
       "id": 9316,
@@ -102340,7 +102346,7 @@
     {
       "id": 9326,
       "title": "(x != y) = xs, with xs a list, advises writing the Bool, which can't help there",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102348,10 +102354,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9319's lane, 1 Jan 2027.",
+      "body": "From SW-9319's lane, 1 Jan 2027.\n\nSays but this has type List Nat, without the advice to write the Bool.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "2532b34710"
+      ]
     },
     {
       "id": 9327,
@@ -102404,7 +102412,7 @@
     {
       "id": 9330,
       "title": "fuzz:rewrites, kind local: byWalking … then small found uses a name from the program, so renaming that changes the meaning; the fuzzer must leave it alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102412,7 +102420,41 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Seed 8, case 87 of 150 (walk.sw); SW-9323's lane, 1 Jan 2027.",
+      "body": "Seed 8, case 87 of 150 (walk.sw); SW-9323's lane, 1 Jan 2027.\n\nlocal leaves a variable alone where a walk says its name, or one built from it.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "be9056a19a"
+      ]
+    },
+    {
+      "id": 9331,
+      "title": "In a Partial definition, a let typed Option (Nat → {Partial} Nat), or by a named type that is such an arrow, is refused where its value calls the definition: ends_partial reads only written arrows",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9315's lane, 1 Jan 2027. Third of the kind (SW-9303, SW-9315): a test that puts each written type in each place it can stand would catch it.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9332,
+      "title": "A local helper that calls its definition and also has the wrong result type is told that it can't escape its definition, not about the type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9315's lane, 1 Jan 2027; the let form does it too.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
