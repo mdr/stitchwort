@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/refl-match-left-part.sw:13:80 ]
+    │
+ 13 │   match both: numbered items with | (first, second) => rewrite both at is then byComputing
+    │                                                                                ─────┬─────  
+    │                                                                                     ╰─────── `(numbered items).snd` and `seen` aren't equal
+    │ 
+    │ Note 1: computing the left side gives `items.map (item => item + 1)`
+    │ 
+    │ Note 2: the left side is stuck on `items`: it can't compute further until `items` is known; a `match` on `items` (or `cases items`) splits it
+    │ 
+    │ Note 3: the `match` on `(items, items.map (item => Succ item))` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │ 
+    │ Note 4: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 5: a side still holds the `match`'s scrutinee (as `numbered items`), which the `match` didn't replace: its equation `both: numbered items = (first, second)` says what it is in this branch, and `rewrite both then …` uses it
+────╯

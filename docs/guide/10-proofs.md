@@ -1694,6 +1694,25 @@ theorem visitsCountAtMostOne ∀ (count: Nat) (token: Option Text): (visit count
 
 `match reify` splits on the first thing a computation does. For a helper that can only throw or fail that is all it does. A helper that is answered and carries on (it reads the state, then decides) needs a law about its handler, as `State.runThen` is for `State.run`.
 
+For a handler of your own, such a law says what one operation does to the rest of the program, `rest`, a function of what the operation answers. Where the clause calls `resume` itself, `byComputing` proves it. Where it hands `resume` to a loop, as `oneOf` does here to give an answer for each option, `byComputing` is refused and one `rewrite` proves it:
+
+<!-- snippet: proofs.sw#handler-law -->
+```stitchwort
+ability Choose where
+  oneOf: List Nat → {Choose} Nat
+
+def answers (prog: () → {Choose} a): List a :=
+  handle prog() with
+    | return answer => [answer]
+    | oneOf options, resume => options.flatMap resume
+
+theorem answersEach ∀ (options: List Nat) (rest: Nat → {Choose} a):
+    answers (() => rest (Choose.oneOf options)) = options.flatMap (option => answers (() => rest option)) :=
+  rewrite Effect.translateNoOp
+```
+
+Computed, the two sides print the same. They differ in how the handled program, which has nothing left to perform, was moved to other abilities, and that isn't printed. `Effect.translateNoOp` says that such a program is its result wherever it is moved.
+
 ## Walking effectful code: `byWalking`
 
 A statement about a parser, such as `Parse.Gives inv (() => p x) post` ("whatever `p x` gives, `post` holds of it"), is proved by following the code: a lemma for each call it makes, a `match` wherever it decides something, and the statement's own post at each value it gives. `byWalking [lemmas] then t` writes that proof for you. It follows the code step by step and, at each call, uses the lemma you named in the brackets, the theorem being proved (at a recursive call), a hypothesis about a parameter, or the lemma registered for the function with `@[walk]`, in that order:

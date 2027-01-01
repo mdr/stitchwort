@@ -75,6 +75,10 @@ pub enum Kind {
     /// error that says what the goal has instead says it all, and takes this
     /// one's place (SW-8742).
     MatchNotFound,
+    /// [`Kind::MatchNotFound`], where the goal as written shows the expression
+    /// and the goal as it computes doesn't, so the `match` leaves in place what
+    /// the reader sees it is on.
+    MatchLeftAsWritten,
     /// `auto` could neither prove nor refute what it was asked.
     StuckGoal,
     /// `auto` found what it was asked false.

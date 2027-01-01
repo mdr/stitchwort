@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE] Error: only the standard library can use `moved.pure`
+   ╭─[ reject/attribute-moved-pure-outside-std.sw:6:3 ]
+   │
+ 6 │ @[moved.pure]
+   │   ─────┬────  
+   │        ╰────── here
+───╯

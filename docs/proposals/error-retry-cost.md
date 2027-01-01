@@ -2063,3 +2063,24 @@ forgotten between them, as not all that they differ in is compared. A body tried
 checked against its goal as written and then unfolded, which are two questions. From 10 steps on a factor of
 about three for each is left: a comparison reads a stuck program back in full to see the solutions in it
 (`unify::calls::afresh`), 297,773 nodes at 10 steps, and the wrong proof takes 210 M.
+
+## 33. A wrong step below pattern `let`s on proofs (1 January 2027)
+
+SW-9358, from trial 21 (`docs/reviews/SW-9352-trial-21-rota.md`), measured after section 32's change and not
+mended. One wrong step in the innermost arm of a `match` below seven `let (one, other) := (law _ _).forward given`
+lines, in the trial's `Rota.Checked.checkExact`, takes 46.7 s to refuse and 415 M steps; the whole namespace checks
+in 13.6 s when the step is right.
+
+- **The body is checked in 18 passes**: settling 8, propositions 4, local retries 4, further 2 and both branches 1
+  count them, some inside others.
+- **In each pass the innermost arm is checked about 8 times.** A pattern `let` on a proof is checked with its names
+  as the parts of the proof, and where what is below fails, again as a `match` (`patlet::check_let`). Each of the
+  seven adds one check of all below it, not a doubling, as what failed inside is kept: the headers of the seven
+  are read 18, 36, 54, 73, 92, 111 and 130 times.
+- **The failed arm itself is mostly not kept**: three of its places "left more than its error" or "left a note".
+
+**What a mend would be.** To leave out the second way, it must be known that the error has nothing to do with how
+the names are bound. An error that mentions none of them, in a term whose types mention none, is such a one; "known
+to fail" says it today only where the arm left nothing but its error. That is the place to start: what the three
+places left, and whether it can be compared as the error is. Leaving the second way out by the error's kind alone
+could refuse proofs that are accepted today.

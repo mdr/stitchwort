@@ -148,6 +148,7 @@ mod not_empty;
 mod performs_memo;
 mod proof_chain;
 mod proof_time;
+mod proof_word;
 mod record_difference;
 mod rewrite_then;
 #[cfg(feature = "test-bypass")]
@@ -3033,7 +3034,18 @@ impl Elaborator {
     /// (constructors `A.op`), `A.res` giving each operation's result type,
     /// and the eliminator `A.elim` that handlers use.
     fn ability(&mut self, decl: &Decl) -> Result<()> {
-        self.generating_unsealed(|e| e.ability_generated(decl))
+        let done = self.generating_unsealed(|e| e.ability_generated(decl));
+        // The type of its operations is declared before what they give is
+        // read, so the name may mean that type: its uses report a failure.
+        if done.is_err()
+            && let Decl::Ability { name, .. } = decl
+            && let Ok(key) = self.declaration_key(name)
+            && let Some((Global::Data(_), at)) = self.scope.get(&key)
+            && at == name.span
+        {
+            (self.scope).set_global(&key, |global| *global = Global::Failed);
+        }
+        done
     }
 
     fn ability_generated(&mut self, decl: &Decl) -> Result<()> {
@@ -5581,6 +5593,7 @@ impl Elaborator {
                 chains
                     .into_iter()
                     .chain(crate::rewrite_then::warnings(equations))
+                    .chain(crate::proof_word::warnings(equations))
                     .map(|d| (*index, d)),
             );
         }

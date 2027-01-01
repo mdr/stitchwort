@@ -384,6 +384,89 @@ pub(crate) fn former_as_function(
     ))
 }
 
+/// `E-ARITY` for a data type given only its first arguments where a function to
+/// a type or a proposition is wanted, `List.All (Near 3) xs` with a record
+/// `Near (one other: Nat)`: a `def` may be given so, a data type only in a
+/// lambda, which the note writes. `None` for anything else.
+#[inline(never)]
+pub(crate) fn partly_applied(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+) -> Result<Option<Diagnostic>> {
+    if !matches!(
+        (expr, expected),
+        (Expr::App(..), Value::Pi(_, Icit::Explicit, ..))
+    ) || cx.e.decl.search_rows.borrow().is_some()
+    {
+        return Ok(None);
+    }
+    let (head, args) = crate::check::spine(expr);
+    let Expr::Var(name) = head else {
+        return Ok(None);
+    };
+    if cx.lookup(&name.text).is_some() || cx.local(&name.text)?.is_some() {
+        return Ok(None);
+    }
+    let Some((Global::Data(d), _)) = cx.e.named(&name.text) else {
+        return Ok(None);
+    };
+    let d = *d;
+    let g = cx.g();
+    let data = g.data(d);
+    let params: Vec<&Name> = (data.params().iter().chain(data.indices()))
+        .map(|(x, _)| x)
+        .collect();
+    if args.len() >= params.len()
+        || data.auto_params().iter().any(|a| *a)
+        || !args.iter().all(|a| matches!(a, Arg::Explicit(_)))
+    {
+        return Ok(None);
+    }
+    let mark = cx.mark();
+    let to_sort = ends_in_sort(cx, expected.clone(), params.len() - args.len());
+    cx.reset(mark);
+    if !to_sort? {
+        return Ok(None);
+    }
+    let mut written = name.text.clone();
+    for arg in &args {
+        if let Arg::Explicit(arg) = arg {
+            written = format!("{written} {}", crate::queue::atom(arg));
+        }
+    }
+    // A parameter that the arguments use too needs another name.
+    let free: Vec<String> = (params[args.len()..].iter())
+        .map(|x| {
+            let taken = |x: &str| {
+                let word = |c: char| !(c.is_alphanumeric() || c == '_');
+                written.split(word).any(|w| w == x)
+            };
+            let mut x = x.to_string();
+            while taken(&x) {
+                x.push('2');
+            }
+            x
+        })
+        .collect();
+    let free = free.join(" ");
+    Ok(Some(
+        cx.error(
+            "E-ARITY",
+            format!(
+                "`{}` needs {} argument(s)",
+                cx.e.declared_told(Declaration::Data(d)),
+                params.len()
+            ),
+            format!("only {} given", args.len()),
+        )
+        .with_note(format!(
+            "a type given some of its arguments isn't a function of the others, as a `def` is: \
+             write `({free} => {written} {free})`"
+        )),
+    ))
+}
+
 /// Whether `ty` is a function of `count` written arguments whose result is
 /// `Type` or `Prop`. Leaves the variables standing for them bound.
 fn ends_in_sort(cx: &mut Ctx, mut ty: Value, count: usize) -> Result<bool> {

@@ -5576,6 +5576,25 @@ impl Elaborator {
             ));
         }
         let prefix = format!("{namespace}.");
+        // An operation is the ability's, as `State.get` is.
+        let mut of_ability: Vec<&str> = (self.scope.keys())
+            .filter_map(|k| k.strip_prefix(&prefix)?.strip_suffix(&item.text))
+            .filter_map(|ability| ability.strip_suffix('.'))
+            .filter(|ability| {
+                let key = format!("{prefix}{ability}.{}", item.text);
+                !ability.contains('.')
+                    && matches!(self.scope.stored(&key), Some((Global::Op(..), _)))
+            })
+            .collect();
+        of_ability.sort_unstable();
+        if let Some(ability) = of_ability.first() {
+            let (ns, op) = (display(namespace), &item.text);
+            return d.with_note(format!(
+                "`{op}` is an operation of the ability `{ability}`: write `import {ns} ({ability})` \
+                 and call it as `{ability}.{op}`, or import it by its own name with `import \
+                 {ns}.{ability} ({op})`"
+            ));
+        }
         let mut near: Vec<&str> = self
             .scope
             .keys()

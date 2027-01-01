@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: `Near` needs 2 argument(s)
+   ╭─[ reject/type-partly-applied.sw:8:50 ]
+   │
+ 8 │ theorem near ∀ (items: List Nat) (all: List.All (Near 3) items): List.All (other => Near 3 other) items := all
+   │                                                  ───┬──  
+   │                                                     ╰──── only 1 given
+   │ 
+   │ Note: a type given some of its arguments isn't a function of the others, as a `def` is: write `(other => Near 3 other)`
+───╯
+[E-ARITY] Error: `Near` needs 2 argument(s)
+    ╭─[ reject/type-partly-applied.sw:12:21 ]
+    │
+ 12 │     (all: List.All (Near (other + 1)) items):
+    │                     ───────┬───────  
+    │                            ╰───────── only 1 given
+    │ 
+    │ Note: a type given some of its arguments isn't a function of the others, as a `def` is: write `(other2 => Near (other + 1) other2)`
+────╯

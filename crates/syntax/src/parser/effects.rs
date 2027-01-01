@@ -77,7 +77,11 @@ impl<'t> Parser<'t> {
             }
             let clause = self.mark();
             self.bump();
-            self.handler_clause()?;
+            let depth = self.depth_before[clause as usize];
+            let around = self.arm_around.replace((Arms::Operations, depth));
+            let read = self.handler_clause();
+            self.arm_around = around;
+            read?;
             self.node(clause, NodeKind::HandlerClause);
             clauses += 1;
         }

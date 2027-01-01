@@ -1,0 +1,5 @@
+# expect-error: E-IMPORT-UNKNOWN
+# `giveUp` is an operation of the ability `Choose`, not a name of its namespace.
+# The error gives the two imports that do it, `Rota.Plan` has one and
+# `Rota.Days` the other (SW-9359).
+sources: [src]

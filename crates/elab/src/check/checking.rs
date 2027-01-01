@@ -1669,6 +1669,9 @@ fn special_former(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Option<
     if let Some(error) = crate::data_auto::former_as_function(cx, expr, expected)? {
         return Err(error);
     }
+    if let Some(error) = crate::data_auto::partly_applied(cx, expr, expected)? {
+        return Err(error);
+    }
     crate::matching::check_clause_result(cx, expr, expected)?;
     if cx.e.divergence_case_body() {
         let (term, found) = infer_unrun(cx, expr)?;
