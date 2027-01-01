@@ -1,5 +1,5 @@
 {
-  "next": 9353,
+  "next": 9354,
   "tickets": [
     {
       "id": 47,
@@ -102621,7 +102621,7 @@
     {
       "id": 9341,
       "title": "A wrong last step of a chain of proof steps is refused ever more slowly with each step before it: 7, 11, 17, 31 s, where the right one takes 1 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102629,15 +102629,17 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 1: slow-rewrite-all.sw, slow-1-more.sw to slow-3-more.sw, slow-no-rewrite.sw. Seen where two values that differ have a number's text in them. Of the kind of SW-8074, SW-8816, SW-8740.",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 1: slow-rewrite-all.sw, slow-1-more.sw to slow-3-more.sw, slow-no-rewrite.sw. Seen where two values that differ have a number's text in them. Of the kind of SW-8074, SW-8816, SW-8740.\n\nRefused in about 5 s with 6 steps, was 33 s (359 M steps to 40 M); still about 30 times the right proof, so the 3x target is missed. Causes: a failed call or rewrite given as an argument was not remembered (known_arms::given_once), and a solution that cannot be written was tried twice per level (unify/solve.rs Unwritten). 4,029 skipped checks run anyway: none passed or differed, 2 ran out of steps. Model result (both tickets): Opus, worked, target missed, 126 min (est. 100).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "7f75db8e85"
+      ]
     },
     {
       "id": 9342,
       "title": "rewrite List.appendNil at whole runs out of budget (E-REWRITE-BUDGET) though the rule with its list given works at once, and its two notes print the same expression",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102645,10 +102647,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 2: rewrite-budget.patch on SW-9338-sheet.",
+      "body": "Trial 20 (docs/reviews/SW-9338-trial-20-sheet.md, programs in SW-9338-probes), 1 Jan 2027. Finding 2: rewrite-budget.patch on SW-9338-sheet.\n\nA rule with an argument left open was first tried on the unfolded goal only to learn the argument, and that result's check used up the budget. The argument is now taken where only that later check runs out; the result kept is still checked. Some W-REWRITE-UNCONFIRMED warnings go.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "55f7149c80"
+      ]
     },
     {
       "id": 9343,
@@ -102821,6 +102825,22 @@
       ],
       "epic": "docs-tutorials",
       "body": "Another kind than trials 1 to 20: backtracking, a handler of one's own, a result that is checked by a proof.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9353,
+      "title": "A wrong last proof step: keep known failures between the whole-body passes (up to 24), by comparing all that they differ in; also check::pure_first asks the same goal twice, as written and unfolded, and unify::calls::afresh reads a stuck program back in full, a factor of 3 per step from 10 steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9341 (1 Jan 2027), docs/proposals/error-retry-cost.md section 32. Now: 6 steps 40 M steps, 5 s; without a rewrite in the last step 149 M, 17 s; 10 steps 210 M, 24 s.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
       "commits": []
