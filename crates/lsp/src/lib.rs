@@ -1158,6 +1158,9 @@ enum Edit {
     /// main thread waits for that before it answers a request that reads
     /// them.
     Library(Sender<()>),
+    /// The library file with this path under `std/` has another text, open or
+    /// on disk, or was closed: the notes that point into it may have moved.
+    LibraryText(String),
 }
 
 impl Edit {
@@ -1166,7 +1169,7 @@ impl Edit {
     fn interrupts(&self) -> bool {
         !matches!(
             self,
-            Edit::Saved { .. } | Edit::Rename(_) | Edit::Library(_)
+            Edit::Saved { .. } | Edit::Rename(_) | Edit::Library(_) | Edit::LibraryText(_)
         )
     }
 
@@ -1179,7 +1182,7 @@ impl Edit {
             | Edit::Saved { path, .. }
             | Edit::Disk { path } => Some(path),
             Edit::Rename(job) => job.path(),
-            Edit::Focus { .. } | Edit::Whole | Edit::Library(_) => None,
+            Edit::Focus { .. } | Edit::Whole | Edit::Library(_) | Edit::LibraryText(_) => None,
         }
     }
 }
@@ -3077,7 +3080,9 @@ impl Main {
         }
         set(&mut self.texts.borrow_mut(), uri.clone(), text);
         if let Some(std) = std_path(uri) {
-            set(&mut lock(&self.open_library), std, text);
+            set(&mut lock(&self.open_library), std.clone(), text);
+            // Not as an edit of a program, which stops the check running.
+            let _ = self.to_checker.send(Edit::LibraryText(std));
         }
     }
 
@@ -3194,6 +3199,8 @@ impl Main {
                 for change in p.changes {
                     if let Some(path) = path(&change.uri) {
                         self.edit(Edit::Disk { path });
+                    } else if let Some(std) = std_path(&change.uri) {
+                        let _ = self.to_checker.send(Edit::LibraryText(std));
                     }
                 }
             }
@@ -5444,6 +5451,9 @@ impl Checker {
         if let Edit::Library(_done) = edit {
             return self.library_caught();
         }
+        if let Edit::LibraryText(std) = &edit {
+            return self.caught(None, |c| c.notes_moved(std));
+        }
         let path = edit.path().map(Path::to_path_buf);
         if let Edit::Disk { path } = &edit
             && let Some(dir) = config_dir(path)
@@ -6136,6 +6146,60 @@ impl Checker {
         }
     }
 
+    /// Publishes again the errors with a note into the library file `std`,
+    /// whose text has changed, each note where the text has it now. Nothing
+    /// is checked: the library is as the server read it.
+    fn notes_moved(&mut self, std: &str) {
+        let noted = |d: &stitchwort_driver::live::LiveDiagnostic| {
+            (d.labels.iter().skip(1))
+                .any(|(at, _)| matches!(&at.place, Place::Library(of) if of == std))
+        };
+        let nav = self.nav.read().unwrap_or_else(|e| e.into_inner());
+        let files: Vec<_> = (nav.workspaces.iter())
+            .flat_map(|(key, ws)| {
+                ws.files
+                    .iter()
+                    .map(move |(place, file)| (key, ws, place, file))
+            })
+            .filter(|(.., place, file)| {
+                matches!(place, Place::Program(_)) && file.diagnostics.iter().any(noted)
+            })
+            .collect();
+        let moves = library_text::noted(
+            &self.options.open_library,
+            &*self.source,
+            files.iter().flat_map(|(.., file)| &file.diagnostics),
+        );
+        for (key, ws, place, file) in files {
+            let Some(uri) = ws.uri(key, place) else {
+                continue;
+            };
+            let Some((version, published)) = self.published.get_mut(&uri) else {
+                continue;
+            };
+            // A file's own errors are published first and in their order
+            // ([`Checker::publish_as`]), unless what is shown isn't of these
+            // answers (why a workspace isn't checked).
+            let mut moved = false;
+            for (shown, d) in published.iter_mut().zip(&file.diagnostics) {
+                let mut now = diagnostic(ws, key, d, &moves);
+                let places = std::mem::replace(
+                    &mut now.related_information,
+                    shown.related_information.clone(),
+                );
+                if now == *shown && places != shown.related_information {
+                    shown.related_information = places;
+                    moved = true;
+                }
+            }
+            // While an error is shown that isn't settled, the answers to come
+            // publish the file, or taking that error back does.
+            if moved && self.held.get(&uri) != Some(&true) {
+                held::send(&self.sender, uri, *version, published.clone());
+            }
+        }
+    }
+
     /// Clears what was published for the workspace `key`.
     fn forget(&mut self, key: &Path) {
         let mut nav = self.nav.write().unwrap_or_else(|e| e.into_inner());
@@ -6257,6 +6321,10 @@ impl Checker {
             drop(done);
             return;
         }
+        if let Edit::LibraryText(std) = &edit {
+            self.notes_moved(std);
+            return;
+        }
         if let Edit::Change { path, text, .. } = &edit {
             self.rename_warnings_stale(path, text);
         }
@@ -6347,7 +6415,9 @@ impl Checker {
                 self.whole = true;
                 self.give_scope();
             }
-            Edit::Rename(_) | Edit::Library(_) => unreachable!("handled first"),
+            Edit::Rename(_) | Edit::Library(_) | Edit::LibraryText(_) => {
+                unreachable!("handled first")
+            }
             Edit::Disk { path } => {
                 if let Some(dir) = config_dir(&path) {
                     self.config_changed(&dir);
