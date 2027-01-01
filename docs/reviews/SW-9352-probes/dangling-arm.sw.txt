@@ -1,0 +1,9 @@
+-- The second arm belongs to the inner match, and is refused for its dot.
+import Std (Effect, Nat, State)
+import Std.Effect.AlwaysTreeOf (AlwaysCall)
+
+theorem same ∀ (t: () → {State Nat} Nat) (tree: Effect.AlwaysTree (_ => Unit) (t ())): 1 = 1 :=
+  match reify t with
+    | return x => byComputing
+    | State.get (), rest => match tree with | AlwaysCall later => byComputing
+    | State.put s, rest => byComputing
