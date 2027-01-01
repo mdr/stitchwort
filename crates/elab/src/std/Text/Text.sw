@@ -161,6 +161,116 @@ theorem Text.joinSplitTexts ∀ (s: Char) (p: Pair (List Char) (List (List Char)
     Text.join (Text.splitTexts p) s = MkText (Text.joinPair s p) :=
   match p with | MkPair f fs => Eq.cong (l => MkText (Text.joinChars s f l)) (Text.charListsOfTexts fs)
 
+-- Splitting what was joined.
+
+--| Characters without the separator are one field.
+theorem Text.splitCharsNone ∀ (separator: Char) (chars: List Char)
+    (absent: separator ∉ chars):
+    Text.splitChars separator chars = MkPair chars [] :=
+  match chars with
+    | [] => byComputing
+    | [char, ..rest] =>
+      let ih := Text.splitCharsNone separator rest (among => absent (Inr among))
+      match same: Char.decEq char separator with
+        | { holds = True, sound, complete = _ } => (absent (Inl (sound byComputing))).impossible
+        | { holds = False, sound = _, complete = _ } => rewrite Text.splitChars.eq2, same, ih
+
+--| Characters up to the first separator are the first field, and what
+--| follows it is split on its own.
+theorem Text.splitCharsAt ∀ (separator: Char) (front more: List Char)
+    (absent: separator ∉ front):
+    let after := Text.splitChars separator more
+    Text.splitChars separator (front ++ [separator, ..more]) = MkPair front [after.fst, ..after.snd] :=
+  match front with
+    | [] =>
+      let itself: (separator == separator) = True := byDecision
+      rewrite Text.splitChars.eq2, itself
+    | [char, ..rest] =>
+      let ih := Text.splitCharsAt separator rest more (among => absent (Inr among))
+      let other: (char == separator) = False := match same: char == separator with
+        | False => byComputing
+        | True => (absent (Inl (DecEq.sound same))).impossible
+      rewrite Text.splitChars.eq2, other, ih
+
+--| Splitting joined fields, none with the separator, gives the fields back:
+--| the converse of [`Text.joinSplitChars`].
+theorem Text.splitJoinChars ∀ (separator: Char) (field: List Char) (fields: List (List Char))
+    (absent: ∀ (each ∈ [field, ..fields]) => separator ∉ each):
+    Text.splitChars separator (Text.joinChars separator field fields) = MkPair field fields :=
+  match fields with
+    | [] => Text.splitCharsNone separator field (absent field (Inl byComputing))
+    | [next, ..later] =>
+      let ih := Text.splitJoinChars separator next later (each among => absent each (Inr among))
+      let cut :=
+        Text.splitCharsAt separator field (Text.joinChars separator next later) (absent field (Inl byComputing))
+      rewrite ih at cut then cut
+
+--| A text without the separator splits into itself alone.
+theorem Text.splitListNone ∀ (text: Text) (separator: Char)
+    (absent: separator ∉ text.toList):
+    text.splitList separator = [text] :=
+  match text with | MkText chars => Eq.cong Text.splitTexts (Text.splitCharsNone separator chars absent)
+
+--| Splitting at a separator: `before`, which has none, is the first piece,
+--| and `after` is split on its own.
+theorem Text.splitListAt ∀ (before after: Text) (separator: Char)
+    (absent: separator ∉ before.toList):
+    (before ++ Text.fromList [separator] ++ after).splitList separator = [before, ..after.splitList separator] :=
+  match before, after with
+    | MkText front, MkText more =>
+      calc (MkText front ++ Text.fromList [separator] ++ MkText more).splitList separator
+        _ = Text.splitTexts (Text.splitChars separator (front ++ [separator, ..more])) := byComputing
+        _ = [MkText front, ..(MkText more).splitList separator] := rewrite Text.splitCharsAt separator front more absent
+
+--| The empty text splits into one empty piece, not none. So no texts at all,
+--| joined and split again, come back as `[""]`.
+theorem Text.splitListEmpty ∀ (separator: Char): Text.splitList "" separator = [""] := byComputing
+
+--| Splitting what was joined gives the parts back, when no part holds the
+--| separator and there is at least one part. (No parts join to `""`, which
+--| splits into `[""]`: [`Text.splitListEmpty`].) The converse of
+--| [`Text.joinSplit`]; for a `NonEmptyList`, [`Text.splitJoin`].
+theorem Text.splitListJoin ∀ (texts: List Text) (separator: Char)
+    (some: texts ≠ [])
+    (absent: ∀ (text ∈ texts) => separator ∉ text.toList):
+    (Text.join texts separator).splitList separator = texts :=
+  match texts with
+    | [] => (some byComputing).impossible
+    | [text] => Text.splitListNone text separator (absent text (Inl byComputing))
+    | [text, next, ..later] =>
+      let ih := Text.splitListJoin [next, ..later] separator (List.consNotNil next later) (each among =>
+        absent each (Inr among))
+      let shape: Text.join [text, next, ..later] separator
+        = text ++ Text.fromList [separator] ++ Text.join [next, ..later] separator :=
+        Text.ext _ _ byComputing
+      rewrite shape,
+          Text.splitListAt text (Text.join [next, ..later] separator) separator (absent text (Inl byComputing)),
+          ih
+
+--| Joining with a separator of one character, given as a text, is joining
+--| with the character.
+theorem Text.joinTextCharsSingle ∀ (separator: Char) (field: List Char) (fields: List (List Char)):
+    Text.joinTextChars [separator] field fields = Text.joinChars separator field fields :=
+  match fields with
+    | [] => byComputing
+    | [next, ..later] => Eq.cong (tail => field ++ [separator, ..tail]) (Text.joinTextCharsSingle separator next later)
+
+--| `joinWith` with a text of one character is `join` with that character:
+--| `texts.joinWith ":"` is `texts.join ':'`.
+theorem Text.joinWithChar ∀ (texts: List Text) (separator: Char):
+    Text.joinWith texts (Text.fromList [separator]) = Text.join texts separator :=
+  match texts with
+    | [] => byComputing
+    | [text, ..more] => Eq.cong MkText (Text.joinTextCharsSingle separator text.toList (Text.charListsOf more))
+
+--| [`Text.splitListJoin`] for `joinWith` and a separator of one character:
+--| it proves `(names.joinWith ":").splitList ':' = names`.
+theorem Text.splitListJoinWith ∀ (texts: List Text) (separator: Char)
+    (some: texts ≠ [])
+    (absent: ∀ (text ∈ texts) => separator ∉ text.toList):
+    (Text.joinWith texts (Text.fromList [separator])).splitList separator = texts :=
+  rewrite Text.joinWithChar texts separator then Text.splitListJoin texts separator some absent
+
 --| Fields joined with no separator are their characters one after another.
 theorem Text.joinTextCharsEmpty ∀ (field: List Char) (fields: List (List Char)):
     Text.joinTextChars [] field fields = List.append field (List.concat fields) :=
@@ -242,6 +352,10 @@ theorem Text.linesFinalBreaksExample: "a\n\r\n".lines = ["a", ""] ∧ "a\n\r".li
 --| `Char.isLineFeedCode` holds of the code 10 only.
 theorem Char.lineFeedCodeIs ∀ (code: Nat) (h: Char.isLineFeedCode code = True): code = 10 := match code with
   | 10 => byComputing
+
+--| `Char.isCarriageReturnCode` holds of the code 13 only.
+theorem Char.carriageReturnCodeIs ∀ (code: Nat) (h: Char.isCarriageReturnCode code = True): code = 13 := match code with
+  | 13 => byComputing
 
 --| A space or a tab is neither a line feed nor a carriage return.
 theorem Text.spaceTabPlain ∀ (char: Char)
@@ -367,7 +481,8 @@ theorem Text.linesNoFeed ∀ (first: Char) (chars: List Char)
           (l => [MkText l])
           (Eq.trans (Eq.cong (l => List.reverseOnto l []) e.flipped) (List.reverseOntoTwice chars [first])))
 
---| The characters of lines, each followed by a line feed.
+--| The characters of lines, each followed by a line feed. [`Text.lines`] reads
+--| them back: [`Text.linesUnlines`].
 def Text.unlinesChars (lines: List Text): List Char :=
   lines.foldRight [] (line acc => Text.toList line ++ ['\n'] ++ acc)
 
@@ -433,6 +548,87 @@ theorem Text.linesUnterminated ∀ (front: List Char) (last: Char)
     (notReturn: Char.isCarriageReturnCode (Char.toNat last) = False):
     Text.lines (MkText (front ++ [last])) = Text.lines (MkText (front ++ [last, '\n'])) :=
   Text.linesFromUnterminated last notFeed notReturn front [] []
+
+-- The lines of joined lines.
+
+--| Characters with no line feed among them, as [`Text.linesLine`] asks for them.
+theorem Text.noLineFeeds ∀ (chars: List Char)
+    (absent: '\n' ∉ chars):
+    List.All (c => Char.isLineFeedCode (Char.toNat c) = False) chars :=
+  List.allOfMem _ chars (char among =>
+    match feed: Char.isLineFeedCode (Char.toNat char) with
+      | False => byComputing
+      | True =>
+        let isFeed: char = '\n' := Char.ext char '\n' (Char.lineFeedCodeIs _ feed)
+        (absent (rewrite <- isFeed then among)).impossible)
+
+--| A line that doesn't end with a carriage return loses nothing when a line
+--| feed ends it.
+theorem Text.endLineReverse ∀ (chars: List Char)
+    (noReturn: chars.reverse.head ≠ Some '\r'):
+    Text.endLine chars.reverse = MkText chars :=
+  let twice: List.reverseOnto chars.reverse [] = chars := List.reverseReverse chars
+  match backwards: chars.reverse with
+    | [] => rewrite <- twice
+    | [last, ..before] =>
+      let other: Char.isCarriageReturnCode (Char.toNat last) = False :=
+        match feed: Char.isCarriageReturnCode (Char.toNat last) with
+          | False => byComputing
+          | True =>
+            let isReturn: last = '\r' := Char.ext last '\r' (Char.carriageReturnCodeIs _ feed)
+            (noReturn (rewrite isReturn)).impossible
+      rewrite other then Eq.cong MkText twice
+
+--| Lines written each with a line feed after it are read back by
+--| [`Text.lines`], when no line holds a line feed or ends with a carriage
+--| return (which would be taken for part of the line ending). A carriage
+--| return elsewhere in a line is kept. The converse of [`Text.unlinesLines`];
+--| for lines with line feeds between them only, [`Text.linesJoin`].
+theorem Text.linesUnlines ∀ (lines: List Text)
+    (plain: ∀ (line ∈ lines) => '\n' ∉ line.toList ∧ line.toList.reverse.head ≠ Some '\r'):
+    Text.lines (MkText (Text.unlinesChars lines)) = lines :=
+  match lines with
+    | [] => byComputing
+    | [line, ..more] =>
+      let ih := Text.linesUnlines more (each among => plain each (Inr among))
+      let here := plain line (Inl byComputing)
+      calc Text.lines (MkText (Text.unlinesChars [line, ..more]))
+        _ = Text.lines (MkText (line.toList ++ ['\n'] ++ Text.unlinesChars more)) := byComputing
+        _ = [Text.endLine line.toList.reverse, ..Text.lines (MkText (Text.unlinesChars more))] :=
+          Text.linesLine line.toList (Text.unlinesChars more) (Text.noLineFeeds line.toList here.left)
+        _ = [line, ..more] := rewrite Text.endLineReverse line.toList here.right, ih
+
+--| Lines joined with a line feed between each two, none after the last, are
+--| read back by [`Text.lines`]. Those before the last are as in
+--| [`Text.linesUnlines`]. The last holds no line feed and isn't empty, since
+--| an empty one after a line feed is no line (`["a", ""]` joins to `"a\n"`,
+--| whose lines are `["a"]`, and `[""]` to `""`, which has none); it may end
+--| with a carriage return, which is kept where no line feed follows.
+--| The proof goes down `front`, taking one line off the joined text at each step.
+theorem Text.linesJoin ∀ (front: List Text) (last: Text)
+    (plain: ∀ (line ∈ front) => '\n' ∉ line.toList ∧ line.toList.reverse.head ≠ Some '\r')
+    (noFeed: '\n' ∉ last.toList)
+    (some: last ≠ ""):
+    Text.lines (Text.join (front ++ [last]) '\n') = front ++ [last] :=
+  match front with
+    | [] =>
+      match last with
+        | MkText [] => (some byComputing).impossible
+        | MkText [first, ..chars] => Text.linesNoFeed first chars (Text.noLineFeeds [first, ..chars] noFeed)
+    | [line, ..more] =>
+      let ih := Text.linesJoin more last (each among => plain each (Inr among)) noFeed some
+      let here := plain line (Inl byComputing)
+      let shape: (Text.join [line, ..more ++ [last]] '\n').toList
+        = line.toList ++ ['\n'] ++ (Text.join (more ++ [last]) '\n').toList :=
+        match more with
+          | [] => byComputing
+          | [next, ..later] => byComputing
+      calc Text.lines (Text.join [line, ..more ++ [last]] '\n')
+        _ = Text.lines (MkText (line.toList ++ ['\n'] ++ (Text.join (more ++ [last]) '\n').toList)) :=
+          Eq.cong Text.lines (Text.ext _ _ shape)
+        _ = [Text.endLine line.toList.reverse, ..Text.lines (Text.join (more ++ [last]) '\n')] :=
+          Text.linesLine line.toList _ (Text.noLineFeeds line.toList here.left)
+        _ = [line, ..more ++ [last]] := rewrite Text.endLineReverse line.toList here.right, ih
 
 -- Prefixes, suffixes and substrings. Characters are Unicode scalar values, as
 -- in `Text.length`. The main text comes first, then the prefix, suffix,
