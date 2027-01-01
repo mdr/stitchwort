@@ -430,7 +430,7 @@ pub(super) fn remainder(cx: &Ctx, quoter: &Quoter, op: &Op) -> Option<String> {
         return None;
     };
     let division = quoter.divisions.iter().find(|d| d.q == *q)?;
-    let same_numerator = render(cx, quoter, &division.quoted) == render(cx, quoter, &op.a);
+    let same_numerator = division.quoted == op.a;
     (division.divisor == *k && same_numerator).then(|| division.divisor.to_string())
 }
 
@@ -444,7 +444,7 @@ fn remainder_by_unknown(cx: &Ctx, quoter: &Quoter, op: &Op, product: usize) -> O
         &quoter.atoms[op.t].value,
         builtin_def(cx, Builtin::Sub).ok()?,
     )?;
-    let same = |a: &Value, b: &Value| cx.show(a) == cx.show(b);
+    let same = |a: &Value, b: &Value| conv(&cx.g(), cx.level(), a, b).unwrap_or(false);
     let shown = in_brackets(cx.show(by));
     (same(&k, by) && same(&x, taken_from.first()?)).then_some(shown)
 }
