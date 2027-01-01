@@ -2992,10 +2992,18 @@ impl Walk<'_> {
                 }
                 Expr::Induct { call, alts, .. } => {
                     let mut steps = vec![Work::Expr(call)];
-                    for alt in alts {
-                        steps.extend(alt.binders.iter().map(Work::Bind));
-                        steps.push(Work::Expr(&alt.body));
-                        steps.extend(alt.binders.iter().map(|b| Work::Unbind(&b.text)));
+                    // The cases of one written arm have the same body, and bind
+                    // the same names, as an or-pattern's alternatives do.
+                    for arm in alts.chunk_by(|a, b| a.arm == b.arm) {
+                        let binders = || arm.iter().flat_map(|alt| &alt.binders);
+                        steps.extend(binders().map(Work::Bind));
+                        steps.push(Work::Alias(
+                            (binders().filter(|b| b.text != "_"))
+                                .map(|b| (b.text.as_str(), b.span))
+                                .collect(),
+                        ));
+                        steps.push(Work::Expr(&arm[0].body));
+                        steps.extend(binders().map(|b| Work::Unbind(&b.text)));
                     }
                     then(&mut stack, steps);
                 }

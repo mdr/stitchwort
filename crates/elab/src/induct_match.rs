@@ -874,6 +874,7 @@ fn alternative(
         let mut lams: Vec<(Name, Icit)> = Vec::new();
         let mut cur = ty.clone();
         let mut cur_shape = shape_ty.clone();
+        let mut named = Vec::new();
         for b in &alt.binders {
             let Value::Pi(name, icit, dom, cod, _) = force(&g, cur)? else {
                 unreachable!("counted")
@@ -887,6 +888,7 @@ fn alternative(
                 cx.bind_hidden(shown.clone(), (*dom).clone());
             } else {
                 cx.bind(&b.text, (*dom).clone());
+                named.push((cx.level() - 1, b.span));
             }
             lams.push((shown, icit));
             cur = cod.apply(&g, cx.last_var())?;
@@ -894,6 +896,7 @@ fn alternative(
                 cur_shape = cod.open(&g, cx.level() - 1, binder)?;
             }
         }
+        cx.e.note_pattern_binders(cx, &named);
         let mut premises = Vec::new();
         for &l in copied {
             let Value::Pi(name, icit, dom, cod, binder) = force(&g, cur)? else {
