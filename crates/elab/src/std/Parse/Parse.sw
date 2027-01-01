@@ -1,5 +1,5 @@
 import Parse.Associativity (LeftAssociative, RightAssociative)
-import Parse.Problem (Expected, Literal, Literals, Message)
+import Parse.Problem (Expected, Literal, Literals, Message, MessageAt)
 
 --| `Parse`: read text into the program's own types. A parser is ordinary
 --| direct-style code that uses the `Parse` ability, `() → {Parse Char} a`
@@ -27,9 +27,11 @@ import Parse.Problem (Expected, Literal, Literals, Message)
 --| Choice always backs up: when an alternative of `oneOf`, `optional` or
 --| `many` fails, the input is as it was before it. Errors name the furthest
 --| point any alternative reached, everything expected there, and what was
---| found there instead. A loop or a recursive grammar that would run
---| forever without reading stops the whole parse with a message naming the
---| combinator.
+--| found there instead. Of the problems found at that point, a message of
+--| the program's own (`fail`, `ensure`, `ensureAt`) wins over what was only
+--| expected, whatever the order of the alternatives. A loop or a recursive
+--| grammar that would run forever without reading stops the whole parse with
+--| a message naming the combinator.
 
 --| Where a parse is: the items left, how many were read before them,
 --| and how many there are.
@@ -43,12 +45,15 @@ type Parse.Literal (t: Type) = { items: List t, same: t → t → Bool }
 --| Why a parse failed at some point: something that was expected there, a
 --| text that was expected there, several texts that were (`Literals ws` is
 --| noted and shown exactly as `Literal w` for each `w` of `ws`, in order, but
---| costs one operation), or a message of the parser's own.
+--| costs one operation), or a message of the parser's own. `MessageAt offset`
+--| is a message about what was read from `offset` up to here: it is found
+--| here, and shown there.
 type Parse.Problem =
   | Expected (what: Text)
   | Literal (text: Text)
   | Literals (texts: List Text)
   | Message (text: Text)
+  | MessageAt (offset: Nat) (text: Text)
 
 --| A failed parse, `offset` items in: the parser's own messages and
 --| what was expected there. A runner makes one message of it with
@@ -87,31 +92,39 @@ ability Parse (t: Type) where
 --| That is the furthest point a problem was noted at, with the problems noted
 --| there. `expected` holds the `Expected` and `Literal` problems, newest
 --| first and unformatted, so noting one is a cons; `Parse.State.failure`
---| makes the texts, without repeats, only when the parse fails.
+--| makes the texts, without repeats, only when the parse fails. `messages`
+--| are the parser's own, oldest first, each with the offset it is shown at.
+--| With a message there, `expected` is empty.
 type Parse.State (t: Type) = {
   at: Parse.Mark t,
   furthest: Nat,
   expected: List Parse.Problem,
-  messages: List Text
+  messages: List (Nat, Text)
 }
 
---| The state with a problem noted at the current point.
+--| The state with one of the parser's own messages, shown at `offset`. It
+--| replaces what was expected at the same point.
+def Parse.State.say (state: Parse.State t) (offset: Nat) (text: Text): Parse.State t :=
+  if state.messages.any (== (offset, text)) then state
+  else { state | expected = [], messages = state.messages ++ [(offset, text)] }
+
+--| The state with a problem noted at the current point, its furthest. What
+--| was expected there is kept only while there is no message: it may be from
+--| attempts that didn't fail the parse, such as the digit `many digit` tried
+--| after the last one, or from another alternative, and the parser's own
+--| words say more, whichever came first.
 def Parse.State.add (state: Parse.State t): (problem: Parse.Problem) → Parse.State t
-  | Message text => if state.messages.any (== text) then state else { state | messages = state.messages ++ [text] }
-  | problem => { state | expected = [problem, ..state.expected] }
+  | Message text => state.say state.at.offset text
+  | MessageAt offset text => state.say offset text
+  | problem => if state.messages.isEmpty then { state | expected = [problem, ..state.expected] } else state
 
 --| A problem at the current point replaces those noted nearer the start,
---| joins those noted here, and is dropped if the parse got further before.
---| What was expected here before a message is from attempts that didn't
---| fail the parse, such as the digit `many digit` tried after the last one,
---| so a message replaces it, as Megaparsec's `fail` drops its hints.
+--| joins those noted here ([`Parse.State.add`]), and is dropped if the parse
+--| got further before.
 def Parse.State.note (state: Parse.State t) (problem: Parse.Problem): Parse.State t :=
   if state.at.offset > state.furthest then
     Parse.State.add { state | furthest = state.at.offset, expected = [], messages = [] } problem
-  else if state.at.offset == state.furthest then
-    match problem with
-      | Message _ => Parse.State.add { state | expected = [] } problem
-      | _ => state.add problem
+  else if state.at.offset == state.furthest then state.add problem
   else state
 
 --| The state moved on past `count` items, with `rest` left to read.
@@ -154,7 +167,7 @@ def Parse.Problem.shown: (problem: Parse.Problem) → List Text
   | Expected what => [what]
   | Literal text => ["'${text}'"]
   | Literals texts => texts.map (text => "'${text}'")
-  | Message text => [text]
+  | Message text | MessageAt _ text => [text]
 
 --| `texts` oldest first, without repeats (the first of each kept).
 -- `kept` is what has been kept so far, newest first.
@@ -170,13 +183,20 @@ def Parse.Problem.widest (problems: List Parse.Problem): Nat := problems.foldLef
     | Literals texts => texts.foldLeft width (total text => Nat.max total text.length)
     | _ => width)
 
---| The furthest point and its problems.
-def Parse.State.failure (state: Parse.State t): Parse.Failure := {
-  offset = state.furthest,
-  messages = state.messages,
-  expected = Parse.uniqueTexts [] (state.expected.reverse.concatMap Parse.Problem.shown),
-  width = Parse.Problem.widest state.expected
-}
+--| The furthest point and what was expected there, or the parser's own
+--| messages found there, where they are shown: of messages shown at
+--| different points, those shown the furthest on.
+def Parse.State.failure (state: Parse.State t): Parse.Failure := match state.messages with
+  | [] => {
+    offset = state.furthest,
+    messages = [],
+    expected = Parse.uniqueTexts [] (state.expected.reverse.concatMap Parse.Problem.shown),
+    width = Parse.Problem.widest state.expected
+  }
+  | [(first, _), ..rest] =>
+    let shownAt := rest.foldLeft first (furthest (offset, _) => Nat.max furthest offset)
+    let messages := state.messages.filter ((offset, _) => offset == shownAt) |> .map .snd
+    { offset = shownAt, messages, expected = [], width = 0 }
 
 --| Runs `parser` from `state`: its value, or where and why it failed.
 def Parse.runFrom (initial: Parse.State t) (parser: () → {Parse t} a): Result a Parse.Failure :=
@@ -231,12 +251,13 @@ def Parse.expected (what: Text): {Parse t} a :=
 def Parse.ensure (ok: Bool) (message: Text): {Parse t} () := if ok then () else Parse.fail message
 
 --| Fails with `message` unless `ok`, reported at `at` rather than here: for a
---| check on something read since `at`, such as a number's size.
+--| check on something read since `at`, such as a number's size. An alternative
+--| or a last try that got no further than here doesn't hide the message.
 def Parse.ensureAt (at: Parse.Mark t) (ok: Bool) (message: Text): {Parse t} () :=
   if ok then ()
   else
-    Parse.reset at
-    Parse.fail message
+    Parse.note (MessageAt at.offset message)
+    Empty.absurd Parse.stop()
 
 --| The value in an `Option`, or fail with `message`.
 def Parse.need (option: Option a) (message: Text): {Parse t} a := match option with

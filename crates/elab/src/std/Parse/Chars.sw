@@ -939,10 +939,16 @@ test "Parse: recursive, left recursion" :=
 test "Parse: fail" := Parse.Tests.lineResult "a" (() => (Parse.fail "no": Nat)) == Err "column 1: no"
 test "Parse: expected" :=
   Parse.Tests.lineResult "a" (() => (Parse.expected "a b": Nat)) == Err "column 1: expected a b, got 'a'"
---| A message and an expectation at the same point are both reported.
+--| A message wins over an expectation at the same point, in either order.
 test "Parse: fail beside expected" :=
   Parse.Tests.lineError "y" (() => Parse.oneOf [() => Parse.fail "not this", () => Parse.char 'x'])
-    == "column 1: not this; expected 'x', got 'y'"
+    == "column 1: not this"
+test "Parse: expected beside fail" :=
+  Parse.Tests.lineError "y" (() => Parse.oneOf [() => Parse.char 'x', () => Parse.fail "not this"])
+    == "column 1: not this"
+test "Parse: fail beside fail" :=
+  Parse.Tests.lineError "y" (() => Parse.oneOf [() => (Parse.fail "not this": Nat), () => Parse.fail "nor that"])
+    == "column 1: not this; nor that"
 test "Parse: ensure" :=
   Parse.Tests.lineResult "5" (() =>
     let number := Parse.nat()
@@ -1016,6 +1022,48 @@ test "Parse: ensureAt" :=
     Parse.ensureAt start (finish.offset - start.offset ≤ 3) "too long"
     number)
     == Err "column 3: too long"
+
+--| A call of the one function there is, `sum`, and a number in brackets.
+def Parse.Tests.namedCall(): {Parse Char} Nat :=
+  let start := Parse.mark()
+  let name := Parse.takeWhile1 "a function" .isAsciiLowercase
+  Parse.ensureAt start (name == "sum") "there is no function called '${name}'"
+  Parse.nat()
+
+def Parse.Tests.bracketed(): {Parse Char} Nat := Parse.between "(" ")" Parse.nat
+
+--| What another alternative expected at the mark doesn't join the message.
+test "Parse: ensureAt beside other alternatives" :=
+  [
+    () => Parse.oneOf [Parse.Tests.namedCall, Parse.Tests.bracketed],
+    () => Parse.oneOf [Parse.Tests.bracketed, Parse.Tests.namedCall],
+    () => Parse.oneOf [Parse.nat, Parse.Tests.namedCall, Parse.Tests.bracketed],
+    () =>
+      let _ := Parse.optional Parse.Tests.namedCall
+      Parse.nat()
+  ].all
+    (parser => Parse.Tests.lineError "summ1" parser == "column 1: there is no function called 'summ'")
+
+--| Nor does the digit that `many1` tried after the last one hide it, though
+--| that is further on than the mark.
+test "Parse: ensureAt after a repetition" :=
+  Parse.Tests.lineError "12345" (() =>
+    let start := Parse.mark()
+    let digits := Parse.many1 Parse.digit |> .toList
+    Parse.ensureAt start (digits.length ≤ 3) "too long"
+    digits.length)
+    == "column 1: too long"
+
+--| An alternative that got further than the check is reported instead.
+test "Parse: ensureAt, an alternative further on" :=
+  Parse.Tests.lineError "summ(x" (() =>
+    Parse.oneOf [
+      Parse.Tests.namedCall,
+      () =>
+        Parse.text "summ("
+        Parse.nat()
+    ])
+    == "column 6: expected a number, got 'x'"
 test "Parse: natDigits" := Parse.Tests.lineResult "123" (() => Parse.natDigits 1 3) == Ok 123
 test "Parse: natDigits, too long" :=
   Parse.Tests.lineResult "x1234" (() =>
