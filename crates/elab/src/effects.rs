@@ -37,6 +37,7 @@
 //! Everything generated here is re-checked by the kernel.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::rc::Rc;
 
 use stitchwort_core::partial::Primitive;
@@ -1857,6 +1858,7 @@ pub(crate) fn escape(cx: &Ctx) -> Diagnostic {
         format!("a recursive call to {shown} can't escape its definition"),
         format!("this calls {shown}, but it's returned or stored where nothing can run the call"),
     )
+    .with_kind(stitchwort_syntax::Kind::OwnCallEscapes)
     .with_note(format!(
         "inside `{first}`'s definition, a call to {shown} is a request that only `{first}`'s own \
          definition can answer, so it can't be part of the result"
@@ -3723,7 +3725,7 @@ pub fn effect_type(
             .cmp(&cx.e.tables.abilities[b.ability].order)
     });
     if partial
-        && cx.e.decl.own_calls_in_rows.get()
+        && own_calls_allowed(cx)
         && let Some(rec) = &cx.e.decl.recursion
     {
         labels.insert(0, rec.label());
@@ -7219,28 +7221,167 @@ fn run_or_pass(cx: &mut Ctx, value: &Expr, row: &Row, ty: &Value) -> Result<(Ter
 /// {Partial} Nat := …` there. So the second time those requests are in each
 /// `{Partial}` row of the type, as they are in the row found for a `let`
 /// without one. What is then given the value has to allow them, as there.
+///
+/// A row that a name in the type stands for (`def Step: Type := Nat →
+/// {Partial} Nat`) is left alone at first, since something else of that type
+/// may have to fit it. Only where that fails too, and `left` says that the type
+/// has such rows ([`note_rows_left`]), are the requests put in those.
 pub(crate) fn allowing_own_calls<'e, T>(
     cx: &mut Ctx<'e>,
-    written: &Expr,
+    (written, left): (&Expr, &Cell<bool>),
+    first: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
+    again: impl Fn(&mut Ctx<'e>) -> Result<T>,
+) -> Result<T> {
+    if cx.e.decl.recursion.is_none() || own_calls_allowed_by_name(cx) {
+        return first(cx);
+    }
+    let at = written.span();
+    let in_rows = |cx: &mut Ctx<'e>| {
+        if own_calls_allowed(cx) || !crate::mentions_ability(written, "Partial") {
+            return first(cx);
+        }
+        once_more_allowing(
+            cx,
+            at,
+            |decl| &decl.own_calls_in_rows,
+            || true,
+            first,
+            &again,
+        )
+    };
+    once_more_allowing(
+        cx,
+        at,
+        |decl| &decl.own_calls_in_names,
+        || left.get(),
+        in_rows,
+        &again,
+    )
+}
+
+/// `first`, or where that fails and another try is `wanted`, `again` with
+/// `switch` on.
+fn once_more_allowing<'e, T>(
+    cx: &mut Ctx<'e>,
+    at: Span,
+    switch: impl Fn(&crate::state::Decl) -> &Cell<bool>,
+    wanted: impl FnOnce() -> bool,
     first: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
     again: impl FnOnce(&mut Ctx<'e>) -> Result<T>,
 ) -> Result<T> {
-    let decl = &cx.e.decl;
-    if decl.recursion.is_none() || decl.own_calls_in_rows.get() || !ends_partial(written) {
-        return first(cx);
-    }
     let before = crate::undo::Snapshot::boxed(cx);
     let failed = match first(cx) {
-        Err(e) if !crate::undo::fatal(&e) && e.kind != stitchwort_syntax::Kind::OpenGoal => e,
+        Err(e)
+            if !crate::undo::fatal(&e)
+                && e.kind != stitchwort_syntax::Kind::OpenGoal
+                && wanted() =>
+        {
+            e
+        }
         checked => return checked,
     };
-    crate::retries::once_more(
-        cx,
-        (crate::retries::Site::OwnCallsInRows, written.span()),
-        |decl| &decl.own_calls_in_rows,
-        (before, failed),
-        again,
-    )
+    let site = crate::retries::Site::OwnCallsInRows;
+    crate::retries::once_more(cx, (site, at), switch, (before, failed), again)
+}
+
+/// Whether the `{Partial}` rows of the types written here may also call the
+/// definition itself ([`allowing_own_calls`]).
+fn own_calls_allowed(cx: &Ctx) -> bool {
+    cx.e.decl.own_calls_in_rows.get() || cx.e.decl.own_calls_in_names.get()
+}
+
+/// `checked`, something checked against the type `ty`; where that failed in a
+/// partial recursive definition, `left` is set to whether `ty` has a
+/// `{Partial}` row that doesn't allow the definition's own calls.
+pub(crate) fn note_rows_left<T>(
+    cx: &mut Ctx,
+    ty: &Value,
+    left: &Cell<bool>,
+    checked: Result<T>,
+) -> Result<T> {
+    if let Err(e) = &checked
+        && !crate::undo::fatal(e)
+        && cx.e.decl.recursion.is_some()
+        && !own_calls_allowed_by_name(cx)
+    {
+        left.set(own_calls_put_in(cx, ty)?.is_some());
+    }
+    checked
+}
+
+/// [`own_calls_allowed`], also in the rows that a name in a type stands for.
+fn own_calls_allowed_by_name(cx: &Ctx) -> bool {
+    cx.e.decl.own_calls_in_names.get()
+}
+
+/// The type `term`, whose value is `ty`, with the definition's own calls
+/// allowed in every `{Partial}` row it has, where this is the try for that
+/// ([`allowing_own_calls`]).
+pub(crate) fn type_allowing_own_calls(
+    cx: &mut Ctx,
+    (term, ty): (Term, Value),
+) -> Result<(Term, Value)> {
+    if own_calls_allowed_by_name(cx)
+        && let Some(ty) = own_calls_put_in(cx, &ty)?
+    {
+        return Ok((cx.quote_folded(&ty)?, ty));
+    }
+    Ok((term, ty))
+}
+
+/// The type `ty` with the requests of the partial definition being described in
+/// each `{Partial}` row that it has, its own or in a function or a data type's
+/// argument, whatever name it was written by. `None` if all such rows have them.
+/// A row inside a data type's declaration, a record's field say, is that type's.
+#[inline(never)]
+fn own_calls_put_in(cx: &mut Ctx, ty: &Value) -> Result<Option<Value>> {
+    cx.g().machine.budget.nesting(crate::check::PASS)?;
+    let Some(own) = cx.e.decl.recursion.as_ref().map(|rec| rec.label()) else {
+        return Ok(None);
+    };
+    if let Some((mut row, result)) = comp_parts(cx, ty)? {
+        let inside = own_calls_put_in(cx, &result)?;
+        let here = row.partial && row.position(REC).is_none();
+        if here {
+            row.labels.insert(0, own);
+        } else if inside.is_none() {
+            return Ok(None);
+        }
+        return comp_type(cx, &row, inside.unwrap_or(result)).map(Some);
+    }
+    match force(&cx.g(), ty.clone())? {
+        Value::Pi(name, icit, dom, cod, mark) => {
+            let from = own_calls_put_in(cx, &dom)?;
+            let dom_term = cx.quote_folded(from.as_ref().unwrap_or(&dom))?;
+            let before = cx.mark();
+            cx.bind_hidden(name.clone(), (*dom).clone());
+            let to = (|| {
+                let arg = cx.env[cx.level() - 1].clone();
+                let result = cod.apply(&cx.g(), arg)?;
+                let to = own_calls_put_in(cx, &result)?;
+                let term = cx.quote_folded(to.as_ref().unwrap_or(&result))?;
+                Ok::<_, Diagnostic>((to.is_some(), term))
+            })();
+            cx.reset(before);
+            let (changed, to) = to?;
+            if from.is_none() && !changed {
+                return Ok(None);
+            }
+            let ty = Term::Pi(name, icit, Rc::new(dom_term), Rc::new(to), mark);
+            Ok(Some(cx.eval(&ty)?))
+        }
+        Value::Data(data, args) => {
+            let mut changed = false;
+            let mut all = Vec::with_capacity(args.len());
+            for arg in args.iter() {
+                let put = own_calls_put_in(cx, arg)?;
+                changed |= put.is_some();
+                all.push(put.unwrap_or_else(|| arg.clone()));
+            }
+            Ok(changed.then(|| Value::Data(data, all.into())))
+        }
+        _ => Ok(None),
+    }
 }
 
 /// The type `ann` written for a value, a `let`'s or one in brackets, and the
@@ -7254,12 +7395,17 @@ pub(crate) fn with_own_calls<'e, T>(
     let written = |cx: &mut Ctx<'e>| -> Result<(Term, Value)> {
         let term = crate::Elaborator::settled_annotation(cx, ann)?;
         let value = cx.eval(&term)?;
-        Ok((term, value))
+        type_allowing_own_calls(cx, (term, value))
+    };
+    let left = Cell::new(false);
+    let checks = |cx: &mut Ctx<'e>, ty: &(Term, Value)| {
+        let checked = checks(cx, ty);
+        note_rows_left(cx, &ty.1, &left, checked)
     };
     let ty = written(cx)?;
     let checked = allowing_own_calls(
         cx,
-        ann,
+        (ann, &left),
         |cx| Ok((None, checks(cx, &ty)?)),
         |cx| {
             let ty = written(cx)?;
@@ -7271,26 +7417,6 @@ pub(crate) fn with_own_calls<'e, T>(
         Ok((again, checked)) => (again.unwrap_or(ty), Ok(checked)),
         Err(e) => (ty, Err(e)),
     })
-}
-
-/// Whether `ty`, as written, is a computation in a row with `Partial`, or a
-/// function that comes to one.
-fn ends_partial(mut ty: &Expr) -> bool {
-    loop {
-        ty = match ty {
-            Expr::Bracketed(inner, _) => inner,
-            Expr::Arrow(_, to) => to,
-            Expr::Pi { cod, .. } => cod,
-            Expr::Effect(row, result) => {
-                let partial = |a: &Expr| matches!(a, Expr::Var(name) if name.text == "Partial");
-                if row.abilities.iter().any(partial) {
-                    return true;
-                }
-                result
-            }
-            _ => return false,
-        };
-    }
 }
 
 /// The value of `let name: ann := value`, with `body` below it, in a
@@ -9409,6 +9535,52 @@ fn spine(expr: &Expr) -> (&Expr, Vec<&Expr>) {
     (head, args)
 }
 
+/// For a call whose head is a call of fewer arguments in brackets, `(compose
+/// double) parse t`: the head and arguments of the two as one call, as a call
+/// that performs nothing is read ([`crate::check::spine`]). Alone, `compose
+/// double` is finished before `parse` is seen, with `double`'s empty row for
+/// the one that both share. Not where the brackets mean something: they finish
+/// a call that leaves defaults out, or what is in them performs. Only in the
+/// declaration's last check ([`crate::last_check`]), so what is accepted
+/// without keeps its term.
+#[inline(never)]
+fn spine_through_brackets<'a>(
+    cx: &Ctx,
+    expr: &'a Expr,
+) -> Result<Option<(&'a Expr, Vec<&'a Expr>)>> {
+    let (mut head, mut args) = spine(expr);
+    let mut call = expr;
+    while let Expr::Bracketed(..) = head {
+        let mut inner = head;
+        while let Expr::Bracketed(e, _) = inner {
+            inner = e;
+        }
+        if !matches!(inner, Expr::App(..))
+            || crate::check::finished_call(cx, call)?.is_some()
+            || runs_in_brackets(cx, head)?.is_some()
+        {
+            return Ok(None);
+        }
+        let (first, mut before) = spine(inner);
+        before.append(&mut args);
+        (head, args, call) = (first, before, inner);
+    }
+    let one_call = match head {
+        Expr::Var(name) => !matches!(head_type(cx, name), HeadType::Op),
+        Expr::Field(..) => true,
+        _ => false,
+    };
+    if !one_call || std::ptr::eq(call, expr) {
+        return Ok(None);
+    }
+    let last_check = &cx.e.decl.last_check;
+    if !last_check.arguments_first() {
+        last_check.note_lambda(expr.span());
+        return Ok(None);
+    }
+    Ok(Some((head, args)))
+}
+
 /// `expr`, if it is a call of an ability's operation by its name.
 #[inline(never)]
 fn operation_call(cx: &mut Ctx, expr: &Expr, row: &Row) -> Result<Option<(Term, Value)>> {
@@ -9446,7 +9618,10 @@ struct AppParts<'a> {
 impl<'a> AppParts<'a> {
     #[inline(never)]
     fn of(cx: &mut Ctx, expr: &'a Expr) -> Result<Box<AppParts<'a>>> {
-        let (head, args) = spine(expr);
+        let (head, args) = match spine_through_brackets(cx, expr)? {
+            Some(whole) => whole,
+            None => spine(expr),
+        };
         // `C.f`, one name that is a method called on `C`, is elaborated as the
         // dot call it is.
         let head = match head {

@@ -2907,7 +2907,11 @@ def loop: Nat -> {Partial} Nat
   it, with its type written or not: `let next: Nat → {Partial} Nat := m =>
   search (m + 1)` (`examples/accept/partial-typed-let.sw`); so may a local
   `def next (m: Nat): {Partial} Nat := search (m + 1)`, and a function with
-  its type in brackets (`examples/accept/partial-typed-local.sw`).
+  its type in brackets (`examples/accept/partial-typed-local.sw`). The
+  `{Partial}` may be anywhere in that type, `Option (Nat → {Partial} Nat)`, or
+  in what a name there stands for, `def Step: Type := Nat → {Partial} Nat`
+  (`examples/accept/partial-typed-named.sw`); not in a field that a record or
+  another `type` declares.
 - Only `stitchwort run` (on either runtime, or with `--js`), an executable from `stitchwort build`, `stitchwort test` and the playground run
   partial code. A test may call partial code, with nothing extra to write: it's a runtime check, and `stitchwort test` runs it as `stitchwort run` runs a partial `main`, with no tick limit, so a test that never finishes is a bug for whoever ran it to stop (D1183);
   the checker never does.
@@ -3194,7 +3198,7 @@ stitchwort audit Std.List              # the standard library's
 stitchwort audit --coverage Std.List   # which definitions have theorems or tests
 ```
 
-A file on its own is audited alone, with only the library. A source file of a project that starts with a `namespace` line is audited in the project instead (SW-6248): `stitchwort audit src/Proofs/Foo.sw` audits the namespace the file declares (every file of it, as files with one namespace are one module), so its imports of the project's other namespaces resolve; `NAME...` after it are theorems as written in the file, and only those are audited.
+A file on its own is audited alone, with only the library. A source file of a project that starts with a `namespace` line is audited in the project instead (SW-6248): `stitchwort audit src/Proofs/Foo.sw` audits the namespace the file declares (every file of it, as files with one namespace are one module), so its imports of the project's other namespaces resolve; `NAME...` after it are theorems as written in the file, and only those are audited. Each name is an argument of its own, and one that isn't there is an error, with the nearest theorem's name and exit code 1, whatever else was named (SW-9333).
 
 For each theorem:
 

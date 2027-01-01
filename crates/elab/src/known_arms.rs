@@ -1423,7 +1423,7 @@ fn around(cx: &Ctx, (goal, of): (&Value, Of)) -> Option<Around> {
 #[derive(PartialEq, Eq)]
 pub(crate) struct Modes {
     counts: [usize; 15],
-    switches: [bool; 23],
+    switches: [bool; 24],
     holes_retry: HolesRetry,
     check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
@@ -1454,6 +1454,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         checked_again,
         pipes_as_calls,
         own_calls_in_rows,
+        own_calls_in_names,
         in_place_trial,
         lambda_waits,
         proof_waits,
@@ -1637,6 +1638,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
             checked_again.get(),
             pipes_as_calls.get(),
             own_calls_in_rows.get(),
+            own_calls_in_names.get(),
             bare_rows_pure.get(),
             unjudged_pure.get(),
             settling.get(),

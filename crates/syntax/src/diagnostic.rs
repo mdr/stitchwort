@@ -86,6 +86,9 @@ pub enum Kind {
     PartialRecursion,
     /// A recursion in which no argument is seen to get smaller.
     NoDescent,
+    /// A call of the partial recursive definition it is in, where the row
+    /// doesn't allow the definition's own calls.
+    OwnCallEscapes,
     /// `arithmetic` or `algebra` made a proof that doesn't check: a bug in
     /// the compiler, never a "no".
     WrongProof,

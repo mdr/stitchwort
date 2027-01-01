@@ -1,0 +1,3 @@
+-- `doc` and `search` print `(x ∈ xs)` as a parameter of library theorems.
+import Std (List)
+theorem first ∀ (x: Nat) (xs: List Nat) (x ∈ xs): xs ≠ [] := ?

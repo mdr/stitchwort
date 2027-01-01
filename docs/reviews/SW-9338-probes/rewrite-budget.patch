@@ -1,0 +1,27 @@
+--- a/src/Sheet/Print.sw
++++ b/src/Sheet/Print.sw
+@@ -1021,7 +1021,7 @@
+           rest
+           (declinesOperator [Times, DividedBy] 2 rest ends byComputing))
+         fits
+-    rewrite List.appendNil ((formula.textAt 2).toList ++ blanks) at whole then whole
++    rewrite List.appendNil at whole then whole
+ 
+ theorem sumReads ∀ (self: () → {Parse Char} Formula) (room: Nat)
+     (inner: Inner self room) (formula: Formula)
+@@ -1052,7 +1052,7 @@
+           rest
+           (declinesOperator [Plus, Minus] 1 rest ends byComputing))
+         fits
+-    rewrite List.appendNil ((formula.textAt 1).toList ++ blanks) at whole then whole
++    rewrite List.appendNil at whole then whole
+ 
+ theorem textComparison ∀ (operator: Operator) (left right: Formula)
+     (loosest: operator.level = 0):
+@@ -1228,5 +1228,5 @@
+     (fine: Fine formula):
+     Fail.toResult (() => Parse.line "${formula}" readFormula) = Ok formula :=
+   let whole := formulaReads formula fine [] [] byComputing byComputing
+-  rewrite List.appendNil (formula.textAt 0).toList at whole then
++  rewrite List.appendNil at whole then
+     Parse.runsLine "${formula}" readFormula formula (Parse.runsWithFinalLineBreakNone _ _ _ whole)
