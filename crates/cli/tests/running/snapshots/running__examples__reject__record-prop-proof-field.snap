@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PROP-ELIM] Error: can't take field `small` out of a proof
+    ╭─[ reject/record-prop-proof-field.sw:10:16 ]
+    │
+ 10 │   let small := cut.small
+    │                ────┬────  
+    │                    ╰────── `Cut` is a proposition, and `small` is a proof about its data, `part`
+    │ 
+    │ Note: where a proof is wanted, a pattern gets it out with the data it is about: `let { small, .. } := cut`
+────╯

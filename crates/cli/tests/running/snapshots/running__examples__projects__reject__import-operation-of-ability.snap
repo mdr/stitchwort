@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-IMPORT-UNKNOWN] Error: `Rota.Choose` has no `giveUp`
+   ╭─[ import-operation-of-ability/src/shifts.sw:3:21 ]
+   │
+ 3 │ import Rota.Choose (giveUp)
+   │                     ───┬──  
+   │                        ╰──── `Rota.Choose` has no `giveUp`
+   │ 
+   │ Note: `giveUp` is an operation of the ability `Choose`: write `import Rota.Choose (Choose)` and call it as `Choose.giveUp`, or import it by its own name with `import Rota.Choose.Choose (giveUp)`
+───╯

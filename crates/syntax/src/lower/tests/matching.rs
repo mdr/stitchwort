@@ -203,6 +203,38 @@ fn an_arm_meant_for_the_match_around_gets_a_note() {
     assert!(notes("(match b with | A => 0 | B, _ => 1)").is_empty());
 }
 
+/// An arm of a `match` in a handler's clause that can only be the next clause
+/// is told as one, in place of an error about its pattern (SW-9359).
+#[test]
+fn a_clause_read_as_an_arm_of_the_match_before_it_is_told() {
+    let message = |inner: &str, next: &str| {
+        let text =
+            format!("def f (a: T): Nat := handle g() with | ask b, go => {inner} | {next} => 2\n");
+        let e = rhs_of(&text).unwrap_err().into_data();
+        (e.message, e.notes)
+    };
+    let inner = "match b with | A => 0 | B => 1";
+    for (next, clause) in [
+        ("return x", "`return`"),
+        ("Ask.ask b, go", "the operation `Ask.ask`"),
+        ("ask b, go", "the operation `ask`"),
+    ] {
+        let (told, notes) = message(inner, next);
+        assert_eq!(
+            told,
+            format!("this arm, for {clause}, belongs to the inner `match`, which can't have it")
+        );
+        assert_eq!(notes, [crate::NESTED_MATCH_NOTE]);
+    }
+    // In brackets the `match` ends before it.
+    let text = "def f (a: T): Nat := handle g() with | ask b, go => (match b with | A => 0) | return x => 2\n";
+    assert!(rhs_of(text).is_ok());
+    // A variable is an arm of its own.
+    let text =
+        "def f (a: T): Nat := handle g() with | ask b, go => match b with | A => 0 | c => 1\n";
+    assert!(rhs_of(text).is_ok());
+}
+
 #[test]
 fn clause_lambdas_are_lambdas_over_a_match() {
     let e = bracketed_arg("match | A => 1 | B => 2");

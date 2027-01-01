@@ -132,6 +132,17 @@ fn unqualified(token: &Token) -> Result<()> {
     Ok(())
 }
 
+/// What the arms of a construct are, as far as telling one from another
+/// construct's goes.
+#[derive(Clone, Copy, PartialEq)]
+enum Arms {
+    /// A `match`'s, each of so many patterns.
+    Patterns(usize),
+    /// A `handle`'s or a `match reify`'s: `return x`, or an operation with its
+    /// argument and the rest.
+    Operations,
+}
+
 /// What a lowering in the parser gave ([`Parser::lowered`]).
 enum Lowered {
     Expr(Expr),
@@ -414,10 +425,10 @@ struct Parser<'t> {
     /// bracket whose contents ran out there and has read nothing since was
     /// left open ([`Self::close_bracket`]).
     ran_out_at: Option<usize>,
-    /// While the body of a `match`'s arm is parsed: how many patterns that
-    /// `match`'s arms have, and the bracket depth its arms are at, for a note
-    /// on an arm that belongs to a `match` in the body instead.
-    arm_around: Option<(usize, i32)>,
+    /// While the body of an arm is parsed: what the arms beside it are, and
+    /// the bracket depth they are at, for a note on an arm that belongs to a
+    /// `match` in the body instead.
+    arm_around: Option<(Arms, i32)>,
     /// The last `rewrite` that read more than one rule: its token, the last
     /// comma between its rules, and the position after them
     /// ([`Self::field_read_as_rule`]).

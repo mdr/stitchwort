@@ -129,6 +129,13 @@ fn binders<'a>(mut p: &'a Pattern, in_or: bool, out: &mut Vec<Binder<'a>>) {
     }
 }
 
+/// Every variable `patterns` bind, in reading order.
+pub(crate) fn names_bound(patterns: &[Pattern]) -> Vec<&Name> {
+    let mut all = Vec::new();
+    patterns.iter().for_each(|p| binders(p, false, &mut all));
+    all.into_iter().map(|binder| binder.name).collect()
+}
+
 /// Every variable `patterns` bind, and the positions of `a` and `b` among
 /// them, each bound exactly once.
 fn two_binders<'a>(

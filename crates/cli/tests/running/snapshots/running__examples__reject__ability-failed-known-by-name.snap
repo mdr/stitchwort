@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Nothing`
+   ╭─[ reject/ability-failed-known-by-name.sw:9:25 ]
+   │
+ 9 │   giveUp: () → {Choose} Nothing
+   │                         ───┬───  
+   │                            ╰───── not in scope
+   │ 
+   │ Note: the library has `Std.Doc.Nothing`: write it in full, or `import Std (Doc)`, or `import Std.Doc (Nothing)`
+───╯
+try: add `import Std.Doc (Nothing)`
