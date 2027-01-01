@@ -1,0 +1,9 @@
+-- an example
+A1 = 12
+A2 = 3.50
+B2 = A1 * 2 + sum(A1:A9)
+C1 = if(B2 > 10, B2, 0)
+D1 = "text"
+C2 = A1 / A3
+C3 = D1 + 1
+D3 = C3 * 2
