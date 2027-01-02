@@ -103162,7 +103162,7 @@
     {
       "id": 9370,
       "title": "cases on a false goal goes on to 20 M steps though its first open case shows at 1.5 M: what later cases say decides which tries follow",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103180,7 +103180,7 @@
     {
       "id": 9371,
       "title": "cases: the try 'last, with the hypotheses' equations' often repeats the first try almost step for step",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103232,7 +103232,7 @@
     {
       "id": 9374,
       "title": "cases on the law of a handler whose clause loops runs about 10 s to E-CASES-BUDGET and never suggests byComputing, which proves it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103512,7 +103512,7 @@
     {
       "id": 9390,
       "title": "Library: t ++ \"\" = t, Text.concat of a cons, Nat.toText is injective; search for _ ++ \"\" = (_: Text) lists equations of the library's own tests first",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103581,7 +103581,7 @@
     {
       "id": 9394,
       "title": "Trial 23: a small language with an interpreter, a compiler to a stack machine and an optimiser, by a newcomer, with the compiler proved right",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
