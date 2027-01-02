@@ -104684,7 +104684,7 @@
     {
       "id": 9455,
       "title": "The kernel keeps k * x folded for any x that is stuck, not only for a variable: one rule for SW-321, SW-9265 and SW-9443",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104707,7 +104707,7 @@
     {
       "id": 9456,
       "title": "What is evaluated only to be shown, or as a guess, needs a budget of its own: .ok() doesn't undo running out, and a later step fails instead",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104886,7 +104886,7 @@
     {
       "id": 9466,
       "title": "cases refuses a small right proof about a record that holds two dates as too large to split, and proves the same over variables",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104937,7 +104937,7 @@
     {
       "id": 9469,
       "title": "Trial 28: a library's loans as a service with a database and an outside book catalogue, from the guide alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104955,7 +104955,7 @@
     {
       "id": 9470,
       "title": "One comparison changed in a handler (≥ to >): its proof takes 537 s to be refused, 14 s when right",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104976,7 +104976,7 @@
     {
       "id": 9471,
       "title": "A call with its first arguments missing (Nat.leTrans a b) in a case is reported as E-CASES-BUDGET at a cases that is right, after 58 s and 1.7 GB",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
