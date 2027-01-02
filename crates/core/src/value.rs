@@ -6069,8 +6069,33 @@ pub fn quote_unfolded_shown_to_depth(
     )
 }
 
-/// The metavariable number of the placeholder for a part a depth-limited
-/// readback left out ([`quote_unfolded_shown_to_depth`]): never a real one.
+/// [`quote`] for showing a whole value: a field that is a proof is read back
+/// only if it is short ([`SHORT_PROOF`]), and is else [`ELIDED`]. A proof can
+/// be far larger than the value it is about: that a map's keys are in order
+/// holds every map it was made from, each step twice the one before (SW-9396).
+#[track_caller]
+pub fn quote_short_proofs(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry = crate::open_counts::entry("quote_short_proofs", std::panic::Location::caller());
+    Ok(quote_as(g, level, value, Readback::ShortProofs, None, None)?.expect("no cap"))
+}
+
+/// The most nodes of a proof that [`quote_short_proofs`] reads back, about a
+/// dozen lines of text, and the most steps it takes to find them.
+const SHORT_PROOF: u64 = 200;
+const SHORT_PROOF_STEPS: u64 = 20_000;
+
+/// A proof being read back by [`quote_short_proofs`]: how many tasks and
+/// finished terms there were before it, to leave it out by going back there.
+struct OpenProof {
+    tasks: usize,
+    done: usize,
+    size: u64,
+    steps: u64,
+}
+
+/// The metavariable number of the placeholder for a part a read-back left out
+/// ([`quote_unfolded_shown_to_depth`], [`quote_short_proofs`]): never a real
+/// one.
 pub const ELIDED: usize = usize::MAX;
 
 /// Whether reading `value` back takes no work: a leaf, shown whatever the depth.
@@ -6100,12 +6125,17 @@ enum Readback {
     UnfoldedShown,
     /// As [`Readback::AsWritten`], for display ([`quote_as_written_shown`]).
     AsWrittenShown,
+    /// As [`Readback::Unfolded`], a long proof left out ([`quote_short_proofs`]).
+    ShortProofs,
 }
 
 impl Readback {
     /// Whether glued calls are read back as their unfoldings.
     fn unfolds(self) -> bool {
-        matches!(self, Readback::Unfolded | Readback::UnfoldedShown)
+        matches!(
+            self,
+            Readback::Unfolded | Readback::UnfoldedShown | Readback::ShortProofs
+        )
     }
 
     /// Whether the term is only printed, so a stuck sum `k + x` is written
@@ -6268,8 +6298,23 @@ fn quote_as_until(
     let limit = g.machine.budget.size_limit();
     let cap = cap.filter(|&cap| cap <= limit);
     let rc = |t: Term| Rc::new(t);
+    let mut proof: Option<OpenProof> = None;
     while let Some(task) = tasks.pop() {
+        // The task after the proof's last: it is whole.
+        if proof.as_ref().is_some_and(|p| tasks.len() < p.tasks) {
+            proof = None;
+        }
         match task {
+            QuoteTask::Proof(level, value, depth) => {
+                // One inside another is part of it.
+                proof.get_or_insert(OpenProof {
+                    tasks: tasks.len(),
+                    done: done.len(),
+                    size,
+                    steps: SHORT_PROOF_STEPS,
+                });
+                tasks.push(QuoteTask::Visit(level, value, depth));
+            }
             QuoteTask::Visit(level, value, depth) => {
                 g.machine.budget.step()?;
                 if max_depth.is_some_and(|m| depth > m) && !is_atomic_value(&value) {
@@ -6277,6 +6322,23 @@ fn quote_as_until(
                     continue;
                 }
                 size += 1;
+                if let Some(open) = proof.as_mut() {
+                    let short = size - open.size <= SHORT_PROOF
+                        && g.machine
+                            .budget
+                            .limited(&mut open.steps, || {
+                                visit(g, level, value, depth, mode, &mut tasks, &mut done)
+                            })?
+                            .is_some();
+                    if !short {
+                        tasks.truncate(open.tasks);
+                        done.truncate(open.done);
+                        done.push(Term::Meta(ELIDED));
+                        size = open.size + 1;
+                        proof = None;
+                    }
+                    continue;
+                }
                 if cap.is_some_and(|cap| size > cap) {
                     g.machine.budget.note_readback(size);
                     crate::open_counts::readback_done(size, true);
@@ -6566,6 +6628,9 @@ enum QuoteTask {
     /// Quote a value, with this many variables in scope, `depth` levels below
     /// the root.
     Visit(usize, Value, usize),
+    /// The same for a proof, to be left out if it is long
+    /// ([`quote_short_proofs`]).
+    Proof(usize, Value, usize),
     /// Assemble from the finished terms on top of the stack:
     Pi(Name, Icit, ProofMark),
     Lam(Name, Icit, ProofMark),
@@ -6884,7 +6949,17 @@ fn visit(
         }
         Value::Ctor(d, c, args) => {
             tasks.push(QuoteTask::Ctor(d, c, args.len()));
-            visit_all(tasks, &args);
+            if mode == Readback::ShortProofs {
+                for (k, field) in args.iter().enumerate().rev() {
+                    let task = match proof_field(g, d, c, k) {
+                        true => QuoteTask::Proof,
+                        false => QuoteTask::Visit,
+                    };
+                    tasks.push(task(level, field.clone(), depth + 1));
+                }
+            } else {
+                visit_all(tasks, &args);
+            }
         }
         Value::NatAdd(k, base) => {
             tasks.push(QuoteTask::NatAdd(k));
