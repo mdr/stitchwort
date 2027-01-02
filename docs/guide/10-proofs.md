@@ -1818,7 +1818,7 @@ theorem sizeReadsBack ∀ (width height: Nat):
       (Parse.runsOnMap (height => (width, height)) (Parse.runsOne "a number" _ _ height [] byComputing)))
 ```
 
-After the steps and the value come four proofs: that the text is what the steps read, that the blanks at the start are read (none here), that each token and the blanks after it are (with `Parse.declinesNat`, that no token is read at the end), and that the parser reads the tokens. For a text of any number of tokens, the steps and the third proof are written by recursion on them, and `Parse.lexedStepsValues` says that the tokens' values are the steps', wherever each token is.
+After the steps and the value come four proofs: that the text is what the steps read, that the blanks at the start are read (none here), that each token and the blanks after it are (with `Parse.declinesNat`, that no token is read at the end), and that the parser reads the tokens. For a text of any number of tokens, the steps and the third proof are written by recursion on them, and `Parse.lexedStepsValues` says that the tokens' values are the steps', wherever each token is. Where the tokens are written with one separator between them, as `words.joinWith " "` does, `Parse.runsTokensSeparated` writes the steps: you give how one token is written, and that `token` and `blanks` read it and the separator.
 
 ## The goal at any point, from the command line
 

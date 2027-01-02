@@ -60,7 +60,8 @@ fn left_out_of(after: &[Unrun], unrun: &Unrun) -> bool {
 }
 
 /// The computations bound by a `let`, or on a line, in `body` and in the
-/// `match`es lifted from it, which were declared since `start`.
+/// `match`es lifted from it, which were declared since `start`. Not those in a
+/// proof lifted from it, as nothing runs a proof.
 pub(crate) fn unrun(
     e: &Elaborator,
     body: &Term,
@@ -68,7 +69,7 @@ pub(crate) fn unrun(
     span: Span,
 ) -> Result<Vec<Unrun>> {
     let lifted: Vec<_> = (e.kernel.env.defs()[start.defs()..].iter())
-        .filter_map(|def| def.body().cloned())
+        .filter_map(|def| def.computing_body().cloned())
         .collect();
     let cx = Ctx::new(e, span);
     let mut found = Vec::new();

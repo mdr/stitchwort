@@ -328,19 +328,21 @@ theorem tokensPlain ∀ (e: Expr) (inner: Bool) (named: e.named = True): List.Al
   | OrElse l r =>
     wrapPlain inner _ (bothPlain _ _ (Key "or") (tokensPlain l True cases) byComputing (tokensPlain r True cases))
 
---| The lexer gives the printed tokens back (`spacedLexes`), and `expression`
+--| The lexer gives the printed tokens back (`tokenRuns`), and `expression`
 --| reads them as the expression they print.
 theorem printedExpressionIsReadBack: PrintedExpressionIsReadBack := expr named =>
-  let steps := spacedSteps expr.tokens
-  let plain := tokensPlain expr False named
-  let written: (Parse.lexedSteps 0 steps).map .value = expr.tokens :=
-    rewrite Parse.lexedStepsValues 0 steps, stepsValues expr.tokens
-  Parse.runsTokensLexer expr.text blanks token expression [] steps expr
-    (spacedReads expr.tokens)
-    (blanksEnd _ (spacedClear expr.tokens plain))
-    (spacedLexes expr.tokens plain)
-    (Parse.runsRecursive _ Expected
-      (self read rest e good nested => operatorsRun self read rest e good nested) _
-      []
-      expr
-      (Both written byComputing))
+  Parse.runsTokensSeparated .text " " blanks token expression Plain expr.tokens expr
+    (tokensPlain expr False named)
+    (one plain => (tokenClear one [] plain).left)
+    (one plain => tokenRuns one [] plain byComputing)
+    (one rest plain => tokenRuns one [' ', ..rest] plain byComputing)
+    (one rest plain => blanksEnd _ (tokenClear one rest plain).right)
+    (one rest plain => blanksOne _ (tokenClear one rest plain).right)
+    (blanksEnd [] byComputing)
+    tokenEnds
+    (read written =>
+      Parse.runsRecursive _ Expected
+        (self read rest e good nested => operatorsRun self read rest e good nested) _
+        []
+        expr
+        (Both written byComputing))

@@ -4026,7 +4026,7 @@ pub fn decide(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
 fn decide_in_turn(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
     let g = cx.g();
     if !g.machine.glue.get() {
-        return decide_unglued(cx, prop, depth);
+        return decide_unglued(cx, prop, None, depth);
     }
     let unfolded = if cx.e.options.decide_both {
         let snapshot = crate::undo::Snapshot::take(cx);
@@ -4100,7 +4100,7 @@ fn decide_computed(
     before.restore(cx);
     let calls_kept = |_: &Ctx| "too large to compute: with its calls kept".to_string();
     match crate::trace::decide_way(cx, calls_kept, |cx| {
-        attempt(cx, |cx| decide_unglued(cx, prop, depth).map(Some))
+        attempt(cx, |cx| decide_unglued(cx, prop, None, depth).map(Some))
     }) {
         Ok(Some(found)) => Ok(found),
         Err(e) if crate::undo::fatal(&e) => Err(e),
@@ -4118,7 +4118,7 @@ fn decide_from(cx: &mut Ctx, written: Result<Term>, depth: usize) -> Result<Term
     let written = written?;
     let _unglued = crate::state::ScopedCell::set(&g.machine.glue, false);
     let prop = cx.eval(&written)?;
-    decide_unglued(cx, &prop, depth)
+    decide_unglued(cx, &prop, Some(&written), depth)
 }
 
 /// A decision's term with its solved unknowns filled in, or its error's
@@ -4133,8 +4133,14 @@ fn decided(cx: &Ctx, found: &Result<Term>) -> String {
     }
 }
 
-/// [`decide`], with gluing off, or on for [`decide_computed`].
-fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
+/// [`decide`], with gluing off, or on for [`decide_computed`]. `written` is
+/// `prop` with its calls as calls, where that is known.
+fn decide_unglued(
+    cx: &mut Ctx,
+    prop: &Value,
+    written: Option<&Term>,
+    depth: usize,
+) -> Result<Term> {
     let decidable = decidable(cx)?;
     // A relation from a dictionary: its paired decider, from the same one
     // (docs/proposals/interfaces.md §5.16 step 2).
@@ -4158,7 +4164,9 @@ fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
         && interfaces::dec_eq(cx.e).is_some()
     {
         let what = |_: &Ctx| "by its type's `DecEq`".to_string();
-        return crate::trace::decide_way(cx, what, |cx| interfaces::decide_eq(cx, &ty, &x, &y));
+        return crate::trace::decide_way(cx, what, |cx| {
+            interfaces::decide_eq(cx, &ty, (&x, &y), written)
+        });
     }
     // A `match` not lifted yet: decided arm by arm (`decide_match.rs`).
     if depth <= MAX_DEPTH

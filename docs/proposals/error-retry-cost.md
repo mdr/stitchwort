@@ -2110,3 +2110,35 @@ pattern `let` above it, it takes 5 s.
 **What could be done.** Making the words of an error only once it is told would take away about a third, and
 so would not bring this to 15 s. The rest is the number of passes, as in sections 32 and 33, and no one retry
 stands out. So nothing is built for it here.
+
+## 35. Failures below pattern `let`s, and in recursive theorems (2 January 2027)
+
+SW-9405, SW-9382 and SW-9381. Section 34 asks for words made only once they are told. The trace of trial 23's slow
+refusal shows why they are made so often: 4,934 mismatches are worded, the same one up to 400 times, and no failure is
+ever known to fail. 3,818 times its context couldn't be compared, and 1,799 times it had left a note. So the mend is to
+know the failure, which leaves out its check, its words and its search together, and counts the steps left out.
+
+- **The context had an unknown or a new definition in it.** Below `let (inner, last, …) := mapSplit .value …` the types
+  as written have `.value` still unknown. Such unknowns are compared as the question's are, and a definition made since
+  the check began has to be the very same one (`known_arms::Made`).
+- **An equation was wanted.** That a `match` above is to be checked again with its equation is compared, and noted again.
+- **`decreasing`** kept every failure from being kept. Nothing in it differs between two ways.
+
+| Refused | steps before | after |
+|---|---|---|
+| trial 23's step, in one file | 835,056,476 | 564,308,753 |
+| the same in its project | 835,056,120 | 564,308,397 |
+| `failed_arm_cost/below_lets.sw` | 504,232,074 | 172,666,426 |
+| the same with `decreasing` | 217,226,865 | 63,331,808 |
+| `Rota.Checked.checkExact`, a wrong law | 370,374,319 | 148,401,851 |
+| `Sheet.Proofs.visitProgress`, a wrong field | 19,383,076 | 13,400,962 |
+| `Aoc.Common.Proofs.searchDistinct`, a wrong last step | 24,091,746 | 3,989,388 |
+| `Pages.Spec.namesDiffer`, a pair the wrong way round | 2,145,120 | 1,644,683 |
+| `Rota.Adding.allowedMore`, a law left out | 335,945 | 335,945 |
+
+**Not built: words made later.** What an error says is read from state that is undone with the check, and the error that
+is told may come from any of the passes, each with rules of its own, so making it again takes a run for each of them.
+
+**What is left.** In the first pass over `below_lets.sw` no failure is kept still: its context has an unknown that
+can't be compared. It isn't known which, nor why; perhaps one that a `match` above watches
+(`MetaStore::watches_any`), whose looks would have to be noted again. Between passes failures are forgotten, as before.

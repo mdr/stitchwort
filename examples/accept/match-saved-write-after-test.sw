@@ -1,10 +1,9 @@
--- expect-warning: W-MATCH-UNCONFIRMED
 -- As match-saved-write-of-wide-table.sw, with a test of the invoice's state
--- before the write. The goal is then too large to compute whole: the `match`
--- on the test is made on the goal as it is written, carrying the test's proof
--- into the arms, and the one on the write finds it there. `patchedAlone` has no
--- transaction around it, so its goal is larger still from the first step. Both
--- ran out of resources. (docs/guide, chapter 15; SW-8550)
+-- before the write. The goal is then very large once computed: both proofs ran
+-- out of resources, and the `match` on the test was later made only on the goal
+-- as it is written, with a warning. `patchedAlone` has no transaction around it,
+-- so its goal is larger still from the first step. (docs/guide, chapter 15;
+-- SW-8550)
 import Std (auto, Bool, Date, Fail, Int, Json, List, Nat, Option, Result, Spelling, Sql, Text, Throw)
 
 type State = | Draft | Sent | Paid | Void
@@ -86,6 +85,7 @@ def patched (id: Nat) (patch: InvoicePatch) (): {Sql Agency, Fail, Throw Text} (
     | Err _ => Throw.throw "no"
     | Ok _ => ())
 
+@[allow "split-transaction"] -- a proof about one without a transaction is the point
 def patchedAlone (id: Nat) (patch: InvoicePatch) (): {Sql Agency, Fail, Throw Text} () :=
   let Some invoice := (invoiceById id).first.fetch else Throw.throw "none"
   if invoice.state != State.Draft then Throw.throw "not a draft"

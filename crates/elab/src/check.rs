@@ -13,7 +13,7 @@ use stitchwort_core::budget::{Phase, ResourceError, step_phases};
 use stitchwort_core::chars::{self as compact, Chars};
 use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Closure, Head, apply, eval, force, quote, quote_at_most, unused};
+use stitchwort_core::value::{Closure, Head, apply, eval, force, quote_at_most, unused};
 use stitchwort_core::{DataId, Ev, Icit, MAX_LEVEL, Name, Sort, Term, Value, pretty};
 use stitchwort_syntax::ast::{
     Alt, BinOp, Bracket, Expr, MatchKind, Mode, Name as AstName, NegForm, NodeId, Pattern, SECTION,
@@ -848,7 +848,8 @@ fn with_step_bodies(g: &Ev, level: usize, term: &Term) -> Option<Term> {
         if !def.name().ends_with(".%step") {
             return None;
         }
-        let body = def.body()?;
+        // A theorem's step is its proof, which isn't shown.
+        let body = def.computing_body()?;
         let mut inner: &Term = body.strip_loc();
         for _ in &args {
             let Term::Lam(_, _, rest, _) = inner else {

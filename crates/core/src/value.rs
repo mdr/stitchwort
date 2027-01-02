@@ -6079,13 +6079,44 @@ pub fn quote_short_proofs(g: &Ev, level: usize, value: &Value) -> Result<Term> {
     Ok(quote_as(g, level, value, Readback::ShortProofs, None, None)?.expect("no cap"))
 }
 
+/// [`quote`], or, where that is too large to write out and the value holds
+/// proofs in its fields, the same with each such proof as written
+/// ([`quote_as_written`]), that of a call's value as the call's field
+/// ([`visit_proofs_of_call`]): what a proof computes to can be far larger than
+/// the value it is about ([`quote_short_proofs`]). A convertible term either way.
+/// That the whole will be too large is seen early where the value shares its
+/// parts ([`proofs_make_too_large`]), so the first read is seldom a long one.
+#[track_caller]
+pub fn quote_or_proofs_as_written(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry =
+        crate::open_counts::entry("quote_or_proofs_as_written", std::panic::Location::caller());
+    Ok(quote_as(g, level, value, Readback::UnfoldedIfSmall, None, None)?.expect("no cap"))
+}
+
+/// [`quote_or_proofs_as_written`], too large being more than `cap` nodes, or
+/// `None` if the term would have more than that either way.
+#[track_caller]
+pub fn quote_or_proofs_as_written_at_most(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+    cap: u64,
+) -> Result<Option<Term>> {
+    let _entry = crate::open_counts::entry(
+        "quote_or_proofs_as_written_at_most",
+        std::panic::Location::caller(),
+    );
+    quote_as(g, level, value, Readback::UnfoldedIfSmall, Some(cap), None)
+}
+
 /// The most nodes of a proof that [`quote_short_proofs`] reads back, about a
 /// dozen lines of text, and the most steps it takes to find them.
 const SHORT_PROOF: u64 = 200;
 const SHORT_PROOF_STEPS: u64 = 20_000;
 
-/// A proof being read back by [`quote_short_proofs`]: how many tasks and
-/// finished terms there were before it, to leave it out by going back there.
+/// A proof being read back in a way of its own, by [`quote_short_proofs`],
+/// which leaves it out by going back to how many tasks and finished terms
+/// there were before it, or by [`quote_or_proofs_as_written`].
 struct OpenProof {
     tasks: usize,
     done: usize,
@@ -6127,6 +6158,13 @@ enum Readback {
     AsWrittenShown,
     /// As [`Readback::Unfolded`], a long proof left out ([`quote_short_proofs`]).
     ShortProofs,
+    /// As [`Readback::Unfolded`], or as [`Readback::WrittenProofs`] where that
+    /// is too large ([`quote_or_proofs_as_written`]).
+    UnfoldedIfSmall,
+    /// As [`Readback::Unfolded`], but a field that is a proof as
+    /// [`Readback::AsWritten`], or as a field of the call it is from
+    /// ([`visit_proofs_of_call`]).
+    WrittenProofs,
 }
 
 impl Readback {
@@ -6134,8 +6172,17 @@ impl Readback {
     fn unfolds(self) -> bool {
         matches!(
             self,
-            Readback::Unfolded | Readback::UnfoldedShown | Readback::ShortProofs
+            Readback::Unfolded
+                | Readback::UnfoldedShown
+                | Readback::ShortProofs
+                | Readback::UnfoldedIfSmall
+                | Readback::WrittenProofs
         )
+    }
+
+    /// Whether a field that is a proof is read back in a way of its own.
+    fn sets_proofs_apart(self) -> bool {
+        matches!(self, Readback::ShortProofs | Readback::WrittenProofs)
     }
 
     /// Whether the term is only printed, so a stuck sum `k + x` is written
@@ -6286,7 +6333,8 @@ fn quote_as_until(
     // A work list rather than recursion: `tasks` are values still to visit
     // and terms still to assemble, and `done` holds finished terms, which
     // each assembly takes its parts from.
-    let value_root = value;
+    let (level_root, value_root) = (level, value);
+    let mut mode = mode;
     let mut tasks = vec![QuoteTask::Visit(level, value.clone(), 0)];
     let mut done: Vec<Term> = Vec::new();
     let mut size = 0u64;
@@ -6297,6 +6345,7 @@ fn quote_as_until(
     };
     let limit = g.machine.budget.size_limit();
     let cap = cap.filter(|&cap| cap <= limit);
+    let most = cap.unwrap_or(limit);
     let rc = |t: Term| Rc::new(t);
     let mut proof: Option<OpenProof> = None;
     while let Some(task) = tasks.pop() {
@@ -6322,7 +6371,20 @@ fn quote_as_until(
                     continue;
                 }
                 size += 1;
-                if let Some(open) = proof.as_mut() {
+                if mode == Readback::UnfoldedIfSmall
+                    && (size > most || LOOK_AHEAD.contains(&size))
+                    && proofs_make_too_large(g, value_root, most, size > most)
+                {
+                    mode = Readback::WrittenProofs;
+                    tasks.clear();
+                    tasks.push(QuoteTask::Visit(level_root, value_root.clone(), 0));
+                    done.clear();
+                    size = 0;
+                    continue;
+                }
+                if mode == Readback::ShortProofs
+                    && let Some(open) = proof.as_mut()
+                {
                     let short = size - open.size <= SHORT_PROOF
                         && g.machine
                             .budget
@@ -6382,7 +6444,17 @@ fn quote_as_until(
                     done.push(term);
                     continue;
                 }
-                visit(g, level, value, depth, mode, &mut tasks, &mut done)?;
+                if mode == Readback::WrittenProofs
+                    && proof.is_none()
+                    && visit_proofs_of_call(g, level, &value, depth, &mut tasks)?
+                {
+                    continue;
+                }
+                let within = match proof {
+                    Some(_) => Readback::AsWritten,
+                    None => mode,
+                };
+                visit(g, level, value, depth, within, &mut tasks, &mut done)?;
             }
             QuoteTask::Pi(x, i, pm) => {
                 let (a, b) = pop2(&mut done);
@@ -6498,6 +6570,7 @@ fn foresees_running_out(
         mode,
         memo: HashMap::default(),
         parts: 0,
+        proofs: false,
     };
     let ends = floor
         .visits(root, 0)
@@ -6533,6 +6606,46 @@ struct Floor<'a, 'e> {
     /// A shared list of parts, by address, and the nodes of its parts.
     memo: HashMap<usize, u64>,
     parts: u32,
+    /// Whether a field that is a proof was met, in a mode that unfolds calls.
+    proofs: bool,
+}
+
+/// How many nodes into a read-back [`quote_or_proofs_as_written`] looks
+/// whether the whole will be too large, before it is. What a call computes to
+/// is known only once it has been read, so it looks more than once.
+const LOOK_AHEAD: [u64; 3] = [1 << 14, 1 << 17, 1 << 20];
+
+/// Whether `value` is certain to have more than `limit` nodes read back by
+/// [`quote_folded`], from what is known of it already: nothing is computed.
+pub fn surely_too_large(g: &Ev, value: &Value, limit: u64) -> bool {
+    let mut floor = Floor {
+        g,
+        mode: Readback::Unfolded,
+        memo: HashMap::default(),
+        parts: 0,
+        proofs: false,
+    };
+    floor.visits(value, 0).is_some_and(|n| n > limit)
+}
+
+/// Whether `root`, read back unfolded, has more than `limit` nodes, as was
+/// found (`past`) or is certain from what is known of it, and may have fewer
+/// with its proofs as written.
+fn proofs_make_too_large(g: &Ev, root: &Value, limit: u64, past: bool) -> bool {
+    let count = |mode| {
+        let mut floor = Floor {
+            g,
+            mode,
+            memo: HashMap::default(),
+            parts: 0,
+            proofs: false,
+        };
+        (floor.visits(root, 0), floor.proofs)
+    };
+    let (visits, proofs) = count(Readback::UnfoldedIfSmall);
+    proofs
+        && (past || visits.is_some_and(|n| n > limit))
+        && count(Readback::WrittenProofs).0.is_none_or(|n| n <= limit)
 }
 
 impl Floor<'_, '_> {
@@ -6553,6 +6666,24 @@ impl Floor<'_, '_> {
             {
                 0
             }
+            Value::Ctor(d, c, args)
+                if self.mode.unfolds() && (0..args.len()).any(|k| proof_field(g, *d, *c, k)) =>
+            {
+                self.proofs = true;
+                if self.mode == Readback::WrittenProofs {
+                    // A proof as written has one node at least.
+                    let mut n = 0u64;
+                    for (k, field) in args.iter().enumerate() {
+                        n = n.saturating_add(match proof_field(g, *d, *c, k) {
+                            true => 1,
+                            false => self.visits(field, depth + 1)?,
+                        });
+                    }
+                    n
+                } else {
+                    self.all(args, depth)?
+                }
+            }
             Value::Ctor(_, _, args) => self.all(args, depth)?,
             Value::NatAdd(_, base) => self.visits(base, depth + 1)?,
             Value::Eq(a, b, c) => [a, b, c].into_iter().try_fold(0u64, |n, v| {
@@ -6563,7 +6694,34 @@ impl Floor<'_, '_> {
             Value::Neutral(Head::Meta(m), spine) if g.meta_solution(*m).is_none() => {
                 self.spine(spine, depth)?
             }
+            // A law applied to its arguments, or a quotient form: a proof, or a
+            // set's or a map's entries. (A field of a call is read back another
+            // way, which may drop what the spine holds.)
+            Value::Neutral(Head::Def(_) | Head::Quot(..), spine)
+                if self.mode.unfolds() && !is_call_field(spine) && !needs_forcing(g, value) =>
+            {
+                self.spine(spine, depth)?
+            }
             Value::Neutral(..) => 0,
+            // What it computes to, where that is known already.
+            // ([`surely_too_large`] counts a call as the call.)
+            Value::Call(_, _, unfolding)
+                if matches!(
+                    self.mode,
+                    Readback::UnfoldedIfSmall | Readback::WrittenProofs
+                ) =>
+            {
+                let key = Rc::as_ptr(unfolding) as usize;
+                if let Some(&n) = self.memo.get(&key) {
+                    return Some(n);
+                }
+                let n = match unfolding.get(g) {
+                    Some(value) if !needs_forcing(g, &value) => self.visits(&value, depth + 1)?,
+                    _ => 1,
+                };
+                self.memo.insert(key, n);
+                return Some(n);
+            }
             Value::Call(id, spine, _) => {
                 if self.mode.keeps_every_call() || !matches_at_once(g, *id, spine).ok()? {
                     self.spine(spine, depth)?
@@ -6629,7 +6787,8 @@ enum QuoteTask {
     /// the root.
     Visit(usize, Value, usize),
     /// The same for a proof, to be left out if it is long
-    /// ([`quote_short_proofs`]).
+    /// ([`quote_short_proofs`]), or as written
+    /// ([`quote_or_proofs_as_written`]).
     Proof(usize, Value, usize),
     /// Assemble from the finished terms on top of the stack:
     Pi(Name, Icit, ProofMark),
@@ -6801,6 +6960,42 @@ fn keep_call(level: usize, depth: usize, id: DefId, spine: &Spine, tasks: &mut V
     }
 }
 
+/// For [`Readback::WrittenProofs`]: whether `value` is a call that computes to
+/// a record with proofs in its fields, whose parts it then pushes to be read
+/// back, each proof as that field of the call. The proof the call computes to
+/// has no calls left to keep: `(m.insert k v).ordered` is a law applied to the
+/// tree and the proof in what `m` computes to, and so on down.
+fn visit_proofs_of_call(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+    depth: usize,
+    tasks: &mut Vec<QuoteTask>,
+) -> Result<bool> {
+    let call @ Value::Call(..) = force_solved(g, value.clone())? else {
+        return Ok(false);
+    };
+    let Value::Ctor(d, 0, fields) = force(g, call.clone())? else {
+        return Ok(false);
+    };
+    if !g.env.get_data(d).is_some_and(|data| data.eta)
+        || !(0..fields.len()).any(|k| proof_field(g, d, 0, k))
+    {
+        return Ok(false);
+    }
+    tasks.push(QuoteTask::Ctor(d, 0, fields.len()));
+    for (k, field) in fields.iter().enumerate().rev() {
+        if proof_field(g, d, 0, k) {
+            let of_call = vec![SpineShape::Proj(d, k)];
+            tasks.push(QuoteTask::Spine(SpineHead::Part, of_call));
+            tasks.push(QuoteTask::Proof(level, call.clone(), depth + 1));
+        } else {
+            tasks.push(QuoteTask::Visit(level, field.clone(), depth + 1));
+        }
+    }
+    Ok(true)
+}
+
 /// Quotes the outermost layer of `value`: finished at once, or an assembly
 /// task with its parts to visit first.
 fn visit(
@@ -6949,7 +7144,7 @@ fn visit(
         }
         Value::Ctor(d, c, args) => {
             tasks.push(QuoteTask::Ctor(d, c, args.len()));
-            if mode == Readback::ShortProofs {
+            if mode.sets_proofs_apart() {
                 for (k, field) in args.iter().enumerate().rev() {
                     let task = match proof_field(g, d, c, k) {
                         true => QuoteTask::Proof,

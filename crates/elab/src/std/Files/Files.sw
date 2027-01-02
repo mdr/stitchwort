@@ -170,7 +170,10 @@ instance FileError.instShow: Show FileError := Show.fromText FileError.show
 --| (`stitchwort run` and built executables); [`Files.simulate`] interprets
 --| them on a [`Disk`]. Symbolic links are followed.
 ability Files where
-  read: Path → {Files} Result Text FileError -- the whole file, as UTF-8 text
+  --| The whole file, as UTF-8 text. On the real disk only an ordinary file is
+  --| read, links followed: a pipe or a device is an `OtherError` at once
+  --| (standard input is `IO.readAll`, not `/dev/stdin`).
+  read: Path → {Files} Result Text FileError
   write: (Path, Text) → {Files} Result () FileError -- replaces the file whole, or creates it; never creates a folder
   list: Path → {Files} Result (List Entry) FileError -- a folder's entries, sorted by name
   info: Path → {Files} Result FileInfo FileError -- what is at the path

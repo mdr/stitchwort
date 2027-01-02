@@ -394,6 +394,46 @@ fn a_wrong_last_step_costs_no_factor_for_each_step_before_it() {
     );
 }
 
+/// A proof that a parser reads brackets, with the mistake below two `let`s that
+/// take a lemma's result apart.
+const BELOW_LETS: &str = include_str!("failed_arm_cost/below_lets.sw");
+
+/// That mistake, and what was meant.
+const BELOW_LETS_MISTAKE: [&str; 2] = ["(_ => self())", "(_ => Minus self())"];
+
+/// The most steps the mistake may add, in the proof as it is and with
+/// `decreasing`: 172 M after SW-9405 and 504 M before it, and 62 M after SW-9382
+/// and 217 M before both.
+const BELOW_LETS_LIMITS: [u64; 2] = [250_000_000, 100_000_000];
+
+/// The `.value` given to the lemma is unknown still in the types of what the
+/// `let`s bind, so no failure below them was known to be one that had been found
+/// (SW-9405); nor was any in a definition with `decreasing` (SW-9382).
+#[test]
+fn a_mistake_below_lets_that_take_a_result_apart_is_found_in_a_few_checks() {
+    let recursive = BELOW_LETS.replace(
+        "read rest e :=\n",
+        "read rest e\n    decreasing read.length\n:=\n",
+    );
+    assert_ne!(recursive, BELOW_LETS);
+    let told = [
+        "`let x := key \"-\"; self ()` here, but `negative self` is expected",
+        "type mismatch",
+    ];
+    for ((program, limit), told) in [BELOW_LETS, &recursive]
+        .into_iter()
+        .zip(BELOW_LETS_LIMITS)
+        .zip(told)
+    {
+        let (right, added, errors) = cost(program, BELOW_LETS_MISTAKE);
+        assert_eq!(errors, [format!("E-TYPE-MISMATCH: {told}")]);
+        assert!(
+            added < limit,
+            "the mistake adds {added} steps to {right}, over {limit}"
+        );
+    }
+}
+
 /// A `match` checked once for its first wrong arm (SW-8761) still has the
 /// others' mistakes reported, and is checked again where its goal's unknown
 /// was looked at under another name: `v3`'s type comes to be an unknown that
