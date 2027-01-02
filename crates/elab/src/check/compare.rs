@@ -1187,6 +1187,9 @@ pub(super) fn compare_named(
     expected: &Value,
     named: Option<&Value>,
 ) -> Result<Term> {
+    if matches!(found, Value::Sort(stitchwort_core::Sort::Prop)) {
+        crate::interfaces::note_given_prop(cx, &term, expected)?;
+    }
     let term = compare_as_is(cx, term, found, expected, named)?;
     // A computation given as it is, where one is expected: whatever its row
     // has may run there (`L-UNUSED-ABILITY`).

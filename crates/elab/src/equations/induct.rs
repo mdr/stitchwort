@@ -1396,9 +1396,7 @@ impl Elaborator {
             return skip(unstated.unwrap_or_default());
         }
         let numbers = |ih: &Ih| ih.args.iter().any(|(a, _)| by_name::has_number(a));
-        if calls == Calls::ByName && !cases.iter().flat_map(|c| &c.ihs).any(numbers) {
-            return skip("no hypothesis is about a number literal");
-        }
+        let stated = cases.iter().flat_map(|c| &c.ihs).any(numbers);
         let g = &self.ev();
         let n = d.binders.len();
         let decreasing = matches!(d.kind, Kind::Decreasing { .. });
@@ -1601,6 +1599,7 @@ impl Elaborator {
             made: &mut made,
             apart: Vec::new(),
             by_name: (calls == Calls::ByName).then_some(id),
+            named: false,
             types: families.then_some(types),
         };
         let mut fvals = Vec::new();
@@ -1617,6 +1616,12 @@ impl Elaborator {
             });
         }
         let tree = walk.go(&d.tree, &mut fvals, &mut Vec::new())?;
+        // A hypothesis about an arm's variable says no number, while the value
+        // that variable has where an earlier arm stopped matching does: `rest`
+        // is `['b', ..r]` below `['a', 'b', 'c', ..r]`.
+        if calls == Calls::ByName && !stated && !walk.named {
+            return skip("no call is about a number literal");
+        }
         let names: Vec<(Name, Icit)> = params.iter().map(|b| (b.name.clone(), b.icit)).collect();
         if decreasing {
             let (m1, m2) = self
@@ -3893,6 +3898,8 @@ struct Tree<'a> {
     /// `f.induct`, where its calls are to say the variables that are number
     /// literals here ([`Calls::ByName`]).
     by_name: Option<DefId>,
+    /// Whether one of them has said one.
+    named: bool,
     /// Each variable's type, a term in the variables before it, where it is
     /// one that a split can be on: kept only where the tree splits an
     /// indexed family.

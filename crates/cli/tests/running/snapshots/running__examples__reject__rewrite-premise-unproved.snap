@@ -17,7 +17,7 @@ expression: output
    │           right: [0]
    │           first difference at [0]: 1 vs 0
    │ 
-   │ Note 2: a premise left as `_`, or left off the end, is proved by a hypothesis in scope of exactly its type, or else by `arithmetic`; neither did
+   │ Note 2: a premise left as `_`, or left off the end, is proved by a hypothesis in scope of exactly its type, or else by `arithmetic` or by computing it; none of them did
    │ 
    │ Note 3: the facts the congruence lemma gives inside this function: `m: x ∈ xs`
    │ 

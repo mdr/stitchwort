@@ -183,7 +183,7 @@ Each was run on the example named; the output is quoted, shortened.
     it. Rewrite a larger term (`xs.getLt i`), or use `calc`
     (`examples/reject/rewrite-motive-auto.sw`).
   - `E-REWRITE-PREMISE`: the rule matched but its premise (`x ≤ n`) isn't a
-    hypothesis and `arithmetic` can't prove it; give it in the rule
+    hypothesis, and neither `arithmetic` nor computing it proves it; give it in the rule
     (`examples/reject/rewrite-premise-unproved.sw`).
   - `E-REWRITE-NO-GOAL`: no expected type; ascribe it, `(rewrite p then t: a = b)`,
     or use `rewrite p at h`. A `rewrite p` on a line of its own above a block's

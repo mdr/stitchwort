@@ -128,7 +128,7 @@ fn generated(session: &Session, name: &str) -> String {
         .iter()
         .rev()
         .find(|d| &**d.name() == name)
-        .unwrap_or_else(|| panic!("`{name}` isn't generated"));
+        .unwrap_or_else(|| panic!("`{name}` isn't generated: {}", skipped(session, name)));
     assert!(def.theorem(), "`{name}` is a theorem");
     statement(g, def.ty())
 }
@@ -574,6 +574,72 @@ def beside (n: Nat) (xs: List Nat): Nat := match n with
             "{under}"
         );
         generated(session, "beside.induct");
+    });
+}
+
+/// A pattern of three literals or more, where the arm that goes past one item
+/// is also taken when an earlier arm stopped part of the way: there the rest of
+/// the list is a literal too, which no hypothesis says as it is stated
+/// (SW-9387).
+#[test]
+fn a_call_after_an_arm_that_stopped_part_of_the_way() {
+    let source = r#"
+import Std (Char, Eq, List, Nat, Option, Text)
+
+def three: List Char → List Char
+  | ['a', 'b', 'c', ..rest] => three rest
+  | [c, ..rest] => [c, ..three rest]
+  | [] => []
+
+def four: List Char → Nat
+  | ['a', 'b', 'c', 'd', ..rest] => four rest
+  | [_, ..rest] => 1 + four rest
+  | [] => 0
+
+def prefixed: List Char → Nat
+  | "abc" ++ rest => 1 + prefixed rest
+  | [_, ..rest] => prefixed rest
+  | [] => 0
+
+def numbers: List Nat → Nat
+  | [7, 8, 300, ..rest] => 1 + numbers rest
+  | [_, ..rest] => numbers rest
+  | [] => 0
+
+def options: List (Option Nat) → Nat
+  | [Some 3, None, Some 4, ..rest] => 1 + options rest
+  | [_, ..rest] => options rest
+  | [] => 0
+
+def pairs: List (Nat, Char) → Nat
+  | [(1, 'a'), (2, 'b'), (3, 'c'), ..rest] => 1 + pairs rest
+  | [_, ..rest] => pairs rest
+  | [] => 0
+
+def nested: List (List Nat) → Nat
+  | [[1, 2], [3], ..rest] => 1 + nested rest
+  | [_, ..rest] => nested rest
+  | [] => 0
+
+def shrink (xs: List Char): Nat
+    decreasing xs.length
+:=
+  match xs with
+    | ['a', 'b', 'c', ..rest] => shrink rest
+    | [_, ..rest] => shrink rest
+    | [] => 0
+"#;
+    with_source(source.to_string(), |session| {
+        for f in [
+            "three", "four", "prefixed", "numbers", "options", "pairs", "nested",
+        ] {
+            generated(session, &format!("{f}.induct"));
+        }
+        // Its leaves hold a decrease proof each, so its arm is no one case;
+        // it has the equation all the same.
+        generated(session, "shrink.eq2");
+        let why = skipped(session, "shrink.induct");
+        assert!(why.contains("no one right side"), "{why}");
     });
 }
 

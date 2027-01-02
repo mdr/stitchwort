@@ -2151,6 +2151,67 @@ pub(crate) fn open_words_note(cx: &Ctx, interface: DataId, held: DataId) -> Opti
     crate::marks::open_words(&open, shown, words.open)
 }
 
+/// A proposition given where a value of any type was wanted
+/// ([`note_given_prop`]).
+pub(crate) struct GivenProp {
+    span: Span,
+    /// The variables in scope, which `term` is in.
+    level: usize,
+    term: Term,
+}
+
+/// What to write instead of a proposition that is to be shown.
+pub(crate) const DECIDABLE_NOTE: &str = "a comparison is a proposition unless a `Bool` is asked \
+    for, and only the `Bool` can be shown: write it in brackets with its type, as in \
+    `(a < b: Bool)`";
+
+/// Notes the proposition `term` if the type `expected` of it isn't known yet.
+pub(crate) fn note_given_prop(cx: &Ctx, term: &Term, expected: &Value) -> Result<()> {
+    if !matches!(
+        force(&cx.g(), expected.clone())?,
+        Value::Neutral(Head::Meta(_), _)
+    ) {
+        return Ok(());
+    }
+    let given = GivenProp {
+        span: cx.span,
+        level: cx.level(),
+        term: term.clone(),
+    };
+    cx.e.decl.given_props.borrow_mut().push(given);
+    Ok(())
+}
+
+/// Whether the proposition `term` can be written as a `Bool`. For a message:
+/// nothing it does is kept.
+pub(crate) fn decided(cx: &Ctx, term: &Term) -> bool {
+    let mut cx = Ctx::from_parts(
+        cx.e,
+        cx.env.to_vec(),
+        cx.types.to_vec(),
+        cx.names.to_vec(),
+        cx.span,
+    );
+    let found = crate::undo::for_a_hint(&mut cx, |cx| {
+        Ok(crate::undo::only_to_say(cx, |cx| {
+            crate::bind::decide(cx, term).is_ok()
+        }))
+    });
+    matches!(found, Ok(Some(true)))
+}
+
+/// Whether propositions were given in the code where `cx` stands, all of them
+/// such that [`decided`] holds.
+fn given_props_decided(cx: &Ctx) -> bool {
+    let inside =
+        |at: Span| at.file == cx.span.file && cx.span.start <= at.start && at.end <= cx.span.end;
+    let given: Vec<Term> = (cx.e.decl.given_props.borrow().iter())
+        .filter(|given| inside(given.span) && given.level == cx.level())
+        .map(|given| given.term.clone())
+        .collect();
+    !given.is_empty() && given.iter().all(|term| decided(cx, term))
+}
+
 /// `E-INSTANCE-NONE` for `goal`, that of `ob`, with what might help.
 fn none(
     cx: &Ctx,
@@ -2228,6 +2289,9 @@ fn none(
             }
             Value::Pi(..) => {
                 d = d.with_note("functions can't be shown");
+            }
+            Value::Sort(stitchwort_core::Sort::Prop) if given_props_decided(cx) => {
+                d = d.with_note(DECIDABLE_NOTE);
             }
             _ => {}
         }

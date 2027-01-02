@@ -35,6 +35,7 @@ use crate::check::quote_folded;
 use crate::kernel;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::{State, UpdateShown};
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
 use stitchwort_core::value::{ELIDED, Head, eval, force};
 use stitchwort_core::{DefId, Ev, Icit, Name, Sort, Term, Value};
@@ -4144,6 +4145,39 @@ impl Elaborator {
             .collect()
     }
 
+    /// The goal `goal` of `draft`, or `P` where it is `CompIn Empty P` with `P`
+    /// a proposition. A lambda with no type written is first taken to perform
+    /// what isn't known yet, so its result is a computation; once that is
+    /// nothing, the two are equal, but `CompIn` takes a `Type`, so as written
+    /// it has no type (SW-9388).
+    fn proved_at_empty_row(&self, draft: &Draft, goal: Term) -> Result<Term> {
+        let g = &self.ev();
+        let Some(comp_in) = g.env.registry().def(Builtin::CompIn) else {
+            return Ok(goal);
+        };
+        let (head, args) = goal.spine();
+        let (Term::Def(id), [row, result]) = (head, &args[..]) else {
+            return Ok(goal);
+        };
+        if *id != comp_in {
+            return Ok(goal);
+        }
+        let empty = g.env.registry().ctor(Builtin::RowEmpty);
+        let row = force(g, eval(g, &draft.env, row)?)?;
+        if !matches!(&row, Value::Ctor(d, c, _) if Some((*d, *c)) == empty) {
+            return Ok(goal);
+        }
+        let cx = Ctx::from_parts(
+            self,
+            draft.env.clone(),
+            draft.types.clone(),
+            draft.names.clone(),
+            draft.span,
+        );
+        let proves = crate::rewrite::is_proof_type(&cx, &cx.eval(result)?)?;
+        Ok(if proves { (*result).clone() } else { goal })
+    }
+
     /// The helper's type and body (with `body`; otherwise `Refl` stands for
     /// it), and the arguments of its call (as terms in the frozen
     /// metavariable's spine, with their kinds), given its captures in
@@ -4163,6 +4197,7 @@ impl Elaborator {
             Term::Refl
         };
         let goal = self.unrefine(draft, &draft.goal, n, keep)?;
+        let goal = self.proved_at_empty_row(draft, goal)?;
         let position = |l: usize| ordered.iter().position(|c| *c == l);
         let into = |t: &Term, depth: usize, scope: usize| {
             replace(g, t, depth, &|l| match position(l) {

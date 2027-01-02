@@ -9,6 +9,15 @@
 //! arm of the case tree where `m` is 7, `f.induct … m` proves the same
 //! statement. A character is the same, a constructor around its number.
 //!
+//! The literal needn't be in any statement (SW-9387): `f rest` in `| [_, ..rest]
+//! => f rest`, below an arm `['a', 'b', 'c', ..r]`, is also reached where that
+//! arm stopped after the `'b'`, and there `rest` is `['b', ..]`. So whether
+//! this helps is known only once the proof's tree is built.
+//!
+//! Where `f`'s own call says a variable, so does the proof's, with the same
+//! variables taken apart above it: the check then relates the two as it did for
+//! `f`, whatever the patterns are.
+//!
 //! Under a lifted `match` that isn't in tail position, `m` is 7 only by the
 //! hypothesis's premise `e: m = 7`: there `f.induct … m`, a proof of `motive
 //! m (f m)`, is carried along `e` by `J`.
@@ -182,7 +191,7 @@ impl Tree<'_> {
     /// `f`'s own call there has, if it says one, else a part of the parameter
     /// in the argument's own place, else the innermost.
     pub(super) fn calls_by_name(
-        &self,
+        &mut self,
         id: DefId,
         proof: &Term,
         body: &Term,
@@ -191,6 +200,7 @@ impl Tree<'_> {
         let g = &self.g();
         let lay = self.lay;
         let own = self.own_calls(body, fvals);
+        let mut said = false;
         let named = proof.rewrite_up(g, &mut |t| {
             if !matches!(t, Term::App(..)) {
                 return Ok(None);
@@ -230,10 +240,12 @@ impl Tree<'_> {
                         Some(l) => Term::Var(at - 1 - l),
                         None => self.by_name(g, &args[p].0, at, p),
                     };
+                    said |= !has_number(&args[p].0);
                 }
             }
             Ok(Some(apps(head, args)))
         })?;
+        self.named |= said;
         Ok(named)
     }
 
