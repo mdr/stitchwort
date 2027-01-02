@@ -1,0 +1,19 @@
+# The primes below 2000: how many there are, and their sum.
+n = 2
+count = 0
+sum = 0
+while n < 2000 {
+  d = 2
+  prime = true
+  while prime and d * d <= n {
+    prime = not (n / d * d == n)
+    d = d + 1
+  }
+  if prime {
+    count = count + 1
+    sum = sum + n
+  }
+  n = n + 1
+}
+print count
+print sum

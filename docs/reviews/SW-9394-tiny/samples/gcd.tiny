@@ -1,0 +1,10 @@
+a = 1071
+b = 462
+while not (b == 0) {
+  rest = a - a / b * b
+  a = b
+  b = rest
+}
+print a
+print -7 / 2
+print 7 / -2
