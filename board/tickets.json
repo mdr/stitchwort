@@ -1,5 +1,5 @@
 {
-  "next": 9395,
+  "next": 9396,
   "tickets": [
     {
       "id": 47,
@@ -103323,7 +103323,7 @@
     {
       "id": 9379,
       "title": "rename-library leaves doc links in library files as they are, and is then refused for them (Std.Emit: eight W-DOC-LINK)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103339,7 +103339,7 @@
     {
       "id": 9380,
       "title": "Local definitions are looked up by shown name in check/apply.rs and interfaces.rs (helper_keys): only words messages, but a clash could give a wrong note",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103501,7 +103501,7 @@
     {
       "id": 9390,
       "title": "Library: t ++ \"\" = t, Text.concat of a cons, Nat.toText is injective; search for _ ++ \"\" = (_: Text) lists equations of the library's own tests first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103509,10 +103509,14 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Finding 5 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; text-lemmas.sw. Near SW-4603 (search's first pass).",
+      "body": "Finding 5 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; text-lemmas.sw. Near SW-4603 (search's first pass).\n\n13 theorems (Text.appendEmpty, appendAssoc, concatCons, concatAppend, appendCancelLeft/Right, Nat.toTextInjective, Int.toTextInjective, List.concatAppend, appendCancelLeft/Right, foldLeftFixed, …); a search puts the library's own test namespaces last. Model result: Sonnet, worked, 50 min (est. 60).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "5abee5c5bb",
+        "91d7f788dc",
+        "c828d8e3ab"
+      ]
     },
     {
       "id": 9391,
@@ -103575,6 +103579,22 @@
       ],
       "epic": "docs-tutorials",
       "body": "An ordinary exercise of the field, written from the guide alone: induction, mutual recursion, environments.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9395,
+      "title": "List.memFilter, memMap and memAppend are one-way while memFlatMap, memFilterMap and memSortOn are ↔: the bare name is the ↔ for all, with Intro and Elim beside it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Seen in trial 22 (finding 5) and by SW-9390's lane, 2 Jan 2027. The orchestrator's call: a name should say which one gets. Renamed with stitchwort dev rename-library, once SW-9379 is mended.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
