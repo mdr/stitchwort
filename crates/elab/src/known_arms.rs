@@ -1143,7 +1143,7 @@ fn held_by<'q>(questions: impl Iterator<Item = &'q Question>) -> u64 {
 
 /// The unknowns made before the check that it solved: read back now, its goal
 /// and hypotheses may have them solved where they hadn't.
-fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
+pub(crate) fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
     let trail = cx.e.attempt.store.meta_trail.borrow();
     (trail.get(began.trail..).unwrap_or_default().iter())
         .map(|(m, _)| *m)
@@ -1154,7 +1154,7 @@ fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
 /// Whether the check left something that the code around it reads after a
 /// failure, and that isn't taken back with it, but for its notes on lambdas'
 /// rows ([`ended`]).
-fn left_a_note(cx: &Ctx, began: &Began) -> bool {
+pub(crate) fn left_a_note(cx: &Ctx, began: &Began) -> bool {
     let decl = &cx.e.decl;
     decl.failed_mentioned.get()
         || !decl.stuck_on_goal.borrow().is_empty()
@@ -1166,7 +1166,7 @@ fn left_a_note(cx: &Ctx, began: &Began) -> bool {
 /// Whether something made outside the arm is still to be settled, which its
 /// check could come to: all but automatic arguments, which are compared
 /// ([`waiting_autos`]).
-fn something_waits(cx: &Ctx) -> bool {
+pub(crate) fn something_waits(cx: &Ctx) -> bool {
     let attempt = &cx.e.attempt;
     !attempt.row_constraints.borrow().is_empty()
         || !attempt.awaiting_helpers.borrow().is_empty()

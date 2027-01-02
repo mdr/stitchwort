@@ -825,6 +825,15 @@ pub(crate) fn note_binder_step(
 
 pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     cx.g().machine.budget.nesting(PASS)?;
+    if crate::known_parts::on() {
+        return crate::known_parts::counted(cx, expr, expected, check_noted);
+    }
+    check_noted(cx, expr, expected)
+}
+
+/// [`check`] past its limit on nesting.
+#[inline(always)]
+fn check_noted(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let _memo = crate::performs_memo::scope(cx.e, expr);
     let span = expr.span();
     // Every level of a nested expression stands on this frame, so what

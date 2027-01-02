@@ -100,6 +100,7 @@ mod induct_match;
 mod interfaces;
 mod kernel;
 mod known_arms;
+mod known_parts;
 mod left_out;
 mod let_facts;
 mod library;
@@ -4411,7 +4412,15 @@ impl Elaborator {
                     e.rows_joined(|e| {
                         e.propositions_retried(|e| {
                             e.variables_retried(|e| {
-                                e.settle_retried(|e| e.local_retries(key, owner, &mut attempt))
+                                e.settle_retried(|e| {
+                                    e.local_retries(key, owner, &mut |e| {
+                                        if known_parts::on() {
+                                            known_parts::pass(e, &mut attempt)
+                                        } else {
+                                            attempt(e)
+                                        }
+                                    })
+                                })
                             })
                         })
                     })
