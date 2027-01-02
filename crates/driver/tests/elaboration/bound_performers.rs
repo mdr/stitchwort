@@ -633,11 +633,19 @@ fn empty_branches_before_a_computed_call_take_even_steps() {
              dropped ({branches}if n == {empty} then [{call}] else [n])\n  helper()\n  ()\n"
         );
         let mut session = Session::with_test_library();
-        let before = session.elab.kernel.machine.budget.total_work();
-        let errors = session.load("test.sw", &text).err().unwrap_or_default();
-        let refused = errors.iter().any(|d| d.severity == Severity::Error);
-        assert!(!refused, "{errors:#?}\n{text}");
-        session.elab.kernel.machine.budget.total_work() - before
+        let mut load = |text: &str| {
+            let before = session.elab.kernel.machine.budget.total_work();
+            let mark = session.mark();
+            let errors = session.load("test.sw", text).err().unwrap_or_default();
+            let refused = errors.iter().any(|d| d.severity == Severity::Error);
+            assert!(!refused, "{errors:#?}\n{text}");
+            session.rewind(&mark);
+            session.elab.kernel.machine.budget.total_work() - before
+        };
+        // Once unmeasured: what the program needs of the library is loaded by
+        // the first load in the process, and read from its cache after.
+        load(&text);
+        load(&text)
     };
     let (none, five, ten) = (steps(0), steps(5), steps(10));
     println!("{none} steps with no empty branch, {five} with five, {ten} with ten");
