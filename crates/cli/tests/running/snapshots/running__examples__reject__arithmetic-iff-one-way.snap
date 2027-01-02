@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a < b`
+   ╭─[ reject/arithmetic-iff-one-way.sw:5:47 ]
+   │
+ 5 │ theorem wrong ∀ (a b: Nat): a < b ↔ a <= b := arithmetic
+   │                                               ─────┬────  
+   │                                                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 0
+   │           b = 0
+   │         `a < b ↔ a ≤ b` is false
+   │ 
+   │ Note 2: facts: `a ≤ b` (h)
+   │ 
+   │ Note 3: atoms: `a`, `b`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a = 0, b = 0
+   │ 
+   │ Note 5: this is the direction of the `↔` in which `a ≤ b` is given
+───╯
