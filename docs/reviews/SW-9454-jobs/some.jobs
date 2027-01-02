@@ -1,0 +1,5 @@
+# the morning
+tea:    takes 3, fails 2, tries 3, priority 1
+bread:  takes 10, priority 5, at 2
+été ☕:  takes 2, fails 9, tries 4, priority 5, at 4
+post:   takes 1, at 200
