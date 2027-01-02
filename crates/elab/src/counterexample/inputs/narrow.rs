@@ -552,6 +552,8 @@ impl Inputs<'_> {
 
     /// `value` of plan `plan`, something computed, as the search writes one:
     /// `None` for a type whose values are written as calls.
+    ///
+    /// Depth: `depth`, at most [`MAX_UNKNOWNS`].
     fn written(&self, plan: usize, value: &Value, depth: usize) -> Option<Term> {
         if depth > MAX_UNKNOWNS {
             return None;

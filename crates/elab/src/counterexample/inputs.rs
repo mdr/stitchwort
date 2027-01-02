@@ -793,6 +793,10 @@ impl<'g> Inputs<'g> {
     // Enumeration (§5.1 phase 1).
 
     /// The values of plan `plan` of size `size`, at most the tier cap.
+    ///
+    /// Depth: one tier asks for those of its type's parts, each of a smaller
+    /// size where the type is a data type, and patterns only for those of a type
+    /// that isn't in itself: a few frames for each plan at each size.
     fn tier(&self, plan: usize, size: usize) -> Tier {
         if let Some(tier) = self.tiers.borrow().get(&(plan, size)) {
             return tier.clone();
