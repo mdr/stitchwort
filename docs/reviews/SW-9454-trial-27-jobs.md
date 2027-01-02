@@ -102,6 +102,10 @@ Expected: a step like `match reify`, which splits off one operation, that splits
 "then" law. Cost: 1.5 minutes for me, but it is the part I'd dread in a longer function. The library has such laws for
 single handlers (`State.runThen`); I found no ticket for the step itself.
 
+(Since then, SW-9464: the `_` works where the laws are joined with `.trans`, rather than in a `calc` whose lines are `_`
+too, or where `rewrite` uses them. `steps` in the project is now written so, 29 lines shorter, and the three functions
+are gone; the guide shows the way in its chapter on proofs.)
+
 **3. Missing: a resume that still performs something can't be kept.** `cascade.sw`, and `later.sw` for what works.
 
     [E-POSITIVITY] Error: `Thread` is used inside another type

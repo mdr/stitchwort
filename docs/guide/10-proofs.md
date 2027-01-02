@@ -1713,6 +1713,42 @@ theorem answersEach ∀ (options: List Nat) (rest: Nat → {Choose} a):
 
 With a loop there is a step that doesn't compute. The handled program, which has nothing left to perform, was moved to other abilities on one side and not on the other, and that isn't printed. The library's `Effect.translateNoOp` says that such a program is its result wherever it is moved, and `byComputing` uses it when that is where the two sides differ. In the middle of a longer proof, where the goal isn't closed yet, `rewrite Effect.translateNoOp` does the same step by itself.
 
+The same laws take a longer function apart, a call at a time. `State.runThen first rest` says that running `first` and then `rest` is running `first`, and then `rest` from the state it left, with what it gave. Leave `rest` as `_`: it is all that the function does after the call, and is read off the goal, so the proof doesn't repeat the function's body.
+
+<!-- snippet: proofs.sw#law-per-call -->
+```stitchwort
+--| Takes `wanted` from the stock, one box at a time: how many there were.
+def take: (wanted: Nat) → {State Nat} Nat
+  | 0 => 0
+  | Succ wanted =>
+    match State.get () with
+      | 0 => 0
+      | Succ left =>
+        State.put left
+        take wanted + 1
+
+def order (first second: Nat): {State Nat} Nat :=
+  let big := take first
+  let small := take second
+  big + small
+
+theorem takeKeepsCount ∀ (stock wanted: Nat):
+    (State.run stock (() => take wanted)).fst + (State.run stock (() => take wanted)).snd = stock :=
+  match wanted, stock with
+    | 0, _ => byComputing
+    | Succ _, 0 => byComputing
+    | Succ wanted, Succ left =>
+      rewrite State.runThen (() => take wanted) (taken => taken + 1) left then arithmetic [takeKeepsCount left wanted]
+
+theorem orderKeepsCount ∀ (stock first second: Nat):
+    (State.run stock (() => order first second)).fst + (State.run stock (() => order first second)).snd = stock :=
+  let big := takeKeepsCount stock first
+  let small := takeKeepsCount (State.run stock (() => take first)).fst second
+  rewrite State.runThen (() => take first) _ stock, State.runThen (() => take second) _ _ then arithmetic
+```
+
+Each `let` in `order` became a step of its own, and the facts proved about `take` are about those steps. A law you proved about your own handler, for any `first` and any `rest`, works the same way. If the handled program is too large for `rewrite`, join the laws instead, each with its `_`: `(law … _).trans ((law … _).trans (law … _))`. Each then finds its `_` in what the one before it gave. In a `calc` whose lines are `_` too, nothing says which function is meant.
+
 ## Walking effectful code: `byWalking`
 
 A statement about a parser, such as `Parse.Gives inv (() => p x) post` ("whatever `p x` gives, `post` holds of it"), is proved by following the code: a lemma for each call it makes, a `match` wherever it decides something, and the statement's own post at each value it gives. `byWalking [lemmas] then t` writes that proof for you. It follows the code step by step and, at each call, uses the lemma you named in the brackets, the theorem being proved (at a recursive call), a hypothesis about a parameter, or the lemma registered for the function with `@[walk]`, in that order:
