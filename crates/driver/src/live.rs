@@ -2763,7 +2763,7 @@ impl LiveFile {
 
 /// `[line, UTF-16 column, line, column]` of the byte offsets `start` and
 /// `end` in `text`.
-fn lsp_range(text: &str, start: usize, end: usize) -> Range {
+pub(crate) fn lsp_range(text: &str, start: usize, end: usize) -> Range {
     let position = |offset: usize| {
         let mut offset = offset.min(text.len());
         while !text.is_char_boundary(offset) {

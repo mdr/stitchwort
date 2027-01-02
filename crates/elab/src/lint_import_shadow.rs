@@ -34,7 +34,12 @@ impl Elaborator {
         {
             return found;
         }
-        for file in 0..files.len() {
+        for (file, unit) in files.iter().enumerate() {
+            // A session's imports aren't of what is typed into it, where a
+            // declaration is meant to take a name over.
+            if unit.module.imports.is_empty() {
+                continue;
+            }
             let saved = self.unit.module.file.replace(file);
             for (name, key, import) in self.scope.wildcard_brought(file) {
                 let Resolved::Found {
