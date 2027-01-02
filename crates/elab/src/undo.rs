@@ -662,8 +662,7 @@ pub(crate) fn recovered(cx: &Ctx) {
 pub(crate) fn only_to_say<'e, T>(cx: &mut Ctx<'e>, look: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
     let snapshot = Snapshot::take(cx);
     let joins = cx.e.decl.row_joins.borrow().clone();
-    let budget = &cx.e.kernel.machine.budget;
-    let found = budget.guess(|| look(cx));
+    let found = look(cx);
     snapshot.restore(cx);
     cx.e.decl.row_joins.replace(joins);
     found
@@ -732,22 +731,13 @@ fn hint_steps() -> u64 {
 /// Runs `f`, undoing everything it did unless it gives `Ok(Some(_))`.
 /// `Ok(None)` means this way didn't work, so another may be tried; other
 /// errors are passed on, after undoing, except running out of resources,
-/// which is passed on as it is. What `f` ran out of and didn't say, a value
-/// that it needed only for a message, is given back ([`Budget::guess`]).
-///
-/// [`Budget::guess`]: stitchwort_core::budget::Budget::guess
+/// which is passed on as it is.
 pub(crate) fn transaction<T>(
     cx: &mut Ctx,
     f: impl FnOnce(&mut Ctx) -> Result<Option<T>>,
 ) -> Result<Option<T>> {
     let snapshot = Snapshot::take(cx);
-    let budget = &cx.e.kernel.machine.budget;
-    let guess = budget.begin_guess();
-    let done = f(cx);
-    if !matches!(&done, Err(e) if fatal(e)) {
-        budget.end_guess(guess);
-    }
-    match done {
+    match f(cx) {
         // The error goes on to the caller, and with it the errors of other
         // arms, and the builds it may be inside of: they stay for its note
         // (`build::again`).
@@ -817,13 +807,7 @@ pub(crate) fn attempt_nested<T>(
     let at = std::panic::Location::caller();
     let snapshot = Snapshot::boxed(cx);
     let marks = Marks::of(cx.e);
-    let budget = &cx.e.kernel.machine.budget;
-    let guess = Box::new(budget.begin_guess());
-    let done = f(cx);
-    if !matches!(&done, Err(e) if fatal(e)) {
-        budget.end_guess(*guess);
-    }
-    match done {
+    match f(cx) {
         Ok(found) => Ok(Some(found)),
         Err(e) => attempt_failed(cx, (snapshot, marks), e, at).map(|()| None),
     }

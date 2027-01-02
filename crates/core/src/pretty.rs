@@ -35,8 +35,7 @@ impl HasBudget for Ev<'_> {
 /// an update helper reaches `Term::shift`.
 fn with_operation<T>(g: &Ev, f: impl FnOnce() -> T) -> T {
     let mut g = g;
-    // What can't be printed is `…`: whoever asked for it goes on.
-    within(&mut g, |g| g.machine.budget.guess(f))
+    within(&mut g, |_| f())
 }
 
 /// A declaration a printed name stands for.

@@ -98,7 +98,7 @@ fn same_type(cx: &mut Ctx, call: &Expr, args: &[Arg], places: [usize; 2]) -> boo
         };
         let level = cx.level() + signature.params.len();
         let (one, other) = (of(places[0])?, of(places[1])?);
-        Some(crate::guess::conv(&cx.g(), level, one, other))
+        stitchwort_core::value::conv(&cx.g(), level, one, other).ok()
     };
     types().unwrap_or(false)
 }

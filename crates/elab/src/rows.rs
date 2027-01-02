@@ -133,7 +133,7 @@ impl Postponed {
 ///
 /// Says whether it is a row.
 pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) -> bool {
-    let Some(Value::Data(d, _)) = crate::guess::force(&cx.g(), ty) else {
+    let Ok(Value::Data(d, _)) = force(&cx.g(), ty.clone()) else {
         return false;
     };
     let divergence = cx.g().env.registry().is_data(Builtin::Divergence, d);

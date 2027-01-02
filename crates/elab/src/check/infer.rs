@@ -85,7 +85,7 @@ pub(crate) fn goal_wrote_ne(cx: &Ctx, expected: &Value) -> bool {
     let Ok(value) = cx.eval(goal) else {
         return false;
     };
-    if !crate::guess::conv(&cx.g(), *level, &value, expected) {
+    if !stitchwort_core::value::conv(&cx.g(), *level, &value, expected).unwrap_or(false) {
         return false;
     }
     goal.subterms()

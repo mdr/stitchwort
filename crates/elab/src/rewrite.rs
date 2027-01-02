@@ -3257,16 +3257,6 @@ fn replace_occurrences(
 /// it is convertible with `after`. The result is printed, never elaborated
 /// against, so what later rules match and the hashes don't change.
 fn shown_after(cx: &Ctx, before: &Value, equation: &Equation, after: &Value) -> Option<Value> {
-    cx.guess(|| shown_after_reading(cx, before, equation, after))
-}
-
-/// [`shown_after`] itself.
-fn shown_after_reading(
-    cx: &Ctx,
-    before: &Value,
-    equation: &Equation,
-    after: &Value,
-) -> Option<Value> {
     let g = cx.g();
     let shown = stitchwort_core::value::quote_shown_within_words(&g, cx.level(), before)?;
     let lhs = cx.quote_unfolded(&equation.lhs).ok()?;
@@ -5865,7 +5855,7 @@ fn sought(cx: &Ctx, lhs: &Value) -> String {
 
 /// `value` read back with calls as calls, if it can be.
 fn folded(cx: &Ctx, value: &Value) -> Option<Term> {
-    cx.guess(|| cx.quote_folded(value)).ok()
+    cx.quote_folded(value).ok()
 }
 
 /// A value for a message, as [`written`], as it computes: what the search
@@ -6057,7 +6047,7 @@ fn equal_in_folded_goal(
                     continue;
                 }
                 let Ok(value) = cx.eval(part) else { continue };
-                if crate::guess::conv(&g, cx.level(), &value, lhs) {
+                if stitchwort_core::value::conv(&g, cx.level(), &value, lhs).unwrap_or(false) {
                     best = Some((size, part.clone()));
                 }
             }

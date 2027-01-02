@@ -128,7 +128,7 @@ fn goal_keys(cx: &Ctx, goal: &Value, computed: Option<&Term>, written: Option<&T
         collect(t, &mut keys);
         (keys, calls(t))
     });
-    let shown = cx.guess(|| cx.quote_folded(goal)).ok().map(|t| {
+    let shown = cx.quote_folded(goal).ok().map(|t| {
         let mut keys = Vec::new();
         collect(&t, &mut keys);
         let mut called = calls(&t);
@@ -926,19 +926,16 @@ fn rewrite_repeatedly_once(
         if present.as_ref().is_none_or(|(v, _, _)| *v != version) {
             let g = cx.g();
             unread = None;
-            // A goal too large to compute is still searched as written.
-            let computed = match crate::guess::force(&g, &goal) {
-                Some(v) => match cx.guess(|| cx.within_words(|| cx.quote_unfolded(&v))) {
-                    read if (read.as_ref().map_or_else(fatal, Option::is_none))
-                        && cx.written_without_unknowns(&goal)? =>
-                    {
+            let computed = match force(&g, goal.clone()) {
+                Ok(v) => match cx.within_words(|| cx.quote_unfolded(&v)) {
+                    Ok(None) if cx.written_without_unknowns(&goal)? => {
                         unread = Some(OnceCell::new());
                         None
                     }
-                    Ok(None) => cx.guess(|| cx.quote_unfolded(&v)).ok(),
+                    Ok(None) => cx.quote_unfolded(&v).ok(),
                     read => read.ok().flatten(),
                 },
-                None => None,
+                Err(_) => None,
             };
             let keys = goal_keys(cx, &goal, computed.as_ref(), written_goal.as_ref());
             present = Some((version, computed, keys));

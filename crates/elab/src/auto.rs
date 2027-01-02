@@ -4268,7 +4268,7 @@ fn give_up_on<T>(e: Diagnostic) -> Result<Option<T>> {
 /// needs a decision for the helper, which the search can't find. The
 /// helper an `if` computes to (`carry::elim_helper`) isn't one the user wrote.
 fn mentions_match(cx: &Ctx, prop: &Value) -> bool {
-    let Ok(term) = cx.guess(|| cx.quote_folded(prop)) else {
+    let Ok(term) = cx.quote_folded(prop) else {
         return false;
     };
     let g = cx.g();

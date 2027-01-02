@@ -1,9 +1,0 @@
----
-source: crates/driver/tests/library/hash_stability.rs
-expression: lines
----
-Main.spin f30200e92cd85933b3a2c62d4d1ce6d51599aca54f7dfb54c45e9fe4f6b867a6
-Main.spin.eq1 39ec1b554e891809f88bb9f97b392fd41416b3dfd99015bf63d9201863dc2dcc
-Main.spin.eq2 7bf2b35bad8d4b587999d6933c69e09da436406c85774a2f3b63ba3b60cc80eb
-Main.spin.induct af49f37378e00dec9cb2267606761f3aad2013fe58a5ebcfc23d492d7c808e72
-Main.besideTooLarge ad68f89c68dbc6693d89fb38dfab6dba033a7fa9d233936d7ad9a0df8c0a1b1b

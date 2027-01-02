@@ -2471,7 +2471,7 @@ pub(crate) fn bool_equation_note(
     if !conv(g, cx.level(), &prop_ty, &expected_ty)? || !either_way {
         return Ok(None);
     }
-    let fact_conv = |level: usize| crate::guess::conv(g, cx.level(), &cx.types[level], &fact);
+    let fact_conv = |level: usize| conv(g, cx.level(), &cx.types[level], &fact).unwrap_or(false);
     let name = term
         .subterms()
         .filter_map(|(t, binders)| {

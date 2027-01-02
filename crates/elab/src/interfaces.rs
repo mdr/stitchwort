@@ -2474,7 +2474,7 @@ fn none(
         // written through a nickname.
         if let Ok(Value::Data(i, args)) = force(&g, def.ty_value().clone())
             && i == interface
-            && crate::guess::conv(&g, cx.level(), &args[0], &arg)
+            && conv(&g, cx.level(), &args[0], &arg).unwrap_or(false)
             && !e.tables.helper_keys.contains_key(&e.def_key(DefId(k)))
             && crate::auto::visible(e, DefId(k))
         {
