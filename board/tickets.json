@@ -1,5 +1,5 @@
 {
-  "next": 9470,
+  "next": 9480,
   "tickets": [
     {
       "id": 47,
@@ -104684,7 +104684,7 @@
     {
       "id": 9455,
       "title": "The kernel keeps k * x folded for any x that is stuck, not only for a variable: one rule for SW-321, SW-9265 and SW-9443",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104692,15 +104692,20 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9443-closed-products.md has the rule and four things to look at first. 2.pow 64 * xs.length ≥ 0 by arithmetic still runs out. crates/core: its own lane, a review and docs/core.md.",
+      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9443-closed-products.md has the rule and four things to look at first. 2.pow 64 * xs.length ≥ 0 by arithmetic still runs out. crates/core: its own lane, a review and docs/core.md.\n\nBuilt: a product stays folded where x is stuck as rule E reads it; no new conversion rule. It also cures what SW-9465 broke (arithmetic-very-large-multiplier). In critical review (Fable). Model result: Opus, worked, 60 min after the build (est. 90).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "123119400d",
+        "687c822a9d",
+        "2cd7e84ebc",
+        "01832ad61c"
+      ]
     },
     {
       "id": 9456,
       "title": "What is evaluated only to be shown, or as a guess, needs a budget of its own: .ok() doesn't undo running out, and a later step fails instead",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104928,7 +104933,7 @@
     {
       "id": 9469,
       "title": "Trial 28: a library's loans as a service with a database and an outside book catalogue, from the guide alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104936,7 +104941,169 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "The first service since trial 18; much has changed since. Report: docs/reviews/SW-9469-trial-28-loans.md.",
+      "body": "The first service since trial 18; much has changed since. Report: docs/reviews/SW-9469-trial-28-loans.md.\n\nThe service runs on PostgreSQL; its rules are proved of its own handlers, and the declared statuses in part. Would use it at work but for how long a wrong proof takes. Model result: Opus, worked, 57 min (est. 90).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": [
+        "c2c2d2707c"
+      ]
+    },
+    {
+      "id": 9470,
+      "title": "One comparison changed in a handler (≥ to >): its proof takes 537 s to be refused, 14 s when right",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 1; docs/reviews/SW-9469-probes/2-six-loans.patch. The final message is right. Plain stitchwort test waits for the same proof, so the failing test isn't seen. A wrong leaf under a loop of writes takes 24 s against 2 s (2-wrong-leaf.patch). Earlier of the kind: SW-9365, SW-9398, SW-9419.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9471,
+      "title": "A call with its first arguments missing (Nat.leTrans a b) in a case is reported as E-CASES-BUDGET at a cases that is right, after 58 s and 1.7 GB",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 2; docs/reviews/SW-9469-probes/5-three-arguments-short.patch.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9472,
+      "title": "Sql.keepsAtWithCalls doesn't fit a handler written out in the route list: the message leads elsewhere, and in the whole service the check passes 2 GB without one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 3; docs/reviews/SW-9469-probes/3-clock-in-the-route.sw. A handler with a name fits. Near SW-8788, SW-8810.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9473,
+      "title": "Sql.keepsAnswering has no laws for a service that calls another (Sql.outcomeCalling), as Sql.keeps has",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 4; docs/reviews/SW-9469-probes/4-answer-beside-calls.sw. Without them 'each answer has a declared status' can't be said of the whole service.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9474,
+      "title": "L-SPLIT-TRANSACTION is silent when the transaction reads anything at all, also where that isn't what the decision rests on",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 5; docs/reviews/SW-9469-probes/1-count-before-transaction.sw. The exception is deliberate and documented; the question is whether it can be limited to a read of the same table.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9475,
+      "title": "A law that for .orderBy .id, inOrder a b is a.id ≤ b.id",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 6; docs/reviews/SW-9469-probes/6-first-in-order.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9476,
+      "title": "lint --fix on a small service reaches 3.8 GB in its second round",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 7. The project is docs/reviews/SW-9469-loans before its last fixes; it checks the renewal's proof (1.46 GB) again for a few imports.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9477,
+      "title": "arithmetic refuses n * 2.pow 64 = 2.pow 64 * n and 2.pow 40 * (2.pow 40 * n) = 2.pow 80 * n",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found in SW-9455 (docs/reviews/SW-9455-folded-products.md); so for variables too. Also there: its note that k * x computes to k copies, which is slow, is out of date. Gap G9 stays: 1 + (a * a + two 0) + n = 3 + (a * a + n).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9478,
+      "title": "The random equalities of sums and products from SW-9455 as a fuzz task, against the compiler before",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "It found a lost equality in 10 of 750. The generator is kept in the scratchpad's keep-9455 (gen.py, fuzz.py, falsify.py).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9479,
+      "title": "A goal that is a stuck call costs about 2,100 steps for each decision procedure tried",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found in SW-9438: the outer form (crates/elab/src/decided_form.rs) tells nothing there.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
