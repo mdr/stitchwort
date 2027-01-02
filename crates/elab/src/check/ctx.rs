@@ -109,6 +109,7 @@ impl<'e> Ctx<'e> {
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            fixed_in_case: None,
             pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
@@ -175,6 +176,7 @@ impl<'e> Ctx<'e> {
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            fixed_in_case: None,
             pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
@@ -395,6 +397,8 @@ impl<'e> Ctx<'e> {
             guard_copies: _,
             guard_splits: _,
             kept_matches: _,
+            // For a note, and set once for all that a case checks.
+            fixed_in_case: _,
             // For `L-UNUSED-ABILITY` alone, and what a failure noted for a lint
             // is undone with it.
             fn_depth: _,

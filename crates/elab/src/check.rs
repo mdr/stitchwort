@@ -336,6 +336,9 @@ pub struct Ctx<'e> {
     /// against the statement ([`Ctx::statement`]), so each arm's right-hand
     /// side is checked against the statement too.
     pub(crate) statement_arms: bool,
+    /// In a case of a `match induct`: what its hypotheses say of variables
+    /// bound outside it. Display only.
+    pub(crate) fixed_in_case: Option<Rc<crate::induct_match::Fixed>>,
     /// Set by a pipe into a lambda in computation mode just before it checks
     /// the `let` it stands for, and taken by that `let`: where the pipe
     /// began ([`crate::pipe::Began`]).
@@ -593,6 +596,7 @@ impl Saved {
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            fixed_in_case: None,
             pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),

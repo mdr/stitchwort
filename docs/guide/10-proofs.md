@@ -626,6 +626,8 @@ theorem totalAtLeastZero ∀ (pile: Pile): pile.total ≥ 0 := match induct pile
   | eq2 weight rest ih => arithmetic
 ```
 
+The induction hypotheses are about the theorem's other variables as they are. If an inner call gives another value than the whole does, in `walk todo sum = Some out` say, a hypothesis about `out` is no use for it. Put such a variable after the colon, `theorem grows ∀ (todo: List Nat) (sum: Nat): ∀ (out: Nat) => walk todo sum = Some out → sum ≤ out`, and each hypothesis holds for any `out`; the cases then take it, `| eq1 total => out ran => …` (`examples/accept/match-induct-varied-variable.sw`).
+
 `match induct (f args) with ?` (nothing after the `?`) lists every case of `f` with its variables, hypotheses and goal, to start from; copy the case names and binder names it shows into alternatives.
 
 Leaving an alternative as `?` shows what that branch has to prove, and what it can use:
