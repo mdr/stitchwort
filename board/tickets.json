@@ -1,5 +1,5 @@
 {
-  "next": 9407,
+  "next": 9410,
   "tickets": [
     {
       "id": 47,
@@ -103615,7 +103615,7 @@
     {
       "id": 9396,
       "title": "eval says that a map with one entry is too large to write out after nine inserts: what is written grows with each insert",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103623,10 +103623,12 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Finding 2 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; docs/reviews/SW-9394-probes/eval-a-map.sw (eval 'doubled 9 start'). Probably the proof in the map is written out too. After SW-9385, which is in the same code.",
+      "body": "Finding 2 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; docs/reviews/SW-9394-probes/eval-a-map.sw (eval 'doubled 9 start'). Probably the proof in the map is written out too. After SW-9385, which is in the same code.\n\neval and the Playground leave out a proof field of over 200 parts (quote_short_proofs: for display; what the kernel accepts or computes is unchanged). A failing byComputing on two such maps gives E-REFL with both values, not E-RESOURCE. Left: cases and rewrite (SW-9407). Model result (three tickets): Opus, worked, 43 min.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "9bc53c59a1"
+      ]
     },
     {
       "id": 9397,
@@ -103685,7 +103687,7 @@
     {
       "id": 9400,
       "title": "Library: a law for Parse.lexer (about 160 lines in trial 23, mostly general), splitting xs.map f = ys ++ zs, and getAfterLength, a fact about lists, out of Std.Bytes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103693,10 +103695,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Findings 3 and 9 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; lexer-has-no-law.sw, roundsRun, lexerRuns, scanRuns and mapSplit in docs/reviews/SW-9394-tiny. SW-3983 asks for part of it.",
+      "body": "Findings 3 and 9 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; lexer-has-no-law.sw, roundsRun, lexerRuns, scanRuns and mapSplit in docs/reviews/SW-9394-tiny. SW-3983 asks for part of it.\n\nParse.runsTokensLexer, runsLexer, lexedStepsValues, declinesLocated, runsManyAt; List.mapEqAppend, mapEqSingle; getAfterLength moved from Bytes to List. Trial 23's proofs 187 lines shorter. Guide chapter 10 has an example.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "8053deb374"
+      ]
     },
     {
       "id": 9401,
@@ -103733,7 +103737,7 @@
     {
       "id": 9403,
       "title": "x ∉ s.insert x isn't seen as false by cases and byFacts, for sets and maps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103749,7 +103753,7 @@
     {
       "id": 9404,
       "title": "The Playground's REPL doesn't show eval's note that a value isn't whole",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103757,10 +103761,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Left by SW-9385, 2 Jan 2027 (Elaborator::evaluate_expr gives it).",
+      "body": "Left by SW-9385, 2 Jan 2027 (Elaborator::evaluate_expr gives it).\n\nThe Playground's answer has the same note as the command line, shown under the value. Not looked at in a browser yet.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "c7491a286d"
+      ]
     },
     {
       "id": 9405,
@@ -103790,6 +103796,54 @@
       ],
       "epic": "test-infra",
       "body": "Found by SW-9397's lane, 2 Jan 2027. The short check before a merge didn't run it: it does from now on.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9407,
+      "title": "cases, and rewrite with a hypothesis, give E-RESOURCE on a map with many inserts on one key: the map is written into the proof with the proofs it holds",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9396, 2 Jan 2027. A map's proof that its keys are in order holds every map it was made from, twice, so twelve inserts on one key pass the limit. Example: rewrite h with h: doubledMap 12 = doubledMap n. SW-9396 mended eval, the Playground and a failing byComputing, which only show such a map; here it is part of the proof term.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9408,
+      "title": "byComputing on two different maps with long proofs shows both values but doesn't say that the statement is false, as it does for small ones",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9396, 2 Jan 2027.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9409,
+      "title": "A law for Parse.lexer on tokens written with a separator between them (trial 23 would lose about 60 more lines, estimated)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Left by SW-9400, 2 Jan 2027.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
