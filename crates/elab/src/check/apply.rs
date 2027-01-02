@@ -553,6 +553,7 @@ pub(super) fn settle_from_expected(
 /// (`Decl::settled`), at the whole call if that is where elaboration is,
 /// or else at its arguments.
 pub(super) fn note_settled(cx: &Ctx, args: &[Arg], x: &Name, given: &Value) {
+    cx.e.decl.known_arms.note_settled();
     let Some(at) = args
         .iter()
         .filter_map(|a| match a {

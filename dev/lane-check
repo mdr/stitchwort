@@ -50,6 +50,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lanes  # noqa: E402
+import niceness  # noqa: E402
 from lanes import ROOT, Refused  # noqa: E402
 
 PLAIN = re.compile(r"[A-Za-z0-9_.-]+")
@@ -84,8 +85,11 @@ def needs(filterset, reader, packages):
     for package in chosen:
         if not PLAIN.fullmatch(package) or package not in packages.values():
             raise Refused(f"`{filterset}`: there is no package `{package}`")
-    binary = reader.pick(["-E", filterset])
-    if binary:
+    target = reader.pick(["-E", filterset])
+    if target == ["--lib"]:
+        return chosen, "--lib"
+    if target:
+        binary = target[1]
         crate = next(folder for folder, name in packages.items() if name == chosen[0])
         tests = ROOT / "crates" / crate / "tests"
         if (tests / f"{binary}.rs").is_file() or (tests / binary / "main.rs").is_file():
@@ -223,7 +227,7 @@ def main():
         slot = str(lanes.DEV / "build-slot")
         os.execv(slot, [slot, sys.executable, *sys.argv])
 
-    os.nice(max(0, 19 - os.nice(0)))
+    niceness.lowest()
     logs = scratch / f"check-{commit[:10]}-{time.strftime('%H%M%S')}"
     logs.mkdir()
     names = [f"test {n}" for n in range(1, len(filters) + 1)]

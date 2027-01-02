@@ -402,15 +402,19 @@ const BELOW_LETS: &str = include_str!("failed_arm_cost/below_lets.sw");
 const BELOW_LETS_MISTAKE: [&str; 2] = ["(_ => self())", "(_ => Minus self())"];
 
 /// The most steps the mistake may add, in the proof as it is and with
-/// `decreasing`: 140 M after SW-9419, 172 M before it and 504 M before SW-9405;
-/// and 47 M, 62 M and 217 M.
-const BELOW_LETS_LIMITS: [u64; 2] = [155_000_000, 55_000_000];
+/// `decreasing`: 99 M after SW-9426, 150 M before it, 172 M before SW-9419 and
+/// 504 M before SW-9405; and 35 M, 51 M, 62 M and 217 M.
+const BELOW_LETS_LIMITS: [u64; 2] = [115_000_000, 42_000_000];
 
 /// The `.value` given to the lemma is unknown still in the types of what the
 /// `let`s bind, so no failure below them was known to be one that had been found
 /// (SW-9405), nor any in a definition with `decreasing` (SW-9382). And its
 /// `cases` stands for a `match` that is lifted only once the body is checked,
 /// which kept each failure of the first check from being known (SW-9419).
+///
+/// The proof is checked once more with no type argument given from what a call
+/// is expected to be, and once more without variables checked first. What fails
+/// in the same way without either was found again each time (SW-9426).
 ///
 /// With `decreasing` the mistake is told where it is too (SW-9420).
 #[test]
@@ -433,8 +437,8 @@ fn a_mistake_below_lets_that_take_a_result_apart_is_found_in_a_few_checks() {
 
 /// The same with a mistake that runs the parser inside a call: each failure
 /// then notes what the row of the lambda around it lacks, and none that did was
-/// known to be one that had been found. It adds 143 M steps, and added 361 M
-/// (SW-9419).
+/// known to be one that had been found. It adds 103 M steps, 155 M before SW-9426
+/// and 361 M before SW-9419.
 #[test]
 fn a_mistake_that_notes_a_lambdas_row_is_found_in_a_few_checks() {
     let [mistake, right] = BELOW_LETS_MISTAKE;
@@ -449,8 +453,48 @@ fn a_mistake_that_notes_a_lambdas_row_is_found_in_a_few_checks() {
         ]
     );
     assert!(
-        added < 160_000_000,
+        added < 120_000_000,
         "the mistake adds {added} steps to {right}"
+    );
+}
+
+/// Steps inside each other that each take a test fact, `xs.contains n = True`,
+/// given a proof of `n ∈ xs` that it is built from.
+const BUILDS: &str = r#"import Std (List, Nat)
+
+theorem step ∀ (n: Nat) (xs: List Nat) (goal: Prop) (found: xs.contains n = True) (rest: goal): goal := rest
+
+theorem each ∀ (goal: Prop) (rest: ∀ (k: Nat) => goal): goal := rest 0
+
+theorem chain ∀ (n m: Nat) (xs: List Nat) (isIn: n ∈ xs) (le: n ≤ m): n ≤ m + 1 :=
+  each _ (k =>
+    each _ (k =>
+      each _ (k =>
+        each _ (k =>
+          each _ (k =>
+            each _ (k =>
+              step n xs _ isIn (
+                step n xs _ isIn (
+                  step n xs _ isIn (
+                    step n xs _ isIn (
+                      step n xs _ isIn (
+                        step n xs _ isIn (
+                          step n xs _ isIn (
+                            step n xs _ isIn (
+                              le))))))))))))))
+"#;
+
+/// That each fact was built is noted, for an error inside one, and no failure
+/// that had noted it was known to be one that had been found. Nor was any in the
+/// right proof, which is checked once more for each fact, and fails at the next.
+/// The right proof takes 0.80 M steps, and took 1.15 M (SW-9358).
+#[test]
+fn a_mistake_beside_facts_that_are_built_is_found_in_a_few_checks() {
+    let (right, added, errors) = cost(BUILDS, ["  le))", "  arithmetic))"]);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        right < 950_000,
+        "the right proof takes {right} steps, and the mistake {added} more"
     );
 }
 

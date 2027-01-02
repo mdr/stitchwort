@@ -2458,6 +2458,7 @@ pub(super) fn propagation_plan<'a>(
             by_variables = found.is_some();
             let plans = &cx.e.decl.variable_plans;
             plans.set(plans.get() + usize::from(by_variables));
+            cx.e.decl.known_arms.note_planned();
         }
         // In the check made for it, what the goal says of the `_`s with every
         // other argument unknown too.

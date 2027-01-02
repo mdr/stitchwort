@@ -51,6 +51,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import built  # noqa: E402
+import niceness  # noqa: E402
 
 ROOT = built.ROOT
 
@@ -214,7 +215,7 @@ def main():
         if newer:
             refuse(f"{path} is older than its sources ({built.named(newer)})", stale)
 
-    os.nice(19)
+    niceness.lowest()
     cache = args.cache_dir and args.cache_dir.resolve()
     before = {}
     if args.base:
