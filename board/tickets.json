@@ -1,5 +1,5 @@
 {
-  "next": 9480,
+  "next": 9481,
   "tickets": [
     {
       "id": 47,
@@ -104692,7 +104692,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9443-closed-products.md has the rule and four things to look at first. 2.pow 64 * xs.length ≥ 0 by arithmetic still runs out. crates/core: its own lane, a review and docs/core.md.\n\nBuilt: a product stays folded where x is stuck as rule E reads it; no new conversion rule. It also cures what SW-9465 broke (arithmetic-very-large-multiplier). In critical review (Fable). Model result: Opus, worked, 60 min after the build (est. 90).",
+      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9443-closed-products.md has the rule and four things to look at first. 2.pow 64 * xs.length ≥ 0 by arithmetic still runs out. crates/core: its own lane, a review and docs/core.md.\n\nBuilt: a product stays folded where x is stuck as rule E reads it; no new conversion rule. It also cures what SW-9465 broke (arithmetic-very-large-multiplier). In critical review (Fable). Model result: Opus, worked, 60 min after the build (est. 90).\n\nCritical review (Fable, docs/reviews/SW-9455-kernel-review.md, 475b9ab225): nothing against soundness; not to be merged yet. F1: a case on 2 * (2 * (… (a * a))) takes time exponential in the nest (depth 8: 4 s, 12: over 40 s; before: 1 s), and rep 14 (a * a) = rep2 14 (a * a), accepted before, is lost. To mend: read the head of a product through Walk, or keep its unfolding; 1 * x for a stuck x is x directly. Then F3 (nested machines on the Rust stack) and F4 (three places in docs/core.md), and a second look by the reviewer. Waits for a free lane (two at most).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
@@ -105104,6 +105104,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found in SW-9438: the outer form (crates/elab/src/decided_form.rs) tells nothing there.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9480,
+      "title": "k * t = j * t for two different large numbers takes memory, not steps: over 2 GB in 11 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the review of SW-9455 (F2), with 2.pow 64 and xs.length; so for a variable before that change too. It should stop with E-RESOURCE, or answer at once.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
