@@ -443,7 +443,7 @@ pub(crate) fn pure_first(
     // may have become a computation with abilities once later arguments were
     // checked, which makes the row effectful (D1124) rather than empty
     // (SW-437).
-    let found = plain(cx).and_then(|found| {
+    let found = crate::known_arms::leaving_nothing(cx, plain).and_then(|found| {
         while cx.e.retry_rows_from(first_new)? {}
         Ok(found)
     });

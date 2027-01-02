@@ -2269,3 +2269,37 @@ comes to it: what it takes is the right parts of the theorem before that `match`
 ways around it. The other passes there take 17 to 31 M, 2 to 4 M more than they did, for the comparing. Four of them are
 `propositions_body`, 99 M in all. The same could be done for that rule, which has more places where it acts; and
 `checked_further` changes what a tactic may do at any place, so nothing is kept for it.
+
+## 38. A wrong step below `if`s (2 January 2027)
+
+SW-9449. Trial 26's step stands below three `match`es, and below `if`s that have nothing to do with it. Each of those made it
+dearer by a factor:
+
+| `if`s above | steps before | after |
+|---|---|---|
+| none | 1,300,753 | 1,206,100 |
+| 2 | 3,808,257 | 2,468,252 |
+| 4 | 17,554,576 | 2,958,718 |
+| 5 (`SW-9442-probes/SlowWrongStep.sw`) | 50,004,765 | 3,235,546 |
+| 7 | not done in 60 s | 4,674,755 |
+| 4, their other arms proofs and not `?` | 18,285,079 | 3,320,613 |
+
+**The cause.** Whether the body performs can't be told before its last step is known, so each `if` and `match` around it is
+tried as plain calls and then run (`pure_first`), and the two ways of an unnamed test make that three or more checks of all
+below. Such a failure is kept since SW-8841, and given wherever the same is asked again, but only if it left nothing
+beside its error, as the last check's helpers are admitted for the next. The innermost `match` here is to be lifted, so
+in the first check every failure around it had left a helper: 680 with four `if`s, 320 more for a goal of a `?`. That check
+took 14.3 M of the 17.6 M steps. Those after it, with the helper admitted, took 0.75 to 0.85 M each.
+
+**The mend.** What is tried as plain calls leaves no helper and no goal if it fails, whatever was in it: all is undone, and
+only its errors are used. So inside such a try (`known_arms::leaving_nothing`) a failure that left helpers or goals is kept
+too, and given there; where it is asked outside one, it is checked in full as before. Code that asks whether a failure
+drafted a helper is still told so (`Attempt::known_drafted`), since some take another way by it. No try is left out that
+hadn't failed in the same context.
+
+**What isn't counted in steps.** Each `.left` on an equation looked through every name of the library for an alias's
+function of that name (`dot::alias_fits`): with seven `if`s the check took 5.8 s, of which that was some 4 s. It now looks at
+a name's end first, and the check takes 1.8 s; with five, 0.67 s, where it took 6.2 s before any of this.
+
+**What is left.** With seven `if`s the innermost failures aren't kept, as more than 16 automatic arguments wait outside them
+(`MOST_WAITING`), so each of the 25 ways to the innermost `match` checks it again. And the whole passes are made as before (section 37).
