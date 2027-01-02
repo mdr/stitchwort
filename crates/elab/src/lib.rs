@@ -177,6 +177,7 @@ mod opaque;
 mod partial;
 mod passed_whole;
 mod patlet;
+mod picked_early;
 mod pipe;
 mod probe;
 pub mod progress;

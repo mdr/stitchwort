@@ -2838,6 +2838,13 @@ fn unknown_member_worded(
         if !alike.is_empty() {
             let alike: Vec<String> = alike.iter().map(|m| format!("`{m}`")).collect();
             d = d.with_note(format!("did you mean {}?", scope::or_list(&alike)));
+        } else if !explained && let Some((full, more)) = of_any_type(cx, field) {
+            let rest = if more { " …" } else { "" };
+            let call = match recv {
+                Expr::Var(n) if written(n) => format!("`{full} {}{rest}`", n.text),
+                _ => format!("`|> {full}{rest}`"),
+            };
+            d = d.with_note(format!("`{full}` takes a value of any type: write {call}"));
         }
     }
     // A one-constructor type reads its fields with dots, as a record does
@@ -3196,6 +3203,37 @@ fn elsewhere_taking(
             .collect();
     found.sort_by(|a, b| (!a.1.fits, &a.0).cmp(&(!b.1.fits, &b.0)));
     found.into_iter().next().map(|(_, e)| e)
+}
+
+/// The one function `U.field` of another namespace whose first explicit
+/// parameter is of a type it is given, as `Show.toSource`'s is: its name as
+/// this file would write it, and whether it takes more. `None` if there are
+/// several, as nothing says which is meant.
+fn of_any_type(cx: &Ctx, field: &AstName) -> Option<(String, bool)> {
+    let suffix = format!(".{}", field.text);
+    let g = cx.g();
+    let mut found = (cx.e.scope.keys()).filter_map(|key| {
+        let owner = key.strip_suffix(&suffix)?;
+        if owner.contains('%') || cx.e.tables.helper_keys.contains_key(key) {
+            return None;
+        }
+        let Some((Global::Def(f), _)) = cx.e.scope.get(key) else {
+            return None;
+        };
+        let all = params(&g, f);
+        let first = all.iter().position(|p| p.icit == Icit::Explicit)?;
+        let Term::Var(ix) = all[first].ty.strip_loc() else {
+            return None;
+        };
+        let given = all.get(first.checked_sub(ix + 1)?)?;
+        if !matches!(given.ty.strip_loc(), Term::Sort(_)) || !seen(cx, f) {
+            return None;
+        }
+        let more = all[first + 1..].iter().any(|p| p.icit == Icit::Explicit);
+        Some((cx.e.shortest_written(key), more))
+    });
+    let one = found.next()?;
+    found.next().is_none().then_some(one)
 }
 
 /// When the function found elsewhere takes an alias (the first of

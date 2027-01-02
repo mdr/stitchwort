@@ -93,7 +93,11 @@ impl<'t> Parser<'t> {
                 }
             }
             self.expect_fat_arrow("`=>`")?;
-            self.expr()?;
+            let depth = self.depth_before[arm as usize];
+            let around = self.arm_around.replace((Arms::Cases, depth));
+            let body = self.expr();
+            self.arm_around = around;
+            body?;
             self.node(arm, NodeKind::InductArm);
             alts += 1;
         }
@@ -173,8 +177,8 @@ impl<'t> Parser<'t> {
             let around = (self.arm_around)
                 .filter(|(_, at)| alts > 0 && *at == depth)
                 .map(|(arms, _)| arms);
-            if around == Some(Arms::Operations)
-                && let Some(d) = self.clause_of_the_arms_around()
+            if let Some(arms @ (Arms::Operations | Arms::Cases)) = around
+                && let Some(d) = self.clause_of_the_arms_around(arms)
             {
                 return Err(d.into());
             }
@@ -200,7 +204,8 @@ impl<'t> Parser<'t> {
                     e = e.with_note(
                         "an absurd alternative ends at its `()`: start the next `|` on a new line",
                     );
-                } else if around == Some(Arms::Patterns(n)) {
+                } else if around == Some(Arms::Patterns(n)) || n == 1 && around == Some(Arms::Cases)
+                {
                     e = e.with_note(super::NESTED_MATCH_NOTE);
                 } else if let Some(note) = self.or_rows((patterns, self.mark()), m) {
                     e = e.with_note(note);
@@ -223,16 +228,17 @@ impl<'t> Parser<'t> {
         Ok(())
     }
 
-    /// The error for an arm of a `match` in a clause of a `handle` or a `match
-    /// reify`, next after its `|`, that can only be the next clause: `return x
-    /// => …`, or `op p, k => …` with an operation's name, which no pattern
-    /// starts with.
+    /// The error for an arm of a `match` in one of `arms`, next after its `|`,
+    /// that can only be the next of those: in a clause of a `handle` or a
+    /// `match reify`, `return x => …`, or `op p, k => …` with an operation's
+    /// name; in a case of a `match induct`, `eq2 x rest => …`. No pattern starts
+    /// with either.
     #[cold]
     #[inline(never)]
-    fn clause_of_the_arms_around(&self) -> Option<Diagnostic> {
+    fn clause_of_the_arms_around(&self, arms: Arms) -> Option<Diagnostic> {
         let token = self.tokens.get(self.pos)?;
         let clause = match &token.tok {
-            Tok::KwReturn => "`return`".to_string(),
+            Tok::KwReturn if arms == Arms::Operations => "`return`".to_string(),
             // A variable, which is all that else starts so, stands alone.
             Tok::Lower(name)
                 if name.contains('.')
@@ -248,7 +254,10 @@ impl<'t> Parser<'t> {
                         ) | None
                     ) =>
             {
-                format!("the operation `{name}`")
+                match arms {
+                    Arms::Cases => format!("the case `{name}`"),
+                    _ => format!("the operation `{name}`"),
+                }
             }
             _ => return None,
         };

@@ -462,14 +462,25 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
             }
             Err(e) => {
                 // `at` follows the last rule, whichever found nothing.
+                let unknown_head = e.kind == Kind::RewriteUnknownHead;
                 let note = match rules.last() {
-                    Some(last) if e.did_not_apply == Some(DidNotApply::RewriteNothing) => {
+                    Some(last)
+                        if unknown_head || e.did_not_apply == Some(DidNotApply::RewriteNothing) =>
+                    {
                         at_argument_note(cx, last, target)
                     }
                     _ => None,
                 };
                 outcome = Err(match note {
-                    Some(note) => e.with_note(note),
+                    Some(note) => {
+                        let mut e = e;
+                        // The arguments it says to write may be those that are
+                        // there, after the `at`.
+                        if unknown_head {
+                            e.notes.clear();
+                        }
+                        e.with_note(note)
+                    }
                     None => e,
                 });
                 break;
@@ -5915,6 +5926,7 @@ fn unknown_head(cx: &Ctx, rule: &RewriteRule, place: Place, equation: &Equation)
         "E-REWRITE-RULE",
         format!("this equation's {side} side starts with an unknown function"),
     )
+    .with_kind(Kind::RewriteUnknownHead)
     .with_label(
         rule.proof.span(),
         format!(

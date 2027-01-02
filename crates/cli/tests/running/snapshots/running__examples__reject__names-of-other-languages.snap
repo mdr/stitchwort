@@ -1,0 +1,33 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `at`
+   ╭─[ reject/names-of-other-languages.sw:5:44 ]
+   │
+ 5 │ def first (xs: List Nat): Option Nat := xs.at 0
+   │                                            ─┬  
+   │                                             ╰── looked in `List`
+   │ 
+   │ Note: did you mean `get`?
+───╯
+[E-UNKNOWN-FIELD] Error: `Text` has no field or function `toSource`
+   ╭─[ reject/names-of-other-languages.sw:7:39 ]
+   │
+ 7 │ def source (text: Text): Text := text.toSource
+   │                                       ────┬───  
+   │                                           ╰───── looked in `Text`
+   │ 
+   │ Note 1: `Show.toSource` takes a value of any type: write `Show.toSource text`
+   │ 
+   │ Note 2: its fields are `chars`
+───╯
+[E-UNKNOWN-FIELD] Error: `Eq` has no field or function `symm`
+   ╭─[ reject/names-of-other-languages.sw:9:58 ]
+   │
+ 9 │ theorem turned ∀ (x y: Nat) (same: x = y): y = x := same.symm
+   │                                                          ──┬─  
+   │                                                            ╰─── looked in `Eq`
+   │ 
+   │ Note: did you mean `flipped`?
+───╯

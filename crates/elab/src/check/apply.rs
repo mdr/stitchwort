@@ -408,6 +408,7 @@ pub(super) fn apply_args_postponing<'a>(
                     later: &args[i + 1..],
                     previous_function_name,
                     named_head,
+                    after_open: i > 0 && matches!(args[i - 1], Arg::Explicit(Expr::Goal(_))),
                 };
                 let (next, name) = explicit_arg(cx, applied, at, supply, &mut held, first_error)?;
                 function_name = name;
@@ -1159,6 +1160,7 @@ pub(super) fn explicit_arg_ready<'a>(
         later,
         previous_function_name,
         named_head,
+        after_open,
     } = at;
     (term, ty) = insert_with(cx, term, ty, supply)?;
     let hole_of = match (value, force(&cx.g(), ty.clone())?) {
@@ -1174,6 +1176,10 @@ pub(super) fn explicit_arg_ready<'a>(
             let e = not_a_function_hint(cx, &term, previous_function_name, value, named_head, e)?;
             let note = crate::records::type_update_note(cx, &term, value)
                 .or_else(|| cx.type_as_function_note(&term, None, &ty));
+            let note = match note {
+                None if after_open => Some(OPEN_BEFORE.to_string()),
+                note => note,
+            };
             return Err(match note {
                 Some(note) => e.with_note(note),
                 None => e,
@@ -1711,6 +1717,8 @@ pub(super) struct Position<'a, 'b> {
     previous_function_name: Option<&'a AstName>,
     /// The head of the call is written as the function's name.
     named_head: bool,
+    /// The argument before it is a `?`.
+    after_open: bool,
 }
 
 /// The arguments held to the end of the application, each checked there
@@ -2859,6 +2867,9 @@ pub(super) fn not_a_function_hint(
         None => e,
     })
 }
+
+/// The note for an argument after a `?` that nothing takes: `xs.get? 0`.
+const OPEN_BEFORE: &str = "the `?` before it is an argument, left open: a name can't end in `?`";
 
 /// The note naming the definition whose unfolding gave `head` its function
 /// type, for an application of too many arguments: the type as written is a
