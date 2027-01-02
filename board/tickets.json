@@ -103837,7 +103837,7 @@
     {
       "id": 9408,
       "title": "byComputing on two different maps with long proofs shows both values but doesn't say that the statement is false, as it does for small ones",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103853,7 +103853,7 @@
     {
       "id": 9409,
       "title": "A law for Parse.lexer on tokens written with a separator between them (trial 23 would lose about 60 more lines, estimated)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103861,10 +103861,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Left by SW-9400, 2 Jan 2027.",
+      "body": "Left by SW-9400, 2 Jan 2027.\n\nParse.runsTokensSeparated and lexerRunsSeparated, by Parse.separatedSteps: tokens joined by a separator are read back. Trial 23's project 43 lines shorter (estimated 60). Model result: Sonnet, worked, 25 min with the build (est. 50).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "0bb77c11be"
+      ]
     },
     {
       "id": 9410,
@@ -103983,7 +103985,7 @@
     {
       "id": 9417,
       "title": "Show of a triple in a text writes (1, (\"a\", 2)) where eval writes (1, \"a\", 2); Show.toSource leaves invisible characters as they are, though a failed test escapes them",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -103991,7 +103993,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Finding 7 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/ShowTuple.sw, ShowHidden.sw.",
+      "body": "Finding 7 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/ShowTuple.sw, ShowHidden.sw.\n\nNot built, 2 Jan 2027. Triples: the Show of a pair can't tell that it is a part; an interface's method can't have a default (E-FIELD-DEFAULT), so it would take a third field in every instance written by hand, users' too, or a change of the compiler; examples/accept/show.sw asserts the present text, and Map and BiMap use Pair.showWith. Invisible characters: a failed test's display escapes by Rust's Unicode tables (crates/core/src/pretty.rs), which the library has not; ranges written out for controls, format characters and odd blanks would do for most. Low worth; the second half could be taken alone.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
@@ -104008,15 +104010,17 @@
         "state:needs-decision"
       ],
       "epic": "effects-native",
-      "body": "Finding 3 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/ReadPipe.sw. First say it in the guide and in the function's doc; whether to read pipes is Matt's to choose.",
+      "body": "Finding 3 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/ReadPipe.sw. First say it in the guide and in the function's doc; whether to read pipes is Matt's to choose.\n\nThe first half is done: Files.read's doc says it. Chapter 8 of the guide said it already (SW-7756). Left: whether to read pipes, Matt's.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "88dd5f6bdc"
+      ]
     },
     {
       "id": 9419,
       "title": "Trial 23's wrong step still takes over a minute to refuse (564 M steps, 835 M before): in the first pass below a let of a lemma no failure is remembered, as its context has an unknown that can't be compared",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104032,7 +104036,7 @@
     {
       "id": 9420,
       "title": "With decreasing, the mistake in below_lets.sw is told as a bare type mismatch two lines too early",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104048,7 +104052,7 @@
     {
       "id": 9421,
       "title": "cases on a map with exactly 8 inserts on one key still runs out of steps (6, 7 and 9 to 12 pass): just under the limit it is written out whole each time",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
