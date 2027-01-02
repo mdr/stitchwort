@@ -466,6 +466,10 @@ pub(crate) struct Decl {
     /// out (`effects::note_let_rows`), in an attempt undone too: for the
     /// message, if the body fails.
     pub(crate) let_rows: RefCell<Vec<stitchwort_syntax::ast::Name>>,
+    /// The propositions given where a value of any type was wanted
+    /// (`"${a < b}"`), in an attempt undone too: for the message, if that
+    /// needs an instance for `Prop` (`interfaces::decidable_note`).
+    pub(crate) given_props: RefCell<Vec<crate::interfaces::GivenProp>>,
     /// The lists, `if`s and `match`es of a body whose items are functions
     /// with different abilities (`row_joins`).
     pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
@@ -901,6 +905,7 @@ impl Decl {
             outer_rows,
             settle_off,
             let_rows,
+            given_props,
             row_joins,
             further,
             unfound,
@@ -1035,6 +1040,7 @@ impl Decl {
             ("outer_rows", outer_rows.get() == Default::default()),
             ("settle_off", settle_off.get() == Default::default()),
             ("let_rows", let_rows.borrow().is_empty()),
+            ("given_props", given_props.borrow().is_empty()),
             ("row_joins", row_joins.borrow().is_unused()),
             ("further", further.is_empty()),
             ("unfound", unfound.get().is_none()),

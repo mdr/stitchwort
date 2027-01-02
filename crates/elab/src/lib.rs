@@ -4434,6 +4434,7 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         self.decl.let_rows.borrow_mut().clear();
+        self.decl.given_props.borrow_mut().clear();
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
