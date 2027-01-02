@@ -41,7 +41,9 @@
 //! Not kept:
 //! - an arm whose goal or hypotheses mention an unknown, or a definition
 //!   made since the declaration's check began, as for `cases`
-//!   ([`crate::cases_failed`]), or that solved an unknown made before it;
+//!   ([`crate::cases_failed`]), or that solved an unknown made before it. What
+//!   else its context keeps may mention such a definition, if it is that very
+//!   one ([`Made`]);
 //! - one checked while a check, a row or a helper from outside it waits,
 //!   which its check might have come to; automatic arguments that wait are
 //!   compared ([`waiting_autos`]);
@@ -58,6 +60,8 @@
 //!   which an attempt at a body has only so many ([`WHOLE_STEPS`]);
 //! - the second tries of the `rewrite`s in it, which it shares with those
 //!   around it (`rewrite::Places`);
+//! - the `match`es whose equations it wanted ([`Wanted`]), which are checked
+//!   again with them;
 //! - the notes of its tactics that had more to try, which decide whether the
 //!   whole is checked again with them trying further ([`crate::further`]). An
 //!   arm in which such a try ran out of steps isn't kept: it may be allowed
@@ -73,7 +77,8 @@
 //! of a block ([`given_once`], SW-9341). Their errors are given in every way, the
 //! last too, so only where the failure left nothing else. Unlike an arm's, what
 //! they are asked may have unknowns in it
-//! ([`open_question_of`](crate::cases_failed::open_question_of)).
+//! ([`open_question_of`](crate::cases_failed::open_question_of)), and so may
+//! the rest of their context ([`Around::numbered_as`]).
 //!
 //! **That code isn't a plain value** ([`not_plain_once`], SW-7643) is kept too:
 //! only that, and it is then run as it would have been.
@@ -82,6 +87,7 @@
 //! follows other rules, or has helpers admitted that this one hadn't.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use stitchwort_core::collections::HashSet;
@@ -335,6 +341,7 @@ struct FailedArm {
     rescued: u64,
     /// Whether it noted [`Decl::proposition_differs`].
     differs: bool,
+    wanted: Wanted,
     gave: Gave,
     /// Where its error may say something of an unknown, those of the question,
     /// which are to be the same ones: a message may have an unknown's number.
@@ -382,11 +389,21 @@ impl FailedArm {
             && self.unfold_path == other.unfold_path
             && self.second_tries == other.second_tries
             && self.numbers == other.numbers
+            && self.wanted == other.wanted
             && self.body == other.body
             && self.around.same(&other.around)
             && self.question.same(&other.question)
             && same_waiting(&self.waiting, &other.waiting)
     }
+}
+
+/// [`Decl::equation_wanted`] as a check began, which has to be the same for
+/// another to be known to fail (one noted already isn't looked for, and some
+/// errors say so), and as it ended, which is noted again.
+#[derive(Clone, PartialEq, Eq)]
+struct Wanted {
+    before: Vec<Span>,
+    after: Vec<Span>,
 }
 
 /// Where an arm and its right-hand side are written, and whether it is
@@ -511,6 +528,7 @@ pub(crate) struct Began {
     second_tries: usize,
     further: crate::further::ArmBegan,
     rescued: u64,
+    wanted: Vec<Span>,
     identity: u64,
 }
 
@@ -538,6 +556,7 @@ pub(crate) fn began(cx: &Ctx) -> Began {
         second_tries: cx.e.decl.rewrite_places.borrow().second_tries_left(),
         further: cx.e.decl.further.arm_began(),
         rescued: cx.e.decl.holes_rescued.get(),
+        wanted: cx.e.decl.equation_wanted.borrow().clone(),
         identity: cx.identity(),
     }
 }
@@ -827,6 +846,7 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
         arm.at == at
             && arm.of == asked.of()
             && arm.second_tries >= second_tries
+            && arm.wanted.before == *cx.e.decl.equation_wanted.borrow()
             && arm.same_searches(unfold_path)
             && match asked {
                 Asked::Once | Asked::Plain | Asked::Arm(Fate::Undone) => true,
@@ -852,6 +872,8 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
         Asked::Arm(_) => crate::cases_failed::question_of(cx, goal, most)?,
         Asked::Once | Asked::Plain => crate::cases_failed::open_question_of(cx, goal, most)?,
     };
+    let mut question = question;
+    let around = around.numbered_as(cx, &mut question)?;
     let body = format!("{body:?}");
     let failed = arms.failed.borrow();
     // The goals compared, many arms having the same one.
@@ -885,6 +907,7 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
     if arm.differs {
         cx.e.decl.proposition_differs.set(true);
     }
+    (cx.e.decl.equation_wanted.borrow_mut()).clone_from(&arm.wanted.after);
     if arm.put_off {
         LambdaWaits::put_off(&cx.e.decl.lambda_waits);
     }
@@ -951,6 +974,7 @@ pub(crate) struct Ended {
     retry_skipped: bool,
     rescued: u64,
     differs: bool,
+    wanted: Wanted,
     /// The unknowns from outside that it solved.
     solved: Vec<usize>,
     /// What a [plain try](Of::Plain) noted of lambdas' rows.
@@ -994,13 +1018,20 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
             None => return not_kept("not kept: it noted a row that is another the next time"),
         },
         _ if lambda_rows.set().changes != began.lambda_rows.changes => {
-            return not_kept("not kept: it left a note");
+            return not_kept("not kept: it noted something of a lambda's row");
         }
         _ => None,
     };
-    if left_a_note(cx, began) || retry_skipped && !once {
+    if left_a_note(cx, began) {
         return not_kept("not kept: it left a note");
     }
+    if retry_skipped && !once {
+        return not_kept("not kept: it left a retry to the code around it");
+    }
+    let wanted = Wanted {
+        before: began.wanted.clone(),
+        after: cx.e.decl.equation_wanted.borrow().clone(),
+    };
     let Some(further) = cx.e.decl.further.arm_notes(began.further) else {
         return not_kept("not kept: a further try in it ran out of steps");
     };
@@ -1024,6 +1055,7 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
         solved,
         rescued: cx.e.decl.holes_rescued.get() - began.rescued,
         differs: cx.e.decl.proposition_differs.get(),
+        wanted,
         rows,
     })
 }
@@ -1055,6 +1087,7 @@ fn keep_ended(
         solved,
         rescued,
         differs,
+        wanted,
         rows,
     } = ended;
     // Before the context, whose solved terms are written out whole.
@@ -1072,6 +1105,9 @@ fn keep_ended(
     };
     let Some(mut question) = question else {
         return not_kept("not kept: its goal or hypotheses can't be compared");
+    };
+    let Some(around) = around.numbered_as(cx, &mut question) else {
+        return not_kept("not kept: its context has an unknown that can't be compared");
     };
     let numbers = matches!(&gave, Gave::Error(error)
         if error.shows_unknown() || error.has_parameters_unknown())
@@ -1107,6 +1143,7 @@ fn keep_ended(
         retry_skipped,
         rescued,
         differs,
+        wanted,
         gave,
         numbers,
         left,
@@ -1158,7 +1195,6 @@ fn left_a_note(cx: &Ctx, began: &Began) -> bool {
     let decl = &cx.e.decl;
     decl.failed_mentioned.get()
         || !decl.stuck_on_goal.borrow().is_empty()
-        || !decl.equation_wanted.borrow().is_empty()
         || decl.builds.borrow().made.len() != began.builds
         || cx.e.attempt.held_if_step.get()
 }
@@ -1289,12 +1325,71 @@ pub(crate) struct Around {
     row: Option<(Vec<usize>, bool)>,
     /// Where an error is that says nothing of where.
     span: Span,
+    /// Whether any of its terms has an unknown in it.
+    open: bool,
+    /// The definitions in its terms that were made since the declaration's check
+    /// began: another may have the number of one that is undone.
+    made: Vec<Made>,
+}
+
+/// A definition made while the declaration is checked, by what no other has.
+struct Made {
+    id: stitchwort_core::DefId,
+    /// Allocated when it was made, and held here, so that none made later has it
+    /// at the same address.
+    path: stitchwort_core::Name,
+    defined: bool,
+    body: Option<Rc<Term>>,
+}
+
+impl Made {
+    fn read(cx: &Ctx, id: stitchwort_core::DefId) -> Made {
+        let def = cx.e.kernel.def(id);
+        Made {
+            id,
+            path: def.path().clone(),
+            defined: def.defined(),
+            body: def.computing_body().cloned(),
+        }
+    }
+
+    fn same(&self, other: &Made) -> bool {
+        let same_body = match (&self.body, &other.body) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        (self.id, self.defined) == (other.id, other.defined)
+            && Rc::ptr_eq(&self.path, &other.path)
+            && same_body
+    }
 }
 
 /// An entry of [`Ctx::scrutinees`].
 type Scrutinee = (usize, Term, Span, usize, Option<usize>);
 
 impl Around {
+    /// With the unknowns in its terms numbered as in `question`, where they are
+    /// compared; `None` if one can't be.
+    fn numbered_as(mut self, cx: &Ctx, question: &mut Question) -> Option<Around> {
+        if !self.open {
+            return Some(self);
+        }
+        let mut unknowns: Vec<usize> = question.unknowns().collect();
+        let types = (self.written.iter_mut().flatten())
+            .flat_map(|(ty, values)| std::iter::once(ty).chain(values));
+        let terms = types
+            .chain(self.scrutinees.iter_mut().flatten().map(|s| &mut s.1))
+            .chain(self.stated.iter_mut().map(|(term, _)| term))
+            .chain(self.silent.iter_mut().filter_map(|said| said.shown_mut()))
+            .chain(self.guard_written.iter_mut().map(|(_, term)| term));
+        for term in terms {
+            *term = crate::cases_failed::numbered(term, &mut unknowns)?;
+        }
+        question.has_also(cx, &unknowns)?;
+        Some(self)
+    }
+
     pub(crate) fn same(&self, other: &Around) -> bool {
         self.modes == other.modes && self.same_context(other)
     }
@@ -1335,6 +1430,8 @@ impl Around {
                 _ => false,
             }
             && self.through_lets == other.through_lets
+            && self.made.len() == other.made.len()
+            && (self.made.iter().zip(&other.made)).all(|(a, b)| a.same(b))
             && self.silent.len() == other.silent.len()
             && (self.silent.iter().zip(&other.silent)).all(|(a, b)| a.same(b))
             && self.guard_written.len() == other.guard_written.len()
@@ -1385,19 +1482,37 @@ fn around(cx: &Ctx, (goal, of): (&Value, Of)) -> Option<Around> {
     // With the solutions of its unknowns in it: these terms are kept as they
     // were elaborated, `a > b` with the unknown for its type that comparing
     // `a` has solved since. `level`: the variables in scope where it stands.
+    // Those that nothing has solved stay in it, where the question may have some
+    // too ([`Around::numbered_as`]): below `let (a, b) := lemma .value h`, the
+    // types of `a` and `b` as written have the `.value` still unknown (SW-9405).
+    let may_be_open = of != Of::Arm;
+    let open = Cell::new(false);
+    let made = RefCell::new(BTreeMap::new());
     let lasting = |t: &Term, level: usize| {
         let lasts = |t: &Term| crate::cases_failed::lasts(t, defs).0;
         if lasts(t) {
             return Some(t.clone());
         }
         let solved = crate::cases_failed::aside(cx, || {
-            match crate::unify::zonk_in(&cx.u(), level, t, &|_| false, &[]) {
+            match crate::unify::zonk_in(&cx.u(), level, t, &|_| may_be_open, &[]) {
                 Ok(t) => Ok(Some(t)),
                 Err(crate::unify::ZonkError::Unsolved(_)) => Ok(None),
                 Err(crate::unify::ZonkError::Resource(e)) => Err(e.into()),
             }
         })?;
-        lasts(&solved).then_some(solved)
+        if !lasts(&solved) {
+            for (part, _) in solved.subterms() {
+                match part {
+                    Term::Meta(_) if !may_be_open => return None,
+                    Term::Meta(_) => open.set(true),
+                    Term::Def(id) if id.0 >= defs => {
+                        made.borrow_mut().insert(id.0, Made::read(cx, *id));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Some(solved)
     };
     let written = (written.iter().enumerate())
         .map(|(l, w)| match w {
@@ -1472,6 +1587,8 @@ fn around(cx: &Ctx, (goal, of): (&Value, Of)) -> Option<Around> {
             _ => row_around,
         },
         span,
+        open: open.get(),
+        made: made.into_inner().into_values().collect(),
     })
 }
 
@@ -1490,7 +1607,8 @@ pub(crate) struct Modes {
     not_coerced: Vec<usize>,
     guard_refined: Vec<Span>,
     guards: (Vec<(usize, usize)>, Vec<usize>),
-    fn_depth: Option<usize>,
+    /// The definition with `decreasing` whose body this is.
+    decreasing: Option<stitchwort_core::DefId>,
 }
 
 /// `None` in the declarations whose bodies keep more state than is compared
@@ -1544,8 +1662,12 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         // ([`FailedArm::further`], [`steps`]). Whether a further try has
         // succeeded was set when the arm was checked.
         further,
-        // Kept only while these are empty.
+        // The measure is made once, before the first attempt at the body. That
+        // the body calls the definition, for `L-DECREASING-UNUSED`, is never
+        // taken back: the check that failed has noted it (SW-9382).
         decreasing,
+        // Kept only while these are empty. A check leaves notes in a
+        // `recursion` that it can take back.
         recursion,
         hole_log,
         search_rows,
@@ -1664,11 +1786,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         taken_proofs: _,
         known_arms: _,
     } = &cx.e.decl;
-    if decreasing.borrow().is_some()
-        || recursion.is_some()
-        || hole_log.borrow().is_some()
-        || search_rows.borrow().is_some()
-    {
+    if recursion.is_some() || hole_log.borrow().is_some() || search_rows.borrow().is_some() {
         return None;
     }
     Some(Modes {
@@ -1720,7 +1838,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         not_coerced: not_coerced.borrow().clone(),
         guard_refined: guard_refined.borrow().clone(),
         guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),
-        fn_depth: cx.fn_depth,
+        decreasing: decreasing.borrow().as_ref().map(|active| active.target),
     })
 }
 
@@ -1834,6 +1952,73 @@ mod tests {
         assert!(known_when(8, false, 16));
         assert!(!known_when(8, false, 0));
         assert!(!known_when(0, true, 8));
+    }
+
+    /// Whether an arm that failed with `before` set is known to fail with `now`.
+    fn known_with(before: impl FnOnce(&mut Ctx), now: impl FnOnce(&mut Ctx)) -> bool {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+        before(&mut cx);
+        let began = began(&cx);
+        e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+        let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+        keep(&cx, at, &body, &goal, &error, &began);
+        e.decl.known_arms.fate.set(Fate::Undone);
+        now(&mut cx);
+        known(&cx, at, &body, &goal).is_some()
+    }
+
+    /// How many lambdas deep a check is decides nothing but what
+    /// `L-UNUSED-ABILITY` counts, and a failure leaves that lint nothing
+    /// (SW-9381).
+    #[test]
+    fn what_failed_fails_at_another_depth_of_lambdas() {
+        assert!(known_with(
+            |cx| cx.fn_depth = Some(0),
+            |cx| cx.fn_depth = Some(1)
+        ));
+    }
+
+    /// In a definition with `decreasing` too, if it is the same one (SW-9382).
+    #[test]
+    fn what_failed_is_known_to_in_a_definition_with_decreasing() {
+        let recursive = |target: usize| {
+            move |cx: &mut Ctx| {
+                let active = crate::decreasing::Active {
+                    target: stitchwort_core::DefId(target),
+                    used: Cell::new(false),
+                    measure: Term::Var(0),
+                    more: Vec::new(),
+                    header: 1,
+                };
+                cx.e.decl.decreasing.replace(Some(active));
+            }
+        };
+        assert!(known_with(recursive(1), |_| ()));
+        assert!(!known_with(recursive(1), recursive(2)));
+        assert!(!known_with(|_| (), recursive(1)));
+    }
+
+    /// Where the equation of a `match` was wanted, if the same ones were noted
+    /// as it began; those it noted are noted again (SW-9405).
+    #[test]
+    fn what_failed_notes_the_equations_it_wanted_again() {
+        let e = crate::Elaborator::test_elaborator();
+        let cx = Ctx::new(&e, span());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+        let began = began(&cx);
+        e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+        e.decl.equation_wanted.replace(vec![span()]);
+        let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+        keep(&cx, at, &body, &goal, &error, &began);
+        e.decl.known_arms.fate.set(Fate::Undone);
+        assert!(known(&cx, at, &body, &goal).is_none());
+        e.decl.equation_wanted.take();
+        assert!(known(&cx, at, &body, &goal).is_some());
+        assert_eq!(*e.decl.equation_wanted.borrow(), [span()]);
     }
 
     /// An arm that isn't checked again gives back how many results of the
