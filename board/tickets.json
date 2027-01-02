@@ -103323,7 +103323,7 @@
     {
       "id": 9379,
       "title": "rename-library leaves doc links in library files as they are, and is then refused for them (Std.Emit: eight W-DOC-LINK)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103341,7 +103341,7 @@
     {
       "id": 9380,
       "title": "Local definitions are looked up by shown name in check/apply.rs and interfaces.rs (helper_keys): only words messages, but a clash could give a wrong note",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103607,7 +103607,7 @@
     {
       "id": 9395,
       "title": "List.memFilter, memMap and memAppend are one-way while memFlatMap, memFilterMap and memSortOn are ↔: the bare name is the ↔ for all, with Intro and Elim beside it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103626,7 +103626,7 @@
     {
       "id": 9396,
       "title": "eval says that a map with one entry is too large to write out after nine inserts: what is written grows with each insert",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103644,7 +103644,7 @@
     {
       "id": 9397,
       "title": "cases stops in a small finite split that it has the facts for: an equation between records leaves the goal with a variable that is known",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103662,7 +103662,7 @@
     {
       "id": 9398,
       "title": "One wrong step in a parser proof takes 75 to 79 s to refuse, and the message blames the line before it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103680,7 +103680,7 @@
     {
       "id": 9399,
       "title": "Messages of trial 23: a call written inline and the same named by a let differ and nothing says so; a variable named at inside rewrite; run or check on a file of the current project says there's no namespace; doc warns about a search nobody made; fmt of a long or-pattern",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103698,7 +103698,7 @@
     {
       "id": 9400,
       "title": "Library: a law for Parse.lexer (about 160 lines in trial 23, mostly general), splitting xs.map f = ys ++ zs, and getAfterLength, a fact about lists, out of Std.Bytes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103753,7 +103753,8 @@
       "where": "",
       "labels": [
         "kind:improvement",
-        "impact:low"
+        "impact:low",
+        "state:needs-decision"
       ],
       "epic": "proof-automation",
       "body": "Left by SW-9386, 2 Jan 2027: needs library lemmas and a way to find them by what they state.\n\nNot built, 2 Jan 2027: cases and auto use no library laws, and @[reading] can't state this; it would need a new user-visible mark, which is Matt's to choose. byFacts [Set.containsInsert s x] works today.",
@@ -103764,7 +103765,7 @@
     {
       "id": 9404,
       "title": "The Playground's REPL doesn't show eval's note that a value isn't whole",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
