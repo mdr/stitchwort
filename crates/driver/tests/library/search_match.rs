@@ -411,11 +411,49 @@ fn an_equation_is_also_searched_the_other_way_round() {
     );
 }
 
-/// A search of the library with `Std.DecEq.refl`'s file loaded as well.
-fn library_search_with_decidable(query: &str) -> (Report, Vec<String>) {
-    let source = format!(
-        "{SOURCE}\ntheorem loadsDecidable (n: Nat): n = n := Std.DecEq.sound (Std.DecEq.refl n)\n"
+#[test]
+fn the_conclusion_says_what_a_hole_in_a_premise_is() {
+    // `?k ∉ ?m` is read before `Map.get ?m ?k` says that `?m` is a map, and
+    // takes it for a list (SW-9457).
+    let (report, names) = library_search_with_maps("?k ∉ ?m → Map.get ?m ?k = None");
+    assert_eq!(report.search_tier, Some("filtered"));
+    assert_eq!(names[0], "Std.Map.getNoneOfNotMem", "{names:?}");
+    // One that is wrong either way has the error of the first reading.
+    let error = search("?x = 1 → f ?x = ?x → True = f ?x").unwrap_err();
+    assert_eq!(error, "E-TYPE-MISMATCH");
+}
+
+#[test]
+fn a_test_that_is_false_is_also_searched_as_one_that_is_not_true() {
+    // `k ∉ m` is `¬(m.contains k = True)`, how std's lemmas say it (SW-9457).
+    let (report, names) =
+        library_search_with_maps("Map.contains ?m ?k = False → Map.get ?m ?k = None");
+    assert_eq!(report.search_tier, Some("filtered"));
+    assert!(
+        names.contains(&"Std.Map.getNoneOfNotMem".into()),
+        "{names:?}"
     );
+}
+
+#[test]
+fn a_type_variable_is_not_matched_with_a_proposition() {
+    // `List.find`'s own lemmas take a `p: a → Bool`, which isn't `_ = None → _`
+    // for any type `a` (SW-9457).
+    let (_, names) = library_search_with_maps("List.find ?xs ?p = None → _");
+    let at = |name: &str| names.iter().position(|n| n == name);
+    let found = at("Std.List.findNoneFails").unwrap_or_else(|| panic!("{names:?}"));
+    let after = at("Std.List.find.eq2").or(at("Std.List.find.eq2.ifTrue"));
+    assert!(after.is_none_or(|after| found < after), "{names:?}");
+    // One whose premise it is, after a parameter of a type it could take.
+    assert!(
+        names.contains(&"Std.List.findNoneNotMem".into()),
+        "{names:?}"
+    );
+}
+
+/// A search of the library with the files that `loading` uses loaded as well.
+fn library_search_loading(loading: &str, query: &str) -> (Report, Vec<String>) {
+    let source = format!("{loading}\n{SOURCE}");
     let report = with_session(STACK, Session::for_stack, |session| {
         session.load("search.sw", &source).expect("the file checks");
         session
@@ -424,6 +462,26 @@ fn library_search_with_decidable(query: &str) -> (Report, Vec<String>) {
     });
     let names = report.results.iter().map(|r| r.name.clone()).collect();
     (report, names)
+}
+
+/// A search of the library with `Std.DecEq.refl`'s file loaded as well.
+fn library_search_with_decidable(query: &str) -> (Report, Vec<String>) {
+    library_search_loading(
+        "theorem loadsDecidable (n: Nat): n = n := Std.DecEq.sound (Std.DecEq.refl n)",
+        query,
+    )
+}
+
+/// A search of the library with the lemmas about `Map.get` and `List.find`
+/// loaded as well.
+fn library_search_with_maps(query: &str) -> (Report, Vec<String>) {
+    library_search_loading(
+        "import Std (List, Map, Nat)\n\
+         theorem loadsMap (m: Map Nat Nat) (k: Nat) (no: k ∉ m): m.get k = None := m.getNoneOfNotMem k no\n\
+         theorem loadsFind (xs: List Nat) (p: Nat → Bool) (none: xs.find p = None) (x: Nat) \
+         (member: x ∈ xs): p x = False := List.findNoneFails xs p none x member",
+        query,
+    )
 }
 
 #[test]

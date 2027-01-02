@@ -1433,6 +1433,28 @@ fn measure(
     Ok(Some((absorbed, instantiated, decisive, whole)))
 }
 
+/// Whether one of the candidate's type variables (`opened`) became a
+/// proposition, which has no such type: unifying doesn't look at the types of
+/// the two. A parameter `p: a → Bool` met `List.find ?xs ?p = None → _` that
+/// way, and `List.find`'s every lemma matched before those about finding
+/// nothing (SW-9457).
+fn type_became_proposition(g: &crate::unify::Unifier<'_>, opened: &[usize]) -> Res<bool> {
+    for m in opened {
+        let Some((Value::Sort(Sort::Type(_)), 0)) = g.store.meta_type(*m) else {
+            continue;
+        };
+        let proposition = match force(g, eval(g, &[], &Term::Meta(*m))?)? {
+            Value::Eq(..) => true,
+            Value::Data(d, _) => g.data(d).sort() == Sort::Prop,
+            _ => false,
+        };
+        if proposition {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Whether one of the candidate's variables (`opened`) became `()`: a
 /// premise `symbol: a → t` met `() → Nat` only because `a := ()`. `()` says
 /// nothing (see [`overlaps`]), so such a match is as empty as one a variable
@@ -1702,6 +1724,95 @@ fn closed_and_mentions(term: &Term, meta: usize) -> (bool, bool) {
     (closed, mentions)
 }
 
+/// The term and type of pattern `expr`. A named hole has one type in all of it,
+/// which a premise may have to guess before the conclusion says it: `?k ∉ ?m`
+/// takes `?m` for a list, where `Map.get ?m ?k` after it says that it is a map.
+/// So a pattern that is refused is read again with its conclusion first
+/// (SW-9457).
+fn infer_pattern(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    let mut conclusion = expr;
+    while let Expr::Arrow(_, next) | Expr::Pi { cod: next, .. } = conclusion {
+        // What is under a named premise may be about it.
+        if matches!(conclusion, Expr::Pi { .. }) {
+            return infer(cx, expr);
+        }
+        conclusion = next;
+    }
+    if std::ptr::eq(conclusion, expr) {
+        return infer(cx, expr);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let first = match infer(cx, expr) {
+        Err(first) if !crate::undo::fatal(&first) => first,
+        found => return found,
+    };
+    snapshot.restore(cx);
+    let again = crate::undo::attempt(cx, |cx| {
+        infer(cx, conclusion)?;
+        // The rows noted are those of the whole pattern.
+        *cx.e.decl.search_rows.borrow_mut() = Some(Vec::new());
+        infer(cx, expr)
+    })?;
+    again.ok_or(first)
+}
+
+/// `term`, a chain of premises and a conclusion, with each that says that a
+/// test fails written the other way: `b = False` as `¬(b = True)`, which is how
+/// `x ∉ m` is stated, and that as `b = False` (SW-9457). `None` if none does.
+fn failing_tests_rewritten(g: &Ev, term: &Term) -> Option<Term> {
+    let reg = g.env.registry();
+    let (tru, fals) = (reg.ctor(Builtin::True)?, reg.ctor(Builtin::False)?);
+    let not = reg.def(Builtin::Not)?;
+    let is = |t: &Term, ctor: (DataId, usize)| matches!(t.strip_loc(), Term::Ctor(d, c, _) if (*d, *c) == ctor);
+    let bool_ctor = |like: &Term, c: usize| match like.strip_loc() {
+        Term::Ctor(d, _, args) => Term::Ctor(*d, c, args.clone()),
+        other => other.clone(),
+    };
+    let rewritten = |part: &Term| match part.strip_loc() {
+        Term::Eq(ty, test, side) if is(side, fals) => Some(Term::app(
+            Term::Def(not),
+            Term::Eq(ty.clone(), test.clone(), Rc::new(bool_ctor(side, tru.1))),
+        )),
+        Term::App(f, said, _) if matches!(f.strip_loc(), Term::Def(d) if *d == not) => {
+            match said.strip_loc() {
+                Term::Eq(ty, test, side) if is(side, tru) => Some(Term::Eq(
+                    ty.clone(),
+                    test.clone(),
+                    Rc::new(bool_ctor(side, fals.1)),
+                )),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let mut any = false;
+    let mut binders = Vec::new();
+    let mut t = term.strip_loc();
+    let conclusion = loop {
+        if let Some(other) = rewritten(t) {
+            any = true;
+            break other;
+        }
+        let Term::Pi(name, icit, dom, cod, _) = t else {
+            break t.clone();
+        };
+        let dom = match rewritten(dom) {
+            Some(other) => {
+                any = true;
+                Rc::new(other)
+            }
+            None => dom.clone(),
+        };
+        binders.push((name.clone(), *icit, dom));
+        t = cod.strip_loc();
+    };
+    any.then(|| {
+        (binders.into_iter().rev()).fold(conclusion, |body, (name, icit, dom)| {
+            Term::Pi(name, icit, dom, Rc::new(body), ProofMark::Unknown)
+        })
+    })
+}
+
 /// For each explicit premise `a = b` of the chain `term` where one side is
 /// an unknown (a hole of the pattern) and the other a term that is closed
 /// and doesn't mention it: that hole and `term` with the premise dropped and
@@ -1895,7 +2006,8 @@ impl Elaborator {
                 )?;
                 decisive.push(hole);
             }
-            let (term, mut ty) = infer(&mut cx, expr).map_err(|d| abilities_note(expr, d))?;
+            let (term, mut ty) =
+                infer_pattern(&mut cx, expr).map_err(|d| abilities_note(expr, d))?;
             // A pattern is a closed pattern, as a `rewrite` rule is
             // (invariant 7, D2087): its own waiting checks are settled,
             // defaults included, before it is searched for, so `_ + 0 = _`
@@ -2110,9 +2222,11 @@ impl Elaborator {
     /// pass (SW-2186): each side of a conclusion that is a conjunction,
     /// under the pattern's premises, each side split again where it is one
     /// (a lemma for each side proves the conjunction: std has
-    /// `Nat.leMaxLeft` and `Nat.leMaxRight`, not the two together); and a
+    /// `Nat.leMaxLeft` and `Nat.leMaxRight`, not the two together); a
     /// conclusion that is an equation, the other way round (`Eq.flipped`
-    /// gives one from the other). None for a pattern with rows left open.
+    /// gives one from the other); and a test that fails, `b = False` as
+    /// `¬(b = True)` and that as `b = False`. None for a pattern with rows
+    /// left open.
     pub fn search_alternatives(&self, pattern: &Pattern) -> Vec<Pattern> {
         let g = &self.ev();
         let reg = g.env.registry();
@@ -2160,6 +2274,10 @@ impl Elaborator {
         let mut out: Vec<Pattern> = (conclusions.into_iter())
             .filter_map(|(conclusion, written)| self.reshaped(pattern, under(conclusion), written))
             .collect();
+        out.extend(
+            failing_tests_rewritten(g, &term)
+                .and_then(|other| self.reshaped(pattern, other, pattern.written.clone())),
+        );
         out.extend(self.substituted_alternatives(pattern));
         out
     }
@@ -2995,15 +3113,21 @@ impl Elaborator {
                     {
                         return Ok(None);
                     }
-                    let mut same =
-                        reordered(g, &pattern.value, &pattern.opened_params, &theirs, &concl)?;
+                    let mut same = reordered(g, pattern, &opened, &theirs, &concl)?;
                     if !same && !implicit_params.is_empty() {
                         // The explicit binders first, so they match as
                         // before where they can.
                         let all: Vec<Value> = (premises.iter().chain(implicit_params.iter()))
                             .map(|(h, at)| eval(g, &env[..*at], h))
                             .collect::<Res<_>>()?;
-                        same = reordered_with_implicit(g, &pattern.value, &all, &concl, span)?;
+                        same = reordered_with_implicit(
+                            g,
+                            &pattern.value,
+                            &opened,
+                            &all,
+                            &concl,
+                            span,
+                        )?;
                     }
                     return Ok(Some((same, false)));
                 }
@@ -3085,7 +3209,7 @@ impl Elaborator {
                     Some(arrows) if same => arrows_perform(&g.ev, &pattern.value, arrows, 0)?,
                     _ => false,
                 };
-                let fit = if same && !performs {
+                let fit = if same && !performs && !type_became_proposition(g, &opened)? {
                     row_fit(g, pattern)?
                 } else {
                     None
@@ -3440,8 +3564,8 @@ fn is_dictionary(g: &Ev, arg: &Term) -> bool {
 /// skip.
 fn reordered(
     g: &crate::unify::Unifier<'_>,
-    pattern: &Value,
-    cache: &std::cell::OnceCell<Opened>,
+    pattern: &Pattern,
+    opened: &[usize],
     theirs: &[Value],
     concl: &Value,
 ) -> Res<bool> {
@@ -3449,11 +3573,11 @@ fn reordered(
         params: ours,
         concl: v,
         level,
-    } = match cache.get() {
+    } = match pattern.opened_params.get() {
         Some(opened) => opened,
         None => {
             let mut ours: Vec<Value> = Vec::new();
-            let mut v = force(g, pattern.clone())?;
+            let mut v = force(g, pattern.value.clone())?;
             // Rigid variables, not unknowns: a hole under the arrows is an
             // unknown applied to them (`?m x y`), which unification can
             // solve only when they are variables.
@@ -3465,7 +3589,7 @@ fn reordered(
                 v = force(g, closure.open(g, level, binder)?)?;
                 level += 1;
             }
-            cache.get_or_init(|| Opened {
+            pattern.opened_params.get_or_init(|| Opened {
                 params: ours,
                 concl: v,
                 level,
@@ -3487,7 +3611,9 @@ fn reordered(
                 continue;
             }
             let inner = g.store.meta_trail.borrow().len();
-            if crate::unify::unify_solving_arguments(g, level, want, have)? {
+            if crate::unify::unify_solving_arguments(g, level, want, have)?
+                && !type_became_proposition(g, opened)?
+            {
                 used[i] = true;
                 found = true;
                 break;
@@ -3507,6 +3633,7 @@ fn reordered(
 fn assign_parameters(
     g: &crate::unify::Unifier<'_>,
     level: usize,
+    opened: &[usize],
     ours: &[Value],
     theirs: &[Value],
     used: &mut [bool],
@@ -3521,9 +3648,11 @@ fn assign_parameters(
             continue;
         }
         let inner = g.store.meta_trail.borrow().len();
-        if crate::unify::unify_solving_arguments(g, level, want, have)? {
+        if crate::unify::unify_solving_arguments(g, level, want, have)?
+            && !type_became_proposition(g, opened)?
+        {
             used[i] = true;
-            if assign_parameters(g, level, rest, theirs, used)? {
+            if assign_parameters(g, level, opened, rest, theirs, used)? {
                 return Ok(true);
             }
             used[i] = false;
@@ -3541,6 +3670,7 @@ fn assign_parameters(
 fn reordered_with_implicit(
     g: &crate::unify::Unifier<'_>,
     pattern: &Value,
+    opened: &[usize],
     theirs: &[Value],
     concl: &Value,
     span: Span,
@@ -3561,7 +3691,7 @@ fn reordered_with_implicit(
     {
         return Ok(false);
     }
-    assign_parameters(g, 0, &ours, theirs, &mut vec![false; theirs.len()])
+    assign_parameters(g, 0, opened, &ours, theirs, &mut vec![false; theirs.len()])
 }
 
 #[cfg(test)]
