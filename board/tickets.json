@@ -1,5 +1,5 @@
 {
-  "next": 9453,
+  "next": 9454,
   "tickets": [
     {
       "id": 47,
@@ -104560,7 +104560,7 @@
     {
       "id": 9449,
       "title": "A wrong step at the end takes 7 s to refuse, the right one 0.27 s, growing with each unrelated if above it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104568,15 +104568,18 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): SlowWrongStep.sw and SlowWrongStepRight.sw; 19 to 24 s in the project. Next after SW-9426 and SW-9440; measure on main of 2 Jan 2027 11:28 first.",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): SlowWrongStep.sw and SlowWrongStepRight.sw; 19 to 24 s in the project. Next after SW-9426 and SW-9440; measure on main of 2 Jan 2027 11:28 first.\n\nEach if or match above was tried as plain calls and then run, threefold work a level, as failures that left a helper or a ? goal weren't remembered; inside a try that is undone whole they are now. SlowWrongStep.sw: 3.2 M steps and 0.67 s, 50 M and 6.2 s before; no retry added. Section 38 of docs/proposals/error-retry-cost.md.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "0d2a3d4763",
+        "7f8025d50a"
+      ]
     },
     {
       "id": 9450,
       "title": "A dot call as a branch of an if, or through a let, in a lambda whose parameter's type comes later isn't read as a proposition",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104584,15 +104587,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9437's lane, 2 Jan 2027. With the parameter's type written it checks; docs/syntax.md lists both as not yet.",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. With the parameter's type written it checks; docs/syntax.md lists both as not yet.\n\nA let or an if whose first result is a waiting dot call waits for it too. Still to be written with the type: a later arm of a match, an if whose other branch is an equation, a let's name beside an arrow (docs/syntax.md says so).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "a21faab586"
+      ]
     },
     {
       "id": 9451,
       "title": "∃ (x ∈ xs) => P isn't decided, where ∀ (x ∈ xs) => P now is",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104600,15 +104605,17 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Left by SW-9437's lane, 2 Jan 2027. Beside List.decAllMem in crates/elab/src/std/List/Toolkit.sw.",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. Beside List.decAllMem in crates/elab/src/std/List/Toolkit.sw.\n\nList.decAnyMem and List.someHolds. The check that an instance sits beside its type now leaves decisions out, as its doc said it did. Goals of this form are searched for a counterexample now. Model result: Opus, worked, 50 min for four tickets (est. 90).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "0fecd47523"
+      ]
     },
     {
       "id": 9452,
       "title": "if h: (∀ (n ∈ [1, 2]) => n < 3) is refused in a test: the numbers' type isn't settled yet",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104616,7 +104623,25 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9437's lane, 2 Jan 2027. Shown as n: _; with (xs: List Nat) it works.",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. Shown as n: _; with (xs: List Nat) it works.\n\nif h: looked for its decision before the literals became Nat; where nothing decides it yet, it now waits as an unnamed if does.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": [
+        "a804e2a727"
+      ]
+    },
+    {
+      "id": 9453,
+      "title": "A remembered match arm that had drafted helpers may not be counted as such by an outer check (read in known_arms.rs, not reproduced)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9449's lane, 2 Jan 2027. Also: below seven ifs, 421 failures still aren't remembered (an automatic argument can't be compared; perhaps the limit of 16 waiting arguments).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
