@@ -9,8 +9,12 @@
 //! error a kind, or a fact such as `did_not_apply`, and read that. So does a
 //! choice by what a value or a term prints as (`cx.show(a) == cx.show(b)`,
 //! `shown.rsplit(" → ")`; SW-9348): compare the values, or walk the type. A
-//! text that reaches a function as an argument isn't followed there. A warning's or a hint's code is what it is,
-//! and is not looked at.
+//! text that reaches a function as an argument isn't followed there. So does a
+//! definition or a type found by the name it is shown by (`g.data(h).name() ==
+//! ty`; SW-5475, SW-5489, SW-9375), which a program's may share with the
+//! library's: compare ids, or paths. A name kept in a variable first, or given to
+//! a function, isn't followed. A warning's or a hint's code is what it is, and is
+//! not looked at.
 //!
 //! Message-shaping readers keyed on public codes stay (§2.2, D2772). The
 //! allowlist below records every known site with a reason, including the
@@ -64,6 +68,9 @@ enum Rule {
     /// A choice by what a value or a term prints as
     /// ([`decides_on_printed_text`]).
     PrintedText,
+    /// A definition or a type found, or told from another, by the name it is
+    /// shown by ([`finds_by_shown_name`]).
+    ShownName,
     /// A literal of one of [`MADE_IN_ONE_PLACE`].
     HandMade,
 }
@@ -75,6 +82,10 @@ impl Rule {
             Rule::AnyCode => "decision on an error's code (give the error a kind, and read that)",
             Rule::Text => "decision on message text",
             Rule::PrintedText => "decision on a printed value or term (compare the values)",
+            Rule::ShownName => {
+                "a declaration found by the name it is shown by, which a program's and the \
+                 library's may share (compare ids, or `.path()`)"
+            }
             Rule::HandMade => "a code that only a maker writes (use Diagnostic's)",
         }
     }
@@ -85,6 +96,7 @@ impl Rule {
             Rule::AnyCode => "any code",
             Rule::Text => "text",
             Rule::PrintedText => "printed text",
+            Rule::ShownName => "shown name",
             Rule::HandMade => "hand made",
         }
     }
@@ -526,6 +538,23 @@ const CODE_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("elab/src/walk/mod.rs", "", 1, "report: a walk's own error is given as it is"),
 ];
 
+/// The places that find a declaration by the name it is shown by
+/// ([`Rule::ShownName`]) and stand, as in [`CODE_CHOICES`].
+#[rustfmt::skip]
+const NAME_CHOICES: &[(&str, &str, usize, &str)] = &[
+    ("core/src/reference.rs", "== step.as_str()", 1, "whether what a definition's own run body calls is its `.%step`"),
+    ("driver/src/float_gate.rs", "== name", 1, "a development command that looks up the library's own definitions, with no program loaded"),
+    ("driver/src/run.rs", "*main_name", 1, "`main` is the program's: the last one declared, and the library declares none"),
+    ("elab/src/array_copy.rs", "starts_with(&prefix)", 1, "whether what a definition's own body calls is its lifted `match`"),
+    ("elab/src/check/apply.rs", "helper_keys", 1, "words a message: the table of local definitions is by name"),
+    ("elab/src/equations.rs", "is_some_and(|o|", 1, "whether the owner in a generated name is a type: a function isn't named as one"),
+    ("elab/src/equations.rs", "== *f", 1, "where the owner ends in a generated name, which the function is given alone"),
+    ("elab/src/equations/induct.rs", "starts_with(&prefix)", 2, "whether what a definition's own body calls is its helper"),
+    ("elab/src/interfaces.rs", "helper_keys", 1, "words a note: the table of local definitions is by name"),
+    ("elab/src/interfaces.rs", "== *ty &&", 1, "words a note: a declaration that failed has only its name, and whether it is the library's"),
+    ("elab/src/time.rs", "== step.as_str()", 1, "whether what a definition's own run body calls is its `.%step`"),
+];
+
 /// The choices by what a value or a term prints as ([`Rule::PrintedText`])
 /// that stand, as in [`CODE_CHOICES`]. None picks what is checked or tried:
 /// they word a message, or say what is shown where two texts would be one.
@@ -789,6 +818,76 @@ fn decides_on_printed_text(code: &str, names: &BTreeSet<String>) -> bool {
     })
 }
 
+/// Whether `code`, a line or a chain of lines joined, finds a definition or a
+/// type by the name it is shown by, or tells it from another by that: compares
+/// the `.name()` of one, looks it up, or asks `find_data`. A program may declare
+/// a `Date` as the library does, and both are shown so; their paths differ.
+/// What is asked with a literal is the form of a generated name
+/// (`.contains(".%match")`), and finds none.
+fn finds_by_shown_name(code: &str) -> bool {
+    let searched = sides_of(code, "find_data(").any(|(before, _)| !before.ends_with("fn "));
+    searched
+        || sides_of(code, ".name()").any(|(receiver, after)| {
+            let Some(before) = before_a_declaration(receiver) else {
+                return false;
+            };
+            let mut after = after;
+            while let Some(rest) = [".as_ref()", ".as_str()", ".to_string()"]
+                .iter()
+                .find_map(|pass| after.strip_prefix(pass))
+            {
+                after = rest;
+            }
+            let (before, after) = (before.trim_end(), after.trim_start());
+            let asked = [
+                ".starts_with(",
+                ".ends_with(",
+                ".strip_prefix(",
+                ".strip_suffix(",
+            ]
+            .iter()
+            .filter_map(|look| after.strip_prefix(look))
+            .any(|asked| !asked.starts_with(['"', '\'']));
+            asked
+                || ["==", "!="]
+                    .iter()
+                    .any(|op| after.starts_with(op) || before.ends_with(op))
+                || [".contains_key(", ".get("]
+                    .iter()
+                    .any(|look| before.ends_with(look))
+        })
+}
+
+/// What stands before the expression `receiver` ends with, if that is a
+/// definition or a type: a call of `.def(…)` or `.data(…)`, or a variable that
+/// is named as one.
+fn before_a_declaration(receiver: &str) -> Option<&str> {
+    let mut rest = receiver;
+    if receiver.ends_with(')') {
+        let mut depth = 0;
+        let open = receiver.char_indices().rev().find_map(|(i, c)| {
+            depth += i32::from(c == ')') - i32::from(c == '(');
+            (depth == 0).then_some(i)
+        })?;
+        rest = &receiver[..open];
+        if ![".def", ".data"].iter().any(|call| rest.ends_with(call)) {
+            return None;
+        }
+    } else if !["d", "def", "data"].contains(&path_at_the_end(receiver)) {
+        return None;
+    }
+    // The path it is got by, `self.kernel.` or `e.ev().`, and what it is read
+    // through, `&**`. A bracket that is open here is of a call it is given to.
+    loop {
+        let shorter = rest.trim_end_matches(|c| in_a_path(c) || "&*".contains(c));
+        let shorter = shorter.strip_suffix("()").unwrap_or(shorter);
+        if shorter == rest {
+            return Some(rest);
+        }
+        rest = shorter;
+    }
+}
+
 /// The name a `let` in `code` binds, and whether it is to a printed text.
 fn bound_to_a_text(code: &str) -> Option<(String, bool)> {
     let (_, rest) = code.split_once("let ")?;
@@ -951,6 +1050,7 @@ fn scan_source(
     let mut reported = false;
     let mut code_reported = false;
     let mut text_reported = false;
+    let mut name_reported = false;
     // The names bound to a printed text in the function so far.
     let mut texts = BTreeSet::new();
     for (idx, raw) in source.lines().enumerate() {
@@ -1019,6 +1119,7 @@ fn scan_source(
                 reported = false;
                 code_reported = false;
                 text_reported = false;
+                name_reported = false;
             }
             // One finding an expression: a code with a kind is one already.
             code_reported |= has_a_kind;
@@ -1054,6 +1155,15 @@ fn scan_source(
                     file: rel.to_string(),
                     line: line_no,
                     rule: Rule::PrintedText,
+                    text: stripped_trim.to_string(),
+                });
+            }
+            if !name_reported && finds_by_shown_name(&chain) {
+                name_reported = true;
+                findings.push(Finding {
+                    file: rel.to_string(),
+                    line: line_no,
+                    rule: Rule::ShownName,
                     text: stripped_trim.to_string(),
                 });
             }
@@ -1434,6 +1544,44 @@ fn a_decision_on_a_printed_value_is_found() {
     }
 }
 
+/// The first five are as they stood before SW-5489 and SW-5475 mended them.
+#[test]
+fn a_declaration_found_by_its_shown_name_is_found() {
+    for (found, source) in [
+        (
+            1,
+            "(g.env.def_ids())\n    .rev()\n    .find(|id| &**g.def(*id).name() == name.as_str())",
+        ),
+        (1, "if head.is_none_or(|h| **g.data(h).name() != *ty) {"),
+        (
+            1,
+            ".any(|d| d.theorem() && d.name().as_ref() == name.as_str())",
+        ),
+        (1, "head.is_none_or(|h| **e.ev().data(h).name() == *ty)"),
+        (1, "if let Some(d) = self.g.find_data(owner) {"),
+        (1, "if name == g.def(id).name().as_ref() {"),
+        (1, "g.def(h)\n    .name()\n    .starts_with(&prefix)"),
+        (1, "tables.by_name.get(def.name().as_ref())"),
+        (0, "if g.def(id).name().contains(\".%match\") {"),
+        (0, "if g.def(id).name().ends_with(\".%go\") {"),
+        (0, "if &**g.def(id).path() == path {"),
+        (0, "params.iter().position(|p| p.name == name)"),
+        (0, "ops.find(|op| op.name() == name)"),
+        (0, "format!(\"`{}`\", g.def(id).name())"),
+        (0, "pub fn find_data(&self, name: &str) -> Option<DataId> {"),
+    ] {
+        let mut findings = Vec::new();
+        scan_source(
+            "crates/elab/src/a.rs",
+            source,
+            &BTreeSet::new(),
+            &mut findings,
+        );
+        assert_eq!(findings.len(), found, "{source}");
+        assert!(findings.iter().all(|f| f.rule == Rule::ShownName));
+    }
+}
+
 #[test]
 fn no_code_or_message_text_decisions() {
     let root = workspace_root();
@@ -1462,8 +1610,10 @@ fn no_code_or_message_text_decisions() {
     let by_text = TEXT_CHOICES
         .iter()
         .map(|choice| (Rule::PrintedText, choice));
+    let by_name = NAME_CHOICES.iter().map(|choice| (Rule::ShownName, choice));
     let choices: Vec<Allowed> = by_code
         .chain(by_text)
+        .chain(by_name)
         .map(|(rule, &(file, needle, count, reason))| Allowed {
             file,
             rule,
