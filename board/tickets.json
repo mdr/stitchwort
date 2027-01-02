@@ -1,5 +1,5 @@
 {
-  "next": 9419,
+  "next": 9421,
   "tickets": [
     {
       "id": 47,
@@ -103359,7 +103359,7 @@
     {
       "id": 9381,
       "title": "known_arms.rs compares Ctx::fn_depth, which only a lint reads: it keeps known failures of a wrong proof apart for nothing",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103367,15 +103367,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9353's count, 2 Jan 2027: check first that only the lint reads it. Within a pass it may leave out more today.",
+      "body": "From SW-9353's count, 2 Jan 2027: check first that only the lint reads it. Within a pass it may leave out more today.\n\nfn_depth is read by L-UNUSED-ABILITY alone and isn't compared now.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "4a9bd41d74"
+      ]
     },
     {
       "id": 9382,
       "title": "A wrong recursive theorem keeps no known failures at all (modes gives None), so every way checks it again: up to 94 % of searchDistinct's steps",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103383,10 +103385,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9353's count, 2 Jan 2027 (docs/proposals/refusal-cost-design.md section 7). Find out why a recursive theorem is left out, and whether the recursive call could be compared instead.",
+      "body": "From SW-9353's count, 2 Jan 2027 (docs/proposals/refusal-cost-design.md section 7). Find out why a recursive theorem is left out, and whether the recursive call could be compared instead.\n\nA definition with decreasing keeps its failures: searchDistinct 24.1 M to 4.0 M steps. Partial definitions still keep none: a check leaves notes there that it can take back.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "4a9bd41d74"
+      ]
     },
     {
       "id": 9383,
@@ -103778,7 +103782,7 @@
     {
       "id": 9405,
       "title": "A wrong proof: an error is worded, and another law searched for, each time a comparison fails, though most are never told: about a third of the steps of trial 23's slow refusal (79 s)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103786,15 +103790,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9398, 2 Jan 2027: docs/proposals/error-retry-cost.md section 34. 199 M steps in the one-file version: wording 21 %, search for another law 17 %. Word and search only once the error is going to be told.",
+      "body": "From SW-9398, 2 Jan 2027: docs/proposals/error-retry-cost.md section 34. 199 M steps in the one-file version: wording 21 %, search for another law 17 %. Word and search only once the error is going to be told.\n\nDone another way: failures below a let of a lemma are remembered, as unknowns are numbered and compared and a definition made during the check has to be the very same. Trial 23's refusal 835 M to 564 M steps, others to a third; 236 refused programs word for word as before; right proofs no dearer. Wording errors later was rejected from reading the code. Left: SW-9419. Model result (four tickets): Opus, worked, in part for 9405, 85 min (est. 75).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "4a9bd41d74"
+      ]
     },
     {
       "id": 9406,
       "title": "body_reads_tests::bare_body_reads_are_pinned fails in main since SW-9317: unrun.rs reads a body and the pin doesn't list it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103802,10 +103808,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-9397's lane, 2 Jan 2027. The short check before a merge didn't run it: it does from now on.",
+      "body": "Found by SW-9397's lane, 2 Jan 2027. The short check before a merge didn't run it: it does from now on.\n\nTwo bare reads, not one: unrun.rs (only the expression's own helpers) and check.rs's with_step_bodies, since SW-4276, by which a goal could show a recursive theorem's proof. Both use computing_body() now. The short check runs body_reads_tests from the next set on.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "8ebeb23bd0",
+        "349b7634af"
+      ]
     },
     {
       "id": 9407,
@@ -103842,7 +103851,7 @@
     {
       "id": 9409,
       "title": "A law for Parse.lexer on tokens written with a separator between them (trial 23 would lose about 60 more lines, estimated)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103972,7 +103981,7 @@
     {
       "id": 9417,
       "title": "Show of a triple in a text writes (1, (\"a\", 2)) where eval writes (1, \"a\", 2); Show.toSource leaves invisible characters as they are, though a failed test escapes them",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103998,6 +104007,38 @@
       ],
       "epic": "effects-native",
       "body": "Finding 3 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/ReadPipe.sw. First say it in the guide and in the function's doc; whether to read pipes is Matt's to choose.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9419,
+      "title": "Trial 23's wrong step still takes over a minute to refuse (564 M steps, 835 M before): in the first pass below a let of a lemma no failure is remembered, as its context has an unknown that can't be compared",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9405, 2 Jan 2027; docs/proposals/error-retry-cost.md section 35. STITCHWORT_RETRY_METRICS=trace says it 144 times on below_lets.sw with decreasing. First let the trace say which part of a context can't be compared. Keeping failures between passes: not built (SW-9353).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9420,
+      "title": "With decreasing, the mistake in below_lets.sw is told as a bare type mismatch two lines too early",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9405, 2 Jan 2027: crates/driver/tests/library/failed_arm_cost/below_lets.sw.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
