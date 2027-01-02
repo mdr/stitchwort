@@ -9558,9 +9558,14 @@ fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> R
 /// other check of the body that differs only by a rule which had nothing to do
 /// in it or before it; and what it noted for those checks is noted.
 ///
-/// Not where the type of the `match` is unknown, which a later branch may say.
-fn others_unread(cx: &Ctx) -> bool {
-    cx.e.decl.known_arms.failure_undone() && !cx.e.decl.failed_arms.borrow().type_open
+/// Not where the type of the `match` is unknown, which a later branch may say,
+/// nor where one failed with a certain error, after which there is no other way:
+/// then what this one says is reported.
+fn others_unread(cx: &Ctx, failed: &[Diagnostic]) -> bool {
+    !failed.is_empty()
+        && !failed.iter().any(Diagnostic::is_certain)
+        && cx.e.decl.known_arms.failure_undone()
+        && !cx.e.decl.failed_arms.borrow().type_open
 }
 
 /// Fails with one failed branch's error ([`crate::undo::first_failed`]),
@@ -11230,7 +11235,7 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
         if let Err(stop) = leave_branch(cx, entry, result, &mut checked) {
             return Err(branches_after_stop(cx, *x, branches, &split, c + 1, stop));
         }
-        if !checked.failed.is_empty() && others_unread(cx) {
+        if others_unread(cx, &checked.failed) {
             break;
         }
     }
@@ -11796,13 +11801,13 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
                             let next = arm_index + 1;
                             return Err(numbers_after_stop(cx, numbers, goal, split, next, stop));
                         }
-                        if others_unread(cx) {
+                        if others_unread(cx, &failed) {
                             break;
                         }
                     }
                 }
             }
-            if others_unread(cx) {
+            if others_unread(cx, &failed) {
                 report_failed_branches(cx, std::mem::take(&mut failed))?;
             }
             // The variable as the default arm shows it: `n✝` unless that arm

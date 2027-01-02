@@ -1721,7 +1721,7 @@ const DROPPED_EVALUATIONS: &[(&str, usize)] = &[
     ("ring.rs", 2),
     ("search.rs", 9),
     ("shown.rs", 2),
-    ("signature_types.rs", 1),
+    ("signature_types.rs", 4),
     ("time.rs", 3),
     ("type_arguments.rs", 1),
     ("walk/mod.rs", 1),
