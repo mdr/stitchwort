@@ -141,7 +141,7 @@ theorem freeTouchesNone ∀ (bookings: List Booking) (gap: Span) (other: Booking
     (isFree: gap ∈ free bookings)
     (among: other ∈ bookings):
     gap.overlaps other.span = False :=
-  let passes := (List.memFilter _ _ isFree).right
+  let passes := (List.memFilterElim _ _ isFree).right
   let clear := List.allMember _ bookings passes other among
   cases
 

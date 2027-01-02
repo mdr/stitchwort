@@ -67,20 +67,20 @@ theorem List.atMostPairsOver ∀ [auto eq: DecEq a] (second: b → Prop) (second
         List.distinctMapOn (.snd) here (List.distinctFilter pairs (.fst == first) distinct) (x y inX inY same =>
           match x, y with
             | (x1, x2), (y1, y2) =>
-              let sameX: x1 = first := (List.memFilter pairs (.fst == first) inX).right.read
-              let sameY: y1 = first := (List.memFilter pairs (.fst == first) inY).right.read
+              let sameX: x1 = first := (List.memFilterElim pairs (.fst == first) inX).right.read
+              let sameY: y1 = first := (List.memFilterElim pairs (.fst == first) inY).right.read
               rewrite sameX, sameY, same)
       let hereCount: here.length ≤ seconds :=
         rewrite <- List.lengthMap here (.snd) then
           fewSeconds (List.map here .snd) hereSnds (snd member =>
             match List.memMapElim (.snd) snd here member with
               | Witness pair (Both inHere same) =>
-                rewrite <- same then (each pair (List.memFilter pairs (.fst == first) inHere).left).right)
+                rewrite <- same then (each pair (List.memFilterElim pairs (.fst == first) inHere).left).right)
       let elsewhereCount: elsewhere.length ≤ others.length * seconds :=
         List.atMostPairsOver second seconds fewSeconds others elsewhere
           (List.distinctFilter pairs (pair => Bool.not (pair.fst == first)) distinct)
           (pair member =>
-            let kept := List.memFilter pairs (pair => Bool.not (pair.fst == first)) member
+            let kept := List.memFilterElim pairs (pair => Bool.not (pair.fst == first)) member
             let original := each pair kept.left
             Both
               (match original.left with
@@ -117,7 +117,7 @@ theorem List.atMostPairs ∀ [auto eqA: DecEq a] [auto eqB: DecEq b] (first: a �
       (firsts * seconds)
       (List.atMostPairsOver second seconds fewSeconds keys pairs distinct (pair member =>
         Both
-          ((List.memUniqueDecEq pair.fst (List.map pairs .fst)).backward (List.memMap pairs pair member .fst))
+          ((List.memUniqueDecEq pair.fst (List.map pairs .fst)).backward (List.memMapIntro pairs pair member .fst))
           (each pair member).right))
       (Nat.leMulRight keys.length firsts seconds keysCount)
 

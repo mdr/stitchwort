@@ -99,7 +99,7 @@ theorem memNeighboursGrowing ∀ (garden: Garden) (plant: Char) (plot other: Pos
     other ∈ garden.neighboursGrowing plant plot ↔ (Orthogonal plot other) ∧ (garden.plantAt other = Some plant) :=
   {
     forward = member =>
-      let both := List.memFilter (directions.filterMap plot.step) (next => garden.plantAt next == Some plant) member
+      let both := List.memFilterElim (directions.filterMap plot.step) (next => garden.plantAt next == Some plant) member
       Both
         (List.anyElim
           (side => plot.step side = Some other) _

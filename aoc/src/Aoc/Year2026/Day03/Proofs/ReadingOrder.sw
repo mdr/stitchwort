@@ -37,7 +37,7 @@ theorem rowsOrdered ∀ (s: Nat) (rows: List (List a)):
         (rowsOrdered (Succ s) rest)
         (cell inRow later inBelow =>
           let onRow := rowCellsRow s row cell inRow
-          let under := rowsAbove (Succ s) rest later.fst (List.memMap below later inBelow Pair.fst)
+          let under := rowsAbove (Succ s) rest later.fst (List.memMapIntro below later inBelow Pair.fst)
           Inl (arithmetic))
 
 theorem gridCellsOrdered ∀ (rows: List (List a)): List.Pairwise CellBefore rows.gridCells :=

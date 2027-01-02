@@ -81,7 +81,7 @@ theorem memFiniteCoordinates ∀ (coordinates: NonEmptyList Location) (coordinat
       ↔ coordinate ∈ coordinates.toList ∧ coordinate ∉ edgeOwners coordinates :=
   {
     forward = listed =>
-      let (member, kept) := List.memFilter coordinates.toList _ listed
+      let (member, kept) := List.memFilterElim coordinates.toList _ listed
       (member, there => byFacts),
     backward = (member, finite) => List.memFilterIntro coordinates.toList _ member (cases)
   }
@@ -131,7 +131,7 @@ theorem memEdgeOwners ∀ (coordinates: NonEmptyList Location) (owner: Location)
       (location, onEdge, nearestToOwns _ _ _ nearest),
     backward = (edge, onEdge, owns) =>
       let edgeIn: edge ∈ box.locations := (boxMemLocations box edge).backward ((boxOnEdge box edge).forward onEdge).left
-      let pairIn := List.memMap box.locations edge edgeIn (location =>
+      let pairIn := List.memMapIntro box.locations edge edgeIn (location =>
         (location, findNearestCoordinate coordinates.toList location))
       let kept: edgeKeep box (edge, findNearestCoordinate coordinates.toList edge) = Some owner :=
         rewrite ownsToNearest _ _ _ owns then edgeKeepIntro box edge owner onEdge
@@ -193,7 +193,7 @@ theorem finiteArea ∀ (coordinates: NonEmptyList Location) (owner: Location)
       {
         forward = member =>
           (ownerIsOwns coordinates.toList owner location).forward
-            (List.memFilter box.locations (ownerIs coordinates.toList owner) member).right,
+            (List.memFilterElim box.locations (ownerIs coordinates.toList owner) member).right,
         backward = owns =>
           List.memFilterIntro box.locations
             (ownerIs coordinates.toList owner)
@@ -307,7 +307,7 @@ theorem part1Correct ∀ (coordinates: NonEmptyList Location) (size: Nat)
         let bound :=
           atMost
             (finiteCount coordinates other)
-            (List.memMap (finiteCoordinates coordinates) other otherListed (finiteCount coordinates))
+            (List.memMapIntro (finiteCoordinates coordinates) other otherListed (finiteCount coordinates))
         arithmetic
   )
 
@@ -329,7 +329,7 @@ theorem part1None ∀ (coordinates: NonEmptyList Location):
           let listed := (memFiniteCoordinates coordinates coordinate).backward (member, infinite)
           (List.maximumNone _
             (rewrite solvePart1Steps coordinates at none then none) _
-            (List.memMap (finiteCoordinates coordinates) coordinate listed (finiteCount coordinates))).impossible,
+            (List.memMapIntro (finiteCoordinates coordinates) coordinate listed (finiteCount coordinates))).impossible,
     backward = all =>
       match found: solvePart1 coordinates with
         | None => byComputing

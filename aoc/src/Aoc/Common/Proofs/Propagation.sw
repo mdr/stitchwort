@@ -104,7 +104,7 @@ theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Or
       made
       problem.constraints.withIndex
       ((List.memWithIndex problem.constraints place c).backward got)
-      (List.memMap c.propagators p inPropagators (propagator =>
+      (List.memMapIntro c.propagators p inPropagators (propagator =>
         ({ constraint = place, scope = c.scope, propagator }: Aoc.Common.Propagation.Entry v d)))
   let (i, at) := List.getOfMem problem.entries made inEntries
   let atPlace := (pair: (Nat, Aoc.Common.Propagation.Entry v d)) => pair.fst == i
@@ -125,7 +125,7 @@ theorem ConstraintProblem.propagatorQueued ∀ [auto ordV: Ord v] [auto ordD: Or
         _ = problem.entries.get i := rewrite samePlace
         _ = Some made := at)
   let inRun: made ∈ problem.runOrder :=
-    rewrite <- sameEntry then List.memMap problem.sortedEntries pair inSorted Pair.snd
+    rewrite <- sameEntry then List.memMapIntro problem.sortedEntries pair inSorted Pair.snd
   let (key, gotKey) := List.getOfMem problem.runOrder made inRun
   let found: (problem.network numbering).propagators.get key = Some made :=
     rewrite problem.networkPropagators numbering then gotKey

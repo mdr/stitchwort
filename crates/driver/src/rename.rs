@@ -299,12 +299,17 @@ impl LiveProject {
                 wider.push(path.clone());
             }
             // A doc link may name a declaration of a namespace its file
-            // doesn't use (`[`Shop.step`]`), so no import leads to it:
-            // every file outside the scope with a link that could be one.
-            let link_end = format!("{}`]", found.old);
+            // doesn't use (`[`Shop.step`]`), or what is under it
+            // (`[`Shop.step.eq1`]`), so no import leads to it: every file
+            // outside the scope with a link that could be one.
+            let linked = |text: &str| {
+                text.contains(&found.old)
+                    && (text.lines().flat_map(stitchwort_syntax::docs::link_ranges))
+                        .any(|(_, _, name)| name.split('.').any(|part| part == found.old))
+            };
             wider.extend(
                 (self.paths())
-                    .filter(|p| unchecked(p) && self.text(p).is_some_and(|t| t.contains(&link_end)))
+                    .filter(|p| unchecked(p) && self.text(p).is_some_and(linked))
                     .map(str::to_string),
             );
             // A namespace's files, and those of the namespaces under it.

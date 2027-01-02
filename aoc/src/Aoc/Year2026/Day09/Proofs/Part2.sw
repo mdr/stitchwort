@@ -129,7 +129,7 @@ theorem agreedMem ∀ (pocket: Set Position) (found: List (Map Position Shape)) 
           completion member =>
             let there :=
               (List.memUnique (completion.get tile) (found.map (.get tile))).backward
-                (List.memMap found completion member _)
+                (List.memMapIntro found completion member _)
             match rewrite u at there then there with
               | Inl same => same.flipped
               | Inr none => cases
@@ -232,7 +232,7 @@ theorem pocketConstraint ∀ (board: Board) (loopTiles: Set Position) (known: Ma
       ∧ neighbour ∈ pocket
       ∧ c = makeConnectivityConstraint position neighbour direction)
       ∨ c = noEarlyLoop loopTiles chains pocket :=
-  match List.memAppend c
+  match List.memAppendElim c
     (pocket.toList.flatMap (linksWithin (∈ pocket)))
     [noEarlyLoop loopTiles chains pocket]
     member with

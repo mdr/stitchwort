@@ -155,7 +155,7 @@ theorem otherTerm ∀ [auto ordV: Ord v] [auto field: Field k] (terms: Map v k) 
     ∃ (y: v) (c: k) => terms.get y = Some c ∧ y ≠ x :=
   match h: terms.toList.filter (.fst != x) with
     | [(y, c), ..more] =>
-      let (member, apart) := List.memFilter terms.toList (.fst != x) (rewrite h then Inl byComputing)
+      let (member, apart) := List.memFilterElim terms.toList (.fst != x) (rewrite h then Inl byComputing)
       (y, c, Both ((Map.memToList terms y c).forward member) (DecEq.neTrue apart))
     | [] =>
       let atX: terms.get x = Some Mul.one := match g: terms.get x with
@@ -433,7 +433,7 @@ theorem Constraint.linearSystemFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [a
               | Some w =>
                 let listed: Keep x (Set.singleton w) ∈ values.toList.map ((variable, value) =>
                   Keep variable (Set.singleton value)) :=
-                  List.memMap values.toList (x, w) ((Map.memToList values x w).backward h) ((variable, value) =>
+                  List.memMapIntro values.toList (x, w) ((Map.memToList values x w).backward h) ((variable, value) =>
                     Keep variable (Set.singleton value))
                 Void.impossible
                   (unsettled (Store.applyAllKeep s next _ narrowed x w (declared x inScope) listed applied))

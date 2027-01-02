@@ -23,7 +23,8 @@ theorem onGridFlash ∀ (cavern: Cavern) (h: Position → Nat → Bool): OnGrid 
     match e: cavern.grid.at q with
       | None =>
         Void.impossible (Bool.falseNotTrue (rewrite cellAtMapCells cavern.grid.rows h q, e at flashes then flashes))
-      | Some level => List.memMap cavern.grid.cells (q, level) ((memCells cavern.grid.rows q level).backward e) Pair.fst
+      | Some level =>
+        List.memMapIntro cavern.grid.cells (q, level) ((memCells cavern.grid.rows q level).backward e) Pair.fst
 
 --| Whether `q` has flashed in the flashers `cavern.flash h` made.
 theorem hasFlash ∀ (cavern: Cavern) (h: Position → Nat → Bool) (q: Position):

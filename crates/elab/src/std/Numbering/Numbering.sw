@@ -198,7 +198,7 @@ theorem Numbering.numberInOnto ∀ [auto ordV: Ord v] (distinct: List v)
   let found: List.get distinct i = Some x := List.getLtGet distinct i small
   let pairs := distinct.withIndex.map ((number, variable) => (variable, number))
   let member: (x, i) ∈ pairs :=
-    List.memMap distinct.withIndex (i, x) ((List.memWithIndex distinct i x).backward found) ((number, variable) =>
+    List.memMapIntro distinct.withIndex (i, x) ((List.memWithIndex distinct i x).backward found) ((number, variable) =>
       (variable, number))
   let only: ∀ (other: Nat) => (x, other) ∈ pairs → other = i := other held =>
     Exists.elim
@@ -249,7 +249,7 @@ theorem Numbering.ofListCovers ∀ [auto ordV: Ord v] (values: List v) (x: v)
   let inDistinct: x ∈ distinct := (List.memUnique x values).backward member
   let (k, found) := List.getOfMem distinct x inDistinct
   let listed: (x, k) ∈ pairs :=
-    List.memMap distinct.withIndex (k, x) ((List.memWithIndex distinct k x).backward found) swap
+    List.memMapIntro distinct.withIndex (k, x) ((List.memWithIndex distinct k x).backward found) swap
   let (j, last) := Map.lookupLastSome x pairs k listed
   let got: pairs.toMap.get x = Some j := Eq.trans (Map.getFromList x pairs) last
   let (pair, inIndexed, swapped) := List.memMapElim swap (x, j) distinct.withIndex (Map.lookupLastMem x pairs j last)

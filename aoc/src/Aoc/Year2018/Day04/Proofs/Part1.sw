@@ -69,8 +69,8 @@ theorem groupHasNap ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyLi
   rewrite there at own then
     let first: guardNaps.head ∈ (naps.filter (.length > 0)).filter (.guard == guard) :=
       rewrite <- own then Inl byComputing
-    let (inSlept, mine) := List.memFilter _ _ first
-    let (inNaps, long) := List.memFilter naps _ inSlept
+    let (inSlept, mine) := List.memFilterElim _ _ first
+    let (inNaps, long) := List.memFilterElim naps _ inSlept
     let lasts := napLength guardNaps.head
     (guardNaps.head, inNaps, arithmetic [mine.read], arithmetic)
 

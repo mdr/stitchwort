@@ -169,7 +169,7 @@ theorem Library.Step.keepsHistory ∀ (before after: Library) (step: before.Step
         rewrite changed then
           (row member back =>
             rewrite <- returnedStays loan today row back then
-              List.memMap before.loans row member (returning loan today))))
+              List.memMapIntro before.loans row member (returning loan today))))
     | Inr (Inr (Inr same)) => rewrite same then (row member back => member)
 
 --| Rule 1, of the service: whatever is asked, on whatever day, if no

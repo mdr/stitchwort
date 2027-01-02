@@ -107,7 +107,7 @@ theorem countedSound ∀ (racetrack: Racetrack)
           Exists.elim (List.memMapElim _ cheat _ inList) (end both =>
             let (Both endMember made) := both
             let (Both aroundMember saves) :=
-              List.memFilter (start.diamond length) (savesFrom toEnd honest threshold start before) endMember
+              List.memFilterElim (start.diamond length) (savesFrom toEnd honest threshold start before) endMember
             match gotAfter: toEnd.get end with
               | Some after =>
                 let fits: before + cheatTime ({ start, end }: Cheat) + after + threshold ≤ honest := saves
@@ -156,7 +156,7 @@ theorem countedComplete ∀ (racetrack: Racetrack)
               racetrack.track.toList
               ((listedOnTrack racetrack start).backward startOn)
               (rewrite countedFromSome fromStart toEnd honest length threshold start before gotBefore then
-                List.memMap
+                List.memMapIntro
                   (start.diamond length |> .filter (savesFrom toEnd honest threshold start before))
                   end
                   (List.memFilterIntro

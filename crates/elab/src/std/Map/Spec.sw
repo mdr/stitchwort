@@ -1289,7 +1289,7 @@ theorem Map.Spec.lastBelowGreatest ∀ [auto ord: Ord k] (key: k):
             Ordering.equalNotLess (Eq.trans (Ord.compareSelf kk).flipped lessSelf)
           | Inr (Both inRest below) =>
             Map.Spec.notLessOfLess ord kk entry.fst
-              (Map.Spec.keysAbove ord entry.fst (Some kk) rest arest (List.memMap rest entry inRest Pair.fst))
+              (Map.Spec.keysAbove ord entry.fst (Some kk) rest arest (List.memMapIntro rest entry inRest Pair.fst))
               (rewrite <- isHead at wrong)
       | Equal => Ordering.equalNotLess (Eq.trans d.flipped (rewrite <- isHead at less))
       | Greater => Ordering.greaterNotLess (Eq.trans d.flipped (rewrite <- isHead at less))

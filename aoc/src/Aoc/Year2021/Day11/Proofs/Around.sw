@@ -24,10 +24,10 @@ theorem countAround ∀ (cavern: Cavern) (flashed: Position → Bool)
       (List.distinctFilter at.around flashed (aroundDistinct at))
       (List.distinctFilter positions near (cellPositionsDistinct cavern.grid.rows))
       (q member =>
-        let (Both inAround flashes) := List.memFilter at.around flashed member
+        let (Both inAround flashes) := List.memFilterElim at.around flashed member
         List.memFilterIntro positions near (onGrid q flashes) (Both (aroundTouching at q inAround) flashes))
       (q member =>
-        let (Both inGrid both) := List.memFilter positions near member
+        let (Both inGrid both) := List.memFilterElim positions near member
         List.memFilterIntro at.around flashed (touchingAround at q both.left) both.right)
   calc at.around.count flashed
     _ = (at.around.filter flashed).length := Eq.flipped (List.lengthFilter at.around flashed)

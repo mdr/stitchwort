@@ -97,7 +97,7 @@ theorem newHashHomed ∀ (club after: Club) (id: Nat) (hash: Text) (before: club
 theorem lapseHomed ∀ (club after: Club) (now: Instant) (before: club.Homed)
     (done: (lapse now).apply club = Ok after):
     after.Homed :=
-  rewrite (lapse now).savedIs club after done then (one member => before one (List.memFilter _ _ member).left)
+  rewrite (lapse now).savedIs club after done then (one member => before one (List.memFilterElim _ _ member).left)
 
 theorem newTeamHomed ∀ (club after: Club) (name: Text) (id: Nat)
     (before: club.Homed) (done: (newTeam name).Allows club (Ok (id, after))):

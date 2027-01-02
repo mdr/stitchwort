@@ -34,7 +34,7 @@ theorem neighbourFound ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge) (placed: T
     | Both fits member =>
       match List.memFlatMap.forward member with
         | Witness original (Both candidate turned) =>
-          match List.memFilter jigsaw.tiles
+          match List.memFilterElim jigsaw.tiles
             (other => other.id != tile.id && other.image.edges.any edge.fits)
             candidate with
             | Both inTiles kept =>

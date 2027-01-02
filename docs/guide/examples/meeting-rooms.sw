@@ -198,7 +198,7 @@ theorem removingSound ∀ (time: Instant) (office after: Office) (id: Nat)
   {
     apart = rewrite (removing id).savedIs office after done then
       (one inOne other inOther =>
-        before.apart one (List.memFilter _ _ inOne).left other (List.memFilter _ _ inOther).left),
+        before.apart one (List.memFilterElim _ _ inOne).left other (List.memFilterElim _ _ inOther).left),
     limited = person =>
       rewrite (removing id).savedIs office after done then
         arithmetic [List.sumByFilterLe office.bookings _ (counts person time), before.limited person]
@@ -241,7 +241,7 @@ theorem cancelLeavesTheRest ∀ (time: Instant) (office: Office) (way: Sql.Way) 
       rewrite (removing id).savedIs office after saved then
         (booking other =>
           {
-            forward = there => (List.memFilter _ _ there).left,
+            forward = there => (List.memFilterElim _ _ there).left,
             backward = there =>
               List.memFilterIntro _ _ there (rewrite Sql.isHoldsNat .id id booking then DecEq.trueOfNe other)
           })

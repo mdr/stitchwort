@@ -16,7 +16,7 @@ theorem notMemFrontAnd ∀ (x last: a) (front back: List a)
     (inBack: last ∈ back):
     x ∉ front ++ [last] :=
   inFrontAndLast =>
-    match List.memAppend x front [last] inFrontAndLast with
+    match List.memAppendElim x front [last] inFrontAndLast with
       | Inl inFront => out (List.memAppendLeft x front back inFront)
       | Inr (Inl same) => out (List.memAppendRight x front back (rewrite <- same then inBack))
       | Inr (Inr none) => none
@@ -29,7 +29,7 @@ theorem threeEntries ∀ (descending: Bool) (ids: List ContainerId) (ranked: Lis
   let (_, every, _) := ranks
   let (a, b, c, distinct, inIds, _) := top
   let drawn: [a, b, c] ⊆ ranked.map Pair.fst := id three =>
-    List.memMap ranked (id, occurrences ids id) (every id (inIds id three)) Pair.fst
+    List.memMapIntro ranked (id, occurrences ids id) (every id (inIds id three)) Pair.fst
   rewrite <- List.lengthMap ranked Pair.fst then List.distinctLength [a, b, c] _ distinct drawn
 
 --| With the third and fourth tied, no three IDs beat every other. Proof
@@ -73,7 +73,7 @@ theorem tiedNoTop ∀ (descending: Bool) (ids: List ContainerId) [a b c d: Conta
     if dIn: d ∈ [x, y, z] then
       if aIn: a ∈ [x, y, z] then
         if bIn: b ∈ [x, y, z] then
-          let dKey := List.memMap rest (d, countC) tied Pair.fst
+          let dKey := List.memMapIntro rest (d, countC) tied Pair.fst
           let four: [a, b, c, d].Distinct := (
             notMemFrontAnd a d [b, c] (rest.map Pair.fst) aOut dKey,
             notMemFrontAnd b d [c] (rest.map Pair.fst) bOut dKey,

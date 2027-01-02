@@ -11,7 +11,7 @@ def Gate.ready (gate: Gate) (bound: Nat): Bool := gate.left < bound
 theorem keep ∀ (bound: Nat) (gate: Gate) (gates: List Gate)
     (kept: gate ∈ gates.filter (other => other.ready bound)):
     gate ∈ gates :=
-  (List.memFilter gates _ kept).left
+  (List.memFilterElim gates _ kept).left
 
 theorem readyKept ∀ (bound: Nat) (gates: List Gate): ∀ (gate: Gate) => gate ∈ gates → gate ∈ gates :=
   (gate member =>

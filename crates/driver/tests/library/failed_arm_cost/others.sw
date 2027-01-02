@@ -29,7 +29,7 @@ theorem dropFine ∀ (theatre after: Theatre) (hold: Hold) (id: Nat) (before: th
     (its: hold.id = id)
     (done: (drop id).apply theatre = Ok after):
     after.Fine :=
-  rewrite (drop id).savedIs theatre after done then (hold member => before hold (List.memFilter _ _ member).left)
+  rewrite (drop id).savedIs theatre after done then (hold member => before hold (List.memFilterElim _ _ member).left)
 
 theorem droppedKeeps ∀ (theatre: Theatre) (way: Sql.Way) (id: Nat) (before: theatre.Fine)
     (some: 0 < id):

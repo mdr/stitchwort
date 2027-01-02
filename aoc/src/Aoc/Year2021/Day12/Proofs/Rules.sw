@@ -82,7 +82,7 @@ theorem withoutMem ∀ (caves: List Cave) (y c: Cave):
     (without caves y).contains c = True ↔ (caves.contains c = True ∧ c ≠ y) :=
   {
     forward = found =>
-      let both := List.memFilter caves (x => not (x == y)) found.read
+      let both := List.memFilterElim caves (x => not (x == y)) found.read
       Both both.left (same => Bool.falseNotTrue (rewrite same, DecEq.refl y at And.right both)),
     backward = both => List.memFilterIntro caves (x => not (x == y)) both.left.read (rewrite differ c y both.right)
   }

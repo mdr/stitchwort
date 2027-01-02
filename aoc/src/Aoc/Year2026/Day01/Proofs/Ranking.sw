@@ -22,7 +22,7 @@ theorem pairwiseOfMap ∀ (rel: b → b → Prop) (f: a → b) (xs: List a)
   match xs, pairs with
     | [], _ => ()
     | [x, ..rest], (first, more) => (
-      List.allOfMem _ rest (y inRest => List.allMem _ (f y) (rest.map f) first (List.memMap rest y inRest f)),
+      List.allOfMem _ rest (y inRest => List.allMem _ (f y) (rest.map f) first (List.memMapIntro rest y inRest f)),
       pairwiseOfMap rel f rest more
     )
 

@@ -572,6 +572,12 @@ pub(crate) fn parent(key: &str) -> Option<&str> {
     key.rfind('.').map(|i| &key[..i])
 }
 
+/// The key of a declaration with the kernel's `name` and `path`: the name, with
+/// `Std.` for the library's.
+pub(crate) fn key_from<'a>(name: &'a str, path: &'a str) -> &'a str {
+    if path.starts_with("Std.") { path } else { name }
+}
+
 /// How a key is written from the program's root: the library's without
 /// `Std.`. For messages, and for declarations' names in the kernel.
 pub fn display(key: &str) -> &str {
@@ -3648,11 +3654,7 @@ impl Elaborator {
                 (data.name(), data.path())
             }
         };
-        if path.starts_with("Std.") {
-            path.to_string()
-        } else {
-            name.to_string()
-        }
+        key_from(name, path).to_string()
     }
 
     /// The data type among `keys`, if there is one and every other is a

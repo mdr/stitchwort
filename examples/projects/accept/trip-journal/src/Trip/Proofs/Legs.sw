@@ -163,12 +163,12 @@ theorem remoteLegKept ∀ (local remote: List Leg) (leg: Leg)
     leg.id ∈ List.map (mergeLegs local remote) (l => l.id) :=
   rewrite layoutIds 0.0 (List.appendNewBy (resolvedLegs local remote) local (l => l.id)),
       <- resolveAgainstId local leg then
-    List.memMap
+    List.memMapIntro
       (List.appendNewBy (resolvedLegs local remote) local (l => l.id))
       (resolveAgainst local leg)
       (List.memAppendLeft
         (resolveAgainst local leg)
         (resolvedLegs local remote)
         (List.differenceBy local (resolvedLegs local remote) (l => l.id))
-        (List.memMap remote leg m (l => resolveAgainst local l)))
+        (List.memMapIntro remote leg m (l => resolveAgainst local l)))
       (l => l.id)

@@ -184,7 +184,9 @@ theorem instructionsWalk ∀ (region: Region) (instructions: List Direction) (ro
       let next := region.moveAllRobots robots direction
       let edge: (next, 1) ∈ region.instructionGraph.edges robots :=
         (InfiniteGraph.walkFromNeighbours (directions.map ∘ region.moveAllRobots) robots next 1).backward
-          (Both (List.memMap directions direction (memDirections direction) (region.moveAllRobots robots)) byComputing)
+          (Both
+            (List.memMapIntro directions direction (memDirections direction) (region.moveAllRobots robots))
+            byComputing)
       let (Witness path (Witness finish (Both walked (Both ends cost)))) :=
         instructionsWalk region more next (movedInReach region robots direction inReach)
       let agrees := moveAgrees region robots direction inReach

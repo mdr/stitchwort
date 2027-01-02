@@ -58,15 +58,15 @@ theorem connectionEnds ∀ (tiles: List Point) (ends: Line)
         | Both first second =>
           rewrite <- found.right then
             Both first
-              (match List.memAppend pair.snd (List.drop tiles 1) (List.take tiles 1) second with
+              (match List.memAppendElim pair.snd (List.drop tiles 1) (List.take tiles 1) second with
                 | Inl d => List.memDrop tiles pair.snd 1 d
                 | Inr t => List.memTake tiles pair.snd 1 t))
 
 theorem columnIn ∀ (tiles: List Point) (tile: Point) (m: tile ∈ tiles): tile.x ∈ columnsOf tiles :=
-  List.memMap tiles tile m .x
+  List.memMapIntro tiles tile m .x
 
 theorem rowIn ∀ (tiles: List Point) (tile: Point) (m: tile ∈ tiles): tile.y ∈ rowsOf tiles :=
-  List.memMap tiles tile m .y
+  List.memMapIntro tiles tile m .y
 
 theorem onStraightLineSame ∀ (tiles: List Point) (x y x2 y2: Nat)
     (sx: SameSide (columnsOf tiles) x x2)
@@ -133,7 +133,7 @@ theorem representative ∀ (values: List Nat) (v low: Nat)
   let below: ∀ (c ∈ values) => c ≤ v → c ≤ nearest := c m h =>
     (largestIsLargest atMost).left c (List.memFilterIntro values (c => c ≤ v) m h)
   let nearestIn: (nearest ∈ values) ∧ (Nat.leq nearest v = True) := match largestInList atMost with
-    | Inl m => List.memFilter values (c => c ≤ v) m
+    | Inl m => List.memFilterElim values (c => c ≤ v) m
     | Inr (Both empty zero) => (rewrite empty at lowAtMost).impossible
   match nearestIn with
     | Both nearestMem nearestLe =>
@@ -144,7 +144,7 @@ theorem representative ∀ (values: List Nat) (v low: Nat)
           Both byComputing byComputing)
         -- v isn't: the value just after the nearest compares alike.
         | False =>
-          use (Succ nearest) (Inr (List.memMap values nearest nearestMem Succ)) (arithmetic) (arithmetic) (c m =>
+          use (Succ nearest) (Inr (List.memMapIntro values nearest nearestMem Succ)) (arithmetic) (arithmetic) (c m =>
             Both
               (match cv: Nat.leq c v with
                 | True => Eq.flipped (arithmetic [below c m cv])

@@ -90,7 +90,7 @@ theorem deletedWithin ∀ (shop after: Shop) (id: Nat) (before: shop.WithinQuote
     (done: (Jobs.table.delete .id (Sql.is id)).apply shop = Ok after):
     after.WithinQuotes :=
   rewrite (Jobs.table.delete .id (Sql.is id)).savedIs shop after done then
-    (job member => before job (List.memFilter _ _ member).left)
+    (job member => before job (List.memFilterElim _ _ member).left)
 
 --| A loop that writes: each turn keeps the rule in any shop that keeps it, so
 --| the loop does.

@@ -132,7 +132,7 @@ theorem placedTopRow ∀ (light: Position → LightId) (side: Nat) (lights: List
             (rewrite listed,
                 <- at,
                 positionExt position { row = 0, column = position.column } arithmetic byComputing then
-              List.memMap
+              List.memMapIntro
                 (List.rangeFrom side 0)
                 position.column
                 (List.memRangeFromIntro position.column side 0 arithmetic columnIn)

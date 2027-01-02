@@ -36,7 +36,7 @@ theorem Sql.Table.insertOrChangeRow ∀ (table: Sql.Table db row) (state after: 
       match put with
         | Inl isNew => Inl isNew.flipped
         | Inr old =>
-          let (there, other) := List.memFilter (table.rows state) (table.isOther new) old
+          let (there, other) := List.memFilterElim (table.rows state) (table.isOther new) old
           Inr (there, Bool.notTrue _ other),
     backward = was =>
       rewrite isAfter then
@@ -125,7 +125,7 @@ theorem Sql.Table.insertOrChangeSucceeds ∀ (table: Sql.Table db row) (state: d
   let others := (table.rows state).filter (table.isOther new)
   let noKey: others.any (table.key.clash new) = False :=
     (List.anyReadsFalse others (table.key.clash new)).backward (r there =>
-      let apart := Bool.notTrue _ (List.memFilter (table.rows state) (table.isOther new) there).right
+      let apart := Bool.notTrue _ (List.memFilterElim (table.rows state) (table.isOther new) there).right
       match hit: table.key.clash new r with
         | False => byComputing
         | True => (Bool.falseNotTrue (Eq.trans apart.flipped (table.key.clashFlip new r hit))).impossible)
@@ -269,7 +269,7 @@ theorem Sql.Table.putAllInFrom ∀ (table: Sql.Table db row) (rows news: List ro
       match table.putAllInFrom (table.putIn rows new) rest r there with
         | Inl later => Inl (Inr later)
         | Inr (Inl same) => Inl (Inl same)
-        | Inr (Inr was) => Inr (List.memFilter rows (table.isOther new) was).left
+        | Inr (Inr was) => Inr (List.memFilterElim rows (table.isOther new) was).left
 
 --| **A second sync of the same list changes nothing**, whatever the rows
 --| before, and with one key in the list twice too: a list of rows put in a
@@ -400,7 +400,7 @@ theorem Sql.Table.insertOrChangeAllTwice ∀ [table: Sql.Table db row] [state: d
       once,
       table.stored state _,
       table.putAllInTwice (table.rows state) (news.filter fits) (new there =>
-        present new (List.memFilter news fits there).left) then
+        present new (List.memFilterElim news fits there).left) then
     replaced state _ _
 
 test "Sql: a row put in is added, or takes the place of the one with its key, and the others stay" :=

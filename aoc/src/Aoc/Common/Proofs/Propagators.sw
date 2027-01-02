@@ -84,7 +84,7 @@ theorem permitsOfOptions ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store
     (permitsBackward: ∀ (q: Pruning v d) => backward = Some q → q.Permits store a) (q: Pruning v d)
     (member: q ∈ [..forward.toList, ..backward.toList]):
     q.Permits store a :=
-  match List.memAppend q forward.toList backward.toList member with
+  match List.memAppendElim q forward.toList backward.toList member with
     | Inl inForward => permitsForward q ((Option.memToList forward q).forward inForward)
     | Inr inBackward => permitsBackward q ((Option.memToList backward q).forward inBackward)
 
@@ -328,7 +328,7 @@ theorem newlySettledGet ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store 
       (u, w)
       (variables.filter (variable => variable ∈ changed))).forward
       (Map.getFromListMem _ u w found)
-  let inVariables: x ∈ variables := (List.memFilter variables (variable => variable ∈ changed) inFiltered).left
+  let inVariables: x ∈ variables := (List.memFilterElim variables (variable => variable ∈ changed) inFiltered).left
   match sv: store.value x with
     | Some settled =>
       let pair: (x, settled) = (u, w) := Option.someInjective produced

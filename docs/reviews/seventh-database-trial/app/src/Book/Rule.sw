@@ -50,7 +50,7 @@ theorem dropHomed ∀ (db after: Db) (id: Nat) (before: db.Homed)
     after.Homed :=
   rewrite (Addresses.table.delete .contact (Sql.is id) |> .then (Contacts.table.delete .id (Sql.is id))).savedIs db
           after done then
-    (contact member => before contact (List.memFilter _ _ member).left)
+    (contact member => before contact (List.memFilterElim _ _ member).left)
 
 -- The handlers that write
 

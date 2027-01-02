@@ -58,6 +58,6 @@ theorem fieldOrderOnly ∀ (notes: Notes) (order: List Rule)
               (List.replicate notes.rules.length notes.rules)
               (replicateAgrees notes.rules other notes.rules.length length members)
               (ticket member =>
-                let kept := List.memFilter notes.nearby notes.isValid member
+                let kept := List.memFilterElim notes.nearby notes.isValid member
                 tickets ticket kept.left kept.right)
           assignOnly notes.candidates order found other inCandidates distinct

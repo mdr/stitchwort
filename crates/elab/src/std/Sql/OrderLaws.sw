@@ -438,7 +438,7 @@ theorem Sql.memArrivals ∀ (ways: List Sql.Way) (requests: List request) (turns
             (Witness way
               (Both
                 (all way (Inl byComputing))
-                (rewrite <- same then List.memMap _ _ there (turns => [Arrives asked way, ..turns]))))
+                (rewrite <- same then List.memMapIntro _ _ there (turns => [Arrives asked way, ..turns]))))
     }
 
 --| [`Sql.everyOrder`] gives what every order comes to: a mixture is among

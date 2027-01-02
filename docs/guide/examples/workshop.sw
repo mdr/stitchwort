@@ -409,7 +409,7 @@ theorem finishFair ∀ (shop after: Shop) (id pence: Nat) (job: Job) (before: sh
       match member with
         | Inl isNew =>
           let marked: mark job = { job | done = True } := rewrite Sql.isFinds .id job there.right
-          (mark job, List.memMap _ job there.left mark, rewrite marked, <- isNew then (there.right, byComputing))
+          (mark job, List.memMapIntro _ job there.left mark, rewrite marked, <- isNew then (there.right, byComputing))
         | Inr old => List.someMapIf asked.holds (j => { j | done = True }) (before charge old) (j inJobs its =>
           (its.left, byComputing)))
 

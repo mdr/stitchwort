@@ -782,8 +782,11 @@ own tickets as described in [board/README.md](../board/README.md).
   (`--root DIR` for another checkout, with `--std-dir
   DIR/crates/elab/src/std` before `dev`). It edits the library and the
   programs under `aoc/`, `apps/`, `book/`, `docs/guide/`, `examples/`,
-  `games/`, `sf/` and `tools/` that write the name, and writes nothing if one
-  has a new error or warning or a hash moves. It takes minutes. Then rename by
+  `games/`, `sf/` and `tools/`, and the trials' apps in `docs/reviews/`, that
+  write the name, and writes nothing if one has a new error or warning or a
+  hash moves. It takes 10 to 15 minutes and up to 3.5 GB, most of it checking
+  the library: give several functions and theorems at once (`OLD NEW OLD NEW`).
+  Doc links follow. Then rename by
   hand what it lists: the compiler's sources, documents and comments. The
   snapshots it lists are recorded again (SW-5145).
 - Lanes that change performance run the benchmarks before merging

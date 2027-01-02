@@ -1212,7 +1212,7 @@ theorem Set.sizeOfMembers ∀ [auto ord: Ord k] (set: Set k) (universe: List k) 
         let known := inside key found
         List.memFilterIntro universe yes known.read (rewrite <- agree key known then found))
       (key member =>
-        match List.memFilter universe yes member with
+        match List.memFilterElim universe yes member with
           | Both there held => (Set.memToList set key).backward (rewrite agree key there then held))
   Eq.trans (Set.sizeToList set) (List.permLength (Set.toList set) (List.filter universe yes) same)
 

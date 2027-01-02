@@ -214,7 +214,7 @@ theorem memSquare ∀ (last row column: Nat)
     { row, column }
     (0 ..< Succ last)
     (List.memRangeFromIntro row (Succ last) 0 (arithmetic) (arithmetic))
-    (List.memMap
+    (List.memMapIntro
       (0 ..< Succ last)
       column
       (List.memRangeFromIntro column (Succ last) 0 (arithmetic) (arithmetic))
@@ -255,7 +255,7 @@ theorem sumOverGrid ∀ (region: Region)
     List.permOfSameMembers kept region.plots
       (List.distinctFilter (square last) isIn (squareDistinct last))
       distinct
-      (plot member => (And.right (List.memFilter (square last) isIn member)).read)
+      (plot member => (And.right (List.memFilterElim (square last) isIn member)).read)
       (plot member =>
         List.memFilterIntro
           (square last)

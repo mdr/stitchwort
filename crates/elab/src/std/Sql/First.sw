@@ -121,12 +121,12 @@ theorem Sql.Members.splitsFirsts ∀ [auto eq: DecEq k] (get: row → k) (place:
         | Some r =>
           let member: r ∈ first.members := (List.minBySome first.members place r least).left
           let own: (get r == first.key) = True :=
-            (List.memFilter rows (r => get r == first.key) (rewrite all at member then member)).right
+            (List.memFilterElim rows (r => get r == first.key) (rewrite all at member then member)).right
           match same: first.key == key with
             | True =>
               let is: first.key = key := DecEq.sound same
               let none: left.filter (r => get r == key) = [] := List.filterNone _ _ (r inLeft =>
-                rewrite <- is then Bool.notTrue _ (List.memFilter rows (r => !(get r == first.key)) inLeft).right)
+                rewrite <- is then Bool.notTrue _ (List.memFilterElim rows (r => !(get r == first.key)) inLeft).right)
               let these: rows.filter (r => get r == key) = first.members := rewrite <- is then all.flipped
               rewrite none at below then (rewrite these, least, <- is, own, is, below)
             | False =>
@@ -179,7 +179,7 @@ theorem Sql.Query.firstOfEachSound ∀ [auto eq: DecEq k] (query: Sql.Query db r
       let these := Sql.Members.areAll key.column.get rows group inGroups
       let (member, atMost) := List.minBySome group.members (Sql.Order.places all) r least
       let (inRows, own) :=
-        List.memFilter rows (r => key.column.get r == group.key) (rewrite these at member then member)
+        List.memFilterElim rows (r => key.column.get r == group.key) (rewrite these at member then member)
       (
         inRows,
         other inOthers same =>
@@ -231,7 +231,7 @@ theorem Sql.Query.settledTells ∀ (query: Sql.Query db row) (orders: List (Sql.
     let inAll: field.settling ∈ query.settled orders :=
       List.memAppendRight field.settling orders
         (query.fields.map .settling)
-        (List.memMap query.fields field member .settling)
+        (List.memMapIntro query.fields field member .settling)
     Sql.Value.placeTells
       (field.write first)
       (field.write second)

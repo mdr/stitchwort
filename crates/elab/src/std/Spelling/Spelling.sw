@@ -55,7 +55,7 @@ theorem Spelling.backOfApart ∀ [word: a → Text] [auto finite: Finite a] [aut
       let values: List a := Finite.all
       let kept: x ∈ values.filter (x => !(values.find (y => word y == word x) == Some x)) :=
         List.memFilterIntro values _ (Finite.complete x) (rewrite found)
-      let listed: Spelling.shared (word x) ∈ Spelling.faults word := List.memMap _ x kept (Spelling.shared ∘ word)
+      let listed: Spelling.shared (word x) ∈ Spelling.faults word := List.memMapIntro _ x kept (Spelling.shared ∘ word)
       (rewrite apart at listed then listed).impossible
 
 --| The spelling in which each value is written as `word` of it, for a type

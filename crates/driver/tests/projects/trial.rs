@@ -1868,6 +1868,55 @@ def mixed (colour: Colour) (n: Nat): {Partial} Nat := match colour with
     });
 }
 
+/// Every doc link that a check reads is renamed: in a comment above no
+/// declaration, in a body, in one on a name under the renamed one (`price.eq1`,
+/// `twice.go`), and where a constructor is written without its type. What the
+/// file declares first may be a method (SW-9379).
+#[test]
+fn a_name_in_any_doc_link_is_renamed() {
+    const SOURCE: &str = "\
+--| The shop: [`price`], [`Red`], [`Colour`], [`Colour.Red`].
+namespace Links
+
+def Nat.doubled (n: Nat): Nat := n + n
+
+--| A colour, [`Red`] or [`Blue`]; priced by [`price`].
+type Colour =
+  --| Like [`Blue`].
+  | Red
+  | Blue
+
+--| What [`price`] and [`Links.price`] are for. [`Red`].
+
+--| The price of a [`Colour`], by [`price.eq1`] for [`Links.Colour.Red`].
+def price (colour: Colour): Nat := match colour with
+  --| Dear: [`Red`], see [`price`].
+  | Red => 2
+  | Blue => 1
+
+--| See [`twice.go`].
+def twice (colour: Colour): Nat :=
+  --| Uses [`price`] and [`twice.go`].
+  def go (n: Nat): Nat := n + price colour
+  go (price colour)
+
+--| At the end, [`price`], [`twice`] and [`twice.go`].
+";
+    run(|| {
+        for (target, new, word) in [
+            ("Links.price", "cost", "price`"),
+            ("Links.price", "cost", "price."),
+            ("Links.Colour", "Hue", "Colour"),
+            ("Links.Colour.Red", "Crimson", "Red"),
+            ("Links.twice", "double", "twice"),
+            ("go", "onward", "go`"),
+        ] {
+            let renamed = renames_alone(SOURCE, target, new);
+            assert!(!renamed.contains(word), "{new}:\n{renamed}");
+        }
+    });
+}
+
 /// `stitchwort dev rename-library` plans over the library's answers and a
 /// project's as one program's: the declaration is edited in the library's
 /// file and the use in the project's.
@@ -1888,7 +1937,7 @@ fn a_library_name_is_planned_with_the_library_as_program_files() {
         let mut library = Session::navigable_for_stack(STACK);
         library.use_test_std_cache();
         (library.elab)
-            .check_library_targets(&["Option/Lemmas.sw".to_string()])
+            .check_library_targets(&["Option/Lemmas.sw".to_string(), "Bool/Bool.sw".to_string()])
             .unwrap();
         let mut answers = answers_from(&index_data(&library, "", &[]), &BTreeSet::new(), "");
         let programs = live.answers().into_iter();
@@ -1905,12 +1954,19 @@ fn a_library_name_is_planned_with_the_library_as_program_files() {
             None => Some(program.to_string()),
         };
         let lemmas = "std/Option/Lemmas.sw".to_string();
-        let texts = BTreeMap::from([(lemmas.clone(), text(&lemmas).unwrap())]);
+        let bool = "std/Bool/Bool.sw".to_string();
+        let texts = BTreeMap::from([&lemmas, &bool].map(|f| (f.clone(), text(f).unwrap())));
         rename::outline_library(&mut answers, &texts, STACK);
         let target = Target::Name("Std.Option.noneOrSome".to_string());
         let plan = rename::plan_rename(&answers, &text, &target, "noneOrElseSome").unwrap();
         let edited = apply_edits(&plan.edits, &text).unwrap();
         assert!(edited["other/src/other.sw"].contains(":= Option.noneOrElseSome o"));
         assert!(edited[&lemmas].contains("theorem Option.noneOrElseSome "));
+
+        // A doc link in a library file follows too (SW-9379).
+        let target = Target::Name("Std.Bool.falseOfNotTrue".to_string());
+        let plan = rename::plan_rename(&answers, &text, &target, "falseUnlessTrue").unwrap();
+        let edited = apply_edits(&plan.edits, &text).unwrap();
+        assert!(edited[&bool].contains("[`Bool.falseUnlessTrue`] the other way round"));
     });
 }

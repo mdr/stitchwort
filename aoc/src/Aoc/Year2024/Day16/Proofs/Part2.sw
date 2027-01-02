@@ -23,7 +23,7 @@ theorem beforeHolds ∀ (maze: Maze):
     ∀ (reindeer: Reindeer) => maze.holds reindeer = True
       → ∀ (previous: Reindeer) (weight: Nat) => (previous, weight) ∈ maze.before reindeer → maze.holds previous = True
   | { position, facing }, holds, previous, weight, edge =>
-    match List.memAppend (previous, weight) _ _ edge with
+    match List.memAppendElim (previous, weight) _ _ edge with
       | Inr (Inl turn) | Inr (Inr (Inl turn)) => rewrite <- Eq.cong Pair.fst turn then holds
       | Inr (Inr (Inr none)) => none.impossible
       | Inl backward =>
@@ -174,7 +174,7 @@ theorem tileScoring ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (tile: P
     toEnd.get entry.fst |> .map (rest => entry.snd + rest == best) |> .getOrElse False
   let listed := (Set.containsFromListIff _ tile).forward there
   Exists.elim (List.memMapElim (.fst.position) tile (fromStart.toList.filter passes) listed) (entry both =>
-    let (Both kept passed) := List.memFilter fromStart.toList passes both.left
+    let (Both kept passed) := List.memFilterElim fromStart.toList passes both.left
     match entry with
       | (reindeer, first) =>
         let got := (Map.memToList fromStart reindeer first).forward kept
@@ -193,7 +193,7 @@ theorem scoringTile ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (reindee
   let passed: passes (reindeer, first) = True := rewrite gotSecond, <- sum then DecEq.refl (first + second)
   let kept :=
     List.memFilterIntro fromStart.toList passes ((Map.memToList fromStart reindeer first).backward gotFirst) passed
-  (Set.containsFromListIff _ reindeer.position).backward (List.memMap _ (reindeer, first) kept .fst.position)
+  (Set.containsFromListIff _ reindeer.position).backward (List.memMapIntro _ (reindeer, first) kept .fst.position)
 
 --| On a maze whose S and E are open, with lowest score `best`, the tiles
 --| the program counts are exactly those on a best path.
@@ -229,7 +229,7 @@ theorem bestTilesCorrect ∀ (maze: Maze)
                           (Both path
                             (Both
                               (rewrite scored, sum)
-                              (rewrite <- at then List.memMap standings reindeer member .position))))))))),
+                              (rewrite <- at then List.memMapIntro standings reindeer member .position))))))))),
         backward = onPath =>
           Exists.elim onPath (moves rest =>
             Exists.elim rest (standings parts =>
@@ -256,7 +256,8 @@ theorem bestTilesCorrect ∀ (maze: Maze)
                         let toEndBound :=
                           boundToEnd maze maze.toEnd
                             (standing listed =>
-                              endBounds standing 0 (List.memMap maze.endReindeer standing listed (way => (way, 0))))
+                              endBounds standing 0
+                                (List.memMapIntro maze.endReindeer standing listed (way => (way, 0))))
                             closedBackward
                             reindeer
                             holds

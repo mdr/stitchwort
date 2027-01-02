@@ -252,7 +252,7 @@ theorem UndirectedGraph.toGraphEdge ∀ [auto ord: Ord v] (graph: UndirectedGrap
         sameWeight.flipped,
     backward = (Both adjacent isOne) =>
       rewrite isOne then
-        List.memMap
+        List.memMapIntro
           (graph.neighbours vertex).toList
           other
           ((Set.memToList (graph.neighbours vertex) other).backward adjacent)

@@ -514,7 +514,7 @@ theorem settleKeepsPaid ∀ (id: Nat) (paid: Text): KeptBySettle (Bakery.PaidBy 
           let same: change o = o := match o.id == order with
             | True => rewrite isPaid
             | False => byComputing
-          (o, rewrite <- same then List.memMap _ o there change, isIt, isPaid, by)
+          (o, rewrite <- same then List.memMapIntro _ o there change, isIt, isPaid, by)
 ```
 
 `write.Keeps rule` says that `write` keeps `rule`: if the rule held in the bakery that the write was saved in, it holds after. So `KeptBySettle rule` says that `settle` keeps `rule`, for any order and any news. `settleKeepsPaid` proves it of our rule, as [chapter 15](15-a-rule-about-every-request.md#the-writes) does for a write. The proof needs the condition in `settle`: `change o = o` is where it says that a paid order is left alone.

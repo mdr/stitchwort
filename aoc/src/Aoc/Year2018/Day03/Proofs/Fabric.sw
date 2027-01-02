@@ -78,9 +78,10 @@ theorem coveredInside ∀ (claims: List Claim) (point: Point)
     (some: 0 < coveredBy claims point):
     point.x < fabricWidth claims ∧ point.y < fabricHeight claims :=
   let (claim, member, inClaim) := List.existsOfCountPositive claims (.rect.contains point) some
-  let wide := List.leFoldMax (claims.map .rect.right) claim.rect.right 0 (List.memMap claims claim member .rect.right)
+  let wide :=
+    List.leFoldMax (claims.map .rect.right) claim.rect.right 0 (List.memMapIntro claims claim member .rect.right)
   let tall :=
-    List.leFoldMax (claims.map .rect.bottom) claim.rect.bottom 0 (List.memMap claims claim member .rect.bottom)
+    List.leFoldMax (claims.map .rect.bottom) claim.rect.bottom 0 (List.memMapIntro claims claim member .rect.bottom)
   arithmetic
 
 --| Within the fabric, the array holds how many claims cover each inch.
@@ -210,7 +211,7 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
   let members: ∀ (point: Point) => point ∈ inches ↔ coveredBy claims point ≥ 2 := point =>
     {
       forward = member =>
-        let (_, passes) := List.memFilter ((0 ..< cells).map (inchAt width)) twice member
+        let (_, passes) := List.memFilterElim ((0 ..< cells).map (inchAt width)) twice member
         arithmetic,
       backward = many =>
         let (across, down) := coveredInside claims point (arithmetic)
@@ -222,7 +223,7 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
           match point with | { x, y } => rewrite columns, rows
         let listed: point ∈ (0 ..< cells).map (inchAt width) :=
           rewrite <- found then
-            List.memMap (0 ..< cells) place (List.memRangeOf place 0 cells (arithmetic)) (inchAt width)
+            List.memMapIntro (0 ..< cells) place (List.memRangeOf place 0 cells (arithmetic)) (inchAt width)
         List.memFilterIntro ((0 ..< cells).map (inchAt width)) twice listed (arithmetic)
     }
   (
