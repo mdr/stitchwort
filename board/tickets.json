@@ -1,5 +1,5 @@
 {
-  "next": 9424,
+  "next": 9425,
   "tickets": [
     {
       "id": 47,
@@ -104106,6 +104106,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "A lane passed EXAMPLES= in place of NAME= on 2 Jan 2027 and the load on the Mac reached 119. An unknown variable should be told too. Also: dev/hash-run fails with a PermissionError from its own os.nice under nice -n 19.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9424,
+      "title": "Trial 25: an agenda with repeating events, written and proved from the guide alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "A newcomer's trial over dates, intervals and lazy sequences, which earlier trials hardly used. Report: docs/reviews/SW-9424-trial-25-agenda.md.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
