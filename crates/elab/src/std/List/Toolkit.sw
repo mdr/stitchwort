@@ -815,6 +815,29 @@ theorem List.partitionCong ∀ (xs: List a) (p1 p2: a → Bool)
 instance List.decMem [auto eq: DecEq a] (x: a) (xs: List a): Decidable (List.Mem x xs) :=
   { holds = List.contains xs x, sound = (List.memContains xs x).forward, complete = (List.memContains xs x).backward }
 
+--| Testing each element of `xs` with the decision of `p` is `∀ (x ∈ xs) => p x`.
+theorem List.allHolds ∀ (p: a → Prop)
+    (dec: (x: a) → Decidable (p x)) (xs: List a):
+    xs.all (x => (dec x).holds) = True ↔ (∀ (x ∈ xs) => p x) :=
+  {
+    forward = h x m => (dec x).sound ((List.allReads xs (x => (dec x).holds)).forward h x m),
+    backward = h => (List.allReads xs (x => (dec x).holds)).backward (x m => (dec x).complete (h x m))
+  }
+
+--| Decides `∀ (x ∈ xs) => p x` by testing each element of `xs`, where `p x` is
+--| decided for every `x`: `byDecision` proves it of a list written out, and `if
+--| h: ∀ (x ∈ xs) => x < 10` names its proof.
+-- Above `List.decSubset`, which decides some of the same propositions: what is
+-- declared later is tried first.
+instance List.decAllMem [p: a → Prop] (dec: (x: a) → Decidable (p x)) (xs: List a): Decidable (∀ (x ∈ xs) => p x) := {
+  holds = xs.all (x => (dec x).holds),
+  sound = (List.allHolds p dec xs).forward,
+  complete = (List.allHolds p dec xs).backward
+}
+
+test "List.decAllMem" :=
+  [[1, 2], [1, 4], []].map ((xs: List Nat) => if h: (∀ (n ∈ xs) => n < 3) then True else False) == [True, False, True]
+
 --| Decides `xs ⊆ ys` on two lists by testing each element of `xs` with
 --| `ys.contains`, so `if h: xs ⊆ ys` names the proof that every element of
 --| `xs` is in `ys`.
