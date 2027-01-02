@@ -438,3 +438,132 @@ theorem Parse.runsTokensLexer ∀ (input: Text) (blanks: () → {Parse Char} ())
       byComputing
       (Parse.runsLexer blanks token before steps (Parse.State.start input.toList) starts runs))
     parses
+
+-- Tokens written with a separator between them, as a printer joins them.
+
+--| The steps the lexer takes on tokens written with `separator` between them:
+--| after each token but the last, the separator.
+def Parse.separatedSteps (write: a → Text) (separator: Text): (tokens: List a) → List (List Char, List Char, a)
+  | [] => []
+  | [one] => [((write one).toList, [], one)]
+  | [one, ..more] => [((write one).toList, separator.toList, one), ..Parse.separatedSteps write separator more]
+
+--| The steps' values are the tokens.
+theorem Parse.separatedStepsValues ∀ (write: a → Text) (separator: Text) (tokens: List a):
+    (Parse.separatedSteps write separator tokens).map (step => step.snd.snd) = tokens :=
+  match tokens with
+    | [] | [_] => byComputing
+    | [one, two, ..more] => rewrite Parse.separatedStepsValues write separator [two, ..more]
+
+--| The steps read the tokens' texts joined with the separator.
+theorem Parse.separatedStepsReads ∀ (write: a → Text) (separator: Text) (tokens: List a):
+    (tokens.map write |> .joinWith separator).toList = Parse.lexerReads (Parse.separatedSteps write separator tokens) :=
+  match tokens with
+    | [] => byComputing
+    | [one] => rewrite Text.joinWithSingle (write one) separator, List.appendNil (write one).toList
+    | [one, two, ..more] =>
+      let later: [two, ..more].map write ≠ [] := cases
+      rewrite Text.joinWithConsNonEmpty (write one) ([two, ..more].map write) separator later,
+          <- Parse.separatedStepsReads write separator [two, ..more]
+
+--| What the steps read, for at least one token, starts with the first one's
+--| text.
+theorem Parse.separatedStepsStart ∀ (write: a → Text) (separator: Text) (first: a) (later: List a):
+    ∃ (tail: List Char) => Parse.lexerReads (Parse.separatedSteps write separator [first, ..later])
+      = (write first).toList ++ tail :=
+  match later with
+    | [] => Witness [] byComputing
+    | [second, ..more] =>
+      Witness (separator.toList ++ Parse.lexerReads (Parse.separatedSteps write separator [second, ..more])) byComputing
+
+--| Tokens written with `separator` between them, as steps of
+--| `Parse.lexer blanks token` ([`Parse.LexerRuns`]). For the tokens that are
+--| `good`: each is written as at least one character, `token` reads those
+--| where nothing follows (`readsLast`) and where the separator does
+--| (`readsNext`), and `blanks` reads the separator where a token comes next.
+--| At the end `blanks` reads nothing and `token` declines.
+--|
+--| Proof idea: induction on the tokens; what follows a separator starts with
+--| the next token's text ([`Parse.separatedStepsStart`]).
+theorem Parse.lexerRunsSeparated ∀ (write: a → Text) (separator: Text) (blanks: () → {Parse Char} ())
+    (token: () → {Parse Char} a) (good: a → Prop) (tokens: List a)
+    (all: List.All good tokens)
+    (written: ∀ (one: a) => good one → (write one).toList ≠ [])
+    (readsLast: ∀ (one: a) => good one → Parse.Runs token (write one).toList [] one)
+    (readsNext: ∀ (one: a) (rest: List Char) => good one
+      → Parse.Runs token (write one).toList (separator.toList ++ rest) one)
+    (skips: ∀ (one: a) (rest: List Char) => good one
+      → Parse.Runs blanks separator.toList ((write one).toList ++ rest) ())
+    (skipsEnd: Parse.Runs blanks [] [] ())
+    (ends: Parse.Declines token []):
+    Parse.LexerRuns blanks token (Parse.separatedSteps write separator tokens) :=
+  match tokens, all with
+    | [], _ => ends
+    | [one], all =>
+      let (first, _) := all
+      (written one first, readsLast one first, skipsEnd, ends)
+    | [one, two, ..more], all =>
+      let (first, others) := all
+      let (second, _) := others
+      let rest := Parse.lexerReads (Parse.separatedSteps write separator [two, ..more])
+      let skipped: Parse.Runs blanks separator.toList rest () :=
+        match Parse.separatedStepsStart write separator two more with
+          | Witness tail starts => rewrite starts then skips two tail second
+      (
+        written one first,
+        readsNext one rest first,
+        skipped,
+        Parse.lexerRunsSeparated write separator blanks token good
+          [two, ..more]
+          others
+          written
+          readsLast
+          readsNext
+          skips
+          skipsEnd
+          ends
+      )
+
+--| `Parse.tokens` with `Parse.lexer blanks token`, on tokens written with
+--| `separator` between them (one blank, say): where the parser reads tokens
+--| of those values, wherever each is, and gives `value`, so does the whole.
+--| What it needs of each pass is what [`Parse.lexerRunsSeparated`] does, and
+--| that `blanks` reads nothing where the first token starts (`starts`).
+--| [`Parse.runsTokensLexer`] is about tokens with any blanks between them.
+--|
+--| Proof idea: the steps are [`Parse.separatedSteps`], which read the joined
+--| text and have the tokens as their values.
+theorem Parse.runsTokensSeparated ∀ (write: a → Text) (separator: Text) (blanks: () → {Parse Char} ())
+    (token: () → {Parse Char} a) (parser: () → {Parse (Parse.Located a)} b) (good: a → Prop) (tokens: List a) (value: b)
+    (all: List.All good tokens)
+    (written: ∀ (one: a) => good one → (write one).toList ≠ [])
+    (readsLast: ∀ (one: a) => good one → Parse.Runs token (write one).toList [] one)
+    (readsNext: ∀ (one: a) (rest: List Char) => good one
+      → Parse.Runs token (write one).toList (separator.toList ++ rest) one)
+    (starts: ∀ (one: a) (rest: List Char) => good one → Parse.Runs blanks [] ((write one).toList ++ rest) ())
+    (skips: ∀ (one: a) (rest: List Char) => good one
+      → Parse.Runs blanks separator.toList ((write one).toList ++ rest) ())
+    (skipsEnd: Parse.Runs blanks [] [] ())
+    (ends: Parse.Declines token [])
+    (parses: ∀ (read: List (Parse.Located a)) => read.map .value = tokens → Parse.Runs parser read [] value):
+    Fail.toResult (() => Parse.tokens (tokens.map write |> .joinWith separator) (() => Parse.lexer blanks token) parser)
+      = Ok value :=
+  let steps := Parse.separatedSteps write separator tokens
+  let started: Parse.Runs blanks [] (Parse.lexerReads steps) () := match tokens, all with
+    | [], _ => skipsEnd
+    | [one, ..more], all =>
+      match Parse.separatedStepsStart write separator one more with
+        | Witness tail startsWith => rewrite startsWith then starts one tail all.left
+  Parse.runsTokensLexer
+    (tokens.map write |> .joinWith separator)
+    blanks
+    token
+    parser
+    []
+    steps
+    value
+    (Parse.separatedStepsReads write separator tokens)
+    started
+    (Parse.lexerRunsSeparated write separator blanks token good tokens all written readsLast readsNext skips skipsEnd
+        ends)
+    (parses _ (rewrite Parse.lexedStepsValues 0 steps, Parse.separatedStepsValues write separator tokens))
