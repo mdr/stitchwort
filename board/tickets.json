@@ -99687,7 +99687,7 @@
     {
       "id": 9175,
       "title": "stitchwort test FILE repeated a parse error after it was mended, until check --exact ran: seen once, not reduced",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -102854,7 +102854,7 @@
     {
       "id": 9353,
       "title": "A wrong last proof step: keep known failures between the whole-body passes (up to 24), by comparing all that they differ in; also check::pure_first asks the same goal twice, as written and unfolded, and unify::calls::afresh reads a stuck program back in full, a factor of 3 per step from 10 steps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102864,7 +102864,7 @@
       "epic": "diagnostics",
       "body": "Left by SW-9341 (1 Jan 2027), docs/proposals/error-retry-cost.md section 32. Now: 6 steps 40 M steps, 5 s; without a rewrite in the last step 149 M, 17 s; 10 steps 210 M, 24 s.",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": []
     },
     {
@@ -103135,7 +103135,7 @@
     {
       "id": 9369,
       "title": "Kept parts of proofs, stage 0: for a failing proof, count per pass the steps in parts that succeeded, in the one that failed and in the code that joins them (docs/proposals/refusal-cost-design.md 5.5)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103143,10 +103143,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Counting only, nothing changes for a user. Stop if joining code is over half the steps on most of the eight repros. With it: a line at the top of error-retry-cost.md that its sections 2 to 6 describe what was not built, and retries.rs's 'at most six' (it lists seven). Building stages 1 and 2 is Matt's to decide, with the counts.",
+      "body": "Counting only, nothing changes for a user. Stop if joining code is over half the steps on most of the eight repros. With it: a line at the top of error-retry-cost.md that its sections 2 to 6 describe what was not built, and retries.rs's 'at most six' (it lists seven). Building stages 1 and 2 is Matt's to decide, with the counts.\n\nCounted (section 7 of docs/proposals/refusal-cost-design.md): joining code is 55 to 99.5 % of the steps on all nine programs, proved parts at most 23 %, mostly under 1 %. So keeping proved parts (stage 2) is not built: orchestrator's call. Stage 1, known failures between passes, saves nothing on chains if a failure holds only under the same retries and about 97 % if under any; the truth lies between and is SW-9353's first step. The counting code stays on lane/SW-9369 (4a547b8648), not for main. Model result: Sonnet, worked, 92 min (est. 75).",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "4a547b8648"
+      ]
     },
     {
       "id": 9370,
