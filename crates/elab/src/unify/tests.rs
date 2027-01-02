@@ -1911,6 +1911,55 @@ fn a_sum_is_read_again_once_its_unknown_is_solved() {
     });
 }
 
+/// `k * ?m` stays the call, however large `k` is, and is the number, or the
+/// product, that it is once `?m` is solved: compared, and read as the second
+/// summand of a stuck sum (SW-9455). Against `k * t` it solves `?m := t`,
+/// which is the one solution, as `k` is over 0.
+#[test]
+fn a_multiple_of_an_unknown_waits_for_it() {
+    with_core_and_two(|e, _| {
+        let g = &e.unifier();
+        let def = |b: Builtin| Term::Def(g.env.registry().def(b).expect("bound"));
+        let add = g.env.registry().def(Builtin::Add).expect("Nat.add");
+        let number = |n: BigUint| Term::Nat(Rc::new(n));
+        let term =
+            |t: &Term| stitchwort_core::value::eval(g, &[Value::var_unmarked(0)], t).unwrap();
+        let times = |k: &BigUint, t: Term| {
+            term(&Term::app(
+                Term::app(def(Builtin::Mul), number(k.clone())),
+                t,
+            ))
+        };
+        let big = BigUint::from(1u32) << 64;
+        for k in [BigUint::from(3u32), big] {
+            let (m, _) = meta(g, &[]);
+            let product = times(&k, Term::Meta(m));
+            assert!(is_folded(g, &product), "{product:?}");
+            let sum = nat_add::call(add, Value::var_unmarked(0), product.clone());
+            assert!(reread_sum(g, &sum).unwrap().is_none(), "stuck on ?m");
+            let trail = g.store.meta_trail.borrow().len();
+            // Solved by a number.
+            g.store.solve_meta(m, term(&number(2u32.into())));
+            let twice = term(&number(&k * 2u32));
+            assert!(stitchwort_core::value::conv(g, 1, &product, &twice).unwrap());
+            assert!(unify(g, 1, &product, &twice).unwrap());
+            let read = reread_sum(g, &sum)
+                .unwrap()
+                .expect("read once it is solved");
+            let (known, _) = native::view(g, &read).unwrap();
+            assert_eq!(known, &k * 2u32);
+            undo_since(g, trail);
+            // Solved by comparing it with another product, by an unknown that
+            // may mention the variable.
+            let (m, unknown) = meta(g, &[0]);
+            let product = times(&k, Term::app(Term::Meta(m), Term::Var(0)));
+            let other = times(&k, Term::Var(0));
+            assert!(unify(g, 1, &product, &other).unwrap());
+            assert!(stitchwort_core::value::conv(g, 1, &unknown, &Value::var_unmarked(0)).unwrap());
+        }
+    });
+}
+
 /// A stuck unfolding is made again once its unknown is solved, with nothing
 /// taken back between (SW-8755): in `x + count ?b`, `count ?b` has been unfolded,
 /// and was stuck, before `?b` is solved.
