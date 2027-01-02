@@ -104378,7 +104378,7 @@
     {
       "id": 9438,
       "title": "byDecision can't prove of a literal text that it holds no blank: Text.wordsJoin's premise for \"every\"",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104610,7 +104610,7 @@
     {
       "id": 9451,
       "title": "∃ (x ∈ xs) => P isn't decided, where ∀ (x ∈ xs) => P now is",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104629,7 +104629,7 @@
     {
       "id": 9452,
       "title": "if h: (∀ (n ∈ [1, 2]) => n < 3) is refused in a test: the numbers' type isn't settled yet",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104648,7 +104648,7 @@
     {
       "id": 9453,
       "title": "A remembered match arm that had drafted helpers may not be counted as such by an outer check (read in known_arms.rs, not reproduced)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104666,7 +104666,7 @@
     {
       "id": 9454,
       "title": "Trial 27: a job runner written with abilities of its own (clock, log, work that fails), handlers swapped in tests, and laws of handled code, from the guide alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104718,7 +104718,7 @@
     {
       "id": 9457,
       "title": "search: ?k ∉ ?m reads ?m as a list; Map.contains ?m ?k = False misses the law; List.find ?xs ?p = None ranks internal lemmas first",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104736,7 +104736,7 @@
     {
       "id": 9458,
       "title": "Other callers of is_error_stand_in may take a failed definition for a sound one, as E-NO-INDUCT did",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104754,7 +104754,7 @@
     {
       "id": 9459,
       "title": "When a lemma that a function's termination relies on is wrong, its tests run on the reference evaluator without a word: 50 times slower",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104772,7 +104772,7 @@
     {
       "id": 9460,
       "title": "'Ask isn't in the abilities of the enclosing function' where it is: Emit.toList takes Emit alone, and Emit.toListIn isn't named",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104790,7 +104790,7 @@
     {
       "id": 9461,
       "title": "The function given to Fail.recover can't fail again: the error points at the wrong argument and names no way round",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104808,7 +104808,7 @@
     {
       "id": 9462,
       "title": "'a handler handles one ability' doesn't say what to do instead; and a false second error, unknown name e, after a refused data type",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104842,7 +104842,7 @@
     {
       "id": 9464,
       "title": "A law that splits let x := call () off under a handler: 65 lines of trial 27 copy the runner's body for want of it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
