@@ -1277,6 +1277,11 @@ pub struct Found {
 /// The theorems about a declaration (§5.5).
 #[derive(Serialize, Debug)]
 pub struct Theorems {
+    /// The definition these are about, where none mention the one asked for
+    /// and it is only a call of this one (`Std.Map.groupBy` for
+    /// `List.groupBy`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub of: Option<String>,
     /// How many mention it.
     pub total: usize,
     /// The first `--theorems N` of them: those named after it first, and of
@@ -1489,6 +1494,19 @@ impl Session {
             )
         });
         let total = found.len();
+        // A definition that only calls another is computed away where its
+        // theorems are used, so they are stated about that one.
+        if total == 0
+            && let Some(called) = target.and_then(|id| only_calls(g, id))
+        {
+            let called = g.def(called).path().to_string();
+            let (mut theorems, warnings) =
+                self.theorems_about(decls, (&called, None), within, scope, cap, command_extra)?;
+            if theorems.total > 0 {
+                theorems.of.get_or_insert(called);
+                return Ok((theorems, warnings));
+            }
+        }
         let shown: Vec<TheoremJson> = (found.into_iter().map(|(_, theorem)| theorem))
             .take(cap)
             .collect();
@@ -1499,6 +1517,7 @@ impl Session {
         );
         Ok((
             Theorems {
+                of: None,
                 total,
                 shown,
                 command,
@@ -1754,6 +1773,24 @@ fn def_named(g: &Ev, path: &str) -> Option<DefId> {
         .find(|id| &**g.def(*id).path() == path)
 }
 
+/// The definition that the body of `id` is a call of, with nothing but
+/// variables for its arguments.
+fn only_calls(g: &Ev, id: DefId) -> Option<DefId> {
+    let mut body = g.def(id).body()?.strip_loc();
+    while let Term::Lam(_, _, inner, _) = body {
+        body = inner.strip_loc();
+    }
+    let (head, args) = body.spine();
+    match head.strip_loc() {
+        Term::Def(called)
+            if *called != id && args.iter().all(|a| matches!(a.strip_loc(), Term::Var(_))) =>
+        {
+            Some(*called)
+        }
+        _ => None,
+    }
+}
+
 /// Whether `ty`, after its parameters, is an equation or an `Iff` whose left
 /// side is headed by definition `x`.
 fn rewrites(ty: &Term, x: DefId, iff: Option<DataId>) -> bool {
@@ -1938,16 +1975,24 @@ pub fn render_text(r: &Report, show_theorems: bool) -> String {
     if show_theorems && let Some(t) = &r.theorems {
         out.push('\n');
         let verb = if t.total == 1 { "mentions" } else { "mention" };
+        let it = match &t.of {
+            Some(called) => {
+                let called = shown(called);
+                out.push_str(&format!("`{}` is a call of `{called}`.\n", shown(&r.name)));
+                format!("`{called}`")
+            }
+            None => "it".to_string(),
+        };
         if t.total == 0 {
             out.push_str("Theorems: none mention it\n");
         } else if t.total > t.shown.len() {
             out.push_str(&format!(
-                "Theorems: {} {verb} it; {} shown\n",
+                "Theorems: {} {verb} {it}; {} shown\n",
                 t.total,
                 t.shown.len()
             ));
         } else {
-            out.push_str(&format!("Theorems: {} {verb} it\n", t.total));
+            out.push_str(&format!("Theorems: {} {verb} {it}\n", t.total));
         }
         let width = t.shown.iter().map(|x| shown(&x.name).len()).max();
         for x in &t.shown {

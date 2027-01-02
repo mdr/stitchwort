@@ -1,0 +1,47 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-SUBSET] Hint: write `∀ (x ∈ a) => x ∈ b` as `a ⊆ b`
+    ╭─[ goals/match-induct-membership.sw:11:11 ]
+    │
+ 11 │     (all: ∀ (name ∈ todo) => name ∈ m):
+    │           ─────────────┬─────────────  
+    │                        ╰─────────────── `a ⊆ b` says this shorter
+    │ 
+    │ Note: `a ⊆ b` is `∀ (x ∈ a) => x ∈ b`, the same term, so every hash is kept (docs/syntax.md, "Logic notation"); the quick fix "Write ⊆" does it
+────╯
+try: write ⊆
+[GOAL] Goal: in `someOnPath`
+    ╭─[ goals/match-induct-membership.sw:15:43 ]
+    │
+ 15 │     | eq2IfTrue open name rest free ih => ?
+    │                                           ┬  
+    │                                           ╰── m: Map Text Nat
+    │                                               todo: List Text
+    │                                               path: List Text
+    │                                               open: Set Text
+    │                                               name: Text
+    │                                               rest: List Text
+    │                                               free: name ∈ open
+    │                                               ih: (∀ (name1 ∈ m) => name1 ∈ open.remove name ∨ name1 ∈ path) → rest ⊆ m → count (open.remove name) rest = 1 → path ≠ []
+    │                                               apart: ∀ (name ∈ m) => name ∈ open ∨ name ∈ path
+    │                                               all: [name, ..rest] ⊆ m
+    │                                               ⊢ count (open.remove name) rest = 1 → path ≠ []
+    │ 
+    │ Note: 2 earlier hypotheses hidden by a later one of the same name (as a `match` or `rewrite … at` binds) aren't listed, as nothing shown mentions them
+────╯
+[GOAL] Goal: in `goalToo`
+    ╭─[ goals/match-induct-membership.sw:24:43 ]
+    │
+ 24 │     | eq2IfTrue open name rest free ih => ?
+    │                                           ┬  
+    │                                           ╰── todo: List Text
+    │                                               k: Text
+    │                                               open: Set Text
+    │                                               name: Text
+    │                                               rest: List Text
+    │                                               free: name ∈ open
+    │                                               ih: k ∈ open.remove name → count (open.remove name) rest = 0 → rest = []
+    │                                               ⊢ k ∈ open → count (open.remove name) rest = 0 → [name, ..rest] = []
+────╯

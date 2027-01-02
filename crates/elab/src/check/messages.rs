@@ -460,6 +460,10 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
+        let d = match crate::induct_match::fixed_note(self, expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         match self.shown_proposition_note(term, expected, found) {
             Some(note) => d.with_note(note),
             None => d,

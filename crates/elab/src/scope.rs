@@ -6077,6 +6077,7 @@ const MEANING_TABLE: &[(&str, &[&str], &[&str])] = &[
     ),
     ("Map", &["put", "set", "add"], &["insert"]),
     ("Map", &["delete", "erase"], &["remove"]),
+    ("Map", &["modify", "update"], &["adjust", "alter"]),
     ("Map", &["entries", "items", "toArray"], &["toList"]),
     ("Map", &["getOrDefault", "findWithDefault"], &["getOr"]),
     ("Nat", &["plus", "sum"], &["add"]),
@@ -6333,6 +6334,10 @@ mod tests {
                 "{namespace}.{written}"
             );
         }
+        assert_eq!(
+            meaning_suggestions("Std.Map", "modify", |_| true),
+            ["adjust", "alter"]
+        );
         // Only a name that is declared is suggested.
         assert!(meaning_suggestions("Std.Text", "toUpper", |_| false).is_empty());
     }

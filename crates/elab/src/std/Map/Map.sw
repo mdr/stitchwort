@@ -1931,6 +1931,17 @@ theorem Map.containsInsertKeeps ∀ [auto ord: Ord k] (m: Map k v) (key: k) (val
     | True => rewrite same.read then Map.containsInsertSame m key value
     | False => rewrite Map.getInsertOther m key value other same.read then there
 
+--| After an insert, a map has exactly the key inserted and the keys it had before.
+theorem Map.containsInsertIff ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (other: k):
+    (other ∈ Map.insert m key value) ↔ (other = key ∨ other ∈ m) :=
+  {
+    forward = held =>
+      if same: other = key then Inl same else Inr (rewrite Map.getInsertOther m key value other same at held then held),
+    backward = match
+      | Inl same => rewrite same then Map.containsInsertSame m key value
+      | Inr there => Map.containsInsertKeeps m key value other there
+  }
+
 theorem Map.getRemove ∀ [auto ord: Ord k] (m: Map k v) (key: k): Map.get (Map.remove m key) key = None :=
   Map.indRaw [p := m' => Map.get (Map.remove m' key) key = None] (r => Map.Raw.getRemove key r) m
 

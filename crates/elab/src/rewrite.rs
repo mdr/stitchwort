@@ -2067,6 +2067,13 @@ fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Resul
     }
     let written_ty = ty.clone();
     while let Value::Pi(name, Icit::Explicit, domain, rest, _) = force(&g, ty.clone())? {
+        // `¬P`, where `P` is that a test is `True`, is the rule that it is
+        // `False` (`x ∉ s`, as `x ∈ s` is the rule that it is `True`).
+        if let Some((says_false, equation, _)) = crate::facts::other_value(cx, proof.clone(), &ty)?
+        {
+            (proof, ty) = (says_false, equation);
+            break;
+        }
         let meta = cx.fresh_meta_of(&domain);
         let value = cx.eval(&meta)?;
         premises.push(Premise {

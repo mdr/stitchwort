@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-induct-fixed-variable.sw:24:25 ]
+    │
+ 24 │       let here := first found
+    │                         ──┬──  
+    │                           ╰──── expected `walk less [n / 2] (total + n) = Some out`, but this has type `walk less [n / 2] (total + n) = Some inner`
+    │ 
+    │ Note: `out` was bound before this `match induct`, so it is the same in every case, and `first` is about that `out` only. To have it for any, say so in the statement: move `out` and the hypotheses about it into what is proved, `∀ (out: …) => … → …`, and take them in each case with `out … =>`
+────╯

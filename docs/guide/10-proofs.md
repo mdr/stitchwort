@@ -219,7 +219,7 @@ theorem regroup ∀ (xs ys zs: List Nat): ((xs ++ ys) ++ zs) ++ [] = xs ++ (ys +
 theorem joined ∀ (xs ys: List Nat) (h: xs ++ ys = ys): (xs ++ []) ++ ys = ys := rewrite repeatedly [List.appendNil]
 ```
 
-A rule is anything `rewrite` takes: a lemma with its arguments left open, a hypothesis, a `Bool` fact (which rewrites its test to `True`), or `<- p`; a definition's name, `f`, is one step of `f`. There is no default set of rules: every `rewrite repeatedly` lists its own, so a proof means the same thing until something it names changes. A rule that would fit its own result again forever, such as `Nat.addComm`, is refused; reordering a sum is `algebra`'s job. With `then t`, `t` proves what the rules leave, and `then ?` shows it as a goal. Since what is left depends on the rules, follow it with a closer that doesn't depend on its exact shape (`arithmetic`, `cases`) or state it (`then (t: P)`); otherwise the compiler warns. `stitchwort goal --at` on a rule shows each rewrite it made, before and after.
+A rule is anything `rewrite` takes: a lemma with its arguments left open, a hypothesis, a `Bool` fact (which rewrites its test to `True`), the denial of one (`absent: x ∉ s`, for a set `s`, rewrites `x ∈ s` to `False`), or `<- p`; a definition's name, `f`, is one step of `f`. There is no default set of rules: every `rewrite repeatedly` lists its own, so a proof means the same thing until something it names changes. A rule that would fit its own result again forever, such as `Nat.addComm`, is refused; reordering a sum is `algebra`'s job. With `then t`, `t` proves what the rules leave, and `then ?` shows it as a goal. Since what is left depends on the rules, follow it with a closer that doesn't depend on its exact shape (`arithmetic`, `cases`) or state it (`then (t: P)`); otherwise the compiler warns. `stitchwort goal --at` on a rule shows each rewrite it made, before and after.
 
 Rules used together often can be named once, with a `rules` declaration, and listed by that name, alone or beside others. A set may name other sets. `rewrite repeatedly [rules] at h then t` rewrites the hypothesis `h` instead of the goal, as `rewrite … at h` does:
 
@@ -625,6 +625,8 @@ theorem totalAtLeastZero ∀ (pile: Pile): pile.total ≥ 0 := match induct pile
   | eq1 => arithmetic
   | eq2 weight rest ih => arithmetic
 ```
+
+The induction hypotheses are about the theorem's other variables as they are. If an inner call gives another value than the whole does, in `walk todo sum = Some out` say, a hypothesis about `out` is no use for it. Put such a variable after the colon, `theorem grows ∀ (todo: List Nat) (sum: Nat): ∀ (out: Nat) => walk todo sum = Some out → sum ≤ out`, and each hypothesis holds for any `out`; the cases then take it, `| eq1 total => out ran => …` (`examples/accept/match-induct-varied-variable.sw`).
 
 `match induct (f args) with ?` (nothing after the `?`) lists every case of `f` with its variables, hypotheses and goal, to start from; copy the case names and binder names it shows into alternatives.
 

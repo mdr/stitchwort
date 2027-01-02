@@ -4334,8 +4334,7 @@ impl crate::queue::Check for Append {
     }
 
     fn display(&self, cx: &Ctx) -> Option<String> {
-        let a = cx.show(&cx.eval(&self.a).ok()?);
-        let b = cx.show(&cx.eval(&self.b).ok()?);
+        let (a, b) = (cx.show_written(&self.a), cx.show_written(&self.b));
         Some(format!("({a} ++ {b})"))
     }
 }

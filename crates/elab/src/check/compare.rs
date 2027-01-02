@@ -1054,7 +1054,7 @@ pub(super) struct Decide {
 impl crate::queue::Check for Decide {
     fn display(&self, cx: &Ctx) -> Option<String> {
         // The proposition, as written where a `Bool` is expected.
-        Some(cx.show(&cx.eval(&self.term).ok()?))
+        Some(cx.show_written(&self.term))
     }
 
     fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
@@ -1111,10 +1111,7 @@ pub(super) struct DecideTerm {
 
 impl crate::queue::Check for DecideTerm {
     fn display(&self, cx: &Ctx) -> Option<String> {
-        Some(format!(
-            "(decision of {})",
-            cx.show(&cx.eval(&self.term).ok()?)
-        ))
+        Some(format!("(decision of {})", cx.show_written(&self.term)))
     }
 
     fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {

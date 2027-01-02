@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DECREASING] Error: can't show `n < n` here, which `decreasing n` needs for this call
+   ╭─[ reject/match-induct-failed-definition.sw:9:25 ]
+   │
+ 9 │   if n == 0 then 0 else sink (n - 0)
+   │                         ─────┬─────  
+   │                              ╰─────── this recursive call
+   │ 
+   │ Note: give a proof with `[decreasing := …]`, or test it with `if n < n then … else …`
+───╯

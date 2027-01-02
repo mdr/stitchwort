@@ -42,7 +42,9 @@ use stitchwort_core::{Icit, Name, Term, Value};
 use stitchwort_syntax::ast::{Bracket, Expr, InductAlt};
 use stitchwort_syntax::{Diagnostic, Span};
 
-use crate::check::{Ctx, Result, check, infer, insert, quote_unfolded};
+use crate::check::{
+    Ctx, Result, check, infer, insert, quote_folded, quote_unfolded, within_read_work,
+};
 use crate::lift;
 use crate::matching::{free_levels, is_var, same_shifted, same_shifted_but_proofs};
 
@@ -165,6 +167,38 @@ impl Abstract<'_> {
     }
 }
 
+/// `abstracted`, which [`Abstract`] made of `ty` read back unfolded, with the
+/// definitions in it as `ty` has them where that is the same type: `x ∈ s`,
+/// not the `match` it stands for, which has no reading and which no one wrote.
+///
+/// The call is looked for in the unfolded type, since a definition may hide
+/// one. So the type as written, abstracted in the same way, is taken only if
+/// unfolding it gives `abstracted`, and where that is found within the steps
+/// of a read-back ([`within_read_work`]).
+fn as_written(
+    cx: &Ctx,
+    abs: &Abstract<'_>,
+    call: &Term,
+    ty: &Value,
+    abstracted: Term,
+) -> Result<Term> {
+    let g = cx.g();
+    let budget = &g.machine.budget;
+    let too_large = budget.take_too_large();
+    let written = within_read_work(&g, || -> Result<Option<Term>> {
+        let written = Abstract { call, ..*abs }.apply(&g, &quote_folded(&g, abs.base, ty)?)?;
+        let unfolded = quote_unfolded(&g, abs.depth, &cx.eval(&written)?)?;
+        Ok(same_shifted(&unfolded, &abstracted, 0, 0).then_some(written))
+    });
+    budget.take_too_large();
+    budget.set_too_large(too_large);
+    match written {
+        Ok(written) => Ok(written.flatten().unwrap_or(abstracted)),
+        Err(_) if budget.exhausted().is_none() => Ok(abstracted),
+        Err(e) => Err(e),
+    }
+}
+
 /// Whether `t`, under `under` binders, is `call`; with `but_proofs`, up to
 /// its proof arguments: the call's own may be one the search found, and the
 /// goal's another.
@@ -284,6 +318,11 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     let (call_term, call_ty) = infer(cx, call)?;
     let (call_term, _) = insert(cx, call_term, call_ty)?;
     let mut call_normal = quote_unfolded(&g, base, &cx.eval(&call_term)?)?;
+    if let Term::Def(f) = call_term.spine().0.strip_loc()
+        && cx.e.has_error(*f)
+    {
+        return Err(crate::module::failed_name(&head));
+    }
     // `f.induct`.
     let induct_name = stitchwort_syntax::ast::Name {
         text: format!("{}.induct", head.text),
@@ -510,6 +549,7 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
         .with_note(format!("the cases are {}", list(&expected))));
     }
     // The motive.
+    let call_written = quote_folded(&g, base, &cx.eval(&call_term)?)?;
     let goal_term = quote_unfolded(&g, base, goal)?;
     let type_terms: Vec<Term> = (0..base)
         .map(|l| quote_unfolded(&g, base, &cx.types[l]))
@@ -534,6 +574,16 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
             copied.push(l);
         }
     }
+    // Those that stay as they are in every case, which the hypotheses that the
+    // cases are given mention.
+    let mut fixed: Vec<usize> = (copied.iter().map(|&l| &type_terms[l]))
+        .chain([&goal_term])
+        .flat_map(|t| free_levels(t, base))
+        .filter(|l| !levels.contains(l) && !copied.contains(l) && is_var(&cx.env[*l], *l))
+        .collect();
+    fixed.sort_unstable();
+    fixed.dedup();
+    let fixed: Rc<[usize]> = fixed.into();
     let mark = cx.mark();
     // The statement as written, where the goal is it ([`Ctx::statement`]).
     // Without one, the goal as written: a case's own type is the motive at
@@ -576,6 +626,7 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
                 map: &map,
             };
             let ty = abs.apply(&g, &type_terms[l])?;
+            let ty = as_written(cx, &abs, &call_written, &cx.types[l].clone(), ty)?;
             let value = cx.eval(&ty)?;
             cx.bind_hidden(cx.names[l].clone(), value);
             map.insert(l, depth);
@@ -590,7 +641,8 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
             result,
             map: &map,
         };
-        let mut body = abs.apply(&g, &goal_term)?;
+        let body = abs.apply(&g, &goal_term)?;
+        let mut body = as_written(cx, &abs, &call_written, goal, body)?;
         // Only the targets and the premises are replaced: the call stays,
         // with the case's targets in it (`countAbove k [x, ..xs]`).
         let stated_body = stated.as_ref().and_then(|t| {
@@ -646,7 +698,7 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
             &cases[i],
             &induct_name.text,
             (&dom, &dom_shape),
-            &copied,
+            (&copied, &fixed),
             &shape,
         );
         cx.e.goals.borrow_mut().alternative = saved;
@@ -696,6 +748,80 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
         ));
     }
     Ok(term)
+}
+
+/// What a case of a `match induct` has that is about variables bound outside
+/// it, by level: for the note of [`fixed_note`].
+pub(crate) struct Fixed {
+    /// The variables that the induction leaves as they are in every case, and
+    /// that its hypotheses may mention.
+    variables: Rc<[usize]>,
+    /// The case's induction hypotheses.
+    hypotheses: Vec<usize>,
+}
+
+/// The note where something of type `found` was given for `expected`, a
+/// premise of an induction hypothesis about one of the variables that stay
+/// fixed, and differs from it just there: `… = Some out` is wanted, and the
+/// inner call gave `Some inner`. The hypothesis holds only for that variable,
+/// as it was bound outside the induction (SW-9447).
+pub(crate) fn fixed_note(cx: &Ctx, expected: &Value, found: &Value) -> Option<String> {
+    let fixed = cx.fixed_in_case.as_ref()?;
+    let (g, level) = (cx.g(), cx.level());
+    let folded = |value: &Value| quote_folded(&g, level, value).ok();
+    let (wanted, given) = (folded(expected)?, folded(found)?);
+    let Term::Var(ix) = only_difference(&wanted, &given)?.0 else {
+        return None;
+    };
+    let l = level.checked_sub(*ix + 1)?;
+    if !fixed.variables.contains(&l) {
+        return None;
+    }
+    let of = fixed.hypotheses.iter().copied().find(|&h| {
+        let mut ty = cx.types[h].clone();
+        while let Ok(Value::Pi(_, _, premise, rest, _)) = force(&g, ty) {
+            if folded(&premise).is_some_and(|premise| same_shifted(&premise, &wanted, 0, 0)) {
+                return true;
+            }
+            let Ok(rest) = rest.apply(&g, Value::dummy_var()) else {
+                return false;
+            };
+            ty = rest;
+        }
+        false
+    })?;
+    let names = cx.shown_names(false);
+    let (v, hypothesis) = (&names[l], &names[of]);
+    Some(format!(
+        "`{v}` was bound before this `match induct`, so it is the same in every case, and \
+         `{hypothesis}` is about that `{v}` only. To have it for any, say so in the statement: \
+         move `{v}` and the hypotheses about it into what is proved, `∀ ({v}: …) => … → …`, and \
+         take them in each case with `{v} … =>`"
+    ))
+}
+
+/// The parts of `a` and `b` where alone they differ: the smallest, going down
+/// through calls, constructors and equations. `None` if they are the same.
+fn only_difference<'a>(a: &'a Term, b: &'a Term) -> Option<(&'a Term, &'a Term)> {
+    let (mut a, mut b) = (a.strip_loc(), b.strip_loc());
+    if same_shifted(a, b, 0, 0) {
+        return None;
+    }
+    loop {
+        let pairs: Vec<(&Term, &Term)> = match (a, b) {
+            (Term::App(f, x, _), Term::App(h, y, _)) => vec![(f, h), (x, y)],
+            (Term::Ctor(d, c, xs), Term::Ctor(e, k, ys)) if (d, c) == (e, k) => {
+                xs.iter().zip(ys).map(|(x, y)| (&**x, &**y)).collect()
+            }
+            (Term::Eq(_, l, r), Term::Eq(_, m, s)) => vec![(l, m), (r, s)],
+            _ => return Some((a, b)),
+        };
+        let mut apart = pairs.into_iter().filter(|(x, y)| !same_shifted(x, y, 0, 0));
+        match (apart.next(), apart.next()) {
+            (Some((x, y)), None) => (a, b) = (x.strip_loc(), y.strip_loc()),
+            _ => return Some((a, b)),
+        }
+    }
 }
 
 /// An alternative as written, `` `eq3 _ ih` ``.
@@ -847,7 +973,7 @@ fn alternative(
     case: &(Name, Vec<Name>),
     induct: &str,
     (ty, shape_ty): (&Value, &Value),
-    copied: &[usize],
+    (copied, fixed): (&[usize], &Rc<[usize]>),
     shape: &Shape,
 ) -> Result<Term> {
     let (_, own) = case;
@@ -875,7 +1001,8 @@ fn alternative(
         let mut cur = ty.clone();
         let mut cur_shape = shape_ty.clone();
         let mut named = Vec::new();
-        for b in &alt.binders {
+        let mut hypotheses = Vec::new();
+        for (b, own) in alt.binders.iter().zip(own) {
             let Value::Pi(name, icit, dom, cod, _) = force(&g, cur)? else {
                 unreachable!("counted")
             };
@@ -889,6 +1016,9 @@ fn alternative(
             } else {
                 cx.bind(&b.text, (*dom).clone());
                 named.push((cx.level() - 1, b.span));
+                if own.starts_with("ih") {
+                    hypotheses.push(cx.level() - 1);
+                }
             }
             lams.push((shown, icit));
             cur = cod.apply(&g, cx.last_var())?;
@@ -915,7 +1045,13 @@ fn alternative(
         let for_case =
             (shape.for_case(cx, &cur_shape, copied, &premises, alt.body.span())).map(Rc::new);
         let saved = std::mem::replace(&mut cx.statement, for_case);
+        let in_case = Some(Rc::new(Fixed {
+            variables: fixed.clone(),
+            hypotheses,
+        }));
+        let outside = std::mem::replace(&mut cx.fixed_in_case, in_case);
         let checked = check(cx, &alt.body, &cur);
+        cx.fixed_in_case = outside;
         cx.statement = saved;
         let mut body = checked?;
         for (name, icit) in lams.into_iter().rev() {
