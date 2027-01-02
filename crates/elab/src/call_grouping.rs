@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::ProofMark;
-use stitchwort_core::value::conv;
+use stitchwort_core::value::{conv, force};
 use stitchwort_core::{Icit, Term, Value};
 
 use crate::check::{Ctx, Result};
@@ -40,6 +40,9 @@ fn grouped_apart(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<String>> {
     let Some(bind) = cx.g().env.registry().def(Builtin::Bind) else {
         return Ok(None);
     };
+    if makes_no_call(cx, a)? && makes_no_call(cx, b)? {
+        return Ok(None);
+    }
     let mut nested = Nested {
         bind,
         named: Vec::new(),
@@ -69,6 +72,23 @@ fn grouped_apart(cx: &Ctx, a: &Value, b: &Value) -> Result<Option<String>> {
          computing to the same call named first. Give each such call a line of its own, `let x := \
          …`, and use `x` in the expression: written so on both sides, they are equal"
     )))
+}
+
+/// Whether `side` is a number or a text, or the statement that two of those are
+/// equal, which has no computation in it. To write it out as a term takes again
+/// the steps of each call in it, which comparing it has taken already.
+fn makes_no_call(cx: &Ctx, side: &Value) -> Result<bool> {
+    let g = cx.g();
+    let plain = |side: &Value| {
+        Ok::<_, stitchwort_syntax::Diagnostic>(matches!(
+            force(&g, side.clone())?,
+            Value::Nat(_) | Value::NatAdd(..) | Value::Chars(_)
+        ))
+    };
+    match force(&g, side.clone())? {
+        Value::Eq(_, a, b) => Ok(plain(&a)? && plain(&b)?),
+        side => plain(&side),
+    }
 }
 
 /// The `bind`s of a `bind` found so far: the definitions they were in, as
