@@ -101,14 +101,14 @@ theorem List.combinationsMemLength ∀ (xs ys: List a)
         (List.combinationsMemLength xs [y, ..ys] h)
 
 --| A subsequence of `xs` of length `k` is one of its combinations of `k`.
-theorem List.combinationsMem ∀ (xs ys: List a) (k: Nat)
+theorem List.memCombinationsIntro ∀ (xs ys: List a) (k: Nat)
     (sub: List.Subsequence ys xs)
     (len: List.length ys = k):
     ys ∈ List.combinations xs k :=
   rewrite <- len then List.combinationsMemLength xs ys sub
 
 --| A combination of `k` elements of `xs` has `k` elements and is a subsequence of `xs`.
-theorem List.memCombinations ∀ (xs: List a) (k: Nat) (ys: List a)
+theorem List.memCombinationsElim ∀ (xs: List a) (k: Nat) (ys: List a)
     (h: ys ∈ List.combinations xs k):
     (List.length ys = k) ∧ (List.Subsequence ys xs) :=
   match xs, k, h with
@@ -121,11 +121,21 @@ theorem List.memCombinations ∀ (xs: List a) (k: Nat) (ys: List a)
         (List.combinations xs (Succ k))
         m with
         | Inl inMap => Exists.elim (List.memMapElim (zs => [x, ..zs]) ys (List.combinations xs k) inMap) (zs both =>
-          match List.memCombinations xs k zs both.left with
+          match List.memCombinationsElim xs k zs both.left with
             | Both len sub => rewrite <- And.right both then Both (Eq.cong Succ len) (Inl (Both byComputing sub)))
         | Inr inRest =>
-          match List.memCombinations xs (Succ k) ys inRest with
+          match List.memCombinationsElim xs (Succ k) ys inRest with
             | Both len sub => Both len (List.subsequenceCons x ys xs sub)
+
+--| The choices of `k` from `xs` are the subsequences of `xs` of length `k`:
+--| [`List.memCombinationsElim`] and [`List.memCombinationsIntro`] as one
+--| statement.
+theorem List.memCombinations ∀ [xs: List a] [k: Nat] [ys: List a]:
+    ys ∈ List.combinations xs k ↔ List.length ys = k ∧ List.Subsequence ys xs :=
+  {
+    forward = member => List.memCombinationsElim xs k ys member,
+    backward = both => List.memCombinationsIntro xs ys k both.right both.left
+  }
 
 --| Taking apart a choice from `Cons x rest`: it starts with `x` and continues with a choice
 --| from `rest` of one fewer, or it is a choice from `rest`. (Each way round.)

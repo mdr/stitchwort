@@ -280,6 +280,28 @@ pub(super) fn reading_further(
         }
         lib.further.set(Further::Met);
     }
+    // What `allowed_alone` has to offer is only for a check that nothing else
+    // was noted for, so a type that is met and doesn't help mustn't be noted:
+    // the order of two dates in scope hid what `Int.toNat` is (SW-9428).
+    if cx.e.decl.further.nothing_noted() {
+        let before = crate::known_arms::taken(cx.e);
+        lib.further.set(Further::Read);
+        snapshot.restore(cx);
+        snapshot = crate::undo::Snapshot::take(cx);
+        let budget = &cx.g().machine.budget;
+        let (tried, took) = budget.apart(|| within_try(cx, HINT_TRY, |cx| prove(cx)));
+        lib.further.set(Further::Met);
+        crate::known_arms::leave_out_since(cx.e, before);
+        match tried {
+            Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+            Some(Err(e)) => {
+                cx.e.decl.further.tried_first(took);
+                return Err(e);
+            }
+            // The second check's to take, or to give more steps.
+            Some(Ok(_)) | None => {}
+        }
+    }
     let total = crate::known_arms::steps(cx.e);
     let Some(work) = (cx.e.decl.further).allowed(at, total, HINT_TRY.work) else {
         return Err(first);

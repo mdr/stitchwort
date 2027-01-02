@@ -298,7 +298,7 @@ fn arithmetic_reads_a_type_of_one_number_in_the_second_check_only() {
          theorem not ∀ {SIZES}: n ≤ 5 := arithmetic\n"
     ));
     assert_eq!(errors, ["E-ARITHMETIC"]);
-    assert_eq!(further, ["fired", "rescued", "fired", "failed again"]);
+    assert_eq!(further, ["fired", "rescued"]);
 }
 
 #[test]
@@ -322,12 +322,36 @@ fn arithmetic_bounds_a_quotient_only_where_nothing_else_was_left() {
     assert_eq!(errors, [""; 0]);
     assert_eq!(further, ["fired", "rescued"]);
     let (errors, further) = load(&format!(
-        "{DATE}theorem both ∀ {SIZES} (m p: Nat): n ≤ 6 :=\n  \
-         let quotient: m / p * p ≤ m := arithmetic\n  \
+        "{DATE}theorem both ∀ {SIZES} (m p: Nat): m / p * p ≤ m :=\n  \
+         let six: n ≤ 6 := arithmetic\n  \
          arithmetic\n"
     ));
     assert_eq!(errors, ["E-ARITHMETIC"]);
     assert!(!further.iter().any(|l| l == "rescued"), "{further:?}");
+}
+
+/// Dates whose order is no help to an `arithmetic`, and a call of a method of
+/// a difference, leave nothing for the second check (SW-9428).
+#[test]
+fn arithmetic_notes_only_what_helps() {
+    let whole = "m = m / p * p + m % p";
+    for program in [
+        format!("{DATE}theorem dates ∀ {SIZES} (m p: Nat): {whole} := arithmetic\n"),
+        format!(
+            "theorem named ∀ (x y: Int) (m p: Nat): {whole} :=\n  \
+             let size := (x - y).toNat\n  \
+             arithmetic\n"
+        ),
+    ] {
+        let (errors, further) = load(&program);
+        assert_eq!(errors, [""; 0], "{program}");
+        assert_eq!(further, ["fired", "rescued"], "{program}");
+    }
+    let (errors, further) = load(&format!(
+        "{DATE}theorem wrong ∀ {SIZES}: n ≤ 5 := arithmetic\n"
+    ));
+    assert_eq!(errors, ["E-ARITHMETIC"]);
+    assert_eq!(further, [""; 0]);
 }
 
 /// At the place that needs no further search, `g` is given a sum that is a

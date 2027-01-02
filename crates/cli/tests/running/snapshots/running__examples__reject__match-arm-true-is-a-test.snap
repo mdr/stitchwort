@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-arm-true-is-a-test.sw:18:100 ]
+    │
+ 18 │ theorem use ∀ (rule: Nat) (last: Date) (h: Fits rule (Until last)): last.year ≤ 9999 := small last h.right
+    │                                                                                                    ───┬───  
+    │                                                                                                       ╰───── this has the `found` type below
+    │ 
+    │ Note 1: expected: 1 ≤ last.year ∧ last.year ≤ 9999
+    │            found: ((Std.Int.decLessEq 1 (if … / 153 ≤ 9 then (… + …, 3 + …, Succ …) else (… + …, … - 9, Succ …)).fst).andThen (_ => (if … ≤ 9 then (…, …, …) else (…, …, …)).fst.decLessEq 9999)).holds
+    │ 
+    │ Note 2: this is the test fact `((Std.Int.decLessEq 1 (if … / 153 ≤ 9 then (… + …, 3 + …, Succ …) else (… + …, … - 9, Succ …)).fst).andThen (_ => (if … ≤ 9 then (…, …, …) else (…, …, …)).fst.decLessEq 9999)).holds`, which reads as `1 ≤ (if … / 153 ≤ 9 then (… + …, 3 + …, Succ …) else (… + …, … - 9, Succ …)).fst ∧ (if … / 153 ≤ 9 then (… + …, 3 + …, Succ …) else (… + …, … - 9, Succ …)).fst ≤ 9999`: add `.read` to use it as that. It is a test, a `Bool`, if it is from a `match` in `Fits` where an arm is `True`: with `Unit` there, the proposition that always holds, the `match` is a proposition
+────╯

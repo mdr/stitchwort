@@ -638,6 +638,20 @@ theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b) (m:
       let (x, member, same) := List.memMapElim f y xs.tail inTail
       (x, NonEmptyList.tailMem xs x member, same)
 
+--| The image of a member is in the mapped list.
+theorem NonEmptyList.memMapIntro ∀ (xs: NonEmptyList a) (x: a) (member: x ∈ xs) (f: a → b): f x ∈ xs.map f :=
+  match member with
+    | Inl same => Inl (Eq.cong f same)
+    | Inr inTail => Inr (List.memMapIntro xs.tail x inTail f)
+
+--| What a mapped list holds is the images of the members:
+--| [`NonEmptyList.memMapElim`] and [`NonEmptyList.memMapIntro`] as one
+--| statement.
+theorem NonEmptyList.memMap ∀ [f: a → b] [y: b] [xs: NonEmptyList a]: (y ∈ xs.map f) ↔ (∃ (x ∈ xs) => f x = y) := {
+  forward = member => NonEmptyList.memMapElim xs f y member,
+  backward = found => Exists.elim found (x both => rewrite <- both.right then NonEmptyList.memMapIntro xs x both.left f)
+}
+
 --| `map`.
 
 --| Mapping twice maps the composition once (map fusion).
@@ -900,13 +914,13 @@ theorem NonEmptyList.sumByFlatten ∀ (xss: NonEmptyList (NonEmptyList a)) (f: a
 theorem NonEmptyList.memSort ∀ [auto ord: Ord a] (x: a) (xs: NonEmptyList a): x ∈ xs.sort ↔ x ∈ xs := {
   forward = m =>
     (NonEmptyList.memToList x xs).backward
-      (List.memPerm xs.sort.toList xs.toList
+      (List.memPermElim xs.sort.toList xs.toList
         (NonEmptyList.sortPerm xs)
         x
         ((NonEmptyList.memToList x xs.sort).forward m)),
   backward = m =>
     (NonEmptyList.memToList x xs.sort).backward
-      (List.memPerm xs.toList xs.sort.toList
+      (List.memPermElim xs.toList xs.sort.toList
         (List.permSym xs.sort.toList xs.toList (NonEmptyList.sortPerm xs))
         x
         ((NonEmptyList.memToList x xs).forward m))

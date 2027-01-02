@@ -12,9 +12,9 @@ theorem memAllergens ∀ (list: FoodList) (allergen: Allergen): allergen ∈ lis
   let sorted := List.sortOnPerm all.unique .name
   {
     forward = member =>
-      List.memFlatMap.forward ((List.memUnique allergen all).forward (List.memPerm _ _ sorted allergen member)),
+      List.memFlatMap.forward ((List.memUnique allergen all).forward (List.memPermElim _ _ sorted allergen member)),
     backward = listed =>
-      List.memPerm _ _
+      List.memPermElim _ _
         (List.permSym _ _ sorted)
         allergen
         ((List.memUnique allergen all).backward (List.memFlatMap.backward listed))

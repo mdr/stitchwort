@@ -1433,8 +1433,7 @@ test "List.pairs count" := List.length (List.range 0 10).pairs == 45
 --| chooses by position: equal elements at different places are different
 --| choices. `xs.combinations 2` is `xs.pairs` as lists of two, and
 --| `xs.combinations 0` is `[[]]`. A choice is a subsequence of `xs` of length
---| `size`, and every such subsequence is a choice ([`List.memCombinations`],
---| [`List.combinationsMem`]).
+--| `size`, and every such subsequence is a choice ([`List.memCombinations`]).
 def List.combinations: (xs: List a) → (size: Nat) → List (List a)
   | _, Zero => [[]]
   | [], Succ _ => []

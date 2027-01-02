@@ -76,8 +76,11 @@
 //! is around it go on from that. So one asks [`Checks::allowed_alone`], which
 //! says yes only where the first check left nothing else for the second:
 //! without that way there would be no second check, and the definition would
-//! have failed. These do: `arithmetic` bounds `x / y * y` by `x`
-//! (`omega/remainder.rs`, SW-8015), says what `x.toNat` is (SW-8172) and uses
+//! have failed. So a tactic leaves the second check nothing that is no help:
+//! `arithmetic` reads the dates it meets in a try of its own first, and notes
+//! them only if that proves the goal ([`Checks::nothing_noted`], SW-9428).
+//!
+//! These ask it: `arithmetic` bounds `x / y * y` by `x` (`omega/remainder.rs`, SW-8015), says what `x.toNat` is (SW-8172) and uses
 //! up to twice as many arms above a last one (SW-7885); `arithmetic` as `auto`,
 //! `cases` and a premise of `rewrite` ask it takes more one-sided case splits
 //! than its depth (`omega/mod.rs`, `chains_further`, SW-8016); an `[auto]` argument
@@ -386,6 +389,20 @@ impl Checks {
                 Some(left.min(most))
             }
         }
+    }
+
+    /// Whether this is the first check and nothing is noted for the second yet,
+    /// but by [`Checks::allowed_alone`]: a tactic that would note something
+    /// then tries it first, as the note bars those others from the second
+    /// check. Not once such tries that failed have taken
+    /// [`FAILING_STEPS`]: then it is noted untried.
+    pub(crate) fn nothing_noted(&self) -> bool {
+        self.check.get() == Check::First && !self.left_more() && self.failing.get() < FAILING_STEPS
+    }
+
+    /// Notes that such a try failed, in `took` steps.
+    pub(crate) fn tried_first(&self, took: u64) {
+        self.failing.set(self.failing.get().saturating_add(took));
     }
 
     /// [`Checks::allowed`] for a way to go on that a definition which takes

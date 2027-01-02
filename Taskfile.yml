@@ -101,6 +101,8 @@ vars:
   # guide does, whatever INSTA_UPDATE or STITCHWORT_GUIDE_UPDATE is exported.
   NO_RECORD: 'INSTA_UPDATE=no STITCHWORT_GUIDE_UPDATE= BLESS='
   GUARD: '{{.ROOT_DIR}}/dev/memguard'
+  # What the tasks that record snapshots say when they aren't told which.
+  SNAP_WHAT: 'say which: NAME=<part of an example file name, or a comma-separated list> (EXAMPLES, which the tests read, is not read here)'
   # Times a step of a tier into the run's log, which dev/tier-report writes
   # up after the tier (docs/testing.md, "Tier reports").
   STEP: '{{.ROOT_DIR}}/dev/tier-step'
@@ -977,7 +979,7 @@ tasks:
         if [ -n '{{.LIMIT}}' ]; then export FUZZ_LIMIT='{{.LIMIT}}'; fi
         if [ -n '{{.DUMP}}' ]; then export FUZZ_DUMP='{{.DUMP}}'; fi
         env -u STITCHWORT_MEM_CAP_GB {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test extraction --no-run || exit $?
-        {{.GUARD}} --cap-gb 4 -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture {{.CLI_ARGS}} programs::
+        {{.NO_RECORD}} {{.GUARD}} --cap-gb 4 -- cargo nextest run --release -p stitchwort-cli --test extraction --no-capture {{.CLI_ARGS}} programs::
 
   fuzz:rewrites:
     desc: 'Accepted examples written another way that means the same, release (task fuzz:rewrites CASES=600 SEED=2)'
@@ -1140,7 +1142,10 @@ tasks:
       - 'UPDATE="{{.UPDATE}}" python3 -I dev/examples-mentioning {{.CLI_ARGS}}'
 
   snap:examples:
-    desc: 'Update the examples'' error-message snapshots (NAME=part of a file name, or a comma-separated list; all if unset), then list them'
+    desc: 'Update the examples'' error-message snapshots (NAME=part of a file name, or a comma-separated list; ALL=1 for every example), then list them'
+    preconditions:
+      - sh: '[ -n "{{.NAME}}" ] || [ "{{.ALL}}" = 1 ]'
+        msg: '{{.SNAP_WHAT}}; or ALL=1, which runs every example.'
     cmds:
       - 'INSTA_UPDATE=always STITCHWORT_TIER=all EXAMPLES="{{.NAME}}" {{.GUARD}} --cap-gb {{.MEM_CAP_ALL}} -- cargo nextest run --release -p stitchwort-cli --test running --no-fail-fast examples::'
       - git status --short -- '*.snap'
@@ -1182,7 +1187,7 @@ tasks:
 
   snap:hashes:
     deps: [quiet:gate]
-    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; it takes example file names, e.g. float-times, not snapshot names, e.g. extract-float-times; MOVED=1 BASE=PATH for those that another compiler makes otherwise; PRELUDE=1 for the prelude snapshot alone; without either, all of hash_stability:: for std changes), then list them'
+    desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; it takes example file names, e.g. float-times, not snapshot names, e.g. extract-float-times; MOVED=1 BASE=PATH for those that another compiler makes otherwise; PRELUDE=1 for the prelude snapshot alone; ALL=1 for all of hash_stability::), then list them'
     summary: |
       Records the new hashes into the `.snap` files and lists what changed.
       NAME is part of an example or project folder name: it takes example
@@ -1195,8 +1200,9 @@ tasks:
       if it is out of date are `hash_stability`'s `examples` and `projects`
       tests run, on those names alone, and built if need be. SOURCE=1 runs
       them with the whole library checked from source first (minutes, the same
-      hashes; see `task test:hashes --summary`). Without NAME it runs all of
-      `hash_stability::`, which is what a std change needs. PRELUDE=1 records
+      hashes; see `task test:hashes --summary`). Without NAME, PRELUDE=1 or
+      MOVED=1 it refuses, as `test:hashes` does; ALL=1 runs all of
+      `hash_stability::`, which loads the machine for long. PRELUDE=1 records
       the library's snapshot alone, by the compiler too, which checks the
       whole library from source (minutes), and shows `git diff --stat` of it,
       `crates/driver/tests/library/snapshots/
@@ -1212,6 +1218,9 @@ tasks:
 
       TEST_BINARY=PATH runs the tests of a `library` test binary built in
       another checkout from the same Rust sources instead.
+    preconditions:
+      - sh: '[ -n "{{.NAME}}" ] || [ "{{.PRELUDE}}" = 1 ] || [ "{{.MOVED}}" = 1 ] || [ "{{.ALL}}" = 1 ]'
+        msg: '{{.SNAP_WHAT}}; or PRELUDE=1 for the library; or MOVED=1 BASE=<an older compiler>; or ALL=1, which runs every hash test.'
     cmds:
       - |
         export INSTA_UPDATE=always STITCHWORT_TIER=all EXAMPLES='{{.NAME}}' NAME='{{.NAME}}' PRELUDE='{{.PRELUDE}}'
@@ -1280,9 +1289,8 @@ tasks:
       hash fail the test and writes no `.snap.new`, so a lane can check its
       work without touching the snapshots. Without NAME it refuses, since
       every hash snapshot is the whole hash suite; ALL=1 runs all of
-      `hash_stability::` (the prelude too), as `snap:hashes` without NAME
-      does. It runs under the all tier's memory cap, and
-      STITCHWORT_TEST_THREADS and NEXTEST_TEST_THREADS pass through if set.
+      `hash_stability::` (the prelude too), as `snap:hashes ALL=1` does.
+      It runs under the all tier's memory cap, and STITCHWORT_TEST_THREADS and NEXTEST_TEST_THREADS pass through if set.
       `task snap:hashes NAME=…` updates instead (and `task snap:hashes
       PRELUDE=1` updates the prelude snapshot alone).
     cmds:

@@ -1618,6 +1618,18 @@ fn find_or_block_with(
     {
         return Err(failed);
     }
+    if matches!(&result, Err(e) if !crate::undo::fatal(e))
+        && let Some((written, span)) = dotted(recv)
+        && let Some(d) = crate::equation_notes::unknown_branch(
+            cx,
+            &AstName {
+                text: format!("{written}.{}", field.text),
+                span: span.to(field.span),
+            },
+        )
+    {
+        return Err(d);
+    }
     result
 }
 

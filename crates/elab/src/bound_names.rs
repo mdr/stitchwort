@@ -55,9 +55,11 @@ use std::cell::RefCell;
 
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Head, force};
+use stitchwort_core::value::{Head, conv, force};
 use stitchwort_core::{DataId, Term, Value};
-use stitchwort_syntax::ast::{Bracket, Decl, Expr, LocalDef, Name, NodeKey, Pattern, Scrutinee};
+use stitchwort_syntax::ast::{
+    BinOp, Bracket, Decl, Expr, LocalDef, Name, NodeKey, Pattern, Scrutinee,
+};
 
 use crate::check::{Ctx, Result};
 use crate::effects::{self, HeadType, ParamSlot};
@@ -409,22 +411,53 @@ fn is_plain(cx: &Ctx, ty: &Value) -> Result<bool> {
 
 /// Whether `recv.field`, given `explicit` arguments, is known to give a plain
 /// value and to perform nothing, where the type of `recv` can't be read off
-/// but can be filled in ([`Binding::filled`]).
+/// but can be filled in ([`Binding::filled`]), or `recv` is arithmetic
+/// ([`operation_type`]).
 ///
 /// Asked at each call of a chain whose type can't be read off, so a chain that
 /// doesn't start at such a name is answered before any type is looked up
 /// (SW-8871).
 #[inline(never)]
 pub(crate) fn plain_field(cx: &Ctx, recv: &Expr, field: &Name, explicit: usize) -> Result<bool> {
-    if filled_root(recv).is_none() {
-        return Ok(false);
-    }
-    let Some(receiver) = filled_type_of(cx, recv)? else {
+    let receiver = match filled_root(recv) {
+        Some(_) => filled_type_of(cx, recv)?,
+        None => operation_type(cx, recv)?,
+    };
+    let Some(receiver) = receiver else {
         return Ok(false);
     };
     Ok(match filled_field(cx, recv, field, explicit, receiver)? {
         Some(ty) => is_plain(cx, &ty)?,
         None => false,
+    })
+}
+
+/// The type of `a + b`, `a - b` or `a * b`, which is that of both sides
+/// (`Add.add`, `Sub.sub` and `Mul.mul` are of `a → a → a`), where it can be read
+/// off both, or off one beside a number: `Int` for the receiver of
+/// `(b - c).toNat` (SW-9428). `None` for any other expression.
+fn operation_type(cx: &Ctx, expr: &Expr) -> Result<Option<Value>> {
+    // Depth: operators and brackets, whose nesting the parser limits.
+    let (a, b) = match expr {
+        Expr::Bracketed(inner, _) => return operation_type(cx, inner),
+        Expr::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul, a, b, _) => (a, b),
+        _ => return Ok(None),
+    };
+    let side = |side: &Expr| -> Result<ReadType> {
+        Ok(match operation_type(cx, side)? {
+            Some(ty) => ReadType {
+                ty: Some(ty),
+                ..ReadType::default()
+            },
+            None => read_type(cx, side)?,
+        })
+    };
+    let (a, b) = (side(a)?, side(b)?);
+    Ok(match (a.ty, b.ty) {
+        (Some(ty), Some(_)) if b.numeral && !a.numeral => Some(ty),
+        (Some(_), Some(ty)) if a.numeral && !b.numeral => Some(ty),
+        (Some(ty), Some(other)) if conv(&cx.g(), cx.level(), &ty, &other)? => Some(ty),
+        _ => None,
     })
 }
 

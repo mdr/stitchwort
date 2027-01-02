@@ -485,8 +485,83 @@ fn prove_bool(
             }
             _ => {}
         }
+        if truth.is_none()
+            && let Some(proof) = prove_same_tests(cx, lib, goal, l, r, extra, span)?
+        {
+            return Ok(proof);
+        }
     }
     prove_other(cx, lib, expected, goal, extra, span)
+}
+
+/// `goal`, an equation `l = r` of two tests, or of `True` or `False` with one
+/// (SW-9429): the second turned round, the first by cases on `l`, as `r` is
+/// what it is in each. `None` if it is of something else, and but in a further
+/// try ([`knowing_products`]), which it asks for.
+#[inline(never)]
+fn prove_same_tests(
+    cx: &mut Ctx,
+    lib: &Lib,
+    goal: &Value,
+    l: &Value,
+    r: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Option<Term>> {
+    if bool_form(cx, lib, l)?.is_none() || bool_form(cx, lib, r)?.is_none() {
+        return Ok(None);
+    }
+    if lib.products.get() == Products::Atoms {
+        lib.met.set(Met {
+            tests: true,
+            ..lib.met.get()
+        });
+        return Ok(None);
+    }
+    for (which, truth) in [(lib.tru, true), (lib.fls, false)] {
+        if is_ctor(cx, l, which)? {
+            let proof = prove_goal(cx, lib, &bool_is(cx, lib, r, truth)?, extra, span)?;
+            return Ok(Some(turned_round(cx, lib, r, l, proof)?));
+        }
+    }
+    let side = |cx: &mut Ctx, extra: &[Extra], truth: bool| {
+        let is = bool_is(cx, lib, r, truth)?;
+        let proof = prove_goal(cx, lib, &is, extra, span).map_err(|e| {
+            e.with_note(format!(
+                "in the case where the left side, `{}`, is `{}`",
+                cx.show(l),
+                if truth { "True" } else { "False" }
+            ))
+        })?;
+        let Value::Eq(ty, _, value) = &is else {
+            unreachable!("`bool_is` gives an equation")
+        };
+        let back = turned_round(cx, lib, r, value, proof)?;
+        let mut trans = Term::Def(builtin_def(cx, Builtin::EqTrans)?);
+        for hidden in [&**ty, l, &**value, r] {
+            trans = Term::app_icit(trans, cx.quote_folded(hidden)?, Icit::Implicit);
+        }
+        Ok(apps(trans, vec![Term::Var(0), back]))
+    };
+    let proof = by_cases(
+        cx,
+        lib,
+        l,
+        goal,
+        extra,
+        |cx, extra| side(cx, extra, true),
+        |cx, extra| side(cx, extra, false),
+    )?;
+    Ok(Some(proof))
+}
+
+/// `proof` of `x = y`, two `Bool`s, turned round.
+fn turned_round(cx: &Ctx, lib: &Lib, x: &Value, y: &Value, proof: Term) -> Result<Term> {
+    let mut flipped = Term::Def(builtin_def(cx, Builtin::EqFlipped)?);
+    for hidden in [&Value::Data(lib.bool, Vec::new().into()), x, y] {
+        flipped = Term::app_icit(flipped, cx.quote_folded(hidden)?, Icit::Implicit);
+    }
+    Ok(Term::app(flipped, proof))
 }
 
 /// [`prove_goal`] of a `goal` that isn't an equation it reads.

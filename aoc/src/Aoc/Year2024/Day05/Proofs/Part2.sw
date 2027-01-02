@@ -131,10 +131,10 @@ theorem orderUnique ∀ (precedes: Nat → Nat → Bool) (pages: List Nat)
     | [x, ..xs], [], inPages => Void.impossible (Nat.succNotZero (List.length xs) (List.permLength [x, ..xs] [] same))
     | [x, ..xs], [y, ..ys], Both inX inPages =>
       let heads: x = y :=
-        match List.memPerm [y, ..ys] [x, ..xs] (List.permSym [x, ..xs] [y, ..ys] same) y (Inl byComputing) with
+        match List.memPermElim [y, ..ys] [x, ..xs] (List.permSym [x, ..xs] [y, ..ys] same) y (Inl byComputing) with
           | Inl equal => equal
           | Inr yLater =>
-            match List.memPerm [x, ..xs] [y, ..ys] same x (Inl byComputing) with
+            match List.memPermElim [x, ..xs] [y, ..ys] same x (Inl byComputing) with
               | Inl equal => equal.flipped
               | Inr xLater =>
                 match equal: x == y with
@@ -179,7 +179,7 @@ theorem correctOrderingUnique ∀ (rules: List Rule) (update: Update)
         first.pages
         second.pages
         (List.allOfMem (page => page ∈ update.pages) first.pages (page isIn =>
-          List.memPerm first.pages update.pages firstSame page isIn))
+          List.memPermElim first.pages update.pages firstSame page isIn))
         (List.permTrans first.pages update.pages second.pages firstSame
           (List.permSym second.pages update.pages secondSame))
         (Eq.trans (inOrderRuleSays rules first) firstOrdered)

@@ -186,10 +186,10 @@ theorem Sql.Ordered.sortedSame ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db
     | [], [_, ..ys] => (Nat.zeroNotSucc ys.length (List.permLength _ _ same)).impossible
     | [_, ..xs], [] => (Nat.succNotZero xs.length (List.permLength _ _ same)).impossible
     | [x, ..xs], [y, ..ys] =>
-      let head: x = y := match List.memPerm _ _ (List.permSym _ _ same) y (Inl byComputing) with
+      let head: x = y := match List.memPermElim _ _ (List.permSym _ _ same) y (Inl byComputing) with
         | Inl is => is
         | Inr inXs =>
-          match List.memPerm _ _ same x (Inl byComputing) with
+          match List.memPermElim _ _ same x (Inl byComputing) with
             | Inl is => is.flipped
             | Inr inYs =>
               let level :=

@@ -189,14 +189,14 @@ theorem Sql.Query.allowedFrom ∀ [auto eq: DecEq row] (query: Sql.Query db row)
     (allowed: query.Allows state answer) (r: row)
     (given: r ∈ answer):
     r ∈ query.rows state :=
-  List.memPerm answer (query.rows state) allowed r given
+  List.memPermElim answer (query.rows state) allowed r given
 
 --| Every answer a database may give holds every row of the query.
 theorem Sql.Query.allowedAll ∀ [auto eq: DecEq row] (query: Sql.Query db row) (state: db) (answer: List row)
     (allowed: query.Allows state answer) (r: row)
     (found: r ∈ query.rows state):
     r ∈ answer :=
-  List.memPerm (query.rows state) answer (List.permSym answer (query.rows state) allowed) r found
+  List.memPermElim (query.rows state) answer (List.permSym answer (query.rows state) allowed) r found
 
 --| Every answer a database may give has as many rows as the model's.
 theorem Sql.Query.allowedLength ∀ (query: Sql.Query db row) (state: db)

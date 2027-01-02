@@ -25,6 +25,16 @@ theorem Nat.toTextAllDigits ∀ (n: Nat): n.toText.toList.all Char.isAsciiDigit 
 --| A number's decimal text has at least one character: `0` is written "0".
 theorem Nat.toTextNotEmpty ∀ (n: Nat): n.toText.toList ≠ [] := rewrite Char.toTextMap n then empty => byFacts
 
+--| A number's decimal text holds no blank, so it is one word of a line
+--| ([`Text.wordsJoin`]).
+theorem Nat.toTextNoWhitespace ∀ (n: Nat): ∀ (c ∈ n.toText.toList) => ¬c.isWhitespace := c member =>
+  Char.notWhitespaceOfDigit c (List.allMember _ _ (Nat.toTextAllDigits n) c member)
+
+--| A number's decimal text holds nothing but digits: no separator of a line is
+--| in it, as [`Text.splitJoin`] asks. `Nat.notMemToText n '|' byDecision`.
+theorem Nat.notMemToText ∀ (n: Nat) (c: Char) (other: ¬c.isAsciiDigit): c ∉ n.toText.toList := member =>
+  other (List.allMember _ _ (Nat.toTextAllDigits n) c member)
+
 --| A digit's character is not the minus sign.
 theorem Nat.digitCharNotMinus ∀ (d: Nat) (h: d ≤ 9): Nat.equal (Nat.digitChar d).toNat 45 = False := match d with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing

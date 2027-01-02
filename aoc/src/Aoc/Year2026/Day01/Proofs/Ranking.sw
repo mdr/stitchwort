@@ -110,8 +110,9 @@ theorem ranksOfPerm ∀ (ids: List ContainerId) (ranked: List (ContainerId, Nat)
     Ranks ids ranked :=
   let (listed, every, distinct) := idCountsRanks ids
   (
-    (id count inRanked => listed id count (List.memPerm ranked (idCounts ids) perm (id, count) inRanked)),
-    (id inIds => List.memPerm (idCounts ids) ranked (List.permSym _ _ perm) (id, occurrences ids id) (every id inIds)),
+    (id count inRanked => listed id count (List.memPermElim ranked (idCounts ids) perm (id, count) inRanked)),
+    (id inIds =>
+      List.memPermElim (idCounts ids) ranked (List.permSym _ _ perm) (id, occurrences ids id) (every id inIds)),
     List.distinctMapPerm ranked Pair.fst (idCounts ids) perm distinct
   )
 

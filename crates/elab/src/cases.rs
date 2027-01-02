@@ -6595,7 +6595,7 @@ fn take_apart(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     let mut lets = Vec::new();
     for (level, i, a, field_ty, fact) in facts {
         let proof = field_proof(cx, level, i, &a, &field_ty)?;
-        let fact_term = cx.quote_or_written(&fact)?;
+        let fact_term = cx.quote_within(FIELD_STEPS, &fact)?;
         run.facts.set(run.facts.get() + 1);
         let name = format!("{FACT}{}", run.facts.get());
         run.injected.borrow_mut().push(Name::from(name.as_str()));
@@ -6610,6 +6610,10 @@ fn take_apart(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     }
     Ok(Some(body))
 }
+
+/// The steps that computing a side of a field's equation may take to be written
+/// out in its proof ([`Ctx::quote_within`]): past them its calls stay calls.
+const FIELD_STEPS: u64 = 20_000;
 
 /// The proof that field `i` of the constructor equation at `level` has
 /// equal sides, `a = b` (`a` the left side's field, of type `field_ty`):
@@ -6627,7 +6631,7 @@ fn field_proof(cx: &mut Ctx, level: usize, i: usize, a: &Value, field_ty: &Value
         unreachable!("a constructor")
     };
     // `case y of C … fi … => fi | _ => a`, under each branch's fields.
-    let a_term = cx.quote_or_written(a)?;
+    let a_term = cx.quote_within(FIELD_STEPS, a)?;
     let mut branches = Vec::new();
     for (k, ctor) in data.ctors().iter().enumerate() {
         let fields = ctor.fields.len();

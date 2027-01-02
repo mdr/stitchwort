@@ -35,6 +35,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import built  # noqa: E402
 import cost  # noqa: E402
+import niceness  # noqa: E402
 
 ROOT = built.ROOT
 
@@ -123,7 +124,7 @@ def main():
     times, library = cost.known_times(), cost.library([package])
     cost.say(cost.how_many(ids, times, stale=False),
              cost.long_ones(ids, times, cold=library is not None), library)
-    os.nice(19)
+    niceness.lowest()
     print(f"run-test: {binary}", file=sys.stderr, flush=True)
     code = run(*tests, *exact, "--test-threads", env["STITCHWORT_TEST_THREADS"]).returncode
     tell_unknown()

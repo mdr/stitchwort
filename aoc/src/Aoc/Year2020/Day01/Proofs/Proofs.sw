@@ -232,7 +232,7 @@ theorem part2Complete ∀ (entries: List Nat) (answer: Nat)
   match List.memMapElim (.product) answer _ isAnswer with
     | Witness choice (Both chosen made) =>
       let kept := List.memFilterElim _ _ chosen
-      let length := (List.memCombinations entries 3 choice kept.left).left
+      let length := (List.memCombinationsElim entries 3 choice kept.left).left
       match choice, length with
         | [a, b, c], threeLong => none =>
           match triple: findTriple 2020 entries with

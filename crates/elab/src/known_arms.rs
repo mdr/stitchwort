@@ -65,6 +65,8 @@
 //!   around it (`rewrite::Places`);
 //! - the `match`es whose equations it wanted ([`Wanted`]), which are checked
 //!   again with them;
+//! - the test facts it built ([`crate::build::Builds::made`]), which a note
+//!   beside an error inside one tells of;
 //! - the notes of its tactics that had more to try, which decide whether the
 //!   whole is checked again with them trying further ([`crate::further`]). An
 //!   arm in which such a try ran out of steps isn't kept: it may be allowed
@@ -73,6 +75,14 @@
 //! What decides how a check fails is compared: the variables and the goal
 //! ([`Question`]), the rules in force ([`modes`]) and the rest of the context
 //! ([`Ctx::read_by_checks`]). The last two name every field there is.
+//!
+//! **From one check of a body to the next** failures are forgotten, but where
+//! the next is the same without a rule: type arguments given from what a call is
+//! expected to be (`Elaborator::settle_retried`), or its variables checked first
+//! (`Elaborator::variables_retried`). Then a failure is still known if the rule
+//! had nothing to do in it ([`AskedRules`]), and the attempt begins as the last
+//! one did ([`BeginsWith`]). The mistake of a proof with such a call was found
+//! afresh eight times over (SW-9426).
 //!
 //! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
 //! smaller price, and so is code that may perform operations, whole: as a value
@@ -174,6 +184,11 @@ pub(crate) struct KnownArms {
     /// How many tries of code as plain calls are being made, each inside the
     /// one before ([`not_plain_once`]).
     plain_tries: Cell<usize>,
+    asked_rules: Cell<AskedRules>,
+    /// What the attempt at the body began with, and whether the next one may
+    /// keep what it found ([`KnownArms::begin_attempt`]).
+    began_with: RefCell<Option<BeginsWith>>,
+    keeps: Cell<bool>,
     /// The rules of `rewrite`s that found nothing in this attempt.
     pub(crate) not_found: RefCell<Vec<crate::rewrite::NotFound>>,
 }
@@ -355,6 +370,46 @@ struct FailedArm {
     left: Option<Rc<crate::nav::LeftForEditor>>,
     /// What it noted of lambdas' rows, which is noted again.
     rows: Option<crate::effects::LambdaRowsLeft>,
+    /// The test facts it built ([`crate::build::Builds::made`]), noted again too.
+    built: Vec<(Span, String)>,
+    asked_rules: AskedRules,
+    /// Whether the first check had met a call that can't be judged when it began
+    /// ([`crate::further::Checks::met_unjudged`]).
+    met_unjudged: bool,
+}
+
+/// How often two rules that a body is checked once more without
+/// (`Elaborator::settle_retried`, `Elaborator::variables_retried`) had
+/// something to do. It only grows while a declaration is checked, also in what
+/// is undone: a check in which it stays the same would be the same without them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct AskedRules {
+    /// The calls given type arguments from their expected types.
+    settled: u64,
+    /// The calls whose variables were checked first.
+    planned: u64,
+}
+
+impl AskedRules {
+    fn since(self, before: AskedRules) -> AskedRules {
+        AskedRules {
+            settled: self.settled - before.settled,
+            planned: self.planned - before.planned,
+        }
+    }
+}
+
+/// What an attempt at a body begins with besides the rules, as far as attempts
+/// at one body differ in it (`Elaborator::begins_with`).
+#[derive(PartialEq)]
+pub(crate) struct BeginsWith {
+    /// How much is admitted, and how many test facts may be built. They only
+    /// grow.
+    pub(crate) lengths: [usize; 8],
+    /// How often a further try ran out of steps, which is then allowed more.
+    pub(crate) ran_out: u64,
+    pub(crate) switches: [bool; 4],
+    pub(crate) row_seeds: Vec<crate::effects::RowSeed>,
 }
 
 impl FailedArm {
@@ -374,17 +429,31 @@ impl FailedArm {
     /// arguments alone. That there is one means that calls in the arm aren't
     /// made again in turn, so an arm that failed with none fails with one too,
     /// if nothing in it was accepted by being made again.
+    ///
+    /// Or by the same but for a rule that the whole body is being checked once
+    /// more without, and that had nothing to do in the arm ([`AskedRules`]).
     fn by_rules(&self, now: &Modes) -> bool {
         let was = &self.around.modes;
+        if was == now {
+            return true;
+        }
+        let mut as_now = was.clone();
         let again = (was.holes_by_arguments, now.holes_by_arguments);
-        was == now
-            || (match again {
-                (0, _) => self.rescued == 0,
-                (_, again) => again != 0,
-            }) && Modes {
-                holes_by_arguments: again.1,
-                ..was.clone()
-            } == *now
+        let alike = match again {
+            (before, now) if before == now => true,
+            (0, _) => self.rescued == 0,
+            (_, again) => again != 0,
+        };
+        as_now.holes_by_arguments = again.1;
+        for (rule, asked) in [
+            (SETTLING, self.asked_rules.settled),
+            (VARIABLES, self.asked_rules.planned),
+        ] {
+            if was.switches[rule] && asked == 0 {
+                as_now.switches[rule] = now.switches[rule];
+            }
+        }
+        alike && as_now == *now
     }
 
     /// Whether it is the same check as `other`, which failed too.
@@ -423,12 +492,60 @@ impl KnownArms {
             && self.not_found.borrow().is_empty()
     }
 
-    /// An attempt at a body begins.
-    pub(crate) fn clear(&self) {
-        self.failed.borrow_mut().clear();
+    /// An attempt at a body begins, `with` this, and with such a call met before
+    /// it ([`FailedArm::met_unjudged`]) or not. It keeps what the last one found
+    /// only where it is the body once more without a rule
+    /// ([`KnownArms::once_more_without_a_rule`]) and begins with the same: then
+    /// that a check fails in which the rule had nothing to do is still known
+    /// ([`FailedArm::by_rules`]). Nor where a try of `cases` may have been cut
+    /// short for the steps that those before it took ([`WHOLE_STEPS`]), which
+    /// the next attempt has afresh.
+    pub(crate) fn begin_attempt(&self, with: BeginsWith, met_unjudged: bool) {
+        let keeps = self.keeps.take();
+        let before = self.began_with.take();
+        let taken = (self.resting().into_iter()).fold(self.whole.get(), u64::max);
+        let none_cut = taken <= whole_steps() / 2;
+        if keeps && none_cut && before.as_ref() == Some(&with) {
+            (self.failed.borrow_mut()).retain(|arm| {
+                // Expressions go by their addresses there, and those made for
+                // the last attempt are gone.
+                arm.met_unjudged == met_unjudged && arm.around.modes.not_coerced.is_empty()
+            });
+        } else {
+            self.failed.borrow_mut().clear();
+        }
+        self.began_with.replace(Some(with));
         self.not_found.borrow_mut().clear();
+        self.steps_afresh();
+    }
+
+    fn steps_afresh(&self) {
         self.whole.set(0);
         self.resting.iter().for_each(|resting| resting.set(0));
+    }
+
+    /// The next attempt at the body is the last one without a rule that
+    /// [`AskedRules`] counts.
+    pub(crate) fn once_more_without_a_rule(&self) {
+        self.keeps.set(true);
+    }
+
+    /// A call was given type arguments from its expected type.
+    pub(crate) fn note_settled(&self) {
+        let asked = self.asked_rules.get();
+        self.asked_rules.set(AskedRules {
+            settled: asked.settled + 1,
+            ..asked
+        });
+    }
+
+    /// A call's variables were checked first.
+    pub(crate) fn note_planned(&self) {
+        let asked = self.asked_rules.get();
+        self.asked_rules.set(AskedRules {
+            planned: asked.planned + 1,
+            ..asked
+        });
     }
 
     /// Before and after the tries of a `cases` that are `pool`'s: what they
@@ -535,6 +652,8 @@ pub(crate) struct Began {
     rescued: u64,
     wanted: Vec<Span>,
     identity: u64,
+    asked_rules: AskedRules,
+    met_unjudged: bool,
 }
 
 impl Began {
@@ -563,6 +682,8 @@ pub(crate) fn began(cx: &Ctx) -> Began {
         rescued: cx.e.decl.holes_rescued.get(),
         wanted: cx.e.decl.equation_wanted.borrow().clone(),
         identity: cx.identity(),
+        asked_rules: cx.e.decl.known_arms.asked_rules.get(),
+        met_unjudged: cx.e.decl.further.met_unjudged(),
     }
 }
 
@@ -692,7 +813,11 @@ fn keep_once(
         crate::retries::note_arm("not kept: it may be another's in another row", at.1);
         return error;
     }
-    if !snapshot.left_only_warnings(cx) || !snapshot.warned_nothing(cx) {
+    if snapshot.drafted_since(cx) {
+        crate::retries::note_arm("not kept: it left a helper to lift", at.1);
+        return error;
+    }
+    if !snapshot.left_only_warnings_and_builds(cx) || !snapshot.warned_nothing(cx) {
         crate::retries::note_arm("not kept: it left more than its error", at.1);
         return error;
     }
@@ -705,6 +830,7 @@ fn keep_once(
     if let Some(left) = &left {
         cx.e.note_left(left);
     }
+    (cx.e.decl.builds.borrow_mut().made).extend_from_slice(&ended.built);
     // A body is checked again for these, which another check might add to.
     if crate::effects::noted_of_rows(cx.e) == rows {
         keep_ended(cx, (at, Of::Once), expr, goal, gave, (&began, ended, left));
@@ -784,7 +910,7 @@ fn keep_not_plain(
         began,
         rows,
     } = start;
-    if !snapshot.left_only_warnings(cx)
+    if !snapshot.left_only_warnings_and_builds(cx)
         || !snapshot.warned_nothing(cx)
         || crate::effects::noted_of_rows(cx.e) != *rows
     {
@@ -934,6 +1060,12 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
     if let Some(rows) = &arm.rows {
         cx.e.attempt.lambda_rows.borrow_mut().leave(rows);
     }
+    (cx.e.decl.builds.borrow_mut().made).extend_from_slice(&arm.built);
+    let asked = arms.asked_rules.get();
+    arms.asked_rules.set(AskedRules {
+        settled: asked.settled + arm.asked_rules.settled,
+        planned: asked.planned + arm.asked_rules.planned,
+    });
     Some(match arm.gave.clone() {
         Gave::NotPlain(how) => {
             crate::metrics::collect("arm: known to be no plain value");
@@ -985,6 +1117,8 @@ pub(crate) struct Ended {
     /// What it noted of lambdas' rows, if it noted any or was a [plain
     /// try](Of::Plain).
     rows: Option<crate::effects::LambdaRowsLeft>,
+    built: Vec<(Span, String)>,
+    asked_rules: AskedRules,
 }
 
 fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<Ended> {
@@ -1027,8 +1161,8 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
     } else {
         None
     };
-    if left_a_note(cx, began) {
-        return not_kept("not kept: it left a note");
+    if let Some(note) = left_a_note(cx, began) {
+        return not_kept(note);
     }
     if retry_skipped && !once {
         return not_kept("not kept: it left a retry to the code around it");
@@ -1062,6 +1196,10 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
         differs: cx.e.decl.proposition_differs.get(),
         wanted,
         rows,
+        built: (cx.e.decl.builds.borrow().made.get(began.builds..))
+            .unwrap_or_default()
+            .to_vec(),
+        asked_rules: (cx.e.decl.known_arms.asked_rules.get()).since(began.asked_rules),
     })
 }
 
@@ -1094,6 +1232,8 @@ fn keep_ended(
         differs,
         wanted,
         rows,
+        built,
+        asked_rules,
     } = ended;
     // Before the context, whose solved terms are written out whole.
     let Some(waiting) = waiting_autos(cx, &began.autos) else {
@@ -1153,6 +1293,9 @@ fn keep_ended(
         numbers,
         left,
         rows,
+        built,
+        asked_rules,
+        met_unjudged: began.met_unjudged,
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
     // Checked in full again, on the last way.
@@ -1196,12 +1339,19 @@ fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
 /// Whether the check left something that the code around it reads after a
 /// failure, and that isn't taken back with it, but for its notes on lambdas'
 /// rows ([`ended`]).
-fn left_a_note(cx: &Ctx, began: &Began) -> bool {
+fn left_a_note(cx: &Ctx, began: &Began) -> Option<&'static str> {
     let decl = &cx.e.decl;
-    decl.failed_mentioned.get()
-        || !decl.stuck_on_goal.borrow().is_empty()
-        || decl.builds.borrow().made.len() != began.builds
-        || cx.e.attempt.held_if_step.get()
+    if decl.failed_mentioned.get() {
+        Some("not kept: a definition that failed is mentioned")
+    } else if !decl.stuck_on_goal.borrow().is_empty() {
+        Some("not kept: a term is stuck on an open goal")
+    } else if decl.builds.borrow().made.len() < began.builds {
+        Some("not kept: a test fact built before it is taken back")
+    } else if cx.e.attempt.held_if_step.get() {
+        Some("not kept: it left an `if` for the code around it")
+    } else {
+        None
+    }
 }
 
 /// Whether something made outside the arm is still to be settled, which its
@@ -1601,6 +1751,11 @@ fn around(cx: &Ctx, (goal, of): (&Value, Of)) -> Option<Around> {
     })
 }
 
+/// Where [`Decl::variable_propagation`] and [`Decl::settling`] are in
+/// [`Modes::switches`].
+const VARIABLES: usize = 0;
+const SETTLING: usize = 11;
+
 /// The rules in force: the switches that a guard sets around one way of
 /// elaborating something, and those of the context.
 #[derive(Clone, PartialEq, Eq)]
@@ -1867,7 +2022,7 @@ mod tests {
         assert_eq!(arms.whole_left(), 0);
         arms.take_whole(u64::MAX);
         assert_eq!(arms.whole_left(), 0);
-        arms.clear();
+        arms.steps_afresh();
         assert_eq!(arms.whole_left(), WHOLE_STEPS);
     }
 

@@ -2206,3 +2206,66 @@ place (`report_failed_body`).
 "has nothing to do with it" was kept only for a type that came out large, and this read was cut short and came out
 small (SW-9421). What took long to read is kept too: 9 inserts take 10.2 M steps, where they took 16.2 M. Exactly 8
 still run out: see the ticket.
+
+## 37. Which bodies the whole passes rescue, and what is kept between them (2 January 2027)
+
+SW-9426, and SW-9358 with it. First a count, with the compiler of section 36: 2,083 examples (`examples/accept`,
+`extract`, `soundness` and `goals`, and the guide's), each checked alone, of which 1,886 check and the others are refused
+or have open goals; and the 87 namespaces of eight projects that were written as trials, which all check.
+
+| Pass | examples: made | rescued the body | trials: made | rescued |
+|---|---|---|---|---|
+| `settle_body` | 17 | 5 | 0 | 0 |
+| `variables_body` | 1 | 1 | 0 | 0 |
+| `checked_further` | 328 | 295 | 3 | 0 |
+| `propositions_body` | 16 | 12 | 0 | 0 |
+
+**No pass is skipped.** Neither kind can be told beforehand from one that will fail:
+
+- `checked_further` depends on what the first check noted. Where a tactic had more to try, the second check rescued 255
+  of 260 bodies, 233 of them with the error on that tactic's line. Where only a call was noted that can't be judged
+  before it is elaborated, it rescued 40 of 68. Both wrong steps here are of that second kind, and nothing that is noted
+  tells them from those 40.
+- `settle_body` rescued five bodies, each at a call whose type argument was wrongly taken from what was expected
+  (`Ph Char` for `Nat`, where `Ph` ignores its type). In four the trace has that call as failed, and in one as undone. Of
+  the twelve that failed again, all have a call that failed too. Trial 23's mistake is inside such calls.
+  Whether a type argument could have been another is known only once its call is checked without it.
+
+**What is done instead.** A pass without a rule does the same as the one before it wherever that rule had nothing to do.
+So failures are now kept from a pass to the one that leaves out settling, or variables checked first
+(`known_arms.rs`, `AskedRules`). One is known there only if no call in it was given a type argument, or had its variables
+checked first, also in what was undone. And the two passes must begin alike: as many helpers admitted, the same rows, the
+same test facts allowed (`BeginsWith`), and no try of `cases` that may have been cut short by the steps of others. The
+pass is still made, so a body it would rescue is rescued.
+
+**The facts that were built.** In trial 21's rota 686 failures weren't kept since a test fact had been built in them
+(`builds.made`), which a note beside an error inside one tells of. That is the note SW-9358 asks for. They are kept now,
+and the fact is noted again where the failure is known; so are 960 failures of the `match` around the mistake, which were
+refused for the same note under another name ("it left more than its error"), all but 192. By itself this is no gain in the rota:
+with the first half of it alone the step took 427 M, more than before, as comparing costs too. It pays where a pass may
+know the failures of the last one.
+
+| Refused | steps before | after |
+|---|---|---|
+| trial 23's step in its project (`SW-9394-probes/slow-refusal.sw.txt`) | 171,861,547 | 116,513,220 |
+| trial 21's in the rota (`SW-9352-probes/slow-wrong-step.patch`) | 415,381,536 | 359,173,735 |
+| `failed_arm_cost/below_lets.sw` | 147,233,943 | 98,178,080 |
+| the same with `decreasing` | 52,158,146 | 35,950,487 |
+| the same with the parser run inside a call | 151,687,650 | 100,773,590 |
+| eight facts built inside each other (`SW-9426-probes/built-facts.sw`) | 1,376,999 | 1,025,973 |
+| the same put right, which checks | 1,124,186 | 775,575 |
+
+What both compilers say was compared for every example in `reject`, `accept` and `goals` where the changed one
+knew a failure or checked a body again without one of the two rules (87 of some 3,800), and for the two projects above: the
+same to the letter, but for the progress notes. The trials' 87 namespaces check, with the same passes made.
+
+The steps of known failures aren't in these. The numbers before are some 5% higher than section 36's for the same
+programs; why wasn't looked into.
+
+**What is left.** Trial 23's passes that leave out variables take 2 to 3.5 M steps, where they took 6 to 12.8 M. Those
+that leave out settling alone hardly move (7.2 to 7.0 M, 12.8 to 11.8 M), as the mistake is inside a settled call. In the rota each pass
+without settling takes 11.5 M, where it took 15 to 29 M, and finds the `match` with the mistake known all eight times it
+comes to it: what it takes is the right parts of the theorem before that `match`, about 1.4 M for each of the eight
+ways around it. The other passes there take 17 to 31 M, 2 to 4 M more than they did, for the comparing. Four of them are
+`propositions_body`, 99 M in all. The same could be done for that rule, which has more places where it acts; and
+`checked_further` changes what a tactic may do at any place, so nothing is kept for it.

@@ -145,7 +145,7 @@ theorem Set.popMinSome ∀ [auto ord: Ord k] (s: Set k) (key: k) (rest: Set k)
       rewrite <- Eq.cong Pair.fst pairs, <- Eq.cong Pair.snd pairs then Both byComputing byComputing
 
 --| What `popMin` leaves still has every other key it had.
-theorem Set.memPopMinRest ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
+theorem Set.memPopMinRestIntro ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
     (popped: s.popMin = Some (least, rest))
     (member: key ∈ s)
     (other: key ≠ least):
@@ -284,11 +284,31 @@ theorem Set.containsRemoveOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
   rewrite Map.getRemoveOther s.items key other ne
 
 --| Removing `key` keeps every other key that was there.
-theorem Set.memRemoveOfMem ∀ [auto ord: Ord k] (s: Set k) (key other: k)
+theorem Set.memRemoveIntro ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (ne: other ≠ key)
     (there: other ∈ s):
     other ∈ Set.remove s key :=
   rewrite Set.containsRemoveOther s key other ne then there
+
+--| What is left after removing a key: the other keys that were there.
+theorem Set.memRemove ∀ [auto ord: Ord k] [s: Set k] [key other: k]:
+    other ∈ Set.remove s key ↔ other ∈ s ∧ other ≠ key :=
+  {
+    forward = held =>
+      (Set.containsOfRemove s key other held, (same => (rewrite same, Set.containsRemove s key at held then cases))),
+    backward = both => Set.memRemoveIntro s key other both.right both.left
+  }
+
+--| What `popMin` leaves holds the set's keys other than the least.
+theorem Set.memPopMinRest ∀ [auto ord: Ord k] [s rest: Set k] [least key: k]
+    (popped: s.popMin = Some (least, rest)):
+    key ∈ rest ↔ key ∈ s ∧ key ≠ least :=
+  {
+    forward = held =>
+      let (_, same) := Set.popMinSome s least rest popped
+      Set.memRemove.forward (rewrite same at held then held),
+    backward = both => Set.memPopMinRestIntro s rest least key popped both.left both.right
+  }
 
 --| Removing a key doesn't put a key that wasn't there into the set.
 theorem Set.notMemRemove ∀ [auto ord: Ord k] (s: Set k) (key other: k) (missing: other ∉ s): other ∉ Set.remove s key :=

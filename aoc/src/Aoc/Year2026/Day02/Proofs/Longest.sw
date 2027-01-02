@@ -95,13 +95,14 @@ theorem part2Formula ∀ (program: Program):
   let arranged := furthestFirst program
   let perm: List.Perm arranged program := List.sortOnPerm program .backFromRed
   let unfolded: solvePart2 program = [Red, ..arranged].zipWithNext.sumBy distanceTo.uncurry := byComputing
-  let atLeast := orderShortfall program arranged (color member => List.memPerm _ _ (List.permSym _ _ perm) color member)
+  let atLeast :=
+    orderShortfall program arranged (color member => List.memPermElim _ _ (List.permSym _ _ perm) color member)
   let atMost :=
     sortedShortfall Red arranged
       ((program.maximumOf .backFromRed).getOr 0)
       (furthestFirstSorted program)
       (_ _ => arithmetic)
-      (color member => furthestBound program color (List.memPerm _ _ perm color member))
+      (color member => furthestBound program color (List.memPermElim _ _ perm color member))
       arithmetic
   arithmetic [List.permLength _ _ perm]
 
@@ -109,5 +110,6 @@ theorem part2Longest ∀ (program arranged: Program)
     (same: List.Perm arranged program):
     simulateRobot (position := 0) arranged ≤ solvePart2 program :=
   let unfolded: solvePart1 arranged = [Red, ..arranged].zipWithNext.sumBy distanceTo.uncurry := byComputing
-  let short := orderShortfall program arranged (color member => List.memPerm _ _ (List.permSym _ _ same) color member)
+  let short :=
+    orderShortfall program arranged (color member => List.memPermElim _ _ (List.permSym _ _ same) color member)
   arithmetic [part1Correct arranged, part2Formula program, List.permLength _ _ same]

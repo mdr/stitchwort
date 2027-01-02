@@ -19,7 +19,7 @@ class WarmTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.repo = Path(folder.name).resolve()
         (self.repo / "dev").mkdir()
-        for name in ("warm-tests", "built.py"):
+        for name in ("warm-tests", "built.py", "niceness.py"):
             shutil.copy2(DEV / name, self.repo / "dev" / name)
         (self.repo / "Cargo.lock").write_text("")
 
