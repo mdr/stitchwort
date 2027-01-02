@@ -104700,7 +104700,7 @@
     {
       "id": 9456,
       "title": "What is evaluated only to be shown, or as a guess, needs a budget of its own: .ok() doesn't undo running out, and a later step fails instead",
-      "status": "review",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -104708,7 +104708,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9443's lane, 2 Jan 2027. Find the places; a trace line where the budget first runs out would have saved 15 minutes.\n\nBudget::guess gives back what a dropped failure used up (half the steps there were), used by undo::transaction, the printer and about 30 places; a scan holds a count of the evaluations whose error is dropped, 260 in 54 files not each judged. Two right programs refused before check now. Extends crates/core's budget, not evaluation. Programs still refused may take longer (one file of probes 49 s, 31 before). Model result: Opus, worked, 58 min after the build for four tickets (est. 75).",
+      "body": "From SW-9443's lane, 2 Jan 2027. Find the places; a trace line where the budget first runs out would have saved 15 minutes.\n\nBudget::guess gives back what a dropped failure used up (half the steps there were), used by undo::transaction, the printer and about 30 places; a scan holds a count of the evaluations whose error is dropped, 260 in 54 files not each judged. Two right programs refused before check now. Extends crates/core's budget, not evaluation. Programs still refused may take longer (one file of probes 49 s, 31 before). Model result: Opus, worked, 58 min after the build for four tickets (est. 75).\n\nTaken out of the set on 2 Jan 2027 (15:45): with it accept/law-for-a-moved-loop is refused (one way runs out of steps) and reject/cases-then-moved-loop-item-open no longer ends in E-CASES-BUDGET. Shown by a build with end_guess switched off: both are as before. Probably undo::transaction and attempt_nested: a try that ran out used to end the operation there, and now goes on and uses up what later ways need. To come back: the named evaluations and the printer first, without the two in undo.rs, and both examples as tests. The commit is 36cdd63ba5 on lane/SW-9456.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
@@ -104860,7 +104860,7 @@
     {
       "id": 9465,
       "title": "A fact that the proof doesn't need, too large to compute, refuses arithmetic, byFacts, xs.getLt 3 and cases",
-      "status": "review",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -104868,7 +104868,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/facts-not-needed.sw.txt: the error is passed on where the fact is read, so Budget::guess doesn't reach it.\n\nFacts in scope are read through one function (crates/elab/src/unread.rs): a reading may take 1/64 of the steps, then the fact is left out, remembered, and named if the proof fails; in the second check it is read in full, so nothing accepted is refused. A fact named in arithmetic [h] is always read. The four proofs check, 22 to 43 M steps. Model result: Opus, worked, 42 min after the build for four tickets (est. 80).",
+      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/facts-not-needed.sw.txt: the error is passed on where the fact is read, so Budget::guess doesn't reach it.\n\nFacts in scope are read through one function (crates/elab/src/unread.rs): a reading may take 1/64 of the steps, then the fact is left out, remembered, and named if the proof fails; in the second check it is read in full, so nothing accepted is refused. A fact named in arithmetic [h] is always read. The four proofs check, 22 to 43 M steps. Model result: Opus, worked, 42 min after the build for four tickets (est. 80).\n\nTaken out of the set on 2 Jan 2027: accept/arithmetic-very-large-multiplier is refused, as the fact that arithmetic needs (1000000 * xs.length = r) was left out as too large in both checks, where it was read as written before. It uses Budget::guess (SW-9456), so it comes after that. The commit is 0cc40fab82 on lane/SW-9465.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
@@ -104878,7 +104878,7 @@
     {
       "id": 9466,
       "title": "cases refuses a small right proof about a record that holds two dates as too large to split, and proves the same over variables",
-      "status": "review",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -104886,7 +104886,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/case-of-a-record-with-dates.sw.txt.\n\nThe test was found in a hypothesis only, so the goal stayed as it was and the dates were taken apart. Now the calls are opened where the goal shows it too. 9.3 M steps, refused at 18.0 M before.",
+      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/case-of-a-record-with-dates.sw.txt.\n\nThe test was found in a hypothesis only, so the goal stayed as it was and the dates were taken apart. Now the calls are opened where the goal shows it too. 9.3 M steps, refused at 18.0 M before.\n\nTaken out with SW-9465, whose commit it follows; not itself at fault as far as is known. c8df78d036 on lane/SW-9465.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
