@@ -319,7 +319,7 @@ pub(super) fn ignorable_arguments(cx: &Ctx, goal: &Value) -> Option<std::rc::Rc<
     // unfolding does, and maybe more, so this can only mark an argument
     // not ignorable where the unfolding would have allowed it.
     let mut mark = |value: &Value| -> Option<()> {
-        let term = quote_folded(&cx.g(), level, value).ok()?;
+        let term = cx.guess(|| quote_folded(&cx.g(), level, value))?;
         for (t, binders) in term.subterms() {
             if let Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) = t
                 && *i >= binders
@@ -402,7 +402,7 @@ pub(super) fn context_type_mentions(cx: &Ctx, ty: &Value) -> Option<std::rc::Rc<
     let level = cx.level();
     let budget = &g.machine.budget;
     let began = budget.total_work();
-    let term = quote_folded(&g, level, ty).ok()?;
+    let term = budget.guess(|| quote_folded(&g, level, ty))?;
     let took = budget.total_work().saturating_sub(began);
     let mut levels = Vec::new();
     let mut nodes = 0usize;

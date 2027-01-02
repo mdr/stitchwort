@@ -96,6 +96,7 @@ mod evaluated;
 mod families;
 mod field_value;
 mod goals;
+mod guess;
 mod guessed_links;
 mod hidden_copies;
 mod hidden_use;
