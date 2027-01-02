@@ -395,6 +395,8 @@ impl<'e> Ctx<'e> {
             guard_copies: _,
             guard_splits: _,
             kept_matches: _,
+            // For `L-UNUSED-ABILITY` alone, and what a failure noted for a lint
+            // is undone with it.
             fn_depth: _,
             guard_facts,
             partial_helpers,
