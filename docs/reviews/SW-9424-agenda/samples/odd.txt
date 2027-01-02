@@ -1,0 +1,9 @@
+# Odd cases: a leap day, the year's end, before 1970, and a day that never comes.
+Leap day party | 2024-02-29 | 1200 to 1440 | every 12 months on day 29
+New Year's Eve | 1969-12-31 | 1380 to 1440 | every 12 months on day 31
+Never | 2027-06-01 | 600 to 660 | every 12 months on day 31
+Moon club | 1969-07-20 | 600 to 660 | every 4 weeks on Sun Wed
+Second Tuesday | 1950-01-01 | 540 to 1020 | every 1 months on second Tue | 1200 times
+Point | 2027-01-12 | 600 to 600
+Fifth Monday | 2027-01-01 | 480 to 541 | every 1 months on fifth Mon
+Night shift | 2028-02-28 | 1320 to 1800 | every 1 days | 3 times

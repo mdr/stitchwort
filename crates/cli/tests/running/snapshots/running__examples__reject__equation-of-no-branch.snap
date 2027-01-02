@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `grade.eq2.ifFalse`
+    ╭─[ reject/equation-of-no-branch.sw:13:78 ]
+    │
+ 13 │ theorem tooFew ∀ (k: Nat) (h: ¬(k < 5)) (less: k < 9): grade (Succ k) = 2 := grade.eq2.ifFalse k h less
+    │                                                                              ────────┬────────  
+    │                                                                                      ╰────────── no such equation
+    │ 
+    │ Note 1: arm 2 of `grade` has the equations `grade.eq2`, `grade.eq2.ifFalse.ifFalse`, `grade.eq2.ifFalse.ifTrue` and `grade.eq2.ifTrue`
+    │ 
+    │ Note 2: `stitchwort doc grade` lists the equations of `grade` and which weren't generated
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `grade.eq2.ifTrue.ifTrue`
+    ╭─[ reject/equation-of-no-branch.sw:15:62 ]
+    │
+ 15 │ theorem tooMany ∀ (k: Nat) (h: k < 5): grade (Succ k) = 1 := grade.eq2.ifTrue.ifTrue k h
+    │                                                              ───────────┬───────────  
+    │                                                                         ╰───────────── no such equation
+    │ 
+    │ Note 1: arm 2 of `grade` has the equations `grade.eq2`, `grade.eq2.ifFalse.ifFalse`, `grade.eq2.ifFalse.ifTrue` and `grade.eq2.ifTrue`
+    │ 
+    │ Note 2: `stitchwort doc grade` lists the equations of `grade` and which weren't generated
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `grade.eq2.ifYes`
+    ╭─[ reject/equation-of-no-branch.sw:17:71 ]
+    │
+ 17 │ theorem noBranch ∀ (k: Nat) (h: k < 5): grade (Succ k) = 1 := rewrite grade.eq2.ifYes k h
+    │                                                                       ───────┬───────  
+    │                                                                              ╰───────── no such equation
+    │ 
+    │ Note 1: arm 2 of `grade` has the equations `grade.eq2`, `grade.eq2.ifFalse.ifFalse`, `grade.eq2.ifFalse.ifTrue` and `grade.eq2.ifTrue`
+    │ 
+    │ Note 2: `stitchwort doc grade` lists the equations of `grade` and which weren't generated
+────╯

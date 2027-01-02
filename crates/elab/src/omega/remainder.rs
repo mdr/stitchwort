@@ -19,6 +19,9 @@
 //! `Nat.modCases x y` ([`size_cases`]). It is a disjunction, which may be split
 //! in every case, so it comes in a last try of its own.
 //!
+//! **That two tests are the same** (SW-9429), `(a < b && p) = (a + 1 <= b && p)`,
+//! by cases on the first, and `False = (a < b)`.
+//!
 //! **What more than 64 arms above rule out** (SW-7885,
 //! [`search::Limits::long_settling`]).
 //!
@@ -55,6 +58,9 @@ pub(super) struct Met {
     pub(super) to_nat: bool,
     /// A catch-all arm below more arms than the search had steps for.
     pub(super) long_match: bool,
+    /// A goal that is an equation of two tests, or has its truth value on the
+    /// left ([`prove_same_tests`](super::prove)).
+    pub(super) tests: bool,
 }
 
 /// `x` and `y` if `value` is `x / y` as written or computed, by the function

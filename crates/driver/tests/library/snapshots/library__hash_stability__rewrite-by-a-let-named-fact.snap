@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.named 56f26ebb311d2a40a505dad5629f50c3d35fcf0e20f8ea301c94c5b12cd53817
+Main.withoutItsType 56f26ebb311d2a40a505dad5629f50c3d35fcf0e20f8ea301c94c5b12cd53817
+Main.atHypothesis 3b52d462d0e1ebe585f2711e69f7c929ff910541032262e44e51bad16bea506f
+Main.repeated 50df6999d54dcec5b641ec59db0ac7e1e1d85dc31fbb81157af131f0c9a10635
