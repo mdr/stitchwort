@@ -1,5 +1,5 @@
 {
-  "next": 9376,
+  "next": 9379,
   "tickets": [
     {
       "id": 47,
@@ -102351,7 +102351,7 @@
     {
       "id": 9325,
       "title": "The counterexample search makes values and then tests the proof field: read the field for the values that fit it (third of the kind: SW-9027, SW-9293, SW-9324); Char literals aren't collected from the program",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102359,10 +102359,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9324's lane, 1 Jan 2027. D4265: a design look before the next case is mended. The verdict names the type that got no value now, so it isn't silent.",
+      "body": "From SW-9324's lane, 1 Jan 2027. D4265: a design look before the next case is mended. The verdict names the type that got no value now, so it isn't silent.\n\nA type's proof fields are run on unknown fields, and the unknown that one waits for is taken apart or tried at the numbers named: no shapes looked for (crates/elab/src/counterexample/inputs/narrow.rs, docs/proposals/counterexample-values.md). Only for types that few values fit; each value still passes the type's own test. Trial ledger with seven false statements: five counterexamples for one. Left out: fields for every value (154 in the repo; SW-1063). Model result: Opus, worked, 78 min (est. 80).",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "452371a26a",
+        "9d76d44225"
+      ]
     },
     {
       "id": 9326,
@@ -103242,6 +103245,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5489, 2 Jan 2027: what would catch the kind.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9376,
+      "title": "Counterexample search: run the statement's own hypotheses and conclusion on unknowns too, as proof fields are now, to find the inputs that break it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9325's lane, 2 Jan 2027: the trial ledger's two missed statements (an entry has exactly two postings; one currency) need a third or fourth balanced posting. docs/proposals/counterexample-values.md.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9377,
+      "title": "'No counterexample in N cases' overstates the evidence for a type that few values fit: the values tried are alike (none in 6,631 cases of a false statement)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9325's lane, 2 Jan 2027.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9378,
+      "title": "A counterexample with a long input is shown as [..., ...], which says nothing",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9325's lane, 2 Jan 2027: entries of the trial ledger.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
