@@ -6097,7 +6097,7 @@
     {
       "id": 1931,
       "title": "[Sonnet] Library load state: a std file that fails to check fails every later request for it with its original errors (today it stays marked loaded and later namespaces get misleading errors)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -36250,7 +36250,7 @@
     {
       "id": 5489,
       "title": "Audit code that finds a type by name alone (as pretty.rs projection_field did, SW-5475): when a program type shares a name with a std type, eager loading picks the std one; list each lookup, switch to the term's own type where it matters, with a repro per fix",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102351,7 +102351,7 @@
     {
       "id": 9325,
       "title": "The counterexample search makes values and then tests the proof field: read the field for the values that fit it (third of the kind: SW-9027, SW-9293, SW-9324); Char literals aren't collected from the program",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103035,7 +103035,7 @@
     {
       "id": 9363,
       "title": "Rename leaves two kinds of name: rename-library of an ability that sorts elsewhere is probably still refused (read from the code), and x.f on a variable in code that checking never reached (after a failed rewrite) stays stale",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103054,7 +103054,7 @@
     {
       "id": 9364,
       "title": "byComputing proves the law of one's own handler itself where the two sides differ only in how a program that performs nothing was moved: after a failure apply the theorem marked @[moved.pure] and try once more, as loop.moved does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103090,7 +103090,7 @@
     {
       "id": 9366,
       "title": "rewrite repeatedly [List.isEmptyAppend] then (one, two, three) warns W-REWRITE-REPEATEDLY-UNSTATED, though showing a join of several parts empty so is natural",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103108,7 +103108,7 @@
     {
       "id": 9367,
       "title": "A match | with its arms on the following lines is a parse error that could say to drop the bar",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103210,7 +103210,7 @@
     {
       "id": 9373,
       "title": "REPL: after import Std (BiMap), a typed def a: BiMap Nat Text := ... says BiMap isn't in scope",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103244,7 +103244,7 @@
     {
       "id": 9375,
       "title": "A guard in scan_tests.rs against finding a type or definition by .name() outside messages (fourth of the kind: SW-5475, SW-5489)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
