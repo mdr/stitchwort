@@ -573,10 +573,16 @@ pub(super) fn inferred_against(
     if let Some(term) = decide_to_bool(cx, expr, &term, &found, expected)? {
         return Ok(term);
     }
-    if matches!(force(&cx.g(), expected.clone())?, Value::Sort(Sort::Prop))
-        && let Some(prop) = bool_as_prop(cx, expr, &term, &found)?
-    {
-        return Ok(prop);
+    if matches!(force(&cx.g(), expected.clone())?, Value::Sort(Sort::Prop)) {
+        if let Some(prop) = bool_as_prop(cx, expr, &term, &found)? {
+            return Ok(prop);
+        }
+        if !is_equation_side(cx, expr)
+            && crate::queue::stands(cx, &term, TestPlace::Proposition).is_none()
+            && let Some(prop) = read_once_known(cx, &term, &found)?
+        {
+            return Ok(prop);
+        }
     }
     if as_named(cx, &found, expected, named)? {
         return Ok(term);
@@ -1048,7 +1054,7 @@ pub(super) struct Decide {
 impl crate::queue::Check for Decide {
     fn display(&self, cx: &Ctx) -> Option<String> {
         // The proposition, as written where a `Bool` is expected.
-        Some(cx.show(&cx.eval(&self.term).ok()?))
+        Some(cx.show_written(&self.term))
     }
 
     fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
@@ -1105,10 +1111,7 @@ pub(super) struct DecideTerm {
 
 impl crate::queue::Check for DecideTerm {
     fn display(&self, cx: &Ctx) -> Option<String> {
-        Some(format!(
-            "(decision of {})",
-            cx.show(&cx.eval(&self.term).ok()?)
-        ))
+        Some(format!("(decision of {})", cx.show_written(&self.term)))
     }
 
     fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {

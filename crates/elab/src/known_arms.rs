@@ -164,6 +164,9 @@ pub(crate) enum Fate {
 #[derive(Default)]
 pub(crate) struct KnownArms {
     fate: Cell<Fate>,
+    /// Whether what is elaborated now leaves nothing but its error if it fails
+    /// ([`leaving_nothing`]).
+    leaves_nothing: Cell<bool>,
     failed: RefCell<Vec<FailedArm>>,
     /// The steps of the checks not made again, never reset while a
     /// declaration is checked.
@@ -366,6 +369,10 @@ struct FailedArm {
     /// Where its error may say something of an unknown, those of the question,
     /// which are to be the same ones: a message may have an unknown's number.
     numbers: Option<Vec<usize>>,
+    /// Whether it drafted helpers, and noted open goals: known only where a
+    /// failure leaves neither ([`leaving_nothing`]).
+    drafted: bool,
+    opened: bool,
     /// What it had noted for the editor, if it [fails once](failing_once).
     left: Option<Rc<crate::nav::LeftForEditor>>,
     /// What it noted of lambdas' rows, which is noted again.
@@ -632,6 +639,21 @@ pub(crate) fn undone_if_failed<'e, T>(
     f(cx)
 }
 
+/// `f`, which is undone if it fails, its helpers and open goals with it, and
+/// only its error, and those of other arms, are used. So a failure inside it
+/// that left helpers or goals is known too ([`failing_once`], SW-9449).
+pub(crate) fn leaving_nothing<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+    struct Restore<'a>(&'a Cell<bool>, bool);
+    impl Drop for Restore<'_> {
+        fn drop(&mut self) {
+            self.0.set(self.1);
+        }
+    }
+    let now = &cx.e.decl.known_arms.leaves_nothing;
+    let _restore = Restore(now, now.replace(true));
+    f(cx)
+}
+
 /// Where things were when an arm's check began, for [`keep`].
 pub(crate) struct Began {
     metas: usize,
@@ -716,6 +738,12 @@ pub(crate) fn known(cx: &Ctx, at: At, body: &Expr, goal: &Value) -> Option<Diagn
 /// that is undone. So the failure must have left nothing but an error: no helper
 /// drafted, no other arm's error, no warning. What it noted for the editor is
 /// noted again.
+///
+/// Under code tried as plain calls first, which leaves no helper or open goal if
+/// it fails ([`leaving_nothing`]), one that left those is kept too, and given
+/// only there; the run that follows checks it in full. Without that each of `n`
+/// `if`s above a wrong step, below which a `match` is to be lifted, was three
+/// times the work of the next (SW-9449).
 #[inline(never)]
 pub(crate) fn failing_once<'e, T>(
     cx: &mut Ctx<'e>,
@@ -813,11 +841,13 @@ fn keep_once(
         crate::retries::note_arm("not kept: it may be another's in another row", at.1);
         return error;
     }
-    if snapshot.drafted_since(cx) {
+    let (drafted, opened) = (snapshot.drafted_since(cx), snapshot.opened_since(cx));
+    let undone = cx.e.decl.known_arms.leaves_nothing.get();
+    if drafted && !undone {
         crate::retries::note_arm("not kept: it left a helper to lift", at.1);
         return error;
     }
-    if !snapshot.left_only_warnings_and_builds(cx) || !snapshot.warned_nothing(cx) {
+    if opened && !undone || !snapshot.left_no_others(cx) || !snapshot.warned_nothing(cx) {
         crate::retries::note_arm("not kept: it left more than its error", at.1);
         return error;
     }
@@ -827,17 +857,42 @@ fn keep_once(
     };
     let left = snapshot.left_for_editor(cx);
     snapshot.restore(cx);
+    note_left_out(cx, drafted, opened);
     if let Some(left) = &left {
         cx.e.note_left(left);
     }
     (cx.e.decl.builds.borrow_mut().made).extend_from_slice(&ended.built);
     // A body is checked again for these, which another check might add to.
     if crate::effects::noted_of_rows(cx.e) == rows {
+        let left = Left {
+            drafted,
+            opened,
+            editor: left,
+        };
         keep_ended(cx, (at, Of::Once), expr, goal, gave, (&began, ended, left));
     } else {
         crate::retries::note_arm("not kept: it noted something of a row", at.1);
     }
     error
+}
+
+/// What a failure left beside its error.
+#[derive(Default)]
+struct Left {
+    drafted: bool,
+    opened: bool,
+    editor: Option<Rc<crate::nav::LeftForEditor>>,
+}
+
+/// Notes that a failure left helpers, or open goals, which aren't there.
+fn note_left_out(cx: &Ctx, drafted: bool, opened: bool) {
+    let attempt = &cx.e.attempt;
+    for (count, left) in [
+        (&attempt.known_drafted, drafted),
+        (&attempt.known_open, opened),
+    ] {
+        count.set(count.get() + u32::from(left));
+    }
 }
 
 /// `f`, which tries `expr` as plain calls, against `goal` if one is expected,
@@ -918,7 +973,8 @@ fn keep_not_plain(
     }
     let gave = Gave::NotPlain(how);
     if let Some(ended) = ended(cx, (at, Of::Plain), &gave, began) {
-        keep_ended(cx, (at, Of::Plain), expr, goal, gave, (began, ended, None));
+        let left = Left::default();
+        keep_ended(cx, (at, Of::Plain), expr, goal, gave, (began, ended, left));
     }
 }
 
@@ -976,6 +1032,7 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
     let here = |arm: &FailedArm| {
         arm.at == at
             && arm.of == asked.of()
+            && (arms.leaves_nothing.get() || !arm.drafted && !arm.opened)
             && arm.second_tries >= second_tries
             && arm.wanted.before == *cx.e.decl.equation_wanted.borrow()
             && arm.same_searches(unfold_path)
@@ -1054,6 +1111,7 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
     for (resting, took) in arms.resting.iter().zip(arm.resting) {
         resting.set(resting.get().saturating_add(took));
     }
+    note_left_out(cx, arm.drafted, arm.opened);
     if let Some(left) = &arm.left {
         cx.e.note_left(left);
     }
@@ -1090,7 +1148,8 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
 pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnostic, began: &Began) {
     let gave = Gave::Error(error.clone());
     if let Some(ended) = ended(cx, (at, Of::Arm), &gave, began) {
-        keep_ended(cx, (at, Of::Arm), body, goal, gave, (began, ended, None));
+        let left = Left::default();
+        keep_ended(cx, (at, Of::Arm), body, goal, gave, (began, ended, left));
     }
 }
 
@@ -1209,7 +1268,7 @@ fn keep_ended(
     body: &Expr,
     goal: &Value,
     gave: Gave,
-    (began, ended, left): (&Began, Ended, Option<Rc<crate::nav::LeftForEditor>>),
+    (began, ended, left): (&Began, Ended, Left),
 ) {
     let not_kept = |why: &str| crate::retries::note_arm(why, at.1);
     // The check left the context changed.
@@ -1291,7 +1350,9 @@ fn keep_ended(
         wanted,
         gave,
         numbers,
-        left,
+        drafted: left.drafted,
+        opened: left.opened,
+        left: left.editor,
         rows,
         built,
         asked_rules,
@@ -2116,6 +2177,35 @@ mod tests {
         assert!(known_when(8, false, 16));
         assert!(!known_when(8, false, 0));
         assert!(!known_when(0, true, 8));
+    }
+
+    /// What failed and left a helper is known to fail only where a failure leaves
+    /// none, and is still said to have left one: what follows from that is then
+    /// the same as if it had been checked again (SW-9449).
+    #[test]
+    fn what_failed_and_left_a_helper_is_known_where_none_is_left() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let checks = Cell::new(0);
+        let fails = |cx: &mut Ctx| {
+            let snapshot = crate::undo::Snapshot::take(cx);
+            let failed: Result<()> = failing_once(cx, &Expr::Prop(span()), None, |cx| {
+                checks.set(checks.get() + 1);
+                cx.g().machine.budget.spend(ONCE_WORTH_KEEPING).unwrap();
+                // As a helper drafted is counted.
+                let count = &cx.e.attempt.known_drafted;
+                count.set(count.get() + 1);
+                Err(Diagnostic::error("E-TYPE-MISMATCH", ""))
+            });
+            assert!(failed.is_err());
+            assert!(snapshot.drafted_since(cx) && !snapshot.left_only_warnings(cx));
+            snapshot.restore(cx);
+            checks.get()
+        };
+        assert_eq!(fails(&mut cx), 1);
+        assert_eq!(leaving_nothing(&mut cx, fails), 2);
+        assert_eq!(leaving_nothing(&mut cx, fails), 2);
+        assert_eq!(fails(&mut cx), 3);
     }
 
     /// Whether an arm that failed with `before` set is known to fail with `now`.

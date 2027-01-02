@@ -511,11 +511,7 @@ fn prove_same_tests(
     if bool_form(cx, lib, l)?.is_none() || bool_form(cx, lib, r)?.is_none() {
         return Ok(None);
     }
-    if lib.products.get() == Products::Atoms {
-        lib.met.set(Met {
-            tests: true,
-            ..lib.met.get()
-        });
+    if waits_for_a_further_try(lib) {
         return Ok(None);
     }
     for (which, truth) in [(lib.tru, true), (lib.fls, false)] {
@@ -553,6 +549,54 @@ fn prove_same_tests(
         |cx, extra| side(cx, extra, false),
     )?;
     Ok(Some(proof))
+}
+
+/// Whether this is the first try, which reads a goal that says that two things
+/// are the same only for the facts to contradict each other. It is noted that
+/// the goal is such a one, for a further try ([`knowing_products`]).
+fn waits_for_a_further_try(lib: &Lib) -> bool {
+    let first = lib.products.get() == Products::Atoms;
+    if first {
+        lib.met.set(Met {
+            tests: true,
+            ..lib.met.get()
+        });
+    }
+    first
+}
+
+/// `goal`, `p ↔ q`: each side with the other as a fact (SW-9435). `None` if it
+/// is of something else, and in the first try.
+#[inline(never)]
+fn prove_iff(
+    cx: &mut Ctx,
+    lib: &Lib,
+    goal: &Value,
+    extra: &[Extra],
+    span: Span,
+) -> Result<Option<Term>> {
+    let Value::Data(iff, sides) = goal else {
+        return Ok(None);
+    };
+    if !cx.g().env.registry().is_data(Builtin::Iff, *iff) || waits_for_a_further_try(lib) {
+        return Ok(None);
+    }
+    let [p, q] = &sides[..] else {
+        return Ok(None);
+    };
+    let mut ways = Vec::with_capacity(2);
+    for (given, wanted) in [(p, q), (q, p)] {
+        let way = assuming(cx, "h", given, extra, |cx, extra| {
+            prove_goal(cx, lib, wanted, extra, span)
+        });
+        ways.push(way.map_err(|e| {
+            e.with_note(format!(
+                "this is the direction of the `↔` in which `{}` is given",
+                cx.show(given)
+            ))
+        })?);
+    }
+    Ok(Some(Term::ctor(*iff, 0, ways)))
 }
 
 /// `proof` of `x = y`, two `Bool`s, turned round.
@@ -603,6 +647,9 @@ fn prove_other(
             return lex_less(cx, lib, *d, params, extra, span);
         }
         _ => {}
+    }
+    if let Some(proof) = prove_iff(cx, lib, goal, extra, span)? {
+        return Ok(proof);
     }
     if let Some(p) = negated(cx, lib, goal)? {
         // `l ≤ r` in the order of a type of one number.

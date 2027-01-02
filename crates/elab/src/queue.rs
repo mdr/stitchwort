@@ -231,6 +231,54 @@ pub(crate) trait Check {
     fn waits_for_row(&self) -> bool {
         false
     }
+
+    /// Tells it that its value stands `place`, where a `Bool` `b` is read as
+    /// the proposition `b = True` ([`stands`]): a dot call, whose type isn't
+    /// known while it waits.
+    fn stands(&self, _place: TestPlace) {}
+}
+
+/// Where a `Bool` is read as the proposition that it is `True`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TestPlace {
+    /// Where a proposition is expected.
+    Proposition,
+    /// As the domain of a function type, which may be a type of data as well.
+    Domain,
+}
+
+/// Notes that `term` stands `place`, if it is the placeholder of a check that
+/// waits: `c.isDigit` in `List.All (c => c.isDigit) cs`, where only `cs` says
+/// what `c` is (SW-9437). What is there once the type is known would be read
+/// as a proposition, and then the place isn't looked at again. Gives the type
+/// that the check's value is to have.
+pub(crate) fn stands(cx: &Ctx, term: &Term, place: TestPlace) -> Option<Value> {
+    let Term::Meta(m) = term.strip_loc().spine().0 else {
+        return None;
+    };
+    let q = &cx.e.attempt.queue;
+    let i = (0..q.len()).find(|&i| q.item(i).meta == *m && q.waiting(i).is_some())?;
+    q.check(i).stands(place);
+    Some(q.item(i).ty.clone())
+}
+
+/// The unknown `ty` is, if it is the type of what a waiting dot call gives: the
+/// call says it once its receiver's type is known.
+pub(crate) fn result_of_waiting_call(cx: &Ctx, ty: &Value) -> Result<Option<usize>> {
+    let g = cx.g();
+    let Some(m) = head_meta(&g, ty)? else {
+        return Ok(None);
+    };
+    let q = &cx.e.attempt.queue;
+    for i in 0..q.len() {
+        if q.waiting(i).is_some()
+            && q.check(i).looks_up()
+            && head_meta(&g, &q.item(i).ty)? == Some(m)
+        {
+            return Ok(Some(m));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether `term` is the placeholder of a check whose term is a literal

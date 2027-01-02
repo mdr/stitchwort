@@ -29,6 +29,14 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
     if def.theorem() || def.instance() || e.named(&name.text).is_some() {
         return None;
     }
+    // Nothing is known of the body of one that has an error, nor whether it
+    // calls itself. That error is what there is to mend.
+    if e.has_error(*f) {
+        return Some(crate::module::failed_name(&ast::Name {
+            text: def.name().to_string(),
+            span: name.span,
+        }));
+    }
     // `f.induct` of a definition that doesn't call itself.
     if suffix == "induct" {
         let written = def.name();

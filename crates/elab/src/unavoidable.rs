@@ -208,7 +208,7 @@ impl Receiver {
     /// Whether no helper is to come of the receiver, `recv`: neither of
     /// what is written there, nor of a proof found for it.
     fn whole(&self, cx: &Ctx, recv: &Expr) -> bool {
-        cx.e.attempt.drafts.borrow().len() == self.drafts
+        cx.e.attempt.drafted() == self.drafts
             && !crate::numbers::contains(recv, |e| !drafts_nothing(e))
     }
 
@@ -290,7 +290,7 @@ pub(crate) fn before_let(cx: &Ctx) -> Option<BeforeLet> {
 
 impl BeforeLet {
     fn drafted(&self, cx: &Ctx) -> bool {
-        cx.e.attempt.drafts.borrow().len() != self.drafts
+        cx.e.attempt.drafted() != self.drafts
     }
 
     /// How many solutions there were, but for the last ones where they say
@@ -636,6 +636,6 @@ impl Began {
 
     /// Whether a helper was drafted since.
     pub(crate) fn drafted(&self, cx: &Ctx) -> bool {
-        cx.e.attempt.drafts.borrow().len() != self.drafts
+        cx.e.attempt.drafted() != self.drafts
     }
 }

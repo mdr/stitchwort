@@ -122,7 +122,7 @@ impl Snapshot {
     /// Whether local definitions or `match`es have been drafted for lifting
     /// (`lift.rs`) since the snapshot was taken.
     pub(crate) fn drafted_since(&self, cx: &Ctx) -> bool {
-        cx.e.attempt.drafts.borrow().len() > self.attempt.drafts()
+        cx.e.attempt.drafted() > self.attempt.drafts()
     }
 
     /// The metavariables solved (or re-solved) since the snapshot was taken.
@@ -144,9 +144,19 @@ impl Snapshot {
 
     /// The same, for a caller that leaves again what was built.
     pub(crate) fn left_only_warnings_and_builds(&self, cx: &Ctx) -> bool {
-        !self.drafted_since(cx)
-            && self.attempt.branch_errors() == cx.e.attempt.branch_errors.borrow().len()
-            && self.goals == cx.e.pending_goals()
+        !self.drafted_since(cx) && !self.opened_since(cx) && self.left_no_others(cx)
+    }
+
+    /// Whether open goals have been noted since the snapshot was taken.
+    pub(crate) fn opened_since(&self, cx: &Ctx) -> bool {
+        self.goals != cx.e.pending_goals()
+            || self.attempt.known_open() != cx.e.attempt.known_open.get()
+    }
+
+    /// Whether what failed since left no error of another arm, and no step of a
+    /// probe.
+    pub(crate) fn left_no_others(&self, cx: &Ctx) -> bool {
+        self.attempt.branch_errors() == cx.e.attempt.branch_errors.borrow().len()
             && self.steps == cx.e.pending_steps()
     }
 
@@ -1088,7 +1098,7 @@ mod tests {
     /// added here multiplies its cost across the whole recursion: an
     /// unboxed `Option<ProbePending>` once raised a benchmark's peak heap
     /// from 1.9 MB to 2.6 MB. A new field must be boxed, or this bound
-    /// raised with a reason. (The size is for a 64-bit target.) 280: the
+    /// raised with a reason. (The size is for a 64-bit target.) 288: the
     /// context's `Mark` carries its identity and epoch (SW-4891), 16 bytes
     /// that don't scale with anything, and the lint facts' log length (SW-5806),
     /// 8 bytes, the `if` lines' count (SW-6686), 8 bytes, and the kept
@@ -1097,15 +1107,16 @@ mod tests {
     /// (SW-3138), 8 bytes, and the count of the unknown types met by calls
     /// that can't be judged (SW-8815), 8 bytes, and the count of the rows
     /// that a function given says (SW-8760), 8 bytes, and the count of the types
-    /// that a search for a proof guessed (SW-8179), 8 bytes: boxes wouldn't make
-    /// these smaller.
+    /// that a search for a proof guessed (SW-8179), 8 bytes, and the counts of the
+    /// failures known that had left helpers or goals (SW-9449), 4 bytes each:
+    /// boxes wouldn't make these smaller.
     #[cfg(target_pointer_width = "64")]
     #[test]
     fn snapshot_size_is_bounded() {
         let size = std::mem::size_of::<Snapshot>();
         assert!(
-            size <= 280,
-            "Snapshot grew to {size} bytes, over the 280-byte bound: box the new field, or raise the bound with a reason"
+            size <= 288,
+            "Snapshot grew to {size} bytes, over the 288-byte bound: box the new field, or raise the bound with a reason"
         );
     }
 

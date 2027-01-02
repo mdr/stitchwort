@@ -89,6 +89,12 @@ pub(crate) struct Attempt {
     /// Helpers elaborated in the current declaration and not yet lifted
     /// (`lift.rs`).
     pub(crate) drafts: RefCell<Vec<lift::Draft>>,
+    /// How many failures were given as known that had drafted helpers
+    /// (`known_arms.rs`), which are not in `drafts`: whoever asks whether a
+    /// failure drafted any is to be told so all the same.
+    pub(crate) known_drafted: Cell<u32>,
+    /// The same of those that had noted open goals.
+    pub(crate) known_open: Cell<u32>,
     /// The keys of the local definitions met in the current declaration,
     /// for `E-DUPLICATE`. Not emptied by [`Attempt::reset`]: the code that
     /// starts a declaration's local definitions empties it.
@@ -296,6 +302,8 @@ pub(crate) struct Mark {
     defaulted: usize,
     defaulted_records: usize,
     drafts: usize,
+    known_drafted: u32,
+    known_open: u32,
     local_keys: usize,
     /// How many warnings were noted: one of [`UNDONE_WARNINGS`] found in an
     /// attempt undone is dropped, since it was judged with what the attempt
@@ -325,9 +333,14 @@ impl Mark {
         self.defaulted
     }
 
-    /// How many helpers had been drafted (`lift.rs`).
+    /// How many helpers had been drafted, as [`Attempt::drafted`] counts.
     pub(crate) fn drafts(&self) -> usize {
-        self.drafts
+        self.drafts + self.known_drafted as usize
+    }
+
+    /// How many failures known had noted open goals ([`Attempt::known_open`]).
+    pub(crate) fn known_open(&self) -> u32 {
+        self.known_open
     }
 
     /// How many warnings had been noted.
@@ -342,6 +355,12 @@ impl Mark {
 }
 
 impl Attempt {
+    /// How many helpers have been drafted (`lift.rs`), and how many failures
+    /// known that had drafted some: to compare with a mark's.
+    pub(crate) fn drafted(&self) -> usize {
+        self.drafts.borrow().len() + self.known_drafted.get() as usize
+    }
+
     /// Where this is now, to [`Attempt::restore`] to.
     pub(crate) fn mark(&self) -> Mark {
         let Attempt {
@@ -357,6 +376,8 @@ impl Attempt {
             defaulted,
             defaulted_records,
             drafts,
+            known_drafted,
+            known_open,
             local_keys,
             lambda_warnings,
             branch_errors,
@@ -413,6 +434,8 @@ impl Attempt {
             defaulted: defaulted.borrow().len(),
             defaulted_records: defaulted_records.borrow().len(),
             drafts: drafts.borrow().len(),
+            known_drafted: known_drafted.get(),
+            known_open: known_open.get(),
             local_keys: local_keys.borrow().len(),
             lambda_warnings: lambda_warnings.borrow().len(),
             branch_errors: branch_errors.borrow().len(),
@@ -439,6 +462,8 @@ impl Attempt {
             defaulted,
             defaulted_records,
             drafts,
+            known_drafted,
+            known_open,
             local_keys,
             lambda_warnings,
             branch_errors,
@@ -503,6 +528,8 @@ impl Attempt {
             .borrow_mut()
             .truncate(mark.defaulted_records);
         drafts.borrow_mut().truncate(mark.drafts);
+        known_drafted.set(mark.known_drafted);
+        known_open.set(mark.known_open);
         local_keys.borrow_mut().truncate(mark.local_keys);
         meta_names.borrow_mut().truncate(mark.meta_names);
         (unjudged_types.borrow_mut()).truncate(mark.unjudged_types);
@@ -553,6 +580,8 @@ impl Attempt {
             defaulted,
             defaulted_records,
             drafts,
+            known_drafted,
+            known_open,
             local_metas,
             meta_names,
             unjudged_types,
@@ -605,6 +634,8 @@ impl Attempt {
         defaulted.swap(&other.defaulted);
         defaulted_records.swap(&other.defaulted_records);
         drafts.swap(&other.drafts);
+        known_drafted.swap(&other.known_drafted);
+        known_open.swap(&other.known_open);
         local_metas.swap(&other.local_metas);
         meta_names.swap(&other.meta_names);
         unjudged_types.swap(&other.unjudged_types);
@@ -637,6 +668,8 @@ impl Attempt {
             defaulted,
             defaulted_records,
             drafts,
+            known_drafted,
+            known_open,
             local_metas,
             meta_names,
             unjudged_types,
@@ -682,6 +715,8 @@ impl Attempt {
         parameter_metas.borrow_mut().clear();
         bounded_binders.borrow_mut().clear();
         drafts.borrow_mut().clear();
+        known_drafted.set(0);
+        known_open.set(0);
         local_metas.borrow_mut().clear();
         meta_names.borrow_mut().clear();
         unjudged_types.borrow_mut().clear();
@@ -722,6 +757,8 @@ impl Attempt {
             defaulted,
             defaulted_records,
             drafts,
+            known_drafted,
+            known_open,
             local_keys,
             lambda_warnings,
             branch_errors,
@@ -775,6 +812,8 @@ impl Attempt {
         defaulted.get_mut().clear();
         defaulted_records.get_mut().clear();
         drafts.get_mut().clear();
+        known_drafted.set(0);
+        known_open.set(0);
         local_keys.get_mut().clear();
         lambda_warnings.get_mut().clear();
         fired_rules.get_mut().clear();

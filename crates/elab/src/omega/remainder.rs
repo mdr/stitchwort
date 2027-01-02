@@ -59,7 +59,7 @@ pub(super) struct Met {
     /// A catch-all arm below more arms than the search had steps for.
     pub(super) long_match: bool,
     /// A goal that is an equation of two tests, or has its truth value on the
-    /// left ([`prove_same_tests`](super::prove)).
+    /// left, or an `↔` ([`waits_for_a_further_try`](super::prove)).
     pub(super) tests: bool,
 }
 
