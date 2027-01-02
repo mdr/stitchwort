@@ -2009,6 +2009,22 @@ fn without_brackets_note(rule: &RewriteRule, d: Diagnostic) -> Diagnostic {
     ))
 }
 
+/// Proves the `[auto]` proofs in `ty`, a rule's type, that were made before
+/// the rule's own unknowns (from `rule_metas` on) and wait for the end of the
+/// declaration; whether any was. In `let whole := List.toNonEmptyToList xs`
+/// the left side `xs.toNonEmpty.toList` has such a proof, that `xs` isn't
+/// empty. Only the rule's own unknowns may be solved by matching, so with this
+/// one still open the left side was no term of the goal, whose own proofs are
+/// known (SW-9427).
+fn prove_waiting(cx: &mut Ctx, ty: &Value, rule_metas: usize) -> Result<bool> {
+    let waiting = cx.e.proofs_waiting_before(rule_metas);
+    if waiting.is_empty() || cx.written_without_unknowns(ty)? {
+        return Ok(false);
+    }
+    let mentioned = pending_metas(&cx.quote_folded(ty)?);
+    cx.e.prove_now(&|m| waiting.contains(&m) && mentioned.contains(&m))
+}
+
 /// [`elaborate_rule`]'s work.
 fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equation> {
     if rule.unfold {
@@ -2027,6 +2043,9 @@ fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Resul
     // D2087; `queue.rs`). Computed again if anything was: what was stuck on
     // the rule's checks computes now.
     if crate::Elaborator::settle_rule(cx, queued, rule_metas, cx.level())? {
+        ty = cx.eval(&cx.quote_folded(&ty)?)?;
+    }
+    if prove_waiting(cx, &ty, rule_metas)? {
         ty = cx.eval(&cx.quote_folded(&ty)?)?;
     }
     let mut premises = Vec::new();

@@ -733,6 +733,18 @@ impl Elaborator {
         resumed
     }
 
+    /// The unknowns before `end` that outstanding obligations for proofs are to
+    /// solve. Not those for data: which value is found matters, and a later line
+    /// may fix it.
+    pub(crate) fn proofs_waiting_before(&self, end: usize) -> Vec<usize> {
+        (self.attempt.obligations.borrow().iter())
+            .filter_map(|ob| match ob.meta.spine().0 {
+                Term::Meta(m) if *m < end && ob.is_proof(&ob.context(self)) => Some(*m),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Tries to prove the outstanding obligations whose metavariable is one
     /// of `wanted`, now rather than once the declaration is elaborated:
     /// `rewrite` needs to see the proof it would abstract over. One that
