@@ -1,5 +1,5 @@
 {
-  "next": 9421,
+  "next": 9422,
   "tickets": [
     {
       "id": 47,
@@ -103748,7 +103748,7 @@
     {
       "id": 9403,
       "title": "x ∉ s.insert x isn't seen as false by cases and byFacts, for sets and maps",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -103756,7 +103756,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-9386, 2 Jan 2027: needs library lemmas and a way to find them by what they state.",
+      "body": "Left by SW-9386, 2 Jan 2027: needs library lemmas and a way to find them by what they state.\n\nNot built, 2 Jan 2027: cases and auto use no library laws, and @[reading] can't state this; it would need a new user-visible mark, which is Matt's to choose. byFacts [Set.containsInsert s x] works today.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
@@ -103819,7 +103819,7 @@
     {
       "id": 9407,
       "title": "cases, and rewrite with a hypothesis, give E-RESOURCE on a map with many inserts on one key: the map is written into the proof with the proofs it holds",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103827,15 +103827,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9396, 2 Jan 2027. A map's proof that its keys are in order holds every map it was made from, twice, so twelve inserts on one key pass the limit. Example: rewrite h with h: doubledMap 12 = doubledMap n. SW-9396 mended eval, the Playground and a failing byComputing, which only show such a map; here it is part of the proof term.",
+      "body": "Left by SW-9396, 2 Jan 2027. A map's proof that its keys are in order holds every map it was made from, twice, so twelve inserts on one key pass the limit. Example: rewrite h with h: doubledMap 12 = doubledMap n. SW-9396 mended eval, the Playground and a failing byComputing, which only show such a map; here it is part of the proof term.\n\nWhere a value would be too large to write out, each proof field is written as that field of the call that made the record (quote_or_proofs_as_written); values that fit are written as before. decide_eq takes a side as written when its value is certain to be too large. What the kernel accepts is unchanged. Left: SW-9421. Model result: Opus, worked for 9407 alone, 75 min (est. 60).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "52284bc513"
+      ]
     },
     {
       "id": 9408,
       "title": "byComputing on two different maps with long proofs shows both values but doesn't say that the statement is false, as it does for small ones",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -103843,7 +103845,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9396, 2 Jan 2027.",
+      "body": "Left by SW-9396, 2 Jan 2027.\n\nNot mended, 2 Jan 2027: the counterexample search starts from the stored type, which has no calls left, and gives up at 100,000 nodes. Keeping calls for the whole search gives the note, but made sql-wrong-column-every-row.sw 0.9 s to 11 s and a message worse. Next: compute a closed equation's two sides first, then test their size. Patch and example in scratchpad keep-9408.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
@@ -104039,6 +104041,22 @@
       ],
       "epic": "diagnostics",
       "body": "Left by SW-9405, 2 Jan 2027: crates/driver/tests/library/failed_arm_cost/below_lets.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9421,
+      "title": "cases on a map with exactly 8 inserts on one key still runs out of steps (6, 7 and 9 to 12 pass): just under the limit it is written out whole each time",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9407, 2 Jan 2027; 7 inserts take 737 MB and 5 s. Not traced. A test over sizes 1 to 12 would catch the kind.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
