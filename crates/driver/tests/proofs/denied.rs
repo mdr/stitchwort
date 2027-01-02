@@ -68,6 +68,18 @@ fn a_hypothesis_that_may_hold_is_left_alone() {
     }
 }
 
+/// A fact about a huge number, which the proof doesn't need, isn't computed:
+/// it would take minutes.
+#[test]
+fn a_denied_fact_about_a_huge_number_is_left() {
+    let source = "def squared (x: Nat): Nat := x * x\n\n\
+         def huge (x: Nat): (n: Nat) → Nat\n  | 0 => x\n  | Succ n => squared (huge x n)\n\n\
+         theorem t ∀ (n: Nat) (held: ¬(huge 7 27 % 11 = 3)) (p: 1 = 1 → n = 1): n = 1 := byFacts\n";
+    let started = std::time::Instant::now();
+    assert!(errors(source).is_empty(), "{:?}", errors(source));
+    assert!(started.elapsed().as_secs() < 30);
+}
+
 const RULES: &str = "def size (xs: List Nat): Nat := xs.length\n\n\
     theorem whenFull ∀ (xs: List Nat) (h: xs ≠ []): size xs = xs.length := byComputing\n\n\
     theorem whenIn ∀ (a: Text) (xs: List Nat) (h: a ∈ [\"b\", \"a\"]): size xs = xs.length :=\n  \

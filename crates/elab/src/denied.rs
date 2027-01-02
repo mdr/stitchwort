@@ -18,9 +18,11 @@ use crate::check::{Ctx, Result, builtin_ctor};
 /// written out is an `∨` for each item.
 const NESTED: usize = 200;
 
-/// The most steps one call takes: comparing the sides of an equation computes
-/// them.
-const STEPS: u64 = 200_000;
+/// The most steps one call takes, and the big-number work that takes about as
+/// long: comparing the sides of an equation computes them, and a proof that
+/// never looks at a fact about a huge number mustn't pay for it. A search asks
+/// at each of its steps, so it is little.
+const STEPS: u64 = 20_000;
 
 /// A proof of `Void` from a hypothesis at one of `levels`, if one denies what
 /// holds by computing.
@@ -29,9 +31,8 @@ pub(crate) fn void(cx: &Ctx, levels: impl Iterator<Item = usize>) -> Result<Opti
     let Some(void) = g.env.registry().data(Builtin::Void) else {
         return Ok(None);
     };
-    let mut steps = STEPS;
     let mut levels = levels;
-    let found = g.machine.budget.limited(&mut steps, || -> Result<_> {
+    let found = g.machine.budget.limited_work(STEPS, || -> Result<_> {
         for level in &mut levels {
             let Value::Pi(_, Icit::Explicit, denied, result, _) =
                 force(&g, cx.types[level].clone())?
@@ -57,8 +58,7 @@ pub(crate) fn void(cx: &Ctx, levels: impl Iterator<Item = usize>) -> Result<Opti
 /// (`[b, ..rest] ≠ []`, SW-9389).
 pub(crate) fn holds(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     let g = cx.g();
-    let mut steps = STEPS;
-    let found = g.machine.budget.limited(&mut steps, || -> Result<_> {
+    let found = g.machine.budget.limited_work(STEPS, || -> Result<_> {
         if let Some(proof) = by_shape(cx, goal, 0)? {
             return Ok(Some(proof));
         }
