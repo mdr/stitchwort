@@ -83,7 +83,7 @@ theorem part2Sound ∀ (manual: Manual) (targets: NonEmptyList LightTarget) (lig
                       Both (rewrite sameOrientation then orientationsWithin orientation inOrientations) arithmetic
                     let landsRight: placement.LandsTargets layout targets := target member =>
                       Exists.elim (placed target member) (targetPosition keyed =>
-                        let pairMember := List.memMap targets.toList target member (target =>
+                        let pairMember := List.memMapIntro targets.toList target member (target =>
                           { position = positionAt layout target.light, at = target.at })
                         Witness targetPosition
                           (Both keyed
@@ -164,7 +164,8 @@ theorem targetPair ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symme
   rewrite <- positionAtOf code target.light
         (symmetry.undo side spot)
         (codeKey wiring side layout code symmetry target.light spot fits codeAt keyed) then
-    List.memMap targets.toList target member (target => { position = positionAt code target.light, at = target.at })
+    List.memMapIntro targets.toList target member (target =>
+      { position = positionAt code target.light, at = target.at })
 
 --| The placement turned with the layout lands the code's positions on their targets.
 theorem chosenFits ∀ (wiring: Wiring) (side: Nat) (layout code: Layout) (symmetry: Symmetry)

@@ -26,7 +26,7 @@ theorem remotePinsKept ∀ (local remote: Trip) (pin: Pin)
         (local.pins.map (p => (p, locate local.legs p.start)))
         (remote.pins.map (p => (p, locate remote.legs p.start)))
         (e => e.fst.id))
-      (List.memMap remote.pins pin m (p => (p, locate remote.legs p.start)))
+      (List.memMapIntro remote.pins pin m (p => (p, locate remote.legs p.start)))
   List.memPerm
     (placedPins local remote legs)
     (mergePins local remote legs)
@@ -72,7 +72,7 @@ theorem stopIdsKept ∀ (local remote: Trip) (id: Nat)
                 fromLocal
                 fromRemote
                 ((if replaced then unlink stop else stop), locate local.legs stop.start)
-                (List.memMap local.stops stop inStops (s =>
+                (List.memMapIntro local.stops stop inStops (s =>
                   ((if replaced then unlink s else s), locate local.legs s.start))))
       | Inr inRemote =>
         List.anyElim
@@ -87,7 +87,7 @@ theorem stopIdsKept ∀ (local remote: Trip) (id: Nat)
                 fromLocal
                 fromRemote
                 (stop, locate remote.legs stop.start)
-                (List.memMap remote.stops stop inStops (s => (s, locate remote.legs s.start))))
+                (List.memMapIntro remote.stops stop inStops (s => (s, locate remote.legs s.start))))
 
 theorem albumIdsKept ∀ (local remote: Trip) (id: Nat)
     (m: (id ∈ local.albums.map (album => album.id)) ∨ (id ∈ remote.albums.map (album => album.id))):
@@ -111,7 +111,7 @@ theorem albumIdsKept ∀ (local remote: Trip) (id: Nat)
                 fromLocal
                 fromRemote
                 (withPhotosOf remote.albums album, locate local.legs album.start)
-                (List.memMap local.albums album inAlbums (a =>
+                (List.memMapIntro local.albums album inAlbums (a =>
                   (withPhotosOf remote.albums a, locate local.legs a.start))))
       | Inr inRemote =>
         List.anyElim
@@ -126,7 +126,7 @@ theorem albumIdsKept ∀ (local remote: Trip) (id: Nat)
                 fromLocal
                 fromRemote
                 (album, locate remote.legs album.start)
-                (List.memMap remote.albums album inAlbums (a => (a, locate remote.legs a.start))))
+                (List.memMapIntro remote.albums album inAlbums (a => (a, locate remote.legs a.start))))
 
 -- The summary, if there is one, is a copy's summary whose legs are exactly
 -- the merged legs.

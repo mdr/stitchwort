@@ -94,7 +94,7 @@ theorem Sound.settledMore ∀ (sent: Bool) (id: Nat) (lines: List Line) (agency 
     frozen = seen =>
       let ((old, was, itsId, oldNotDraft), sameOld) := before.frozen seen
       let inMiddle: old ∈ middle.invoices := rewrite invoices then was
-      let member := List.memMap middle.invoices old inMiddle (row =>
+      let member := List.memMapIntro middle.invoices old inMiddle (row =>
         if passes row then Sql.Change.all (settling invoice amount) row else row)
       rewrite is then
         match passed: passes old with

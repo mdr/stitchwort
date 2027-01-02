@@ -115,7 +115,7 @@ theorem List.memInsertEverywhereRemoveFirst ∀ [auto eq: DecEq a] (p: List a) (
             | Inr rest => rest
           rewrite DecEq.ifNe apart _ _ then
             Inr
-              (List.memMap
+              (List.memMapIntro
                 (List.insertEverywhere (ys.removeFirst x) x)
                 ys
                 (List.memInsertEverywhereRemoveFirst ys x later)

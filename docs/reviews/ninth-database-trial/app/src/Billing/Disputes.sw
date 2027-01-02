@@ -86,7 +86,7 @@ theorem heldSet ∀ (id: Nat) (payments: List Payment) (agency after: Agency)
   let is := (Invoices.table.set changes .id (Sql.is number)).savedIs agency after done
   let (old, was, its, halted) := before.there
   let passes := (row: Invoice) => ((Sql.is number).on .id).holds row
-  let member := List.memMap agency.invoices old was (row => if passes row then Sql.Change.all changes row else row)
+  let member := List.memMapIntro agency.invoices old was (row => if passes row then Sql.Change.all changes row else row)
   {
     declared = invoicesKeep.set before.declared done,
     there = rewrite is then

@@ -25,7 +25,7 @@ theorem keptIsBig ∀ (entries: List (Text, Nat)) (entry: (Text, Nat))
     (member: entry ∈ entries.filter (e => e.snd > 1)):
     entry.snd ≥ 2 :=
   let overOne := e => e.snd > 1
-  let (inList, big) := List.memFilter entries (e => overOne e) member
+  let (inList, big) := List.memFilterElim entries (e => overOne e) member
   arithmetic
 
 -- The same after a use on its own has fixed the parameter's type.
@@ -34,7 +34,7 @@ theorem keptIsBigAfterUse ∀ (entries: List (Text, Nat)) (entry: (Text, Nat))
     entry.snd ≥ 2 :=
   let overOne := e => e.snd > 1
   let kept := entries.filter (e => overOne e)
-  let (inList, big) := List.memFilter entries (e => overOne e) member
+  let (inList, big) := List.memFilterElim entries (e => overOne e) member
   arithmetic
 
 test "bigAt" := bigAt (1, 5) byComputing == 5

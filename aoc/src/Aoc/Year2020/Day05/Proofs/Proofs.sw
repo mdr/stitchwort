@@ -160,7 +160,7 @@ theorem part2Sound ∀ (input: Text) (passes: List Pass)
 theorem yoursGap ∀ (count: Nat) (ids: List Nat) (seat: Nat)
     (candidate: seat ∈ (List.range 0 count).filter (isYourSeat ids)):
     ∃ (found: Nat) => gap ids.sort = Some found :=
-  match yourSeatMembers ids seat (And.right (List.memFilter (0 ..< count) (isYourSeat ids) candidate)) with
+  match yourSeatMembers ids seat (And.right (List.memFilterElim (0 ..< count) (isYourSeat ids) candidate)) with
     | Both missing (Both above below) =>
       gapComplete ids.sort
         (List.sortSortedNat ids)

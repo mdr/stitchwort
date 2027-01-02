@@ -192,7 +192,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
                 { members = Set.fromList [first, second, third] }
                 (network.links.neighbours first).toList
                 ((Set.memToList (network.links.neighbours first) second).backward firstSecondLinked)
-                (List.memMap
+                (List.memMapIntro
                   (network.links.neighbours second ∩ network.links.neighbours first |> .toList)
                   third
                   thirdCommon

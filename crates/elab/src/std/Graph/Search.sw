@@ -44,7 +44,8 @@ def Graph.fromEdges [auto ord: Ord v] (edges: v → List (v, Nat)) (vertices: Li
   {
     edges = vertex => (edges vertex).filter (.fst ∈ known),
     vertices,
-    listed = vertex next weight edge => (Set.containsFromListIff vertices next).forward (List.memFilter _ _ edge).right
+    listed = vertex next weight edge =>
+      (Set.containsFromListIff vertices next).forward (List.memFilterElim _ _ edge).right
   }
 
 --| The edges of `Graph.fromEdges edges vertices` out of a vertex are those of
@@ -55,7 +56,7 @@ theorem Graph.fromEdgesEdge ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (
       ↔ (((next, weight) ∈ edges vertex) ∧ (next ∈ vertices)) :=
   {
     forward = edge =>
-      let (Both inEdges kept) := List.memFilter _ _ edge
+      let (Both inEdges kept) := List.memFilterElim _ _ edge
       Both inEdges ((Set.containsFromListIff vertices next).forward kept),
     backward = (Both inEdges listed) =>
       List.memFilterIntro (edges vertex) _ inEdges ((Set.containsFromListIff vertices next).backward listed)
@@ -84,7 +85,8 @@ theorem Graph.fromNeighboursEdge ∀ [auto ord: Ord v] (neighbours: v → List v
       let sameWeight: 1 = weight := Eq.cong Pair.snd same
       (rewrite <- sameNext then member, (rewrite <- sameWeight), listed),
     backward = (member, isOne, listed) =>
-      edges.backward (Both (rewrite isOne then List.memMap (neighbours vertex) next member (next => (next, 1))) listed)
+      edges.backward
+        (Both (rewrite isOne then List.memMapIntro (neighbours vertex) next member (next => (next, 1))) listed)
   }
 
 test "Graph.fromNeighbours" :=
@@ -2278,7 +2280,8 @@ theorem Graph.levelStart ∀ [auto ord: Ord v] (edges: v → List (v, Nat)) (sou
         })
       (Both (vertex cost got below => Void.impossible (Nat.notLtZero cost below)) (source member =>
         let covered :=
-          Graph.visitCovers 0 starts Map.empty [] source 0 (List.memMap sources source member (other => (other, 0)))
+          Graph.visitCovers 0 starts Map.empty [] source 0
+            (List.memMapIntro sources source member (other => (other, 0)))
         Exists.elim (Map.getOfContains _ source covered) (cost got =>
           Witness cost (Both got (arithmetic [(origin source cost got).left]))))))
 
@@ -2323,7 +2326,7 @@ theorem Graph.breadthFirstShortest ∀ [auto ord: Ord v] (graph: Graph v) (sourc
     (Graph.breadthFirstCorrect graph sources
       (graph.Reached starts)
       (source member =>
-        Graph.reachedSources graph starts source 0 (List.memMap sources source member (other => (other, 0))))
+        Graph.reachedSources graph starts source 0 (List.memMapIntro sources source member (other => (other, 0))))
       (Graph.reachedEdges graph starts)
       unit)
 
@@ -2375,7 +2378,7 @@ theorem Graph.reachableIff ∀ [auto ord: Ord v] (graph: Graph v) (sources: List
       settledReach vertex cost got,
     backward = (Witness source (Witness path (Both inSources walked))) =>
       let (Witness start (Both got bound)) :=
-        sourcesBound source 0 (List.memMap sources source inSources (other => (other, 0)))
+        sourcesBound source 0 (List.memMapIntro sources source inSources (other => (other, 0)))
       let (Witness cost gotEnd) :=
         Graph.valueAlong graph (graph.breadthFirst sources) closed source (Witness start got) path vertex walked
       Eq.trans (Map.containsKeySet (graph.breadthFirst sources) vertex) (Map.containsOfGet _ vertex cost gotEnd)

@@ -65,7 +65,7 @@ theorem List.memGridCells ∀ (rows: List (List a)) (row column: Nat) (cell: a):
           ((row, column), cell)
           rows.withIndex
           ((List.memWithIndex rows row cells).backward rowFound)
-          (List.memMap cells.withIndex
+          (List.memMapIntro cells.withIndex
             (column, cell)
             ((List.memWithIndex cells column cell).backward cellFound)
             ((entry: (Nat, a)) => ((row, entry.fst), entry.snd)))

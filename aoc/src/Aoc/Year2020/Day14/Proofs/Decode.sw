@@ -30,7 +30,7 @@ theorem decodedFit ∀ (mask: List MaskBit) (address bits: List Bool)
             | Both length fit => rewrite <- built then Both (arithmetic) (rewrite fit)
     | [X, ..mask], [bit, ..address] =>
       let rest := decodeBits mask address
-      match List.memAppend bits (rest.map (Cons False)) (rest.map (Cons True)) member with
+      match List.memAppendElim bits (rest.map (Cons False)) (rest.map (Cons True)) member with
         | Inl low =>
           match List.memMapElim (Cons False) bits rest low with
             | Witness tail (Both inRest built) =>
@@ -52,14 +52,14 @@ theorem fitDecoded ∀ (mask: List MaskBit) (address bits: List Bool)
     | [], [], [] => Inl byComputing
     | [Off, ..mask], [bit, ..address], [chosen, ..bits] =>
       rewrite fit.left.read then
-        List.memMap
+        List.memMapIntro
           (decodeBits mask address)
           bits
           (fitDecoded mask address bits (arithmetic) (arithmetic) fit.right)
           (Cons bit)
     | [On, ..mask], [bit, ..address], [chosen, ..bits] =>
       rewrite fit.left then
-        List.memMap
+        List.memMapIntro
           (decodeBits mask address)
           bits
           (fitDecoded mask address bits (arithmetic) (arithmetic) fit.right)
@@ -73,13 +73,13 @@ theorem fitDecoded ∀ (mask: List MaskBit) (address bits: List Bool)
             [False, ..bits]
             (rest.map (Cons False))
             (rest.map (Cons True))
-            (List.memMap rest bits inRest (Cons False))
+            (List.memMapIntro rest bits inRest (Cons False))
         | True =>
           List.memAppendRight
             [True, ..bits]
             (rest.map (Cons False))
             (rest.map (Cons True))
-            (List.memMap rest bits inRest (Cons True))
+            (List.memMapIntro rest bits inRest (Cons True))
 
 theorem decodeSound ∀ (mask: Mask) (address target: Nat)
     (member: target ∈ mask.decode address):
@@ -107,7 +107,7 @@ theorem decodeComplete ∀ (mask: Mask) (address target: Nat)
       (Nat.toBitsLength width address)
       (Nat.toBitsLength width target)
       decodes.right
-  rewrite <- Nat.fromBitsToBits width target below then List.memMap _ (Nat.toBits width target) listed Nat.fromBits
+  rewrite <- Nat.fromBitsToBits width target below then List.memMapIntro _ (Nat.toBits width target) listed Nat.fromBits
 
 --| The decoder's list holds an address exactly when the spec's write reaches it.
 theorem decodeContains ∀ (mask: Mask) (address target: Nat):

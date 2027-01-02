@@ -13,7 +13,7 @@ theorem changePossible ∀ (before after: Nat)
   let offset := after + 9 - before
   let shifted: (offset.toInt - 9) = change before after := arithmetic
   rewrite Eq.flipped shifted then
-    List.memMap (0 ..< 19) offset (List.memRangeFromIntro offset 19 0 (arithmetic) (arithmetic)) (.toInt - 9)
+    List.memMapIntro (0 ..< 19) offset (List.memRangeFromIntro offset 19 0 (arithmetic) (arithmetic)) (.toInt - 9)
 
 --| Every sequence of four of `changes` is in `sequencesOf changes`.
 theorem sequencesFrom ∀ (changes: List Int) (first second third fourth: Int)
@@ -41,7 +41,7 @@ theorem sequencesFrom ∀ (changes: List Int) (first second third fourth: Int)
         ({ first, second, third, fourth }: Changes)
         changes
         hasThird
-        (List.memMap changes fourth hasFourth (fourth => ({ first, second, third, fourth }: Changes)))))
+        (List.memMapIntro changes fourth hasFourth (fourth => ({ first, second, third, fourth }: Changes)))))
 
 theorem findMapAny ∀ (f: a → Option b) (found: b) (xs: List a)
     (some: xs.findMap f = Some found):

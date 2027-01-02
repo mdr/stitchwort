@@ -17,7 +17,7 @@ theorem countAround ∀ (rows: List (List a)) (keep: a → Bool) (at: Position):
   let near := (q: Position) => touching at q && held q
   let onGrid := (q: Position) (passes: held q = True) =>
     match found: cellAt rows q with
-      | Some x => List.memMap (cells rows) (q, x) (memCellsOfCellAt rows q x found) Pair.fst
+      | Some x => List.memMapIntro (cells rows) (q, x) (memCellsOfCellAt rows q x found) Pair.fst
   let same: List.Perm (at.around.filter held) (positions.filter near) :=
     List.permOfSameMembers
       (at.around.filter held)
@@ -25,10 +25,10 @@ theorem countAround ∀ (rows: List (List a)) (keep: a → Bool) (at: Position):
       (List.distinctFilter at.around held (aroundDistinct at))
       (List.distinctFilter positions near (cellPositionsDistinct rows))
       (q member =>
-        let (Both inAround passes) := List.memFilter at.around held member
+        let (Both inAround passes) := List.memFilterElim at.around held member
         List.memFilterIntro positions near (onGrid q passes) (Both (aroundTouching at q inAround) passes))
       (q member =>
-        let (Both inGrid both) := List.memFilter positions near member
+        let (Both inGrid both) := List.memFilterElim positions near member
         List.memFilterIntro at.around held (touchingAround at q both.left) both.right)
   calc at.around.count held
     _ = (at.around.filter held).length := (List.lengthFilter at.around held).flipped

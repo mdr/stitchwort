@@ -31,7 +31,7 @@ theorem pairCounted ∀ (counts: PairCounts) (polymer: List Char)
   match List.sumByPositive (Map.toList counts) (entry => entry.snd * Bool.toNat (entry.fst == pair)) (arithmetic) with
     | Witness entry (Both inCounts gives) =>
       match t: entry.fst == pair with
-        | True => rewrite <- t.read then List.memMap (Map.toList counts) entry inCounts Pair.fst
+        | True => rewrite <- t.read then List.memMapIntro (Map.toList counts) entry inCounts Pair.fst
         | False => Void.impossible arithmetic
 
 -- The two lists of element counts.
@@ -52,14 +52,14 @@ theorem quantitiesInto ∀ (first: Char) (tail: List Char) (counts: PairCounts)
     v ∈ puzzleQuantities [first, ..tail] :=
   let candidates := List.unique [first, ..List.map (Map.keys counts) ElementPair.second]
   let (Both inMapped positive) :=
-    List.memFilter (List.map candidates (elementCount first counts)) (quantity => 0 < quantity) member
+    List.memFilterElim (List.map candidates (elementCount first counts)) (quantity => 0 < quantity) member
   match List.memMapElim (elementCount first counts) v candidates inMapped with
     | Witness c (Both _ same) =>
       let equal := elementCountQuantity first tail counts represents c
       let counted: 0 < List.count [first, ..tail] (== c) := arithmetic
       let inPolymer := List.memOfCountPositive c [first, ..tail] counted
       let inDistinct := (List.memUnique c [first, ..tail]).backward inPolymer
-      rewrite <- same, equal then List.memMap (List.unique [first, ..tail]) c inDistinct (quantity [first, ..tail])
+      rewrite <- same, equal then List.memMapIntro (List.unique [first, ..tail]) c inDistinct (quantity [first, ..tail])
 
 theorem quantitiesBack ∀ (first: Char) (tail: List Char) (counts: PairCounts)
     (represents: Represents counts [first, ..tail]) (v: Nat)
@@ -77,7 +77,7 @@ theorem quantitiesBack ∀ (first: Char) (tail: List Char) (counts: PairCounts)
             | Witness pair (Both inPairs ends) =>
               Inr
                 (rewrite <- ends then
-                  List.memMap
+                  List.memMapIntro
                     (Map.keys counts)
                     pair
                     (pairCounted counts polymer represents pair inPairs)
@@ -89,7 +89,7 @@ theorem quantitiesBack ∀ (first: Char) (tail: List Char) (counts: PairCounts)
         (List.map (List.unique [first, ..keyEnds]) (elementCount first counts))
         (quantity => 0 < quantity)
         (rewrite <- same, <- equal then
-          List.memMap (List.unique [first, ..keyEnds]) c inCandidates (elementCount first counts))
+          List.memMapIntro (List.unique [first, ..keyEnds]) c inCandidates (elementCount first counts))
         (cases)
 
 --| The program's answer from counts that stand for a polymer is the

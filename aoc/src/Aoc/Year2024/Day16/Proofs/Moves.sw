@@ -41,7 +41,7 @@ theorem afterSound ∀ (maze: Maze) (reindeer next: Reindeer) (weight: Nat)
     Exists Move (way => (move maze reindeer way = Some next) ∧ (way.points = weight)) :=
   match reindeer with
     | { position, facing } =>
-      match List.memAppend (next, weight) _ _ edge with
+      match List.memAppendElim (next, weight) _ _ edge with
         | Inr (Inl turn) => Witness Clockwise (Both (Eq.cong Some (Eq.cong Pair.fst turn)) (Eq.cong Pair.snd turn))
         | Inr (Inr (Inl turn)) =>
           Witness Counterclockwise (Both (Eq.cong Some (Eq.cong Pair.fst turn)) (Eq.cong Pair.snd turn))
@@ -82,7 +82,7 @@ theorem beforeSound ∀ (maze: Maze):
       → ∀ (previous: Reindeer) (weight: Nat) => (previous, weight) ∈ maze.before reindeer
         → Exists Move (way => (move maze previous way = Some reindeer) ∧ (way.points = weight))
   | { position, facing }, holds, previous, weight, edge =>
-    match List.memAppend (previous, weight) _ _ edge with
+    match List.memAppendElim (previous, weight) _ _ edge with
       | Inr (Inl turn) =>
         rewrite <- Eq.cong Pair.fst turn, <- Eq.cong Pair.snd turn then
           Witness Counterclockwise (Both (rewrite Aoc.Common.Proofs.headingTurnLeftRight facing) byComputing)

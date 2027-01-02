@@ -138,7 +138,7 @@ theorem Mod.memNonzeros ∀ [n: Nat] (x: Mod n): x ∈ Mod.nonzeros ↔ x ≠ Mo
   backward = nonzero =>
     let inRange: x.value ∈ List.range 1 (Mod.size n) :=
       (List.memRange x.value 1 (Mod.size n)).backward (arithmetic [Mod.valueNeZero x nonzero], x.isLt)
-    rewrite <- Mod.ofNatValue x then List.memMap (1 ..< Mod.size n) x.value inRange (y => (Mod.ofNat y: Mod n))
+    rewrite <- Mod.ofNatValue x then List.memMapIntro (1 ..< Mod.size n) x.value inRange (y => (Mod.ofNat y: Mod n))
 }
 
 theorem Mod.distinctNonzeros [n: Nat]: List.Distinct (Mod.nonzeros: List (Mod n)) :=
@@ -232,7 +232,7 @@ theorem Mod.permMapMulNonzeros ∀ [p: Nat]
           _ = i * (k * x) := undo.flipped
           _ = i * Mod.zero := Eq.cong (t => i * t) zero
           _ = Mod.zero := Mod.mulZero i)
-    rewrite <- undo then List.memMap Mod.nonzeros (k * x) ((Mod.memNonzeros (k * x)).backward notZero) (x => i * x)
+    rewrite <- undo then List.memMapIntro Mod.nonzeros (k * x) ((Mod.memNonzeros (k * x)).backward notZero) (x => i * x)
   List.permOfSameMembers (Mod.nonzeros.map (x => i * x)) Mod.nonzeros distinct Mod.distinctNonzeros there back
 
 --| Fermat's little theorem (Mathlib's `ZMod.pow_card_sub_one_eq_one`): `i ^ (p - 1)`

@@ -201,7 +201,7 @@ theorem part2Correct ∀ (queue: PrintQueue)
   rewrite List.filterCongMem queue.updates (queued => !(inOrder precedes queued.pages)) wrong (queued isIn =>
         rewrite inOrderCorrect queue.rules queued),
       List.mapCongMem (queue.updates.filter wrong) (.reorder precedes) ordering (queued isIn =>
-        match List.memFilter queue.updates wrong isIn with
+        match List.memFilterElim queue.updates wrong isIn with
           | Both inQueue isWrong =>
             updateExt
               (queued.reorder precedes)

@@ -91,7 +91,7 @@ theorem pathsCorrect ∀ (passages: List Passage)
               (tracksStart passages twice)
               completes
           rewrite isStart then
-            List.memMap _ rest
+            List.memMapIntro _ rest
               (followRoutes
                 (lookupNeighbours (neighbourTable passages))
                 (smallCaves passages)

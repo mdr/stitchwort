@@ -94,7 +94,8 @@ theorem part1Rules ∀ (notes: Notes) (answer: Nat)
                                     let atMost :=
                                       least
                                         (otherBus.nextDeparture notes.earliest)
-                                        (List.memMap notes.buses otherBus otherMember (.nextDeparture notes.earliest))
+                                        (List.memMapIntro notes.buses otherBus otherMember
+                                          (.nextDeparture notes.earliest))
                                     arithmetic)
                               (Option.someInjective found).flipped)))))
 
@@ -108,7 +109,11 @@ theorem part1Answers ∀ (notes: Notes) (id: Nat)
       let departure := (bus: Bus) => bus.nextDeparture notes.earliest
       match m: notes.buses.minimumOf (.nextDeparture notes.earliest) with
         | None =>
-          List.minimumNone (notes.buses.map departure) m (departure bus) (List.memMap notes.buses bus member departure)
+          List.minimumNone
+            (notes.buses.map departure)
+            m
+            (departure bus)
+            (List.memMapIntro notes.buses bus member departure)
         | Some first =>
           match List.memMapElim departure first notes.buses
             (And.left (List.minimumSome (notes.buses.map departure) first m)) with

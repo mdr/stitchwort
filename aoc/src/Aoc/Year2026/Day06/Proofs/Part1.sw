@@ -19,7 +19,7 @@ theorem vertexCount ∀ (wiring: Wiring) (side: Nat) (light: Position → LightI
       _ ↔ (vertex ∈ pairs.map Pair.snd) := {
         forward = found =>
           Exists.elim found (position both =>
-            List.memMap pairs
+            List.memMapIntro pairs
               (position, vertex)
               ((memArrangedCells light side position vertex).backward both)
               Pair.snd),

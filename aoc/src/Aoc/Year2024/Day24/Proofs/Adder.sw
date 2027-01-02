@@ -217,7 +217,7 @@ theorem adderCarries ∀ (device: Device) (bits x y: Nat)
 
 --| A wire that carries a value is one of the device's wires.
 theorem carriesMentioned ∀ (device: Device) (wire: Wire) (value: Bool): Carries device wire value → wire ∈ device.wires
-  | Starts given => List.memAppendLeft wire _ _ (List.memMap device.initial (wire, value) given .fst)
+  | Starts given => List.memAppendLeft wire _ _ (List.memMapIntro device.initial (wire, value) given .fst)
   | Fires gate wired onto left right leftCarries rightCarries output =>
     rewrite <- onto then
       List.memAppendRight gate.output _ _
@@ -237,7 +237,7 @@ theorem zWithinBound ∀ (bits bit: Nat) (gates: List Gate)
     bit ≤ bits :=
   match gates with
     | [gate, ..rest] =>
-      match List.memAppend (Z bit) [gate.left, gate.right, gate.output] _ member with
+      match List.memAppendElim (Z bit) [gate.left, gate.right, gate.output] _ member with
         | Inl here =>
           List.allMember
             (.zBit.all (found => found ≤ bits))
@@ -251,7 +251,7 @@ theorem zWithinBound ∀ (bits bit: Nat) (gates: List Gate)
 theorem inputsNotZ ∀ (bits x y bit: Nat) (member: Z bit ∈ (inputsFor bits x y).map .fst): Void :=
   match List.memMapElim .fst (Z bit) _ member with
     | Witness pair (Both given isZ) =>
-      match List.memAppend pair _ _ given with
+      match List.memAppendElim pair _ _ given with
         | Inl xs =>
           match List.memMapElim (k => (X k, Nat.testBit x k)) pair _ xs with
             | Witness k (Both inRange isPair) =>
@@ -274,11 +274,11 @@ theorem shapeAdds ∀ (gates: List Gate) (bits: Nat)
         Both
           (Starts
             (List.memAppendLeft _ _ _
-              (List.memMap (0 ..< bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
+              (List.memMapIntro (0 ..< bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
                 (X k, Nat.testBit x k)))))
           (Starts
             (List.memAppendRight _ _ _
-              (List.memMap (0 ..< bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
+              (List.memMapIntro (0 ..< bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
                 (Y k, Nat.testBit y k))))))
     let carried := adderCarries device bits x y inputs (Z bits) shaped
     let topBit: Nat.testBit (x + y) bits = carryInto x y bits :=
@@ -290,7 +290,7 @@ theorem shapeAdds ∀ (gates: List Gate) (bits: Nat)
           | False => rewrite (arithmetic: bit = bits), topBit then carried.right.right)
     Both
       (bit member =>
-        match List.memAppend (Z bit) _ _ member with
+        match List.memAppendElim (Z bit) _ _ member with
           | Inl initial => (inputsNotZ bits x y bit initial).impossible
           | Inr inGates => carriesUpTo bit (zWithinBound bits bit gates within inGates))
       (bit notMember =>

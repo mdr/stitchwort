@@ -6,7 +6,7 @@ import Std (Eq, List, Map, Set, Nat, Text, byDecision)
 theorem amongReads ∀ (postings: List Posting) (currency: Currency) (posting: Posting)
     (inside: posting ∈ among postings currency):
     posting ∈ postings ∧ posting.currency = currency :=
-  let kept := List.memFilter postings (.currency == currency) inside
+  let kept := List.memFilterElim postings (.currency == currency) inside
   Both kept.left kept.right.read
 
 --| Postings that balance in each of their own currencies balance in every currency.
@@ -82,7 +82,7 @@ theorem otherIsNothing ∀ (given: List Posting) (currency: Currency)
       let inside := amongReads given currency posting (rewrite found then Inl byComputing)
       let listed :=
         (Set.memToListFromList (given.map .currency) posting.currency).backward
-          (List.memMap given posting inside.left .currency)
+          (List.memMapIntro given posting inside.left .currency)
       rewrite inside.right at listed then (missing listed).impossible
 
 def filledWith (given: List Posting) (draft: Draft): List Posting := match draft.amount with

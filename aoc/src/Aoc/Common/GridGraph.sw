@@ -77,8 +77,11 @@ theorem memPositionsOfWithin ∀ (height width: Nat) (position: Position)
         { row, column }
         (0 ..< height)
         (List.memRangeFromIntro row height 0 (arithmetic) (arithmetic))
-        (List.memMap (0 ..< width) column (List.memRangeFromIntro column width 0 (arithmetic) (arithmetic)) (column =>
-          ({ row, column }: Position)))
+        (List.memMapIntro
+          (0 ..< width)
+          column
+          (List.memRangeFromIntro column width 0 (arithmetic) (arithmetic))
+          (column => ({ row, column }: Position)))
 
 --| The graph of rows of cells: stepping onto a position costs `stepCost` of it and
 --| its cell (`None`: it can't be stepped onto); off the rows, nothing can be
@@ -114,7 +117,7 @@ theorem cellsStepCostListed ∀ (rows: List (List a)) (stepCost: Position → a 
     (found: cellsStepCost rows stepCost position = Some c):
     position ∈ (cells rows).map Pair.fst :=
   match at: cellAt rows position with
-    | Some x => List.memMap (cells rows) (position, x) (memCellsOfCellAt rows position x at) Pair.fst
+    | Some x => List.memMapIntro (cells rows) (position, x) (memCellsOfCellAt rows position x at) Pair.fst
 
 --| The cell at a position is one of the cells.
 theorem memCellsOfCellAt ∀ (rows: List (List a)) (position: Position) (x: a)
@@ -125,7 +128,7 @@ theorem memCellsOfCellAt ∀ (rows: List (List a)) (position: Position) (x: a)
       match r: rows.get row with
         | Some cells =>
           let inGrid := (List.memGridCells rows row column x).backward (Witness cells (Both r found))
-          List.memMap rows.gridCells ((row, column), x) inGrid (arg =>
+          List.memMapIntro rows.gridCells ((row, column), x) inGrid (arg =>
             (({ row = arg.fst.fst, column = arg.fst.snd }: Position), arg.snd))
 
 --| Numbers the positions of the first `height` rows and `width` columns row

@@ -31,7 +31,7 @@ theorem startsPocket ∀ (slice: Slice) (dimensions: Nat):
           (memGridPositionsWhere slice.grid (== Active) at).backward (Witness Active (Both found byComputing))
         let made: Cube.inSlice dimensions at = cube := Cube.ext _ _ written.flipped
         (Set.containsFromListIff (cubes.map (Cube.inSlice dimensions)) cube).backward
-          (rewrite <- made then List.memMap cubes at member (Cube.inSlice dimensions))
+          (rewrite <- made then List.memMapIntro cubes at member (Cube.inSlice dimensions))
     }
 
 theorem cycles ∀ (count: Nat) (pocket: Pocket):

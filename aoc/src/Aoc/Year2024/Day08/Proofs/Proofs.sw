@@ -61,7 +61,7 @@ theorem pairsElim ∀ (city: City) (pair: (Position, Position)) (goal: Prop)
           pair
           inPartners)
         (second secondIn built =>
-          let both := List.memFilter city.antennas (sameFrequency first) secondIn
+          let both := List.memFilterElim city.antennas (sameFrequency first) secondIn
           use first second firstIn both.left both.right built))
 
 theorem pairsIntro ∀ (city: City) (first second: Antenna)
@@ -75,7 +75,7 @@ theorem pairsIntro ∀ (city: City) (first second: Antenna)
     (first.position, second.position)
     city.antennas
     firstIn
-    (List.memMap
+    (List.memMapIntro
       (city.antennas.filter (sameFrequency first))
       second
       (List.memFilterIntro city.antennas (sameFrequency first) secondIn same)
@@ -102,7 +102,7 @@ theorem locationsCorrect ∀ (city: City)
       Bool.eqOf _ _
         (has =>
           let Witness point (Both member same) := has
-          let both := List.memFilter found city.contains member
+          let both := List.memFilterElim found city.contains member
           rewrite Map.Spec.sameKeySound key point same then
             List.anyElim
               (pair => point ∈ pick pair) _

@@ -92,7 +92,7 @@ theorem Maze.holdsListed ∀ (maze: Maze) (reindeer: Reindeer)
         ({ position, facing }: Reindeer)
         maze.openTiles.toList
         ((Set.memToList maze.openTiles position).backward holds)
-        (List.memMap headings facing (headingsComplete facing) (way => ({ position, facing = way }: Reindeer)))
+        (List.memMapIntro headings facing (headingsComplete facing) (way => ({ position, facing = way }: Reindeer)))
 
 --| What `forward` gives stands on an open tile...
 theorem Maze.forwardHolds ∀ (maze: Maze) (reindeer next: Reindeer)
@@ -129,7 +129,7 @@ theorem Maze.stepsHold ∀ (maze: Maze) (moved: List Reindeer)
       → ∀ (next: Reindeer) (weight: Nat) => (next, weight) ∈ (moved.map (other => (other, 1))) ++ reindeer.turns
         → maze.holds next = True
   | { position, facing }, holds, next, weight, edge =>
-    match List.memAppend (next, weight) _ _ edge with
+    match List.memAppendElim (next, weight) _ _ edge with
       | Inl stepped => Exists.elim (List.memMapElim (other => (other, 1)) (next, weight) moved stepped) (other both =>
         rewrite <- Eq.cong Pair.fst both.right then movedHold other both.left)
       | Inr (Inl turn) | Inr (Inr (Inl turn)) => rewrite <- Eq.cong Pair.fst turn then holds

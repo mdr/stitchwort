@@ -63,7 +63,7 @@ theorem keyOfLabel ∀ (c: Circuits) (n label: Nat)
     (m: label ∈ List.map (List.range 0 n) c.labelOf):
     label ∈ List.map (labelCounts c n) Pair.fst :=
   let bag := (List.map (0 ..< n) c.labelOf).toBag
-  List.memMap
+  List.memMapIntro
     (labelCounts c n)
     (label, labelCount c n label)
     ((Bag.memEntries bag label (labelCount c n label)).backward (countOfMem c n label m, Bag.countFromList _ label))
@@ -108,7 +108,7 @@ theorem firstsDistinct ∀ (c: Circuits) (k s: Nat):
                 (List.filter (List.rangeFrom k (Succ s)) (firstBox c))
                 (List.memMapAny _ c.labelOf (c.labelOf s) m)
                 (b mb same =>
-                  match List.memFilter (List.rangeFrom k (Succ s)) (firstBox c) mb with
+                  match List.memFilterElim (List.rangeFrom k (Succ s)) (firstBox c) mb with
                     | Both inRange first =>
                       let lower: List.any (0 ..< b) (other => c.labelOf other == c.labelOf b) = True :=
                         List.anyRangeIntro
@@ -132,7 +132,7 @@ theorem firstOf ∀ (c: Circuits) (n fuel b: Nat)
     | Succ fuel =>
       match g: List.any (0 ..< b) (other => c.labelOf other == c.labelOf b) with
         | False =>
-          List.memMap _ b
+          List.memMapIntro _ b
             (List.memFilterIntro (0 ..< n) (firstBox c) (List.memRangeFromIntro b n 0 arithmetic hb) (rewrite g))
             c.labelOf
         | True =>
@@ -149,7 +149,8 @@ theorem labelOfFirst ∀ (c: Circuits) (n label: Nat)
     (List.filter (0 ..< n) (firstBox c))
     (List.memMapAny _ c.labelOf label m)
     (b mb e =>
-      rewrite <- e then List.memMap (0 ..< n) b (And.left (List.memFilter (0 ..< n) (firstBox c) mb)) c.labelOf)
+      rewrite <- e then
+        List.memMapIntro (0 ..< n) b (And.left (List.memFilterElim (0 ..< n) (firstBox c) mb)) c.labelOf)
 
 theorem firstOfLabel ∀ (c: Circuits) (n label: Nat)
     (m: label ∈ List.map (List.range 0 n) c.labelOf):

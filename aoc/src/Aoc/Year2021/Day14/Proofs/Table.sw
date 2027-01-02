@@ -16,7 +16,7 @@ theorem findAbsent ∀ (key: ElementPair) (rules: List Rule)
     | Some rule =>
       let (Both passes member) := List.findSome rules (.pair == key) rule found
       let same := passes.read
-      Void.impossible (absent (rewrite <- same then List.memMap rules rule member .pair))
+      Void.impossible (absent (rewrite <- same then List.memMapIntro rules rule member .pair))
 
 theorem lookupRules ∀ (key: ElementPair) (rules: List Rule)
     (h: OneRulePerPair rules):

@@ -66,7 +66,7 @@ theorem bigOnesAreBig ∀ (entries: List (Text, Nat)) (entry: (Text, Nat))
     (member: entry ∈ entries.filter (e => e.snd > 1)):
     entry.snd ≥ 2 :=
   let big := e => e.snd > 1
-  let (inList, isBig) := List.memFilter entries big member
+  let (inList, isBig) := List.memFilterElim entries big member
   arithmetic
 
 theorem bigOnesKept ∀ (entries: List (Text, Nat)) (entry: (Text, Nat))

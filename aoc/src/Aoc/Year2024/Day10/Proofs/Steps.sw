@@ -18,7 +18,11 @@ theorem positionsComplete ∀ (map: TopographicMap) (position: Position) (height
     position ∈ map.positions :=
   match found: cellAt map.grid.rows position with
     | Some tile =>
-      List.memMap (cells map.grid.rows) (position, tile) (memCellsOfCellAt map.grid.rows position tile found) Pair.fst
+      List.memMapIntro
+        (cells map.grid.rows)
+        (position, tile)
+        (memCellsOfCellAt map.grid.rows position tile found)
+        Pair.fst
 
 --| Each position is on the list once.
 theorem positionsDistinct ∀ (map: TopographicMap): List.Distinct map.positions := cellPositionsDistinct map.grid.rows
@@ -34,7 +38,7 @@ theorem memUphill ∀ (map: TopographicMap) (from to: Position):
     to ∈ map.uphill from ↔ (to ∈ map.positions) ∧ (isStep map from to = True) :=
   {
     forward = member =>
-      let both := List.memFilter from.neighbours (map.isOneHigher from) member
+      let both := List.memFilterElim from.neighbours (map.isOneHigher from) member
       Both (higherOnMap map from to both.right) (Both (neighbourAdjacent from to both.left) both.right),
     backward = has =>
       let Both adjacentStep higher := has.right
@@ -53,7 +57,7 @@ theorem uphillPerm ∀ (map: TopographicMap) (from: Position):
     (map.uphill from)
     (List.distinctFilter map.positions (isStep map from) (positionsDistinct map))
     (uphillDistinct map from)
-    (to member => (memUphill map from to).backward (List.memFilter map.positions (isStep map from) member))
+    (to member => (memUphill map from to).backward (List.memFilterElim map.positions (isStep map from) member))
     (to member =>
       let both := (memUphill map from to).forward member
       List.memFilterIntro map.positions (isStep map from) both.left both.right)

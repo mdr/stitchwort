@@ -575,7 +575,7 @@ fn hand_queries_rank_their_lemma() {
             "Std.List.lengthAppend",
             1,
         ),
-        ("_ ∈ List.map _ _", &theorems, "Std.List.memMap", 3),
+        ("_ ∈ List.map _ _", &theorems, "Std.List.memMapIntro", 3),
         ("Nat.min _ _ ≤ _", &theorems, "Std.Nat.minLeLeft", 1),
         ("Ord.compare ?x ?x = _", &theorems, "Std.Ord.compareSelf", 1),
         (

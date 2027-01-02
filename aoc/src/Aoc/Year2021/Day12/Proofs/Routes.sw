@@ -51,7 +51,7 @@ theorem followRoutes ∀ (next: Cave → List Cave) (unvisited: List Cave) (spar
         (match e: step unvisited spare cave other with
           | Finish => rewrite after then Inl byComputing
           | Continue left stillSpare =>
-            List.memMap _ tail
+            List.memMapIntro _ tail
               (followRoutes next left stillSpare other more tail
                 (arithmetic [stepDecreases unvisited spare cave other left stillSpare e])
                 after)

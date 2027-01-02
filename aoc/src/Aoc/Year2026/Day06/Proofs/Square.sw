@@ -135,7 +135,7 @@ theorem memGridNeighbours ∀ (side: Nat) (position other: Position):
     other ∈ gridNeighbours side position ↔ Adjacent position other ∧ InSquare side other :=
   {
     forward = member =>
-      let (near, inside) := List.memFilter position.neighbours (.within side side) member
+      let (near, inside) := List.memFilterElim position.neighbours (.within side side) member
       Both
         ((adjacentReads position other).backward (neighbourAdjacent position other near))
         ((inSquareReads side other).backward inside),

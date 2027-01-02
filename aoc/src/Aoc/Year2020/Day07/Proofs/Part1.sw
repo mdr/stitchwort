@@ -21,7 +21,7 @@ theorem holderListed ∀ (rules: List Rule) (colour holder: Colour)
     holder ∈ rules.map .colour :=
   let (Witness pair (Both kept same)) :=
     List.memMapElim .holder holder _ (rewrite holdersInIndex { all = rules } colour at found then found)
-  let (Both listed matching) := List.memFilter _ _ kept
+  let (Both listed matching) := List.memFilterElim _ _ kept
   List.anyElim
     (rule => pair ∈ rule.holdings)
     (holder ∈ rules.map .colour)
@@ -30,7 +30,7 @@ theorem holderListed ∀ (rules: List Rule) (colour holder: Colour)
     (rule member inRule =>
       let (Witness content (Both inContents made)) :=
         List.memMapElim (content => { inside = content.colour, holder = rule.colour }) pair rule.contents inRule
-      rewrite <- same, <- made then List.memMap rules rule member .colour)
+      rewrite <- same, <- made then List.memMapIntro rules rule member .colour)
 
 --| A colour's holders are the colours whose rules list it.
 theorem holderDirectly ∀ (rules: Rules) (inner holder: Colour):
@@ -39,7 +39,7 @@ theorem holderDirectly ∀ (rules: Rules) (inner holder: Colour):
     forward = found =>
       let (Witness pair (Both kept same)) :=
         List.memMapElim .holder holder _ (rewrite holdersInIndex rules inner at found then found)
-      let (Both listed matching) := List.memFilter _ _ kept
+      let (Both listed matching) := List.memFilterElim _ _ kept
       List.anyElim
         (rule => pair ∈ rule.holdings)
         (Spec.Directly rules.all holder inner)
@@ -64,15 +64,15 @@ theorem holderDirectly ∀ (rules: Rules) (inner holder: Colour):
         (holder ∈ rules.holders.of inner) _
         (List.memFlatMapElim .contents content _ inContents)
         (rule kept inRule =>
-          let (Both member isHolder) := List.memFilter _ _ kept
+          let (Both member isHolder) := List.memFilterElim _ _ kept
           let ruleColour: rule.colour = holder := isHolder.read
           let pair: Holding := { inside = content.colour, holder = rule.colour }
           let inInsides: pair ∈ rule.holdings :=
-            List.memMap rule.contents content inRule (content => { inside = content.colour, holder = rule.colour })
+            List.memMapIntro rule.contents content inRule (content => { inside = content.colour, holder = rule.colour })
           let matching: Map.Spec.sameKey inner pair.inside = True :=
             rewrite Map.Spec.sameKeyDecide inner pair.inside, contentColour then DecEq.refl inner
           rewrite holdersInIndex rules inner, <- ruleColour then
-            List.memMap _ pair
+            List.memMapIntro _ pair
               (List.memFilterIntro _ _
                 (List.memFlatMapIntro .holdings rule pair rules.all member inInsides)
                 matching) .holder)
@@ -104,7 +104,7 @@ theorem directlyEdge ∀ (rules: Rules) (inner holder: Colour)
     (holder, 1) ∈ rules.graph.edges inner :=
   let held := (holderDirectly rules inner holder).backward directly
   (graphEdge rules inner holder 1).backward
-    (Both (List.memMap _ holder held (holder => (holder, 1))) (holderListed rules.all inner holder held))
+    (Both (List.memMapIntro _ holder held (holder => (holder, 1))) (holderListed rules.all inner holder held))
 
 theorem walkOutward ∀ (rules: Rules) (start: Colour) (path: List (Colour, Nat))
     (finish: Colour) (walked: rules.graph.Walk start path finish):
@@ -150,7 +150,7 @@ theorem outsideCanContain ∀ (rules: Rules) (inner colour: Colour):
           (Witness
             (bags.map (bag => (bag, 1)))
             (Both
-              (List.memMap _ (holder, 1) (directlyEdge rules inner holder directly) Pair.fst)
+              (List.memMapIntro _ (holder, 1) (directlyEdge rules inner holder directly) Pair.fst)
               (outwardWalk rules holder bags colour outward))))
   }
 

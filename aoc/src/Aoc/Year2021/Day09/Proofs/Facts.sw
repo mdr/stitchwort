@@ -47,5 +47,8 @@ theorem memCellsOfHeight ∀ (map: HeightMap) (position: Position) (height: Nat)
     | Some digit =>
       let same: digit.toNat = height := Option.someInjective found
       rewrite <- same then
-        List.memMap (cells map.grid.rows) (position, digit) (memCellsOfCellAt map.grid.rows position digit c) (cell =>
-          (cell.fst, cell.snd.toNat))
+        List.memMapIntro
+          (cells map.grid.rows)
+          (position, digit)
+          (memCellsOfCellAt map.grid.rows position digit c)
+          (cell => (cell.fst, cell.snd.toNat))

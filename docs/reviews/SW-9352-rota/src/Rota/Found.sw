@@ -14,26 +14,26 @@ theorem memPeopleOn ∀ (rota: Rota) (shift: Shift) (person: Person):
   {
     forward = member =>
       let (duty, kept, same) := List.memMapElim _ _ _ member
-      let (here, which) := List.memFilter _ _ kept
+      let (here, which) := List.memFilterElim _ _ kept
       let whole: duty = { shift, person } := rewrite <- which.read, <- same
       rewrite <- whole then here,
     backward = here =>
       let is: shift = shift := byComputing
-      List.memMap _ _ (List.memFilterIntro _ (duty => duty.shift == shift) here is) (.person)
+      List.memMapIntro _ _ (List.memFilterIntro _ (duty => duty.shift == shift) here is) (.person)
   }
 
 theorem shiftsOfDistinct ∀ (rota: Rota) (person: Person) (once: rota.Distinct): (rota.shiftsOf person).Distinct :=
   List.distinctMapOn _ _ (List.distinctFilter _ _ once) (one other oneIn otherIn same =>
-    let (_, who) := List.memFilter _ _ oneIn
-    let (_, whoToo) := List.memFilter _ _ otherIn
+    let (_, who) := List.memFilterElim _ _ oneIn
+    let (_, whoToo) := List.memFilterElim _ _ otherIn
     match one, other with
       | { shift = a, person = b }, { shift = c, person = d } =>
         rewrite (same: a = c), (who.read: b = person), (whoToo.read: d = person))
 
 theorem peopleOnDistinct ∀ (rota: Rota) (shift: Shift) (once: rota.Distinct): (rota.peopleOn shift).Distinct :=
   List.distinctMapOn _ _ (List.distinctFilter _ _ once) (one other oneIn otherIn same =>
-    let (_, which) := List.memFilter _ _ oneIn
-    let (_, whichToo) := List.memFilter _ _ otherIn
+    let (_, which) := List.memFilterElim _ _ oneIn
+    let (_, whichToo) := List.memFilterElim _ _ otherIn
     match one, other with
       | { shift = a, person = b }, { shift = c, person = d } =>
         rewrite (same: b = d), (which.read: a = shift), (whichToo.read: c = shift))

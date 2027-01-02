@@ -359,7 +359,7 @@ theorem Http.Routes.everyRespond ∀ (routes: Http.Routes e) (request: Http.Requ
     | Some route =>
       match Http.Routes.takingSome _ request.method route taken with
         | Both takes onPath =>
-          match List.allMem _ route routes each (List.memFilter routes _ onPath).left with
+          match List.allMem _ route routes each (List.memFilterElim routes _ onPath).left with
             | Http.Route.Keeps.Kept answers refuses =>
               match ran: route.run request with
                 | Fits run => answers takes run ran

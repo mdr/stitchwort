@@ -148,7 +148,7 @@ theorem setKeptThat ∀ (sent: Bool) (id: Nat) (lines: List Line) (agency after:
       (old there notDraft =>
         let passes := (row: Invoice) => (which.on .id).holds row
         let member :=
-          List.memMap agency.invoices old there (row => if passes row then Sql.Change.all changes row else row)
+          List.memMapIntro agency.invoices old there (row => if passes row then Sql.Change.all changes row else row)
         match hit: passes old with
           | True =>
             let (sameId, _, _, still) := each old there hit

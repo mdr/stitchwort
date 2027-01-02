@@ -30,13 +30,13 @@ theorem quadPointsInside ∀ (level: Nat) (origin point: Point)
         | Inl same => rewrite <- same then arithmetic
         | Inr nothing => nothing.impossible
     | Succ below =>
-      match List.memAppend point _ _ member with
+      match List.memAppendElim point _ _ member with
         | Inl inTopLeft => arithmetic [quadPointsInside below _ point inTopLeft]
         | Inr rest =>
-          match List.memAppend point _ _ rest with
+          match List.memAppendElim point _ _ rest with
             | Inl inTopRight => arithmetic [quadPointsInside below _ point inTopRight]
             | Inr lower =>
-              match List.memAppend point _ _ lower with
+              match List.memAppendElim point _ _ lower with
                 | Inl inBottomLeft => arithmetic [quadPointsInside below _ point inBottomLeft]
                 | Inr inBottomRight => arithmetic [quadPointsInside below _ point inBottomRight]
 
@@ -83,7 +83,7 @@ theorem quadPointsDistinct ∀ (level: Nat) (origin: Point): List.Distinct (quad
         arithmetic)
     let topRightApart: List.Disjoint (quadPoints below topRight) lower := List.allOfMem _ _ (point inTopRight inLower =>
       let (_, _, _, topEnd) := quadPointsInside below topRight point inTopRight
-      match List.memAppend point _ _ inLower with
+      match List.memAppendElim point _ _ inLower with
         | Inl inBottomLeft =>
           let (_, _, lowerStart, _) := quadPointsInside below bottomLeft point inBottomLeft
           arithmetic
@@ -92,12 +92,12 @@ theorem quadPointsDistinct ∀ (level: Nat) (origin: Point): List.Distinct (quad
           arithmetic)
     let topLeftApart: List.Disjoint (quadPoints below origin) others := List.allOfMem _ _ (point inTopLeft inOthers =>
       let (_, leftEnd, _, topEnd) := quadPointsInside below origin point inTopLeft
-      match List.memAppend point _ _ inOthers with
+      match List.memAppendElim point _ _ inOthers with
         | Inl inTopRight =>
           let (rightStart, _) := quadPointsInside below topRight point inTopRight
           arithmetic
         | Inr inLower =>
-          match List.memAppend point _ _ inLower with
+          match List.memAppendElim point _ _ inLower with
             | Inl inBottomLeft =>
               let (_, _, lowerStart, _) := quadPointsInside below bottomLeft point inBottomLeft
               arithmetic
@@ -328,7 +328,7 @@ theorem treeReaches ∀ (claims: List Claim) (claim: Claim)
       ∧ claim.rect.bottom ≤ Nat.pow 2 (Quadtree.of claims).level :=
   let reach: Claim → Nat := each => Nat.max each.rect.right each.rect.bottom
   let extent := (claims.map reach).foldLeft 0 Nat.max
-  let atMost := List.leFoldMax (claims.map reach) (reach claim) 0 (List.memMap claims claim member reach)
+  let atMost := List.leFoldMax (claims.map reach) (reach claim) 0 (List.memMapIntro claims claim member reach)
   let reaches := Nat.lePowCeilLog2 extent
   arithmetic
 
@@ -599,7 +599,7 @@ theorem part1QuadtreeCorrect ∀ (claims: List Claim):
   let members: ∀ (point: Point) => point ∈ inches ↔ coveredBy claims point ≥ 2 := point =>
     {
       forward = member =>
-        let (_, passes) := List.memFilter all twice member
+        let (_, passes) := List.memFilterElim all twice member
         passes,
       backward = many =>
         let (claim, member, inClaim) := List.existsOfCountPositive claims (.rect.contains point) (arithmetic)

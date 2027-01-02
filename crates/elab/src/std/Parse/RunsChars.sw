@@ -445,7 +445,7 @@ theorem Parse.pickBySplit ∀ (word: a → Text) (value: a) (rest: List Char) (v
           let firstApart: Parse.wordsApart (word first) (word value) = True :=
             (List.allReads (more.map word) (other => Parse.wordsApart (word first) other)).forward headApart
               (word value)
-              (List.memMap more value inMore word)
+              (List.memMapIntro more value inMore word)
           match (Bool.andReads
                 (Text.stripPrefixChars (word first).toList (word value).toList).isNone
                 (Text.stripPrefixChars (word value).toList (word first).toList).isNone).forward firstApart with

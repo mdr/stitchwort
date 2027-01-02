@@ -93,7 +93,7 @@ theorem countedPair ∀ (trees: List Location)
   let inPairs := memPairsOrdered ComesBefore trees ordered comesBeforeOneWay topLeft topRight
   {
     forward = member =>
-      let (paired, kept) := List.memFilter trees.pairs (isCounted trees canBeTopRight) member
+      let (paired, kept) := List.memFilterElim trees.pairs (isCounted trees canBeTopRight) member
       let (leftTree, rightTree, before) := inPairs.forward paired
       let (canBe, completes) := kept.read
       let (isTop, isAllowed) := (picks topLeft topRight before).forward canBe
@@ -151,7 +151,7 @@ theorem memCountedSquares ∀ (trees: List Location)
           rewrite sameEdge then isAllowed,
           rewrite sameSquare then allTrees
         )
-      rewrite <- sameSquare then List.memMap _ (topLeft, topRight) counted squareOf
+      rewrite <- sameSquare then List.memMapIntro _ (topLeft, topRight) counted squareOf
   }
 
 --| No square is counted twice: two counted pairs with the same square are

@@ -41,7 +41,7 @@ theorem winningCostsWin ∀ (machine: Machine) (tokensSpent: Nat)
         filtered
         (List.memMapAny filtered (bPresses => tokens aPresses bPresses) tokensSpent inner)
         (bPresses bListed costs =>
-          let bWins := List.memFilter (0 ..< 101) winning bListed
+          let bWins := List.memFilterElim (0 ..< 101) winning bListed
           let aBelow := And.right (List.memRangeFrom aPresses 101 0 aListed)
           let bBelow := And.right (List.memRangeFrom bPresses 101 0 bWins.left)
           Witness aPresses (Witness bPresses (Both (arithmetic) (Both (arithmetic) (Both bWins.right costs.flipped))))))
@@ -62,7 +62,7 @@ theorem winListed ∀ (machine: Machine) (aPresses bPresses: Nat)
     (tokens aPresses bPresses)
     (0 ..< 101)
     (List.memRangeFromIntro aPresses 101 0 (arithmetic) (arithmetic))
-    (List.memMap filtered bPresses bListed (bPresses => tokens aPresses bPresses))
+    (List.memMapIntro filtered bPresses bListed (bPresses => tokens aPresses bPresses))
 
 --| Two wins are the same presses, with a nonzero determinant.
 theorem sameWin ∀ (machine: Machine)

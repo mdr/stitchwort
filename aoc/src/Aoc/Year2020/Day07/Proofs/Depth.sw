@@ -111,8 +111,8 @@ theorem directlyHasRule ∀ (rules: List Rule) (outer inner: Colour)
     (outer ∈ rules.map .colour) _
     (List.memFlatMapElim .contents content _ inContents)
     (rule kept inRule =>
-      let (Both member isOuter) := List.memFilter _ _ kept
-      rewrite <- isOuter.read then List.memMap rules rule member .colour)
+      let (Both member isOuter) := List.memFilterElim _ _ kept
+      rewrite <- isOuter.read then List.memMapIntro rules rule member .colour)
 
 theorem walkHasRule ∀ (rules: List Rule) (start: Colour) (between: List Colour) (finish: Colour)
     (walk: Walk rules start between finish) (colour: Colour)

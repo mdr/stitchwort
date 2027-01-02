@@ -248,7 +248,7 @@ theorem ownedOf ∀ (own: Nat → Option Nat) (album: Album) (x: Nat)
     (m: x ∈ List.map (keepOwned own album).photos Photo.id):
     own x = Some album.id :=
   Exists.elim (List.memMapElim Photo.id x (keepOwned own album).photos m) (photo both =>
-    match List.memFilter album.photos (p => own p.id == Some album.id) both.left with
+    match List.memFilterElim album.photos (p => own p.id == Some album.id) both.left with
       | Both inPhotos keep => rewrite <- And.right both then DecEq.sound keep)
 
 theorem ownedIn ∀ (own: Nat → Option Nat) (albums: List Album) (x: Nat)
@@ -256,7 +256,7 @@ theorem ownedIn ∀ (own: Nat → Option Nat) (albums: List Album) (x: Nat)
     List.Any (album => own x = Some album.id) albums :=
   match albums with
     | [album, ..rest] =>
-      match List.memAppend x
+      match List.memAppendElim x
         (List.map (keepOwned own album).photos Photo.id)
         (photoIds (rest.map (a => keepOwned own a)))
         m with
@@ -284,7 +284,7 @@ theorem ownedDistinct ∀ (own: Nat → Option Nat) (albums: List Album)
             List.anyElim (b => own x = Some b.id) Void rest (ownedIn own rest x there) (b inRest e =>
               out
                 (rewrite Option.someInjective (Eq.trans (ownedOf own album x here).flipped e) then
-                  List.memMap rest b inRest (a => a.id)))))
+                  List.memMapIntro rest b inRest (a => a.id)))))
 
 theorem mergePhotoIds ∀ (local remote: Trip) (legs: List Leg)
     (dl: List.Distinct (List.map local.albums (album => album.id)))
