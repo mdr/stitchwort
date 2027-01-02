@@ -103359,7 +103359,7 @@
     {
       "id": 9381,
       "title": "known_arms.rs compares Ctx::fn_depth, which only a lint reads: it keeps known failures of a wrong proof apart for nothing",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103377,7 +103377,7 @@
     {
       "id": 9382,
       "title": "A wrong recursive theorem keeps no known failures at all (modes gives None), so every way checks it again: up to 94 % of searchDistinct's steps",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103783,7 +103783,7 @@
     {
       "id": 9405,
       "title": "A wrong proof: an error is worded, and another law searched for, each time a comparison fails, though most are never told: about a third of the steps of trial 23's slow refusal (79 s)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103801,7 +103801,7 @@
     {
       "id": 9406,
       "title": "body_reads_tests::bare_body_reads_are_pinned fails in main since SW-9317: unrun.rs reads a body and the pin doesn't list it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103820,7 +103820,7 @@
     {
       "id": 9407,
       "title": "cases, and rewrite with a hypothesis, give E-RESOURCE on a map with many inserts on one key: the map is written into the proof with the proofs it holds",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103854,7 +103854,7 @@
     {
       "id": 9409,
       "title": "A law for Parse.lexer on tokens written with a separator between them (trial 23 would lose about 60 more lines, estimated)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103924,7 +103924,7 @@
     {
       "id": 9413,
       "title": "Trial 24: an ordinary program of a few hundred lines with proofs, written by a newcomer's route",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
