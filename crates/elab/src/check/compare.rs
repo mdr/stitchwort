@@ -577,8 +577,11 @@ pub(super) fn inferred_against(
         if let Some(prop) = bool_as_prop(cx, expr, &term, &found)? {
             return Ok(prop);
         }
-        if !is_equation_side(cx, expr) {
-            crate::queue::stands(cx, &term, TestPlace::Proposition);
+        if !is_equation_side(cx, expr)
+            && crate::queue::stands(cx, &term, TestPlace::Proposition).is_none()
+            && let Some(prop) = read_once_known(cx, &term, &found)?
+        {
+            return Ok(prop);
         }
     }
     if as_named(cx, &found, expected, named)? {

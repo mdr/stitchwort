@@ -262,6 +262,25 @@ pub(crate) fn stands(cx: &Ctx, term: &Term, place: TestPlace) -> Option<Value> {
     Some(q.item(i).ty.clone())
 }
 
+/// The unknown `ty` is, if it is the type of what a waiting dot call gives: the
+/// call says it once its receiver's type is known.
+pub(crate) fn result_of_waiting_call(cx: &Ctx, ty: &Value) -> Result<Option<usize>> {
+    let g = cx.g();
+    let Some(m) = head_meta(&g, ty)? else {
+        return Ok(None);
+    };
+    let q = &cx.e.attempt.queue;
+    for i in 0..q.len() {
+        if q.waiting(i).is_some()
+            && q.check(i).looks_up()
+            && head_meta(&g, &q.item(i).ty)? == Some(m)
+        {
+            return Ok(Some(m));
+        }
+    }
+    Ok(None)
+}
+
 /// Whether `term` is the placeholder of a check whose term is a literal
 /// ([`Check::literal`]), not filled yet: a waiting number.
 pub(crate) fn waiting_literal(e: &Elaborator, term: &Term) -> bool {
