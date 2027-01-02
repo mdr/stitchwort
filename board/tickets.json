@@ -1,5 +1,5 @@
 {
-  "next": 9454,
+  "next": 9459,
   "tickets": [
     {
       "id": 47,
@@ -104310,7 +104310,7 @@
     {
       "id": 9434,
       "title": "Finding a decision procedure reads the whole proposition again for each it tries: 12 M steps for two dates' texts before cases takes the goal apart",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104464,7 +104464,7 @@
     {
       "id": 9443,
       "title": "(2.pow 64 - 1) * (2.pow 64 - 1) == 5 is refused with E-RESOURCE: the product of two numbers that are computed is unfolded",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104472,15 +104472,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): RefusedProduct.sw. The cost grows with the number's value; with the number written out it checks. SW-9265 and SW-6480 are of the same kind: three, so look at the design.",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): RefusedProduct.sw. The cost grows with the number's value; with the number written out it checks. SW-9265 and SW-6480 are of the same kind: three, so look at the design.\n\nA product of a known large number and a literal whose type is still to come was computed in two places, once only to show a waiting check; both mended in the elaborator. The fourth of its kind (SW-321, SW-9265): the rule for the kernel is in docs/reviews/SW-9443-closed-products.md, SW-9455. Model result: Opus, worked, 56 min for six tickets (est. 100).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "f5114a9b5d"
+      ]
     },
     {
       "id": 9444,
       "title": "In a case of match induct a membership is shown as (match …) and .read is refused, where writing its type out mends it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104488,15 +104490,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): ReadLost.sw.",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): ReadLost.sw.\n\nThe induction's types were unfolded; the written form is used where unfolding it gives the same type.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "802cc169d3"
+      ]
     },
     {
       "id": 9445,
       "title": "E-NO-INDUCT says that a function doesn't call itself where its measure was refused",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104504,15 +104508,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): NoInduct.sw.",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): NoInduct.sw.\n\nA function with an error gets only its own error; sink.induct and sink.eq too.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "f5728055ca"
+      ]
     },
     {
       "id": 9446,
       "title": "rewrite takes x ∈ s as a rule but not x ∉ s, and doesn't name Bool.falseOfNotTrue",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104520,15 +104526,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): NotInRewrite.sw.",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): NotInRewrite.sw.\n\nrewrite takes ¬P, where P is a test, as the rule that the test is False.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "c64718a765"
+      ]
     },
     {
       "id": 9447,
       "title": "match induct keeps a result variable fixed in its hypotheses, and nothing says so where a hypothesis can't be used for the inner result",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104536,15 +104544,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): InductFixed.sw.",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): InductFixed.sw.\n\nA note where a mismatch is exactly at a fixed variable in a hypothesis's premise; not for a mismatch found in a check that was put off.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "802cc169d3"
+      ]
     },
     {
       "id": 9448,
       "title": "search: three queries of trial 26 miss laws that exist (Map.getNoneOfNotMem from ?k ∉ ?m; List.findNoneFails); and no hint for Map.modify (adjust), ^ (.pow); doc List.groupBy doesn't list its law; a Map law like Set.containsInsertIff",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104552,10 +104562,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): SearchNotIn.sh; oldOrNew in the project's Stale.sw is the Map law.",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): SearchNotIn.sh; oldOrNew in the project's Stale.sw is the Map law.\n\nMap.containsInsertIff, hints for modify and ^, doc List.groupBy shows its law. The three searches are left: SW-9457.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "83a5fd1807"
+      ]
     },
     {
       "id": 9449,
@@ -104642,6 +104654,86 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9449's lane, 2 Jan 2027. Also: below seven ifs, 421 failures still aren't remembered (an automatic argument can't be compared; perhaps the limit of 16 waiting arguments).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9454,
+      "title": "Trial 27: a job runner written with abilities of its own (clock, log, work that fails), handlers swapped in tests, and laws of handled code, from the guide alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Abilities and handlers, which trials 19 to 26 hardly used. Report: docs/reviews/SW-9454-trial-27-jobs.md.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9455,
+      "title": "The kernel keeps k * x folded for any x that is stuck, not only for a variable: one rule for SW-321, SW-9265 and SW-9443",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9443-closed-products.md has the rule and four things to look at first. 2.pow 64 * xs.length ≥ 0 by arithmetic still runs out. crates/core: its own lane, a review and docs/core.md.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9456,
+      "title": "What is evaluated only to be shown, or as a guess, needs a budget of its own: .ok() doesn't undo running out, and a later step fails instead",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9443's lane, 2 Jan 2027. Find the places; a trace line where the budget first runs out would have saved 15 minutes.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9457,
+      "title": "search: ?k ∉ ?m reads ?m as a list; Map.contains ?m ?k = False misses the law; List.find ?xs ?p = None ranks internal lemmas first",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9442-probes/SearchNotIn.sh; left by SW-9448.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9458,
+      "title": "Other callers of is_error_stand_in may take a failed definition for a sound one, as E-NO-INDUCT did",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9443's lane, 2 Jan 2027. See has_error in crates/elab/src/assume.rs.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
