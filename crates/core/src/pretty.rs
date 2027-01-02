@@ -239,6 +239,17 @@ pub fn term_in(g: &Ev, scope: &dyn NameScope, names: &[Name], term: &Term) -> St
     })
 }
 
+/// [`term_in`] for a value too long to show in full: its data, with one `…` for
+/// the proofs in each record or constructor.
+pub fn data_in(g: &Ev, scope: &dyn NameScope, value: &Term) -> String {
+    with_operation(g, || {
+        let printer = Printer::new(g, Some(scope));
+        printer.omit_ctor_implicit.set(true);
+        printer.omit_proofs.set(true);
+        printer.print(&mut Vec::new(), value, Prec::Arrow)
+    })
+}
+
 /// [`term`], with every call written as a call: `List.append xs ys`, not
 /// `xs ++ ys`, and `List.length xs`, not `xs.length`. For telling apart
 /// terms that the sugar prints alike.
@@ -2177,6 +2188,9 @@ struct Printer<'g> {
     /// `VCons n x xs`): in a goal only. A message may be about exactly such
     /// a field (a termination argument that grows in it), so it prints them.
     omit_ctor_implicit: Cell<bool>,
+    /// Write one `…` for the fields of a constructor that are proofs
+    /// ([`data_in`]).
+    omit_proofs: Cell<bool>,
     /// Write the next `p → Void` as an arrow instead of `¬p`
     /// ([`term_not_unfolded`]).
     unfold_not: Cell<bool>,
@@ -2242,6 +2256,7 @@ impl<'g> Printer<'g> {
             core: Cell::new(false),
             equations: Cell::new(false),
             omit_ctor_implicit: Cell::new(false),
+            omit_proofs: Cell::new(false),
             unfold_not: Cell::new(false),
             show_cases: Cell::new(false),
             scope,
@@ -3127,14 +3142,16 @@ impl<'g> Printer<'g> {
                 // by field name, as it can be written. (With implicit fields
                 // it is shown positionally, which braces can't say.)
                 if ctor.braced && !args.is_empty() && !ctor.implicit.contains(&true) {
-                    let fields: Vec<String> = ctor
-                        .fields
-                        .iter()
-                        .zip(args)
-                        .map(|((f, _), a)| {
+                    let left_out = |k: &usize| self.leaves_out(*d, *c, *k);
+                    let mut fields: Vec<String> = (ctor.fields.iter().zip(args).enumerate())
+                        .filter(|(k, _)| !left_out(k))
+                        .map(|(_, ((f, _), a))| {
                             format!("{f} = {}", self.print_part(names, a, Prec::Arrow))
                         })
                         .collect();
+                    if fields.len() < args.len() {
+                        fields.push("…".into());
+                    }
                     return (format!("{text} {{ {} }}", fields.join(", ")), Prec::App);
                 }
                 // After a constructor declared with brackets, braces are a
@@ -3143,7 +3160,12 @@ impl<'g> Printer<'g> {
                 // application's implicit arguments are, so they are left
                 // out of a goal: `VCons x xs`, not `VCons n x xs`.
                 let mut shown_any = false;
+                let mut left_out = false;
                 for (k, arg) in args.iter().enumerate() {
+                    if self.leaves_out(*d, *c, k) {
+                        left_out = true;
+                        continue;
+                    }
                     if self.omit_ctor_implicit.get()
                         && !self.show_hidden.get()
                         && ctor.implicit.get(k) == Some(&true)
@@ -3155,11 +3177,23 @@ impl<'g> Printer<'g> {
                     text.push(' ');
                     text.push_str(&shown);
                 }
-                let prec = if !shown_any { Prec::Atom } else { Prec::App };
+                if left_out {
+                    text.push_str(" …");
+                }
+                let prec = match shown_any || left_out {
+                    true => Prec::App,
+                    false => Prec::Atom,
+                };
                 (text, prec)
             }
             _ => unreachable!("`go_node` sends only ctor forms here"),
         }
+    }
+
+    /// Whether field `k` of constructor `c` of `d` is a proof to leave out
+    /// ([`data_in`]).
+    fn leaves_out(&self, d: DataId, c: usize, k: usize) -> bool {
+        self.omit_proofs.get() && self.g.data(d).ctors[c].field_erased.get(k) == Some(&true)
     }
 
     /// A record, as a literal: `{ name = "A", age = 3 }`.
@@ -3169,11 +3203,12 @@ impl<'g> Printer<'g> {
         }
         let proofs_left_out =
             self.computed.get() && self.g.env.registry().data(Builtin::Decidable) == Some(d);
-        let fields: Vec<String> = self.g.data(d).ctors[0]
+        let mut fields: Vec<String> = self.g.data(d).ctors[0]
             .fields
             .iter()
             .zip(args)
             .enumerate()
+            .filter(|(i, _)| !self.leaves_out(d, 0, *i))
             .map(|(i, ((f, _), a))| {
                 if i > 0 && proofs_left_out {
                     return format!("{f} = …");
@@ -3181,6 +3216,9 @@ impl<'g> Printer<'g> {
                 format!("{f} = {}", self.print_part(names, a, Prec::Arrow))
             })
             .collect();
+        if fields.len() < args.len() {
+            fields.push("…".into());
+        }
         if fields.is_empty() {
             return ("{}".into(), Prec::Atom);
         }

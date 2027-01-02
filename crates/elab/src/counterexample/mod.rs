@@ -206,9 +206,16 @@ impl<'e> Making<'e> {
         Self::within(e, steps)
     }
 
-    /// The inputs drawn at random, and smaller ones made from one.
+    /// The inputs drawn at random.
     fn drawing(e: &'e Elaborator, budget: Budget) -> Self {
         Self::within(e, MAKING_STEPS * budget.inputs as u64)
+    }
+
+    /// The smaller inputs made from one that was found, which has all that the
+    /// search has left: a round makes each of them, and where one has proofs
+    /// about many parts, ten rounds can take what drawing has.
+    fn shrinking(spent: &Taken<'e>) -> Self {
+        Self::within(spent.e, spent.left().map_or(0, |left| left.steps))
     }
 
     fn within(e: &'e Elaborator, steps: u64) -> Self {
@@ -1833,13 +1840,14 @@ impl Elaborator {
         }
         // Shrinking (§5.5): the first smaller input that is still a
         // counterexample, again and again, in what is left.
-        if phase == Phase::Random {
+        if phase != Phase::Enumerated {
+            let shrinking = Making::shrinking(spent);
             for _ in 0..SHRINK_ROUNDS {
                 if spent.past(5) {
                     log.cut_short = true;
                     break;
                 }
-                let candidates: Vec<Vec<Term>> = drawing.run(|| {
+                let candidates: Vec<Vec<Term>> = shrinking.run(|| {
                     let smaller = inputs.shrink_tuple(&plans, &input).into_iter();
                     smaller
                         .flat_map(|new| {
@@ -2475,12 +2483,16 @@ impl Elaborator {
                 // A derived parameter has no plan: its value as it is.
                 let plan = (checker.generated.iter().position(|&q| q == p)).map(|k| plans[k]);
                 let shown = if let Some(plan) = plan.filter(|plan| inputs.shown_as_term(*plan)) {
-                    shown::cut(&stitchwort_core::pretty::term_for_message_in(
-                        g,
-                        self,
-                        &[],
-                        &inputs.shown(plan, term),
-                    ))
+                    let term = inputs.shown(plan, term);
+                    let short = || {
+                        shown::cut(&stitchwort_core::pretty::term_for_message_in(
+                            g,
+                            self,
+                            &[],
+                            &term,
+                        ))
+                    };
+                    self.shown_data(&term).unwrap_or_else(short)
                 } else {
                     self.show_closed(term)
                 };
@@ -2506,10 +2518,27 @@ impl Elaborator {
         if let Ok(t) = eval(g, &[], term).and_then(|v| quote_internal(g, 0, &v))
             && is_data(&t)
         {
-            return cut(stitchwort_core::pretty::term_in(g, self, &[], &t));
+            let short = || cut(stitchwort_core::pretty::term_in(g, self, &[], &t));
+            return self.shown_data(&t).unwrap_or_else(short);
         }
         let _erasing = g.machine.erasure.running();
         self.shown_value(eval(g, &[], term).ok()).0
+    }
+
+    /// An input too long to show in full, without the proofs in it: as much of
+    /// it, from the start, as [`shown::SHOWN_INPUT`] has room for. `None` for a
+    /// number, for one that is short enough, and where messages are in full.
+    fn shown_data(&self, term: &Term) -> Option<String> {
+        if stitchwort_core::pretty::full_terms() {
+            return None;
+        }
+        let g = &self.ev();
+        let full = stitchwort_core::pretty::term_in(g, self, &[], term);
+        let long = full.chars().count() > shown::SHOWN && !shown::is_number(&full, false);
+        long.then(|| {
+            let data = stitchwort_core::pretty::data_in(g, self, term);
+            shown::cut_to(&data, shown::SHOWN_INPUT)
+        })
     }
 
     /// A value printed and cut, and its term.
