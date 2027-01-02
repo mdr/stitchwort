@@ -24,6 +24,7 @@ import sys
 
 sys.dont_write_bytecode = True
 import built  # noqa: E402
+import niceness  # noqa: E402
 
 
 def main():
@@ -40,7 +41,7 @@ def main():
     if newer:
         sys.exit(refuse(f"{compiler} is older than its sources ({built.named(newer)})"))
     os.environ["STITCHWORT_TEST_THREADS"] = str(args.workers)
-    os.nice(19)
+    niceness.lowest()
     command = [str(compiler), "dev", "warm-tests", "--jobs", str(args.jobs), str(target / "tmp")]
     if args.only:
         command += ["--only", args.only]

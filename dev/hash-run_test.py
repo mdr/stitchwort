@@ -118,6 +118,13 @@ esac; done
         self.assertNotIn(": recorded", ran.stdout)
         self.assertEqual(self.run_tool(names, *new, "--moved").returncode, 2)
 
+    def test_it_runs_at_the_lowest_priority_from_any(self):
+        # Inside two `nice`s, macOS's 20, where `os.nice` is refused (SW-9423).
+        for nice in ([], ["nice", "-n", "19"], ["nice", "-n", "15", "nice", "-n", "19"]):
+            ran = subprocess.run([*nice, sys.executable, str(TOOL), *self.compiler(), "bare-row-stages"],
+                                 capture_output=True, text=True)
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

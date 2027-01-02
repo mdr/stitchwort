@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 DEV = Path(__file__).resolve().parent
-SCRIPTS = ["lanes.py", "lane-check", "lane-ready", "lane-close", "batch-state", "build-slot", "lane-bin",
+SCRIPTS = ["lanes.py", "niceness.py", "lane-check", "lane-ready", "lane-close", "batch-state", "build-slot", "lane-bin",
            "lane-shell", "memguard", "memguard-each", "test-one-bin", "batch-merge", "lane-suite"]
 
 # Builds a "compiler", fails where FAIL_ON is part of its arguments, and runs

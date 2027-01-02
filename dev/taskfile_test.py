@@ -6,6 +6,7 @@ and a snapshot is recorded by one variable. So a run that isn't asked to record
 says so on the command itself (SW-8203).
 """
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -64,6 +65,23 @@ class T(unittest.TestCase):
                 key = re.match(r"      (\w+):", line)
                 if inside and key:
                     self.assertNotIn(key.group(1), ON_THE_COMMAND, name)
+
+    def test_snapshots_are_recorded_only_of_what_is_named(self):
+        """`EXAMPLES=` in place of `NAME=` ran every hash test (SW-9423)."""
+        def dry(*args):
+            ran = subprocess.run(["task", "--dry", *args], cwd=TASKFILE.parent,
+                                 capture_output=True, text=True)
+            return ran.returncode, ran.stdout + ran.stderr
+        for task in ("snap:hashes", "snap:examples"):
+            for given in ([], ["EXAMPLES=a"], ["NAME="], ["ALL=0"]):
+                code, said = dry(task, *given)
+                self.assertNotEqual(code, 0, (task, given))
+                self.assertIn("say which: NAME=", said)
+                self.assertNotIn("nextest run", said)
+            for given in (["NAME=a"], ["ALL=1"]):
+                self.assertEqual(dry(task, *given)[0], 0, (task, given))
+        for given in (["PRELUDE=1"], ["MOVED=1", "BASE=x"]):
+            self.assertEqual(dry("snap:hashes", *given)[0], 0, given)
 
 
 if __name__ == "__main__":
