@@ -35156,7 +35156,7 @@
     {
       "id": 5432,
       "title": "web/serve.sh's python server fails under load ('The project didn't load' after the first run); use the browser tests' node server for task web:serve, and suggest a free port range for lane servers",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -35167,7 +35167,7 @@
       "epic": "editor-playground",
       "body": "From SW-5396 (1 Dec 2026).\n\nweb/serve.sh serves with the browser tests' server, now web/static-server.mjs: 500 of 500 requests at 50 at once, where Python's refused 87 to 156. A taken port names a free one. task web:serve PORT=... was ignored, mended too. The browser tests themselves were not run with the moved server.",
       "created": "2026-12-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": [
         "d7699a0de9"
       ]
@@ -90672,7 +90672,7 @@
     {
       "id": 8686,
       "title": "A numeric goal under a ∀ (… .length > 0, with a record of seven lists) still ends in E-CASES-BUDGET: the hypotheses' lists are split before the goal's own test",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -90682,7 +90682,7 @@
       "epic": "proof-automation",
       "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.\n\nDone by SW-9357's near try (docs/proposals/cases-order.md).",
       "created": "2026-12-26",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": [
         "e1bf890842"
       ]
@@ -102924,7 +102924,7 @@
     {
       "id": 9357,
       "title": "cases splits what has nothing to do with the goal: 18 to 73 s to refuse, and a right proof 22 s (225 M steps) that is quick with less in scope",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102934,7 +102934,7 @@
       "epic": "proof-search",
       "body": "Trial 21, finding 3: docs/reviews/SW-9352-probes/cases-wanders.sw, cases-right.sw, slow-right-cases.patch. Kin: SW-8818 (done), SW-8686 (open).\n\ncases first tries what is near the goal: what the goal waits for, then only facts that share a variable with it (crates/elab/src/cases/near.rs), 1 M steps at most; where that fails every old try is made in full. skilled: refused at 168 M, now proved in 0.45 M; linesGrow 225 to 10.8 M; noted 52.4 to 2.3 M. Cost: 8.6 % more steps over 113 examples that mostly strain cases; a failing cases up to 3 M more. Orchestrator's call: accepted. Result: Opus, worked, 79 min (est. 100).",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": [
         "e1bf890842",
         "1bdc60df9a"
@@ -103117,7 +103117,7 @@
     {
       "id": 9368,
       "title": "Library: Set.isEmpty has no twins of Map's new laws (isEmptyEmpty, iff size, iff no member); pairsDiffer with distinctOfPairs (Distinct is no pair is equal) and pairsFilterMap, which trial 21 proved for itself",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103127,7 +103127,7 @@
       "epic": "std-library",
       "body": "From SW-9360's lane, 1 Jan 2027.\n\nSet.isEmptyEmpty, isEmptyIffSize, isEmptyIffNotMem; List.neOfMemPairs, distinctOfPairs, memPairsFilterMap (an iff, where trial 21 had one direction). Trial 21's project about 60 lines shorter. Six theorems audited. Model result (two tickets): Sonnet, worked, 23 min (est. 45).",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": [
         "7f368b4638"
       ]
