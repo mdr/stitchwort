@@ -2240,6 +2240,8 @@ theorem countAboveLe ∀ (k: Nat) (xs: List Nat): countAbove k xs ≤ List.lengt
   expected). `E-NONEXHAUSTIVE`: a case without an alternative (the message lists
   the cases). `E-NO-INDUCT`: `f` has no `f.induct`, with the reason it wasn't
   made (the `E-NO-EQUATION` one, or that `f` doesn't call itself).
+  Where `f` itself has an error, that is the only one reported
+  (`examples/reject/match-induct-failed-definition.sw`, SW-9445).
   `E-MATCH-MOTIVE`: the goal isn't a proposition, an argument isn't a
   variable, or the motive worked out doesn't give the goal back (the goal
   mentions the call where it can't be abstracted, as with a `match` on an

@@ -441,6 +441,18 @@ impl Elaborator {
             .is_some_and(Assumption::is_error)
     }
 
+    /// Whether definition `id` has an error, so that its body isn't known:
+    /// it failed, or a stand-in took its place.
+    pub(crate) fn has_error(&self, id: DefId) -> bool {
+        self.is_error_stand_in(id)
+            || self
+                .kernel
+                .env
+                .defs()
+                .get(id.0)
+                .is_some_and(|d| d.state() == stitchwort_core::globals::State::Failed)
+    }
+
     /// The goal `p` as a closed type: a `Π` over the variables its
     /// metavariable is applied to (a compiler-made one only if the goal
     /// needs it), ordered so that each type mentions only those before it,

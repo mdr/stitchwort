@@ -284,6 +284,11 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     let (call_term, call_ty) = infer(cx, call)?;
     let (call_term, _) = insert(cx, call_term, call_ty)?;
     let mut call_normal = quote_unfolded(&g, base, &cx.eval(&call_term)?)?;
+    if let Term::Def(f) = call_term.spine().0.strip_loc()
+        && cx.e.has_error(*f)
+    {
+        return Err(crate::module::failed_name(&head));
+    }
     // `f.induct`.
     let induct_name = stitchwort_syntax::ast::Name {
         text: format!("{}.induct", head.text),
