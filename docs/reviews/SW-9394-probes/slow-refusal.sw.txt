@@ -1,0 +1,78 @@
+-- One mistake, in `bracketsRun`: the continuation given to `declinesBind` calls
+-- the second parser inline where `negative` names it (inline-call-differs.sw).
+-- `check` takes 79 s to say so, and blames the line before it. To run: copy to
+-- SW-9394-tiny/src/Tiny/Slow.sw and `stitchwort check Tiny.Slow` in that folder.
+namespace Tiny.Slow
+import Std (byDecision, Bool, Exists, Int, List, Nat, Option, Parse, Result, Text)
+import Std.Parse (Located, OperatorTree)
+import Std.Parse.Associativity (LeftAssociative)
+import Tiny (..)
+
+theorem mapSplit ∀ (f: a → b) (read: List a) (xs ys: List b) (h: read.map f = xs ++ ys):
+    ∃ (front back: List a) => read = front ++ back ∧ front.map f = xs ∧ back.map f = ys :=
+  match xs with
+    | [] => ([], read, byComputing, byComputing, h)
+    | [x, ..more] =>
+      match read with
+        | [item, ..rest] =>
+          let first: f item = x := cases
+          let others: rest.map f = more ++ ys := cases
+          let (front, back, whole, frontIs, backIs) := mapSplit f rest more ys others
+          ([item, ..front], back, (rewrite whole), (rewrite first, frontIs), backIs)
+
+theorem mapOne ∀ (f: a → b) (read: List a) (x: b) (h: read.map f = [x]): ∃ (item: a) => read = [item] ∧ f item = x :=
+  match read with
+    | [item] => (item, byComputing, cases)
+
+def Written (read: List (Located Token)) (tokens: List Token): Prop := read.map .value = tokens
+
+--| A nested expression is read where it is written and no operator follows.
+def Expected (read rest: List (Located Token)) (e: Expr): Prop :=
+  Written read e.tokens ∧ Parse.operatorAhead levels 0 rest = False
+
+def NestedRuns (self: () → {Parse (Located Token)} Expr) (limit: Nat): Prop :=
+  ∀ (read rest: List (Located Token)) (e: Expr) => Expected read rest e → read.length < limit → Parse.Runs self read rest e
+
+theorem keyRuns ∀ (text: Text) (item: Located Token) (rest: List (Located Token)) (is: item.value = Key text):
+    Parse.Runs (() => key text) [item] rest () :=
+  let same: (Key text == Key text) = True := (byComputing: Key text = Key text)
+  Parse.runsOne _ (isKey text) item () rest (rewrite is, same)
+
+theorem notKey ∀ (text other: Text) (item: Located Token) (rest: List (Located Token)) (is: item.value = Key other)
+    (differ: (Key other == Key text) = False):
+    Parse.Declines (() => key text) [item, ..rest] :=
+  Parse.declinesOne _ (isKey text) item rest (rewrite is, differ)
+
+theorem notSimple ∀ (text: Text) (item: Located Token) (rest: List (Located Token)) (is: item.value = Key text)
+    (symbol: simpleAtom { value = Key text, offset = item.offset, length = item.length } = None):
+    Parse.Declines (() => Parse.one "an operand" simpleAtom) [item, ..rest] :=
+  Parse.declinesOne _ simpleAtom item rest (
+    match item with
+      | { value, offset, length } => rewrite (is: value = Key text) then symbol)
+
+theorem closes ∀ (item: Located Token) (rest: List (Located Token)) (is: item.value = Key ")"):
+    Parse.operatorAhead levels 0 [item, ..rest] = False :=
+  match item with | { value, offset, length } => rewrite (is: value = Key ")")
+
+theorem bracketsRun ∀ (self: () → {Parse (Located Token)} Expr) (e: Expr) (read rest: List (Located Token))
+    (written: Written read (bracketed e.tokens))
+    (nested: NestedRuns self read.length):
+    Parse.Runs (() => atom self) read rest e :=
+  match read with
+    | [open, ..others] =>
+      let isOpen: open.value = Key "(" := cases
+      let (inner, last, split, innerIs, lastIs) := mapSplit .value others e.tokens [Key ")"] cases
+      let (close, only, isClose) := mapOne .value last (Key ")") lastIs
+      let shorter: inner.length < [open, ..others].length := rewrite split then arithmetic [List.lengthAppend inner last]
+      let run: Parse.Runs (() => brackets self) [open, ..inner ++ [close]] rest e :=
+        rewrite List.appendAssoc inner [close] rest then
+        Parse.runsOnThen (keyRuns "(" open _ isOpen)
+          (Parse.runsOnThen (nested inner [close, ..rest] e (Both innerIs (closes close rest isClose)) shorter)
+            (Parse.runsOnMap (_ => e) (keyRuns ")" close rest isClose)))
+      rewrite split, only then
+        Parse.runsOneOfNext (() => Parse.one "an operand" simpleAtom) negative [() => brackets self] _ _ _
+          (notSimple "(" open _ isOpen byComputing)
+          (Parse.runsOneOfNext negative (() => brackets self) [] _ _ _
+            (Parse.declinesBind _ (_ => Lit (Number (-(Parse.one "a number" numberOf).toInt))) _ (notKey "-" "(" open _ isOpen byComputing))
+            (Parse.runsOneOfFirst (() => brackets self) [] _ _ _ run))
+
