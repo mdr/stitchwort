@@ -134,6 +134,10 @@ impl crate::Elaborator {
 /// The most characters of a value shown.
 pub const SHOWN: usize = 200;
 
+/// The most characters of an input of a counterexample shown: it is what the
+/// reader has to understand, and nothing else says what it is.
+pub const SHOWN_INPUT: usize = 500;
+
 /// The most characters of a failing test's side shown (a whole screenful of a
 /// text, or a few hundred numbers), where `SHOWN` is for the short mentions in
 /// other messages.

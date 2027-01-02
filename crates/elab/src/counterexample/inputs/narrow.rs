@@ -10,11 +10,14 @@
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::rc::Rc;
 
+use super::super::Binder;
 use super::{Field, Inputs, Plan, Sums, char_term, list_term, number};
 use stitchwort_core::budget::Limits;
 use stitchwort_core::native::view;
 use stitchwort_core::registry::Builtin;
+use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
     Elim, Head, Spine, apply, body_seen, conv, eval, force, quote_at_most, same_term,
 };
@@ -62,29 +65,64 @@ enum Known {
     /// proof field.
     Made(usize, Vec<Option<usize>>),
     /// What an equation gave it, over the unknowns that there were then, of
-    /// which it mentions only later ones than itself.
+    /// which it mentions only ones not known then, and not itself: so what
+    /// each is made of never comes back to it.
     Equals(Term, usize),
 }
 
-/// A proof field that is to hold: field `field` of constructor `ctor` of plan
-/// `plan`, whose fields before it are `before`.
+/// What is to hold.
 #[derive(Clone)]
 struct Goal {
-    plan: usize,
-    ctor: usize,
-    field: usize,
-    before: Vec<Option<usize>>,
-    /// The unknown that it waited for when it was last run.
-    waits: Option<usize>,
+    asked: Asked,
+    /// The unknown that it waited for when it was last run, and the numbers to
+    /// try for that.
+    waits: Option<(usize, Rc<Numbers>)>,
 }
 
-/// Unknowns, by their levels, and what is to hold of them. The first is the
-/// value itself.
+impl Goal {
+    fn waits_for(&self) -> Option<usize> {
+        self.waits.as_ref().map(|(level, _)| *level)
+    }
+}
+
+#[derive(Clone)]
+enum Asked {
+    /// Proof field `field` of constructor `ctor` of plan `plan`, whose fields
+    /// before it are `before`.
+    Field {
+        plan: usize,
+        ctor: usize,
+        field: usize,
+        before: Vec<Option<usize>>,
+    },
+    /// This part of the statement ([`Inputs::with_statement`]).
+    Stated(usize),
+}
+
+/// A part of a statement, a hypothesis or the conclusion, in the scope of
+/// `binders`.
+pub(in crate::counterexample) struct Stated {
+    pub(in crate::counterexample) binders: Vec<Binder>,
+    /// A function of those: the proposition.
+    pub(in crate::counterexample) prop: Term,
+    /// As many: 1 where it holds and 0 where it doesn't, if something decides it.
+    pub(in crate::counterexample) decision: Option<Term>,
+    /// Whether it is to hold, as a hypothesis is, or to be false.
+    pub(in crate::counterexample) holds: bool,
+}
+
+/// Unknowns, by their levels, and what is to hold of them. The first `sought`
+/// are those to find: the value of a type, or a statement's parameters.
 #[derive(Clone)]
 struct Attempt {
+    sought: usize,
+    of_statement: bool,
     plans: Vec<usize>,
     known: Vec<Known>,
     goals: Vec<Goal>,
+    /// For a statement, the characters chosen so far, each with the numbers that
+    /// it was compared with.
+    tested: Vec<(usize, Rc<Vec<BigUint>>)>,
     /// Whether the last choice made a value of a recursive type larger.
     grown: bool,
 }
@@ -107,13 +145,17 @@ enum Ended {
     Waits(usize, Numbers),
 }
 
-/// Numbers to try for an unknown.
-#[derive(Default)]
+/// Numbers to try for an unknown, those of each kind with the likeliest first.
+#[derive(Clone, Default)]
 struct Numbers {
     /// Those that it is being compared with.
     near: Vec<BigUint>,
-    /// The others, the likeliest first.
-    others: Vec<BigUint>,
+    /// The others written in what is left to run.
+    written: Vec<BigUint>,
+    /// Those beside each, and small ones.
+    beside: Vec<BigUint>,
+    /// The codes of the characters of the texts there.
+    spelled: Vec<BigUint>,
 }
 
 /// Values of a type: a value with holes, which any values of their plans may
@@ -168,7 +210,22 @@ impl Inputs<'_> {
         };
         let before = self.g.machine.budget.work_left();
         let mut found = Vec::new();
-        for attempt in self.search_patterns(plan) {
+        let first = Attempt {
+            sought: 1,
+            of_statement: false,
+            plans: vec![plan],
+            known: vec![Known::Nothing],
+            goals: Vec::new(),
+            tested: Vec::new(),
+            grown: false,
+        };
+        let all = self.choices(&first, 0, &Numbers::default());
+        let mut fitting = Vec::new();
+        self.search_patterns(all, ALL_STEPS, &mut |attempt| {
+            fitting.push(attempt);
+            fitting.len() < MAX_PATTERNS
+        });
+        for attempt in fitting {
             let mut pattern = Pattern {
                 holes: self.holes_of(&attempt),
                 attempt,
@@ -238,17 +295,20 @@ impl Inputs<'_> {
             let done = f();
             (done, before - budget.work_left())
         };
-        budget.spend(taken).ok()?;
+        budget.take_in(taken).ok()?;
         done
     }
 
     /// `pattern` with the smallest values in its holes.
     fn filled(&self, plan: usize, pattern: &Pattern) -> Option<Term> {
-        let smallest =
-            |plan: usize| (0..FIRST_SIZES).find_map(|size| self.tier(plan, size).first().cloned());
+        let smallest = |plan: usize| self.smallest(plan);
         let parts: Option<Vec<Term>> = pattern.holes().into_iter().map(smallest).collect();
         let parts = parts?;
         self.aside(|| self.fill(plan, pattern, parts))
+    }
+
+    fn smallest(&self, plan: usize) -> Option<Term> {
+        (0..FIRST_SIZES).find_map(|size| self.tier(plan, size).first().cloned())
     }
 
     /// Makes a hole of each number of `pattern` that larger ones fit as well: of
@@ -306,20 +366,70 @@ impl Inputs<'_> {
         self.build(plan, *c, parts)
     }
 
-    /// Attempts at a value of plan `plan` that hold, the cheapest first
-    /// ([`PASSED_OVER`]). Of equal ones, those that go on with what was chosen
-    /// last come first, until a value is whole, and then the other choices that
-    /// have waited longest, since those give values the least alike.
-    fn search_patterns(&self, plan: usize) -> Vec<Attempt> {
-        let budget = &self.g.machine.budget;
-        let before = budget.work_left();
-        let mut found: Vec<Attempt> = Vec::new();
+    /// What the statement is false at, if that is found within `steps`: values
+    /// of `plans`, one for each of its parameters, which `fails` has seen that
+    /// it is false at. Those given as `None` have no values made; only an
+    /// equation can say what they are.
+    pub(in crate::counterexample) fn falsify(
+        &self,
+        plans: &[usize],
+        steps: u64,
+        fails: &mut dyn FnMut(&[Option<Term>]) -> bool,
+    ) -> bool {
         let first = Attempt {
-            plans: vec![plan],
-            known: vec![Known::Nothing],
-            goals: Vec::new(),
+            sought: plans.len(),
+            of_statement: true,
+            plans: plans.to_vec(),
+            known: vec![Known::Nothing; plans.len()],
+            goals: (0..self.stated.len())
+                .map(|part| Goal {
+                    asked: Asked::Stated(part),
+                    waits: None,
+                })
+                .collect(),
+            tested: Vec::new(),
             grown: false,
         };
+        let mut found = false;
+        self.search_patterns(vec![first], steps, &mut |attempt| {
+            found = (self.sought(attempt)).is_some_and(|values| fails(&values));
+            !found
+        });
+        found
+    }
+
+    /// The values that `attempt` gives what is sought, with the smallest in what
+    /// it leaves open.
+    fn sought(&self, mut attempt: Attempt) -> Option<Vec<Option<Term>>> {
+        for hole in self.holes_of(&attempt) {
+            if let Some(value) = self.smallest(attempt.plans[hole.level]) {
+                attempt.known[hole.level] = Known::Is(value);
+            }
+        }
+        self.aside(|| {
+            let values = self.values(&attempt)?;
+            Some(
+                (0..attempt.sought)
+                    .map(|level| self.term_of(&attempt, &values, level))
+                    .collect(),
+            )
+        })
+    }
+
+    /// Tells `found` the attempts that hold of those that `start` and what is
+    /// unknown in them give, until it says to stop or `steps` are taken, the
+    /// cheapest first ([`PASSED_OVER`]). Of equal ones, those that go on with
+    /// what was chosen last come first, until a value is whole, and then the
+    /// other choices that have waited longest, since those give values the least
+    /// alike.
+    fn search_patterns(
+        &self,
+        start: Vec<Attempt>,
+        steps: u64,
+        found: &mut dyn FnMut(Attempt) -> bool,
+    ) {
+        let budget = &self.g.machine.budget;
+        let before = budget.work_left();
         // The choices still to look at of each unknown, the next one last; and
         // for each, what it costs, whether none of them was looked at yet, and
         // where they are.
@@ -335,8 +445,7 @@ impl Inputs<'_> {
                 waiting.push(choices);
             }
         };
-        let all = self.choices(&first, 0, &Numbers::default());
-        add(all, 0, true, &mut order, &mut waiting);
+        add(start, 0, true, &mut order, &mut waiting);
         let mut looks = 0;
         while let Some((Reverse(cost), _, Reverse(at))) = order.pop() {
             let mut choices = std::mem::take(&mut waiting[at]);
@@ -344,27 +453,40 @@ impl Inputs<'_> {
             while let Some(mut attempt) = choices.pop() {
                 looks += 1;
                 if looks > MAX_ATTEMPTS
-                    || found.len() >= MAX_PATTERNS
-                    || before - budget.work_left() > ALL_STEPS
+                    || before - budget.work_left() > steps
                     || budget.exhausted().is_some()
                 {
-                    return found;
+                    return;
                 }
                 let grown = usize::from(attempt.grown);
+                let mut texts = Vec::new();
                 let next = match self.look_on(&mut attempt) {
                     None | Some(Ended::Fails | Ended::Learnt(..)) => continue,
                     Some(Ended::Holds) => {
-                        found.push(attempt);
+                        if !found(attempt) {
+                            return;
+                        }
                         Vec::new()
                     }
-                    Some(Ended::Waits(level, numbers)) => self.choices(&attempt, level, &numbers),
+                    Some(Ended::Waits(level, numbers)) => {
+                        texts = self.beginnings(&attempt, level);
+                        self.choices(&attempt, level, &numbers)
+                    }
                 };
                 add(choices, cost + PASSED_OVER, false, &mut order, &mut waiting);
+                for text in texts {
+                    add(
+                        vec![text],
+                        cost + PASSED_OVER,
+                        false,
+                        &mut order,
+                        &mut waiting,
+                    );
+                }
                 add(next, cost + grown, true, &mut order, &mut waiting);
                 break;
             }
         }
-        found
     }
 
     /// [`Inputs::look`], again each time that an equation gives an unknown.
@@ -410,21 +532,55 @@ impl Inputs<'_> {
                     let codes = numbers.iter().filter_map(|n| u32::try_from(n).ok());
                     codes.filter_map(char::from_u32).collect()
                 };
-                // Plain ones before those that are only mentioned, and before
-                // one past ASCII, which is a bound of a class such as the blank
-                // ones more often than what a text is to have.
-                let near = named(&numbers.near);
+                // What is compared with first, but for one past ASCII, which is a
+                // bound of a class such as the blank ones more often than what a
+                // text is to have; then what each class of characters has. None
+                // beside one that is named: another of its class will do. What
+                // else a test names comes first only for a statement, whose
+                // texts are parsed: for a proof field it is more often what the
+                // text is not to have (a blank). A parsed number is also to be
+                // other than 0.
+                let classes = match attempt.of_statement {
+                    true => ['a', '1', '0', ' '],
+                    false => ['a', '0', ' ', '1'],
+                };
+                let (near, written) = (named(&numbers.near), named(&numbers.written));
+                let parsed = |c: &char| attempt.of_statement && c.is_ascii() && !c.is_control();
                 let mut chars: Vec<char> = Vec::new();
                 for c in (near.iter().filter(|c| c.is_ascii()).copied())
-                    .chain(['a', '0', ' '])
+                    .chain(written.iter().copied().filter(parsed))
+                    .chain(classes)
                     .chain(near.iter().copied())
-                    .chain(named(&numbers.others))
+                    .chain(written.iter().copied())
+                    .chain(named(&numbers.spelled))
+                    .take(MAX_NUMBERS)
                 {
                     if !chars.contains(&c) {
                         chars.push(c);
                     }
                 }
-                values(chars.into_iter().map(|c| char_term(*char_, c)).collect())
+                let mut chars: Vec<Term> =
+                    (chars.into_iter()).map(|c| char_term(*char_, c)).collect();
+                // A statement's text that is read by one test again and again (a
+                // run of digits) goes on to what it hasn't had yet, rather than
+                // to a longer run. Not where a word is being spelled out.
+                if attempt.of_statement && !numbers.written.is_empty() {
+                    let before = |c: &Term| {
+                        let alike = (attempt.tested.iter())
+                            .filter(|(_, near)| **near == numbers.near)
+                            .filter(|(at, _)| {
+                                matches!(&attempt.known[*at], Known::Is(was) if same_term(was, c))
+                            });
+                        alike.count()
+                    };
+                    chars.sort_by_cached_key(before);
+                }
+                let near = Rc::new(numbers.near.clone());
+                let mut next: Vec<Attempt> = values(chars);
+                for next in next.iter_mut().filter(|next| next.of_statement) {
+                    next.tested.push((level, near.clone()));
+                }
+                next
             }
             Plan::Float { .. } | Plan::Fin { .. } | Plan::Vec { .. } | Plan::Map { .. } => values(
                 (0..FIRST_SIZES)
@@ -453,10 +609,12 @@ impl Inputs<'_> {
                                 }
                                 Field::Proof { .. } => {
                                     next.goals.push(Goal {
-                                        plan,
-                                        ctor: c,
-                                        field: j,
-                                        before: fields.clone(),
+                                        asked: Asked::Field {
+                                            plan,
+                                            ctor: c,
+                                            field: j,
+                                            before: fields.clone(),
+                                        },
                                         waits: None,
                                     });
                                     fields.push(None);
@@ -473,6 +631,51 @@ impl Inputs<'_> {
         choices
     }
 
+    /// For a text of a statement, unknown `level` of `attempt`: `attempt` with
+    /// each of the program's texts as what it begins with. A parser that reads a
+    /// word and then compares it says nothing of its characters one by one.
+    fn beginnings(&self, attempt: &Attempt, level: usize) -> Vec<Attempt> {
+        let plan = attempt.plans[level];
+        let (true, Plan::Data { ctors, .. }) = (attempt.of_statement, &self.plans[plan]) else {
+            return Vec::new();
+        };
+        let [[Field::Data(list)]] = ctors.iter().map(Vec::as_slice).collect::<Vec<_>>()[..] else {
+            return Vec::new();
+        };
+        let Plan::Data {
+            list: Some(char_), ..
+        } = &self.plans[*list]
+        else {
+            return Vec::new();
+        };
+        if self.text != Some(plan) {
+            return Vec::new();
+        }
+        let chars = |text: &Term| match text.strip_loc() {
+            Term::Ctor(_, _, fields) => fields.first().and_then(|chars| super::list_items(chars)),
+            _ => None,
+        };
+        (self.beginnings.iter().filter_map(chars))
+            .map(|chars| {
+                let mut next = attempt.clone();
+                next.grown = false;
+                let add = |next: &mut Attempt, plan: usize, known: Known| {
+                    next.plans.push(plan);
+                    next.known.push(known);
+                    next.plans.len() - 1
+                };
+                let mut rest = add(&mut next, *list, Known::Nothing);
+                for c in chars.into_iter().rev() {
+                    let c = add(&mut next, *char_, Known::Is(c));
+                    rest = add(&mut next, *list, Known::Made(1, vec![Some(c), Some(rest)]));
+                }
+                next.known[level] = Known::Made(0, vec![Some(rest)]);
+                next
+            })
+            .filter(|next| next.plans.len() <= MAX_UNKNOWNS)
+            .collect()
+    }
+
     /// The unknowns left that the value has in it.
     fn holes_of(&self, attempt: &Attempt) -> Vec<Hole> {
         let all = self.within_value(attempt).into_iter();
@@ -484,7 +687,7 @@ impl Inputs<'_> {
     /// The unknowns that the value has in it, in order.
     fn within_value(&self, attempt: &Attempt) -> Vec<usize> {
         let mut seen = vec![false; attempt.known.len()];
-        let mut pending = vec![0];
+        let mut pending: Vec<usize> = (0..attempt.sought).collect();
         while let Some(level) = pending.pop() {
             if std::mem::replace(&mut seen[level], true) {
                 continue;
@@ -504,8 +707,7 @@ impl Inputs<'_> {
         let g = self.g;
         let count = attempt.known.len();
         let mut values: Vec<Value> = (0..count).map(Value::var_unmarked).collect();
-        // What one is mentions only later ones.
-        for level in (0..count).rev() {
+        for level in parts_first(&attempt.known) {
             let value = match &attempt.known[level] {
                 Known::Nothing => continue,
                 Known::Is(term) => eval(g, &[], term).ok()?,
@@ -528,7 +730,8 @@ impl Inputs<'_> {
     /// Unknown `level` of `attempt`, with no unknowns left in it, as the search
     /// writes a value of its plan.
     ///
-    /// Depth: an unknown's parts are later ones, of at most [`MAX_UNKNOWNS`].
+    /// Depth: an unknown's parts never come back to it ([`Known::Equals`]), and
+    /// there are at most [`MAX_UNKNOWNS`].
     fn term_of(&self, attempt: &Attempt, values: &[Value], level: usize) -> Option<Term> {
         let plan = attempt.plans[level];
         match &attempt.known[level] {
@@ -619,11 +822,11 @@ impl Inputs<'_> {
     fn look(&self, attempt: &mut Attempt) -> Option<Ended> {
         let values = self.values(attempt)?;
         let unknown = |attempt: &Attempt, goal: &Goal| {
-            (goal.waits).filter(|level| matches!(attempt.known[*level], Known::Nothing))
+            (goal.waits_for()).filter(|level| matches!(attempt.known[*level], Known::Nothing))
         };
         let mut learnt: Option<Ended> = None;
-        // What the first of those left said, if it was run.
-        let mut first: Option<Ended> = None;
+        // Whether the first of those to go on with was run.
+        let mut ran_first = false;
         let mut left = Vec::new();
         for mut goal in std::mem::take(&mut attempt.goals) {
             // One that waits for what is still unknown can't get further.
@@ -635,10 +838,8 @@ impl Inputs<'_> {
                         learnt.get_or_insert(ended);
                     }
                     Ended::Waits(level, numbers) => {
-                        goal.waits = Some(level);
-                        if left.is_empty() {
-                            first = Some(Ended::Waits(level, numbers));
-                        }
+                        goal.waits = Some((level, Rc::new(numbers)));
+                        ran_first |= left.is_empty();
                     }
                 }
             }
@@ -648,60 +849,130 @@ impl Inputs<'_> {
         if learnt.is_some() {
             return learnt;
         }
+        // A statement's hypotheses first: they say what the parameters that its
+        // conclusion is about are.
+        let supposes =
+            |goal: &&Goal| matches!(goal.asked, Asked::Stated(part) if self.stated[part].holds);
+        let supposed = attempt.goals.iter().any(|goal| supposes(&goal));
+        let open = || (attempt.goals.iter()).filter(move |goal| !supposed || supposes(goal));
         // What a value is made of comes before the numbers and characters in it:
         // a text is as long as it must be before its characters are chosen, not
         // one choice at a time.
         let made = |goal: &&Goal| {
-            (goal.waits).is_some_and(|l| matches!(self.plans[attempt.plans[l]], Plan::Data { .. }))
+            goal.waits_for()
+                .is_some_and(|l| matches!(self.plans[attempt.plans[l]], Plan::Data { .. }))
         };
-        if let Some(level) = attempt.goals.iter().find(made).and_then(|goal| goal.waits) {
+        if let Some(level) = open().find(made).and_then(Goal::waits_for) {
             return Some(Ended::Waits(level, Numbers::default()));
         }
-        if first.is_some() {
-            return first;
-        }
-        // Run again, for the numbers that it says now.
-        match attempt.goals.first() {
-            None => Some(Ended::Holds),
-            Some(goal) => match self.run_goal(attempt, goal, &values)? {
-                Ended::Holds => None,
-                ended => Some(ended),
+        let Some(first) = open().next() else {
+            return Some(Ended::Holds);
+        };
+        let (level, mut numbers) = match &first.waits {
+            Some((level, numbers)) if ran_first => (*level, (**numbers).clone()),
+            // Run again, for the numbers that it says now.
+            _ => match self.run_goal(attempt, first, &values)? {
+                Ended::Holds => return None,
+                Ended::Waits(level, numbers) => (level, numbers),
+                ended => return Some(ended),
             },
+        };
+        // The others that wait for it have their own numbers to try.
+        let at = first as *const Goal;
+        for goal in attempt.goals.iter().filter(|goal| !std::ptr::eq(*goal, at)) {
+            if let Some((waits, more)) = &goal.waits
+                && *waits == level
+            {
+                numbers.add(more);
+            }
         }
+        Some(Ended::Waits(level, numbers))
     }
 
     /// Runs `goal`, where the unknowns of `attempt` are `values`.
     fn run_goal(&self, attempt: &Attempt, goal: &Goal, values: &[Value]) -> Option<Ended> {
         let g = self.g;
-        let Plan::Data { args, ctors, .. } = &self.plans[goal.plan] else {
+        let (plan, ctor, field, before) = match &goal.asked {
+            Asked::Field {
+                plan,
+                ctor,
+                field,
+                before,
+            } => (*plan, *ctor, *field, before),
+            Asked::Stated(part) => return self.run_stated(attempt, &self.stated[*part], values),
+        };
+        let Plan::Data { args, ctors, .. } = &self.plans[plan] else {
             return None;
         };
-        let Field::Proof { prop, decision } = &ctors[goal.ctor][goal.field] else {
+        let Field::Proof { prop, decision } = &ctors[ctor][field] else {
             return None;
         };
-        let before =
-            (goal.before.iter()).map(|f| f.map_or(Value::Refl, |level| values[level].clone()));
+        let before = (before.iter()).map(|f| f.map_or(Value::Refl, |level| values[level].clone()));
         let Some(decision) = decision else {
             let env: Vec<Value> = args.iter().cloned().chain(before).collect();
-            return self.look_at(attempt, eval(g, &env, prop).ok()?);
+            return self.look_at(attempt, eval(g, &env, prop).ok()?, None);
         };
-        let mut said = decision.clone();
-        for field in before {
-            said = apply(g, said, field).ok()?;
+        self.decided(attempt, decision.clone(), before, true)
+    }
+
+    /// Runs `stated`, where the unknowns of `attempt`, of which the statement's
+    /// parameters are the first, are `values`.
+    fn run_stated(&self, attempt: &Attempt, stated: &Stated, values: &[Value]) -> Option<Ended> {
+        let g = self.g;
+        let binders = || {
+            stated.binders.iter().map(|binder| match binder {
+                Binder::Data(p) => values[*p].clone(),
+                Binder::Proof => Value::Refl,
+            })
+        };
+        let decided = || {
+            let decision = eval(g, &[], stated.decision.as_ref()?).ok()?;
+            self.decided(attempt, decision, binders(), stated.holds)
+        };
+        if !stated.holds {
+            return decided();
+        }
+        let mut prop = eval(g, &[], &stated.prop).ok()?;
+        for binder in binders() {
+            prop = apply(g, prop, binder).ok()?;
+        }
+        self.look_at(attempt, prop, stated.decision.is_some().then_some(&decided))
+    }
+
+    /// Where running `decision`, a function of `given` to 1 or 0, ends, if it is
+    /// to give 1, or with `holds` false, 0.
+    fn decided(
+        &self,
+        attempt: &Attempt,
+        decision: Value,
+        given: impl Iterator<Item = Value>,
+        holds: bool,
+    ) -> Option<Ended> {
+        let g = self.g;
+        let mut said = decision;
+        for value in given {
+            said = apply(g, said, value).ok()?;
         }
         Some(match force(g, said).ok()? {
-            Value::Nat(n) if *n == BigUint::from(1u32) => Ended::Holds,
+            Value::Nat(n) if (*n == BigUint::from(1u32)) == holds => Ended::Holds,
             Value::Nat(_) => Ended::Fails,
             said => self.waits(attempt, &said)?,
         })
     }
 
-    /// Whether proposition `prop`, which computes to equations, holds.
-    fn look_at(&self, attempt: &Attempt, prop: Value) -> Option<Ended> {
+    /// Whether proposition `prop` holds: the equations it computes to, and if it
+    /// is more than those, what `decided` says, where that is known.
+    fn look_at(
+        &self,
+        attempt: &Attempt,
+        prop: Value,
+        decided: Option<&dyn Fn() -> Option<Ended>>,
+    ) -> Option<Ended> {
         let g = self.g;
         let registry = g.env.registry();
         let mut props = vec![prop];
         let mut sides: Vec<(Value, Value)> = Vec::new();
+        let mut more = false;
         while let Some(prop) = props.pop() {
             match force(g, prop).ok()? {
                 Value::Eq(_, a, b) => sides.push(((*a).clone(), (*b).clone())),
@@ -709,6 +980,7 @@ impl Inputs<'_> {
                     props.extend(parts.iter().rev().cloned());
                 }
                 Value::Data(d, _) if registry.is_data(Builtin::Unit, d) => {}
+                _ if decided.is_some() => more = true,
                 other => return self.waits(attempt, &other),
             }
         }
@@ -725,7 +997,11 @@ impl Inputs<'_> {
                 next = Some(ended);
             }
         }
-        Some(next.unwrap_or(Ended::Holds))
+        match (next, decided) {
+            (Some(next), _) => Some(next),
+            (None, Some(decided)) if more => decided(),
+            (None, _) => Some(Ended::Holds),
+        }
     }
 
     /// Whether `a` and `b` are equal: the equations between the fields of two
@@ -802,8 +1078,7 @@ impl Inputs<'_> {
         })
     }
 
-    /// The unknown that `a` is, as `b`, if it is one and `b` mentions only later
-    /// ones.
+    /// The unknown that `a` is, as `b`, if it is one and `b` doesn't mention it.
     fn learn(&self, attempt: &Attempt, a: &Value, b: &Value) -> Option<Option<Ended>> {
         let Value::Neutral(Head::Var(level, ..), spine) = a else {
             return Some(None);
@@ -821,8 +1096,8 @@ impl Inputs<'_> {
         let Some(term) = quote_at_most(self.g, size, b, REST_NODES).ok()? else {
             return Some(None);
         };
-        let later = mentioned(&term, size).iter().all(|other| other > level);
-        Some(later.then(|| Ended::Learnt(*level, Known::Equals(term, size))))
+        let itself = mentioned(&term, size).contains(level);
+        Some((!itself).then(|| Ended::Learnt(*level, Known::Equals(term, size))))
     }
 
     /// What `value`, a computation that can't go on, waits for; if that can't be
@@ -899,7 +1174,12 @@ impl Inputs<'_> {
                                 }
                             }
                         }
-                        stuck @ Value::Neutral(..) => return Some(stuck),
+                        stuck @ Value::Neutral(..) => {
+                            if g.env.registry().is_data(Builtin::Char, *d) {
+                                *numbers = codes_matched(branches);
+                            }
+                            return Some(stuck);
+                        }
                         _ => return None,
                     };
                     env.extend(fields);
@@ -930,44 +1210,121 @@ impl Inputs<'_> {
     /// each, and small ones.
     fn numbers(&self, attempt: &Attempt, mut near: Vec<BigUint>, stuck: &[&Value]) -> Numbers {
         near.truncate(MAX_NUMBERS);
-        let mut rest: Vec<BigUint> = Vec::new();
+        let mut written: Vec<BigUint> = Vec::new();
+        let mut spelled: Vec<BigUint> = Vec::new();
         for value in stuck {
             let read = quote_at_most(self.g, attempt.known.len(), value, REST_NODES);
             for (part, _) in read.iter().flatten().flat_map(|term| term.subterms()) {
                 match part {
-                    Term::Nat(n) => rest.push((**n).clone()),
+                    Term::Nat(n) => written.push((**n).clone()),
                     Term::Chars(chars) => {
-                        rest.extend(chars.as_slice().iter().map(|c| BigUint::from(*c as u32)));
+                        spelled.extend(chars.as_slice().iter().map(|c| BigUint::from(*c as u32)));
                     }
                     _ => {}
                 }
             }
         }
-        let beside = |n: &BigUint| {
-            let below = (*n > BigUint::from(0u32)).then(|| n - 1u32);
-            std::iter::once(n + 1u32).chain(below)
-        };
-        let likely = (rest.iter().cloned())
-            .chain(near.iter().flat_map(beside))
-            .chain(rest.iter().flat_map(beside))
-            .chain((0..4u32).map(BigUint::from));
-        let mut others: Vec<BigUint> = Vec::new();
-        for n in likely {
-            if near.len() + others.len() >= MAX_NUMBERS {
-                break;
-            }
-            if !near.contains(&n) && !others.contains(&n) {
-                others.push(n);
-            }
-        }
-        Numbers { near, others }
+        let beside = (near.iter().chain(&written))
+            .flat_map(|n| {
+                let below = (*n > BigUint::from(0u32)).then(|| n - 1u32);
+                std::iter::once(n + 1u32).chain(below)
+            })
+            .chain((0..4u32).map(BigUint::from))
+            .collect();
+        let mut numbers = Numbers::default();
+        numbers.add(&Numbers {
+            near,
+            written,
+            beside,
+            spelled,
+        });
+        numbers
     }
 }
 
 impl Numbers {
-    fn all(&self) -> impl Iterator<Item = &BigUint> {
-        self.near.iter().chain(&self.others)
+    /// These, with `more` after those of their kind, each number once and at most
+    /// [`MAX_NUMBERS`] of a kind.
+    fn add(&mut self, more: &Numbers) {
+        let kinds = |numbers: &Numbers| {
+            let Numbers {
+                near,
+                written,
+                beside,
+                spelled,
+            } = numbers.clone();
+            [near, written, beside, spelled]
+        };
+        let mut all: Vec<BigUint> = Vec::new();
+        let [near, written, beside, spelled] = (kinds(self).into_iter().zip(kinds(more)))
+            .map(|(these, more)| {
+                let mut kind = Vec::new();
+                for n in these.into_iter().chain(more) {
+                    if kind.len() < MAX_NUMBERS && !all.contains(&n) {
+                        all.push(n.clone());
+                        kind.push(n);
+                    }
+                }
+                kind
+            })
+            .collect::<Vec<_>>()
+            .try_into()
+            .expect("as many kinds as there were");
+        *self = Numbers {
+            near,
+            written,
+            beside,
+            spelled,
+        };
     }
+
+    /// Those to try for a number.
+    fn all(&self) -> impl Iterator<Item = &BigUint> {
+        (self.near.iter().chain(&self.written))
+            .chain(&self.beside)
+            .chain(&self.spelled)
+            .take(MAX_NUMBERS)
+    }
+}
+
+/// The codes that `branches`, those of a match on a character, look for first.
+fn codes_matched(branches: &[Branch]) -> Vec<BigUint> {
+    let mut codes = Vec::new();
+    for body in branches.iter().filter_map(|b| b.body.as_deref()) {
+        if let Term::NumCase(_, arms, _) = body.strip_loc() {
+            codes.extend(arms.iter().map(|arm| (*arm.value).clone()));
+        }
+    }
+    codes
+}
+
+/// The unknowns that are known, each after those that it is made of.
+fn parts_first(known: &[Known]) -> Vec<usize> {
+    let mut order = Vec::new();
+    let mut seen = vec![false; known.len()];
+    // Each with whether what it is made of has been gone through.
+    let mut pending: Vec<(usize, bool)> = (0..known.len()).rev().map(|l| (l, false)).collect();
+    while let Some((level, done)) = pending.pop() {
+        if done {
+            order.push(level);
+            continue;
+        }
+        if std::mem::replace(&mut seen[level], true) {
+            continue;
+        }
+        pending.push((level, true));
+        let parts = match &known[level] {
+            Known::Nothing => {
+                pending.pop();
+                continue;
+            }
+            Known::Is(_) => Vec::new(),
+            Known::Made(_, fields) => fields.iter().flatten().copied().collect(),
+            Known::Equals(term, size) => mentioned(term, *size),
+        };
+        pending.extend(parts.into_iter().map(|part| (part, false)));
+    }
+    order
 }
 
 /// The unknowns that `term`, over the first `size` of them, mentions.

@@ -862,7 +862,8 @@ quarter of the largest shape made, the line says so instead:
 ```
 
 (`examples/goals/counterexample-weak-evidence.sw`: `(h: increasing xs = True): xs.length <
-6` is false at `[0, 1, 2, 3, 4, 5]`, but a random list that long is almost never increasing.)
+6` is false at `[0, 1, 2, 3, 4, 5]`, but a random list that long is almost never increasing.
+Since SW-9376 that one is worked out from the hypothesis, and the example asks for `< 30`.)
 Its total size is no help there: a list of one large number is increasing, and as large in
 total as anything made. The "unless" is for hypotheses that bound the inputs, as `(h: a <= 3)`
 does, where every input they allow was tried. The verdict stays "none found", and the count
