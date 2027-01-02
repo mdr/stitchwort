@@ -434,7 +434,9 @@ impl Elaborator {
     }
 
     /// Whether assumption `id` is a stand-in for a declaration with an
-    /// error, not an open goal's.
+    /// error, not an open goal's. Some that fail have none (one that is
+    /// `decreasing` or `opaque`, one of a group): whether a definition has an
+    /// error is [`Self::has_error`].
     pub fn is_error_stand_in(&self, id: DefId) -> bool {
         (self.kernel.env.defs().get(id.0))
             .and_then(|d| d.assumption())
@@ -451,6 +453,17 @@ impl Elaborator {
                 .defs()
                 .get(id.0)
                 .is_some_and(|d| d.state() == stitchwort_core::globals::State::Failed)
+    }
+
+    /// Notes that the error being made is about a value known only as a call of
+    /// `id`, which has an error ([`Self::has_error`]), as a message that shows
+    /// its type does: the declaration then waits for `id`, and nothing is said
+    /// of what its call doesn't compute to.
+    pub(crate) fn note_of_error_in(&self, id: DefId) {
+        match self.is_error_stand_in(id) {
+            true => stitchwort_core::Shown::note_stuck_on_goal(self, &[id]),
+            false => stitchwort_core::Shown::note_failed_mentioned(self, id),
+        }
     }
 
     /// The goal `p` as a closed type: a `Π` over the variables its

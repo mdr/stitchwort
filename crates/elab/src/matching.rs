@@ -1123,7 +1123,7 @@ fn certain_if_of_failed(cx: &Ctx, signed: Option<Box<Signed>>, e: Diagnostic) ->
     match signed.and_then(|signed| signed.failed(cx)) {
         Some(failed) => {
             // As a message that shows the type does: a record pattern's doesn't.
-            stitchwort_core::Shown::note_stuck_on_goal(cx.e, &[failed]);
+            cx.e.note_of_error_in(failed);
             e.with_certain()
         }
         None => e,
@@ -1135,8 +1135,11 @@ fn certain_if_of_failed(cx: &Ctx, signed: Option<Box<Signed>>, e: Diagnostic) ->
 #[cold]
 #[inline(never)]
 pub(crate) fn note_of_failed(e: &crate::Elaborator, ty: &Value, error: Diagnostic) -> Diagnostic {
-    match stitchwort_core::value::force(&e.ev(), ty.clone()) {
-        Ok(Value::Neutral(Head::Def(id), _)) if e.is_error_stand_in(id) => error.with_of_failed(),
+    match crate::guess::force(&e.ev(), ty) {
+        Some(Value::Neutral(Head::Def(id), _)) if e.has_error(id) => {
+            e.note_of_error_in(id);
+            error.with_of_failed()
+        }
         _ => error,
     }
 }
@@ -6694,10 +6697,8 @@ impl ChosenGoal {
         let Ok(applied) = applied.shift(&g, by, 0) else {
             return Ok(());
         };
-        let Ok(value) = cx.eval(&applied) else {
-            return Ok(());
-        };
-        let Ok(chosen) = quote_internal(&g, level, &value) else {
+        let read = || -> Result<Term> { Ok(quote_internal(&g, level, &cx.eval(&applied)?)?) };
+        let Ok(chosen) = cx.guess(read) else {
             return Ok(());
         };
         let names = cx.shown_names(false);

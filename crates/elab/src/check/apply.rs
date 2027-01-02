@@ -2556,7 +2556,7 @@ pub(super) fn parameter_statement(cx: &Ctx, head: &Term, at: Span) -> Option<Sta
         && env
             .iter()
             .zip(&cx.env)
-            .all(|(a, b)| stitchwort_core::value::conv(&g, cx.level(), a, b).unwrap_or(false));
+            .all(|(a, b)| crate::guess::conv(&g, cx.level(), a, b));
     same_scope.then(|| Statement {
         term: dom.clone(),
         level: env.len(),

@@ -1,0 +1,11 @@
+-- `cases` refuses `ofRecord`, a case too large to split, and proves `ofVariables`,
+-- the same over variables (2 Jan 2027, found while looking at SW-9434).
+import Std (Bool, Date, Text)
+
+type Slot = { from: Date, to: Date, free: Bool }
+
+def Slot.line (s: Slot): Text := if s.free then s.from.text ++ s.to.text else s.to.text ++ s.from.text
+
+theorem ofRecord ∀ (s: Slot) (h: s.free): s.line = s.from.text ++ s.to.text := cases
+
+theorem ofVariables ∀ (a b: Date) (f: Bool) (h: f): (if f then a.text ++ b.text else b.text ++ a.text) = a.text ++ b.text := cases

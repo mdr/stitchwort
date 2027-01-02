@@ -241,6 +241,7 @@ use crate::case_path::CasePath;
 use crate::cases_failed::{self, Asked, Found};
 use crate::cases_says::{ByVariable, Failures, Proof, settled};
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
+use crate::guess;
 use crate::matching::ToSplit;
 use crate::met::Met;
 use crate::seals::{Bound, Law, Said};
@@ -905,7 +906,7 @@ fn split_alternative(cx: &Ctx, rhs: &Expr, goal: &Value) -> Option<Box<(Rc<Run>,
     if cx.e.divergence_case_body() || crate::lift::may_lift(cx, goal) {
         return None;
     }
-    let forced = force(&cx.g(), goal.clone()).ok()?;
+    let forced = guess::force(&cx.g(), goal)?;
     // An implicit `Π` is introduced before a tactic is checked against
     // it, and a computation is checked in computation mode.
     if matches!(forced, Value::Pi(_, icit, ..) if icit.is_implicit())
@@ -4217,7 +4218,7 @@ fn named_rest(
     let mut candidates = named_candidates(cx, run, goal)?;
     if !candidates.is_empty() {
         let atom = Finder::new(cx, run).find(goal)?;
-        let stuck_on = atom.and_then(|atom| match force(&g, atom.value).ok()? {
+        let stuck_on = atom.and_then(|atom| match guess::force(&g, &atom.value)? {
             Value::Neutral(Head::Var(level, _, _), spine) if spine.is_empty() => Some(level),
             _ => None,
         });
@@ -5209,8 +5210,8 @@ fn bound_by(cx: &Ctx, level: usize) -> Result<Option<String>> {
 /// as the copy `Some x = Some x` a substitution leaves of `Some x = Some y`:
 /// it says nothing, so `E-CASES` doesn't show it.
 fn trivial(cx: &Ctx, ty: &Value) -> bool {
-    match force(&cx.g(), ty.clone()) {
-        Ok(Value::Eq(_, l, r)) => cx.conv_now(&l, &r).unwrap_or(false),
+    match guess::force(&cx.g(), ty) {
+        Some(Value::Eq(_, l, r)) => guess::conv(&cx.g(), cx.level(), &l, &r),
         _ => false,
     }
 }
@@ -5237,10 +5238,10 @@ pub(crate) fn without_trivial(cx: &Ctx, goal: &Value) -> Value {
 /// Whether a hypothesis of type `ty` is worth showing: a proposition, as
 /// far as can be told cheaply (an equation, or a type of proofs).
 pub(crate) fn is_fact(cx: &Ctx, ty: &Value) -> bool {
-    match force(&cx.g(), ty.clone()) {
-        Ok(Value::Eq(..)) => true,
-        Ok(Value::Data(d, _)) => cx.g().data(d).sort() == Sort::Prop,
-        Ok(Value::Neutral(Head::Def(_), _)) => true,
+    match guess::force(&cx.g(), ty) {
+        Some(Value::Eq(..)) => true,
+        Some(Value::Data(d, _)) => cx.g().data(d).sort() == Sort::Prop,
+        Some(Value::Neutral(Head::Def(_), _)) => true,
         _ => false,
     }
 }
@@ -6581,7 +6582,7 @@ fn take_apart(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
             );
             if visible(cx)
                 .into_iter()
-                .any(|l| conv(&g, cx.level(), &cx.types[l], &fact).unwrap_or(false))
+                .any(|l| guess::conv(&g, cx.level(), &cx.types[l], &fact))
             {
                 continue;
             }
@@ -7138,10 +7139,10 @@ fn apply_guarded(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Ter
         }
         let known = levels
             .iter()
-            .any(|&k| conv(&g, cx.level(), &cx.types[k], &fact).unwrap_or(false))
+            .any(|&k| guess::conv(&g, cx.level(), &cx.types[k], &fact))
             || facts
                 .iter()
-                .any(|(f, ..)| conv(&g, cx.level(), f, &fact).unwrap_or(false));
+                .any(|(f, ..)| guess::conv(&g, cx.level(), f, &fact));
         if known {
             continue;
         }
@@ -7215,7 +7216,7 @@ fn apply_to_part(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Ter
         let fact = ty;
         let known = levels
             .iter()
-            .any(|&k| conv(&g, cx.level(), &cx.types[k], &fact).unwrap_or(false));
+            .any(|&k| guess::conv(&g, cx.level(), &cx.types[k], &fact));
         if known {
             continue;
         }
@@ -7436,8 +7437,9 @@ impl<'a, 'e> Finder<'a, 'e> {
             if !is_equation(cx, level) {
                 continue;
             }
-            if let Ok(Value::Eq(_, l, _)) = force(&cx.g(), cx.types[level].clone()) {
-                match read_back(&cx.g(), cx.level(), &l, "find: read back, what was split") {
+            if let Some(Value::Eq(_, l, _)) = guess::force(&cx.g(), &cx.types[level]) {
+                let split = "find: read back, what was split";
+                match cx.guess(|| read_back(&cx.g(), cx.level(), &l, split)) {
                     Ok(Some(t)) => known.push(t),
                     Ok(None) => known_big.push((*l).clone()),
                     Err(_) => {}
@@ -9067,7 +9069,7 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
         trivial(cx, side)
             || levels
                 .iter()
-                .any(|&k| conv(&g, cx.level(), &cx.types[k], side).unwrap_or(false))
+                .any(|&k| guess::conv(&g, cx.level(), &cx.types[k], side))
     };
     let bool_data = builtin_data(cx, Builtin::Bool)?;
     let tru = builtin_ctor(cx, Builtin::True)?.1;
@@ -9143,7 +9145,7 @@ fn open_parts(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
             && !present(cx, &ty)?
             && !chosen
                 .iter()
-                .any(|(_, c, _)| conv(&g, cx.level(), c, &ty).unwrap_or(false))
+                .any(|(_, c, _)| guess::conv(&g, cx.level(), c, &ty))
         {
             chosen.push((proof, ty, replaces));
         }
@@ -9251,7 +9253,7 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
             if run.opened.borrow().contains(&key)
                 || levels
                     .iter()
-                    .any(|&k| conv(&g, cx.level(), &cx.types[k], &ty).unwrap_or(false))
+                    .any(|&k| guess::conv(&g, cx.level(), &cx.types[k], &ty))
             {
                 continue;
             }
@@ -9380,7 +9382,7 @@ fn or_hypothesis(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<usize>> {
                 || trivial(cx, side)
                 || levels
                     .iter()
-                    .any(|&k| conv(&g, cx.level(), &cx.types[k], side).unwrap_or(false));
+                    .any(|&k| guess::conv(&g, cx.level(), &cx.types[k], side));
         }
         if !known {
             found = Some(level);

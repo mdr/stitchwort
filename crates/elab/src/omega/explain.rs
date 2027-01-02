@@ -444,7 +444,7 @@ fn remainder_by_unknown(cx: &Ctx, quoter: &Quoter, op: &Op, product: usize) -> O
         &quoter.atoms[op.t].value,
         builtin_def(cx, Builtin::Sub).ok()?,
     )?;
-    let same = |a: &Value, b: &Value| conv(&cx.g(), cx.level(), a, b).unwrap_or(false);
+    let same = |a: &Value, b: &Value| crate::guess::conv(&cx.g(), cx.level(), a, b);
     let shown = in_brackets(cx.show(by));
     (same(&k, by) && same(&x, taken_from.first()?)).then_some(shown)
 }
