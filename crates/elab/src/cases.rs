@@ -3571,6 +3571,13 @@ fn node_choice(
         run.closed.borrow_mut().contradiction += 1;
         return Ok(Choice::Closed(term));
     }
+    if let Some(void) = case_phase(&g, "denied", || {
+        crate::denied::void(cx, visible(cx).into_iter())
+    })? && !holds_unknown(cx, goal)?
+    {
+        run.closed.borrow_mut().contradiction += 1;
+        return Ok(Choice::Closed(absurd(cx, void, goal)?));
+    }
     // Then an `∃` hypothesis opened, there for the same reason.
     if let Some(term) = case_phase(&g, "open an `∃`", || open_exists(cx, run, goal))? {
         return Ok(Choice::Closed(term));
