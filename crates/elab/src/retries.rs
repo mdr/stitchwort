@@ -686,6 +686,28 @@ pub(crate) fn note_arm(what: &str, at: Span) {
     }
 }
 
+/// Prints, with the trace on, the calls that were given type arguments from
+/// their expected types in an attempt at a body that failed.
+pub(crate) fn note_settled(settled: &[crate::state::Settled]) {
+    if !tracing() {
+        return;
+    }
+    for call in settled {
+        let how = match (call.undone, &call.note) {
+            (true, _) => "undone",
+            (false, Some(_)) => "failed",
+            (false, None) => "stands",
+        };
+        eprintln!(
+            "{:indent$}settled: `{}` of the call at {}: {how}",
+            "",
+            call.param,
+            place(Some(call.span)),
+            indent = DEPTH.with(Cell::get) * 2
+        );
+    }
+}
+
 /// Prints, with the trace on, that the body was checked once more, in `steps`,
 /// by which of the retries around it can be seen from what was printed before.
 pub(crate) fn note_body(steps: u64, passed: bool) {

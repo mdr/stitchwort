@@ -4635,6 +4635,7 @@ impl Elaborator {
         self.decl.failed_mentioned.set(flags.0);
         *self.decl.stuck_on_goal.borrow_mut() = flags.1;
         self.decl.variable_propagation.set(false);
+        self.decl.known_arms.once_more_without_a_rule();
         let telling = progress::retrying(self, &first_error);
         let fired = retries::fire(retries::Site::VariablesBody, None, &first_error);
         let again = attempt(self);
@@ -4732,7 +4733,9 @@ impl Elaborator {
             self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
         );
         self.decl.settling.set(false);
+        self.decl.known_arms.once_more_without_a_rule();
         let telling = progress::retrying(self, &e);
+        retries::note_settled(&settled);
         let fired = retries::fire(retries::Site::SettleBody, None, &e);
         let again = attempt(self);
         drop(telling);
@@ -4763,6 +4766,29 @@ impl Elaborator {
             && effects::some_row_moved_open(self)
     }
 
+    /// What an attempt at a body that begins now begins with, of what the ones
+    /// before it in one [`Self::settle_retried`] or [`Self::variables_retried`]
+    /// may have left.
+    fn begins_with(&self) -> known_arms::BeginsWith {
+        let p = self.decl.preadmitted.borrow();
+        let lengths = [
+            p.len(),
+            p.proofs.len(),
+            p.sealed.len(),
+            p.local_spans.len(),
+            p.marks.facts_wanted.len(),
+            p.marks.proofs_in_place.len(),
+            p.marks.taken.len(),
+            self.decl.builds.borrow().allowed.len(),
+        ];
+        known_arms::BeginsWith {
+            lengths,
+            ran_out: self.decl.further.times_ran_out(),
+            switches: [p.declining, p.sealed_alone, p.stand, p.lifts_once],
+            row_seeds: self.decl.row_seeds.borrow().clone(),
+        }
+    }
+
     /// Before an attempt at the body of the declaration `key`: forgets the
     /// last attempt's unknowns, the helpers it declared that weren't kept,
     /// and what it noted for itself. `others` is how many bad branches'
@@ -4774,7 +4800,8 @@ impl Elaborator {
         self.attempt.local_keys.borrow_mut().clear();
         self.attempt.branch_errors.borrow_mut().truncate(others);
         build::start_attempt(self);
-        self.decl.known_arms.clear();
+        let met_unjudged = self.decl.further.met_unjudged();
+        (self.decl.known_arms).begin_attempt(self.begins_with(), met_unjudged);
         self.decl.locals_waiting.clear();
         let preadmitted = self.decl.preadmitted.borrow();
         preadmitted.deferred.set(false);

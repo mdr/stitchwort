@@ -139,11 +139,15 @@ impl Snapshot {
     /// built that a note tells of. What it left for the editor is
     /// [`Self::left_for_editor`].
     pub(crate) fn left_only_warnings(&self, cx: &Ctx) -> bool {
+        self.left_only_warnings_and_builds(cx) && self.made == cx.e.decl.builds.borrow().made.len()
+    }
+
+    /// The same, for a caller that leaves again what was built.
+    pub(crate) fn left_only_warnings_and_builds(&self, cx: &Ctx) -> bool {
         !self.drafted_since(cx)
             && self.attempt.branch_errors() == cx.e.attempt.branch_errors.borrow().len()
             && self.goals == cx.e.pending_goals()
             && self.steps == cx.e.pending_steps()
-            && self.made == cx.e.decl.builds.borrow().made.len()
     }
 
     /// What has been noted for the editor since the snapshot was taken, with
