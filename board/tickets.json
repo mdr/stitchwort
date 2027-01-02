@@ -103421,7 +103421,7 @@
     {
       "id": 9385,
       "title": "eval and the REPL give back a call of a function with decreasing uncomputed, with exit 0: halvings 1000 prints Probe.halvings 1000",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103439,7 +103439,7 @@
     {
       "id": 9386,
       "title": "cases and byFacts don't see that '<' ∉ ['<', ..xs] can't hold, as cases does for a number",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103458,7 +103458,7 @@
     {
       "id": 9387,
       "title": "No f.induct where a pattern names three or more characters or a text's beginning: the kernel refuses the generated proof (E-TERMINATION)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103476,7 +103476,7 @@
     {
       "id": 9388,
       "title": "A let that needs its type written is told as E-MATCH-MOTIVE with universe mismatch, where no match is written",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103494,7 +103494,7 @@
     {
       "id": 9389,
       "title": "Small messages of trial 22: a proposition in a text (${a < b}) doesn't say to write (a < b: Bool); rewrite doesn't prove [b, ..rest] ≠ [] for a rule's premise; the guide doesn't say that a byte order mark stays",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
