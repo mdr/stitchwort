@@ -58,6 +58,9 @@
 //! - the steps its `cases` took to split what a program tests whole, to go past
 //!   calls sealed here, and to split cases too large to write out, of each of
 //!   which an attempt at a body has only so many ([`WHOLE_STEPS`]);
+//! - what it noted of the rows of lambdas in it
+//!   ([`crate::effects::LambdaRowsLeft`]), unless that is of a row that ends in
+//!   an unknown, which is another the next time;
 //! - the second tries of the `rewrite`s in it, which it shares with those
 //!   around it (`rewrite::Places`);
 //! - the `match`es whose equations it wanted ([`Wanted`]), which are checked
@@ -78,7 +81,9 @@
 //! last too, so only where the failure left nothing else. Unlike an arm's, what
 //! they are asked may have unknowns in it
 //! ([`open_question_of`](crate::cases_failed::open_question_of)), and so may
-//! the rest of their context ([`Around::numbered_as`]).
+//! the rest of their context ([`Around::numbered_as`]): below `let (x, h) :=
+//! lemma a cases`, the `match` made for that `cases` is one, until the body is
+//! checked and it is lifted (SW-9419).
 //!
 //! **That code isn't a plain value** ([`not_plain_once`], SW-7643) is kept too:
 //! only that, and it is then run as it would have been.
@@ -348,7 +353,7 @@ struct FailedArm {
     numbers: Option<Vec<usize>>,
     /// What it had noted for the editor, if it [fails once](failing_once).
     left: Option<Rc<crate::nav::LeftForEditor>>,
-    /// What it noted of lambdas' rows, if it was a plain try.
+    /// What it noted of lambdas' rows, which is noted again.
     rows: Option<crate::effects::LambdaRowsLeft>,
 }
 
@@ -977,7 +982,8 @@ pub(crate) struct Ended {
     wanted: Wanted,
     /// The unknowns from outside that it solved.
     solved: Vec<usize>,
-    /// What a [plain try](Of::Plain) noted of lambdas' rows.
+    /// What it noted of lambdas' rows, if it noted any or was a [plain
+    /// try](Of::Plain).
     rows: Option<crate::effects::LambdaRowsLeft>,
 }
 
@@ -1012,15 +1018,14 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
     // Set, it only has the code around tried again, so it can be again.
     let retry_skipped = cx.e.decl.holes_retry_skipped.get();
     let lambda_rows = cx.e.attempt.lambda_rows.borrow();
-    let rows = match of {
-        Of::Plain => match lambda_rows.left_since(began.lambda_rows) {
-            Some(rows) => Some(rows),
-            None => return not_kept("not kept: it noted a row that is another the next time"),
-        },
-        _ if lambda_rows.set().changes != began.lambda_rows.changes => {
-            return not_kept("not kept: it noted something of a lambda's row");
-        }
-        _ => None,
+    let changed = lambda_rows.set().changes != began.lambda_rows.changes;
+    let rows = if changed || of == Of::Plain {
+        let Some(rows) = lambda_rows.left_since(began.lambda_rows) else {
+            return not_kept("not kept: it noted a row that is another the next time");
+        };
+        Some(rows)
+    } else {
+        None
     };
     if left_a_note(cx, began) {
         return not_kept("not kept: it left a note");
@@ -1384,7 +1389,11 @@ impl Around {
             .chain(self.silent.iter_mut().filter_map(|said| said.shown_mut()))
             .chain(self.guard_written.iter_mut().map(|(_, term)| term));
         for term in terms {
-            *term = crate::cases_failed::numbered(term, &mut unknowns)?;
+            let Some(numbered) = crate::cases_failed::numbered(term, &mut unknowns) else {
+                crate::retries::note_arm("its context has an unknown in a case tree", self.span);
+                return None;
+            };
+            *term = numbered;
         }
         question.has_also(cx, &unknowns)?;
         Some(self)
