@@ -15,7 +15,5 @@ expression: output
     │           left:  1
     │           right: 3
     │ 
-    │ Note 2: computing the right side gives `(size shape + (size shape + size shape)) * size shape`
-    │ 
-    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯
