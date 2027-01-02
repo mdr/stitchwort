@@ -126,6 +126,7 @@ use crate::met::Met;
 use crate::module::Phase;
 use crate::reads::Ask;
 use crate::state::AutoArithmetic;
+use crate::unread::{Against, Named, read_fact};
 use crate::{Elaborator, Global};
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -3012,7 +3013,11 @@ fn hypothesis_parts_cut_unmemoised(cx: &Ctx, levels: &[usize]) -> Result<Collect
     let mut taking = Taking::default();
     for &level in levels {
         let proof = Term::Var(cx.level() - 1 - level);
-        take_apart(cx, proof, &cx.types[level], 1, false, &mut taking)?;
+        // The parts found before one that is too large are parts still.
+        let fact = (&cx.types[level], Named::Level(level));
+        read_fact(cx, fact, Against::Nothing, |cx| {
+            take_apart(cx, proof.clone(), fact.0, 1, false, &mut taking)
+        })?;
     }
     // Stable: each kind keeps its order.
     taking.parts.sort_by_key(|(_, _, read)| *read);
@@ -3026,6 +3031,53 @@ fn hypothesis_parts_cut_unmemoised(cx: &Ctx, levels: &[usize]) -> Result<Collect
         cut: taking.cut,
         failed: taking.failed,
     })
+}
+
+/// The parts of the fact at `level`, which a `cases` leaves out as too costly to
+/// read ([`crate::spared_facts`]), without those that make it so: `n = 1` of
+/// `slow 22 = x ∧ n = 1`.
+pub(crate) fn parts_not_costly(cx: &Ctx, level: usize) -> Result<Vec<(Term, Value)>> {
+    let proof = Term::Var(cx.level() - 1 - level);
+    let mut taking = Taking::default();
+    let mut open = vec![(proof, cx.types[level].clone(), 1)];
+    while let Some((proof, ty, depth)) = open.pop() {
+        if !crate::spared_facts::too_costly(cx, &ty) {
+            taking.parts.push((proof.clone(), ty.clone(), false));
+            take_apart(cx, proof, &ty, depth, false, &mut taking)?;
+            continue;
+        }
+        let Some(Value::Data(d, args)) = crate::guess::force(&cx.g(), &ty) else {
+            continue;
+        };
+        if !cx.g().env.registry().is_data(Builtin::And, d)
+            || args.len() != 2
+            || depth > MAX_PART_DEPTH
+        {
+            continue;
+        }
+        let written = (
+            &cx.quote_or_written(&args[0])?,
+            &cx.quote_or_written(&args[1])?,
+        );
+        for (side, ty) in [(Builtin::AndRight, &args[1]), (Builtin::AndLeft, &args[0])] {
+            let part = and_side(cx, side, written, &proof)?;
+            open.push((part, ty.clone(), depth + 1));
+        }
+    }
+    Ok((taking.parts.into_iter())
+        .map(|(proof, ty, _)| (proof, ty))
+        .collect())
+}
+
+/// The `side` of `proof`, a proof of `p ∧ q`.
+fn and_side(cx: &Ctx, side: Builtin, (p, q): (&Term, &Term), proof: &Term) -> Result<Term> {
+    let head = Term::Def(builtin_def(cx, side)?);
+    let head = Term::app_icit(
+        Term::app_icit(head, p.clone(), Icit::Implicit),
+        q.clone(),
+        Icit::Implicit,
+    );
+    Ok(Term::app(head, proof.clone()))
 }
 
 /// What [`take_apart`] collects over all the hypotheses.
@@ -3342,13 +3394,7 @@ fn take_apart(
             cx.quote_or_written(&args[1])?,
         );
         for (side, part_ty) in [(Builtin::AndLeft, &args[0]), (Builtin::AndRight, &args[1])] {
-            let head = Term::Def(builtin_def(cx, side)?);
-            let head = Term::app_icit(
-                Term::app_icit(head, p.clone(), Icit::Implicit),
-                q.clone(),
-                Icit::Implicit,
-            );
-            let part = Term::app(head, proof.clone());
+            let part = and_side(cx, side, (&p, &q), &proof)?;
             taking.parts.push((part.clone(), part_ty.clone(), read));
             take_apart(cx, part, part_ty, depth + 1, read, taking)?;
         }

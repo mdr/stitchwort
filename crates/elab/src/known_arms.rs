@@ -369,8 +369,10 @@ struct FailedArm {
     /// Where its error may say something of an unknown, those of the question,
     /// which are to be the same ones: a message may have an unknown's number.
     numbers: Option<Vec<usize>>,
-    /// Whether it drafted helpers, and noted open goals: known only where a
-    /// failure leaves neither ([`leaving_nothing`]).
+    /// Whether it drafted helpers, and noted open goals, which whoever asks is
+    /// told where its failure is given as known. One that [fails
+    /// once](failing_once) is known only where a failure leaves neither
+    /// ([`leaving_nothing`]).
     drafted: bool,
     opened: bool,
     /// What it had noted for the editor, if it [fails once](failing_once).
@@ -658,6 +660,9 @@ pub(crate) fn leaving_nothing<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'
 pub(crate) struct Began {
     metas: usize,
     trail: usize,
+    /// The helpers drafted, and the open goals noted here and known of.
+    drafts: usize,
+    open: (usize, u32),
     steps: u64,
     whole: u64,
     resting: [u64; POOLS],
@@ -690,6 +695,8 @@ pub(crate) fn began(cx: &Ctx) -> Began {
     Began {
         metas: mark.metas(),
         trail: mark.trail(),
+        drafts: mark.drafts(),
+        open: (cx.e.pending_goals(), mark.known_open()),
         steps: steps(cx.e),
         whole: cx.e.decl.known_arms.whole.get(),
         resting: cx.e.decl.known_arms.resting(),
@@ -1032,7 +1039,7 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
     let here = |arm: &FailedArm| {
         arm.at == at
             && arm.of == asked.of()
-            && (arms.leaves_nothing.get() || !arm.drafted && !arm.opened)
+            && (arm.of != Of::Once || arms.leaves_nothing.get() || !arm.drafted && !arm.opened)
             && arm.second_tries >= second_tries
             && arm.wanted.before == *cx.e.decl.equation_wanted.borrow()
             && arm.same_searches(unfold_path)
@@ -1148,7 +1155,11 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
 pub(crate) fn keep(cx: &Ctx, at: At, body: &Expr, goal: &Value, error: &Diagnostic, began: &Began) {
     let gave = Gave::Error(error.clone());
     if let Some(ended) = ended(cx, (at, Of::Arm), &gave, began) {
-        let left = Left::default();
+        let left = Left {
+            drafted: cx.e.attempt.drafted() != began.drafts,
+            opened: (cx.e.pending_goals(), cx.e.attempt.known_open.get()) != began.open,
+            editor: None,
+        };
         keep_ended(cx, (at, Of::Arm), body, goal, gave, (began, ended, left));
     }
 }
@@ -2206,6 +2217,30 @@ mod tests {
         assert_eq!(leaving_nothing(&mut cx, fails), 2);
         assert_eq!(leaving_nothing(&mut cx, fails), 2);
         assert_eq!(fails(&mut cx), 3);
+    }
+
+    /// An arm's failure is known only where it is undone, so it is known too if it
+    /// left a helper, and is said to have left one (SW-9453).
+    #[test]
+    fn an_arm_that_left_a_helper_is_said_to_have_left_one() {
+        let e = crate::Elaborator::test_elaborator();
+        let cx = Ctx::new(&e, span());
+        let (at, body) = ((span(), span(), false), Expr::Prop(span()));
+        let goal = Value::Sort(stitchwort_core::Sort::Type(0));
+        let began = began(&cx);
+        e.kernel.machine.budget.spend(WORTH_KEEPING).unwrap();
+        // As a helper drafted, and an open goal, are counted.
+        e.attempt.known_drafted.set(1);
+        e.attempt.known_open.set(1);
+        let error = Diagnostic::error("E-TYPE-MISMATCH", "");
+        keep(&cx, at, &body, &goal, &error, &began);
+        // Undone.
+        e.attempt.known_drafted.set(0);
+        e.attempt.known_open.set(0);
+        let snapshot = crate::undo::Snapshot::take(&cx);
+        e.decl.known_arms.fate.set(Fate::Undone);
+        assert!(known(&cx, at, &body, &goal).is_some());
+        assert!(snapshot.drafted_since(&cx) && snapshot.opened_since(&cx));
     }
 
     /// Whether an arm that failed with `before` set is known to fail with `now`.

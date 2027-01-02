@@ -247,6 +247,7 @@ use crate::met::Met;
 use crate::seals::{Bound, Law, Said};
 use crate::spared_facts::Spares;
 use crate::trace::case_phase;
+use crate::unread::{Against, Named, read_fact, same_fact, says};
 
 mod near;
 mod refuted;
@@ -5396,7 +5397,7 @@ pub(crate) fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
     let levels = visible(cx);
     let found = |l: usize| Ok(Some(Term::Var(cx.level() - 1 - l)));
     for &level in &levels {
-        if conv(&cx.g(), cx.level(), &cx.types[level], goal)? {
+        if says(cx, level, goal)? {
             return found(level);
         }
     }
@@ -5408,7 +5409,7 @@ pub(crate) fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
     let goal = crate::interfaces::refresh(cx, goal)?;
     for level in levels {
         let ty = crate::interfaces::refresh(cx, &cx.types[level])?;
-        if conv(&cx.g(), cx.level(), &ty, &goal)? {
+        if same_fact(cx, (&ty, Named::Level(level)), &goal)? {
             return found(level);
         }
     }
@@ -5419,7 +5420,20 @@ pub(crate) fn by_hypothesis(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
 /// conjunction, or what a test fact reads as, taken apart in turn
 /// (`auto::hypothesis_parts`; docs/proposals/bool-as-proposition.md §9).
 fn by_hypothesis_part(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
-    Parts::of(cx, &visible(cx))?.find(cx, goal)
+    if let Some(term) = Parts::of(cx, &visible(cx))?.find(cx, goal)? {
+        return Ok(Some(term));
+    }
+    for level in (0..cx.level()).rev() {
+        if cx.name_of_level(level).is_none() || !left_out(cx, level) {
+            continue;
+        }
+        for (proof, ty) in crate::auto::parts_not_costly(cx, level)? {
+            if conv(&cx.g(), cx.level(), &ty, goal)? {
+                return Ok(Some(proof));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// The parts of the hypotheses in scope (`auto::hypothesis_parts`), and
@@ -5448,7 +5462,7 @@ impl Parts {
     /// ([`auto::AndSides`]).
     fn find(&self, cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
         for (proof, ty) in &self.parts {
-            if conv(&cx.g(), cx.level(), ty, goal)? {
+            if same_fact(cx, (ty, Named::Part), goal)? {
                 return Ok(Some(proof.clone()));
             }
         }
@@ -5593,6 +5607,15 @@ fn ctor_equation(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
 /// that refute an equation of different constructors ask for this: taking
 /// `Succ`s apart is `arithmetic`'s work, not `take_apart`'s.
 fn ctor_equation_with(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<CtorEquation>> {
+    let fact = (&cx.types[level], Named::Level(level));
+    let read = read_fact(cx, fact, Against::Nothing, |cx| {
+        computed_ctor_equation(cx, level, numbers)
+    })?;
+    Ok(read.flatten())
+}
+
+/// [`ctor_equation_with`], whatever it takes.
+fn computed_ctor_equation(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<CtorEquation>> {
     let g = cx.g();
     // Run for every variable in scope at every leaf, and most types aren't
     // equations: borrow the type, and look at the right side only once the
@@ -5871,15 +5894,22 @@ fn bool_facts(cx: &Ctx, levels: &[usize]) -> Result<Vec<(usize, Value, bool, boo
     let g = cx.g();
     let bool_data = builtin_data(cx, Builtin::Bool)?;
     let tru = builtin_ctor(cx, Builtin::True)?.1;
-    let mut out = Vec::new();
-    for &level in levels {
+    let sides = |cx: &Ctx, level: usize| -> Result<Option<(Value, Value)>> {
         let Value::Eq(ty, l, r) = force(&g, cx.types[level].clone())? else {
-            continue;
+            return Ok(None);
         };
         if !matches!(force(&g, (*ty).clone())?, Value::Data(d, _) if d == bool_data) {
-            continue;
+            return Ok(None);
         }
-        let (l, r) = (force(&g, (*l).clone())?, force(&g, (*r).clone())?);
+        Ok(Some((force(&g, (*l).clone())?, force(&g, (*r).clone())?)))
+    };
+    let mut out = Vec::new();
+    for &level in levels {
+        let fact = (&cx.types[level], Named::Level(level));
+        let read = read_fact(cx, fact, Against::Nothing, |cx| sides(cx, level))?;
+        let Some((l, r)) = read.flatten() else {
+            continue;
+        };
         let ctor = |v: &Value| match v {
             Value::Ctor(d, c, _) if *d == bool_data => Some(*c == tru),
             _ => None,
@@ -7280,9 +7310,8 @@ fn proof_in_scope(
     parts: &mut Option<Parts>,
     premise: &Value,
 ) -> Result<Option<Term>> {
-    let g = cx.g();
     for &k in levels {
-        if k != level && conv(&g, cx.level(), &cx.types[k], premise)? {
+        if k != level && says(cx, k, premise)? {
             return Ok(Some(Term::Var(cx.level() - 1 - k)));
         }
     }

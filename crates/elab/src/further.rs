@@ -189,6 +189,8 @@ pub(crate) struct Checks {
     /// rows, with those that can't be judged counted as performing
     /// (`effects::performs_in_bare_rows_alone`).
     pub(crate) unjudged_counted: Cell<bool>,
+    /// The facts this check goes without ([`crate::unread`]).
+    pub(crate) unread: crate::unread::Unread,
     /// The `match`es being checked against an unknown type, by it and where
     /// their arms' bodies are (`effects::with_arms_of`), innermost last.
     pub(crate) arms: RefCell<Vec<(Value, Vec<Span>)>>,
@@ -254,6 +256,7 @@ impl Checks {
         self.failing.set(0);
         self.tries.take();
         self.unjudged.set(false);
+        self.unread.clear();
         self.arms.take();
         self.deciding.take();
     }
@@ -417,6 +420,19 @@ impl Checks {
             }
             Check::Second if self.alone.get() => self.allowed(at, total, most),
             Check::Second | Check::Outside => None,
+        }
+    }
+
+    /// Whether this is the first check of two there may be.
+    pub(crate) fn is_first(&self) -> bool {
+        self.check.get() == Check::First
+    }
+
+    /// Notes that a fact was left out which the second check reads
+    /// ([`crate::unread`]).
+    pub(crate) fn leave_alone(&self) {
+        if self.is_first() {
+            self.noted_alone.set(true);
         }
     }
 

@@ -77,23 +77,6 @@ theorem pickPerm ∀ (first: Job) (others: List Job) (position: Nat):
     | Zero, _ => p => byComputing
     | Succ _, [] => p => byComputing
 
--- The runner from each of its points on: when it has the time, the place in the queue, and the job's ending.
-def onceOver (policy: Policy) (pauses: Pauses) (started: Nat) (picked: (Job, List Job)) (ending: Ending):
-    {Clock, Log, Work} List Outcome :=
-  let later := runQueue policy pauses picked.snd
-  [{ job = picked.fst, started, ending }, ..later]
-
-def onceChosen (policy: Policy) (pauses: Pauses) (first: Job) (others: List Job) (started position: Nat):
-    {Clock, Log, Work} List Outcome :=
-  let picked := pick first others position
-  let ending := runJob pauses picked.fst 0 (Nat.min pauses.first pauses.longest) picked.fst.allowed
-  onceOver policy pauses started picked ending
-
-def onceStarted (policy: Policy) (pauses: Pauses) (first: Job) (others: List Job) (started: Nat):
-    {Clock, Log, Work} List Outcome :=
-  let position := policy started [first, ..others.takeWhile (.arrival <= started)]
-  onceChosen policy pauses first others started position
-
 -- Running a queue, a part at a time: the wait, the choice, the job, and the rest of the queue.
 type Steps (world: World) (policy: Policy) (pauses: Pauses) (first: Job) (others: List Job) = {
   begun: (World, Nat),
@@ -131,18 +114,11 @@ def steps (world: World) (policy: Policy) (pauses: Pauses) (first: Job) (others:
     isPicked = byComputing,
     isRan = byComputing,
     isLater = byComputing,
-    result = calc simulate world (() => runQueue policy pauses [first, ..others])
-      _ = simulate world (() => onceStarted policy pauses first others (waitUntil first.arrival)) :=
-        rewrite runQueue.unfold policy pauses [first, ..others]
-      _ = simulate begun.fst (() => onceStarted policy pauses first others begun.snd) :=
-        simulateThen world (() => waitUntil first.arrival) (onceStarted policy pauses first others)
-      _ = simulate chosen.fst (() => onceChosen policy pauses first others begun.snd chosen.snd) :=
-        simulateThen begun.fst (() => policy begun.snd ready) (onceChosen policy pauses first others begun.snd)
-      _ = simulate ran.fst (() => onceOver policy pauses begun.snd picked ran.snd) :=
-        simulateThen chosen.fst running (onceOver policy pauses begun.snd picked)
-      _ = (later.fst, [{ job = picked.fst, started = begun.snd, ending = ran.snd }, ..later.snd]) :=
-        simulateThen ran.fst (() => runQueue policy pauses picked.snd) (more =>
-          [{ job = picked.fst, started = begun.snd, ending = ran.snd }, ..more])
+    result = rewrite runQueue.unfold policy pauses [first, ..others] then
+      (simulateThen world (() => waitUntil first.arrival) _).trans
+        ((simulateThen begun.fst (() => policy begun.snd ready) _).trans
+          ((simulateThen chosen.fst running _).trans
+            (simulateThen ran.fst (() => runQueue policy pauses picked.snd) _)))
   }
 
 -- Every job is there once, and ends as its line in the file says; the work done is the tries.

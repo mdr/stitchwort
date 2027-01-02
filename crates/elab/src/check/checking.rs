@@ -2506,19 +2506,20 @@ pub(super) fn tactic_against(
     named: &Value,
 ) -> Result<Term> {
     use crate::lift::inside_proof;
+    use crate::unread::telling;
     // A closure each, so that one tactic's frame doesn't hold the others'.
     let proof = match expr {
         Expr::Rewrite { .. } => inside_proof(cx, named, |cx| {
             crate::rewrite::check_rewrite(cx, expr, expected)
         }),
         Expr::Omega { .. } => inside_proof(cx, named, |cx| {
-            crate::omega::check_omega(cx, expr, expected)
+            telling(cx, |cx| crate::omega::check_omega(cx, expr, expected))
         }),
         Expr::Cases { .. } => inside_proof(cx, named, |cx| {
-            crate::cases::check_cases(cx, expr, expected)
+            telling(cx, |cx| crate::cases::check_cases(cx, expr, expected))
         }),
         Expr::Facts(..) => inside_proof(cx, named, |cx| {
-            crate::facts::check_facts(cx, expr, expected)
+            telling(cx, |cx| crate::facts::check_facts(cx, expr, expected))
         }),
         Expr::Ring { .. } => {
             inside_proof(cx, named, |cx| crate::ring::check_ring(cx, expr, expected))

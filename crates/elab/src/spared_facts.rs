@@ -19,9 +19,9 @@
 
 use std::cell::RefCell;
 
-use stitchwort_core::Term;
 use stitchwort_core::collections::HashMap;
 use stitchwort_core::value::{quote_at_most, quote_folded_at_most};
+use stitchwort_core::{Term, Value};
 
 use crate::cases_failed::aside_within;
 use crate::check::Ctx;
@@ -69,8 +69,13 @@ struct Judged {
 /// to compute. One that is only large isn't costly. Found on the side, so that
 /// a look costs the proof nothing.
 fn costly(cx: &Ctx, l: usize) -> bool {
+    too_costly(cx, &cx.types[l])
+}
+
+/// [`costly`] of the fact `ty`.
+pub(crate) fn too_costly(cx: &Ctx, ty: &Value) -> bool {
     aside_within(cx, READING, || {
-        let read = quote_at_most(&cx.g(), cx.level(), &cx.types[l], NODES)?;
+        let read = quote_at_most(&cx.g(), cx.level(), ty, NODES)?;
         Ok(Some(read))
     })
     .is_none()

@@ -493,6 +493,37 @@ theorem answersEach ∀ (options: List Nat) (rest: Nat → {Choose} a):
   byComputing
 -- end handler-law
 
+-- begin law-per-call
+--| Takes `wanted` from the stock, one box at a time: how many there were.
+def take: (wanted: Nat) → {State Nat} Nat
+  | 0 => 0
+  | Succ wanted =>
+    match State.get () with
+      | 0 => 0
+      | Succ left =>
+        State.put left
+        take wanted + 1
+
+def order (first second: Nat): {State Nat} Nat :=
+  let big := take first
+  let small := take second
+  big + small
+
+theorem takeKeepsCount ∀ (stock wanted: Nat):
+    (State.run stock (() => take wanted)).fst + (State.run stock (() => take wanted)).snd = stock :=
+  match wanted, stock with
+    | 0, _ => byComputing
+    | Succ _, 0 => byComputing
+    | Succ wanted, Succ left =>
+      rewrite State.runThen (() => take wanted) (taken => taken + 1) left then arithmetic [takeKeepsCount left wanted]
+
+theorem orderKeepsCount ∀ (stock first second: Nat):
+    (State.run stock (() => order first second)).fst + (State.run stock (() => order first second)).snd = stock :=
+  let big := takeKeepsCount stock first
+  let small := takeKeepsCount (State.run stock (() => take first)).fst second
+  rewrite State.runThen (() => take first) _ stock, State.runThen (() => take second) _ _ then arithmetic
+-- end law-per-call
+
 -- begin walk
 def nextNumber(): {Parse Nat} Option Nat := Parse.next (n => True)
 
