@@ -103838,7 +103838,7 @@
     {
       "id": 9408,
       "title": "byComputing on two different maps with long proofs shows both values but doesn't say that the statement is false, as it does for small ones",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103874,7 +103874,7 @@
     {
       "id": 9410,
       "title": "An argument given to a law that is now an ↔ gets only 'takes 0 arguments, but is given 1': say .forward, or name its Intro and Elim",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103892,7 +103892,7 @@
     {
       "id": 9411,
       "title": "The docs of List.memFlatMap and memFilterMap say 'to rewrite with', but rewrite refuses an ↔",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103944,7 +103944,7 @@
     {
       "id": 9414,
       "title": "rewrite finds no left side behind two names of the program when its argument computes part of the way (pieces (joined (table (pieces old) new).items)), though the step is right",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103963,7 +103963,7 @@
     {
       "id": 9415,
       "title": "same x x = True for if x = y over any type with DecEq isn't closed by cases, byComputing or byFacts, nor same x y = True from x = y; no message or guide names DecEq.refl",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103982,7 +103982,7 @@
     {
       "id": 9416,
       "title": "Messages of trial 24: at as a variable after a rule that starts with an unknown function; an inner one-line match that takes the outer match induct's next case; a _ solved from the facts before the goal; no name suggested for xs.at, .symm, text.toSource, and xs.get? 0 read as a hole",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104035,7 +104035,7 @@
     {
       "id": 9419,
       "title": "Trial 23's wrong step still takes over a minute to refuse (564 M steps, 835 M before): in the first pass below a let of a lemma no failure is remembered, as its context has an unknown that can't be compared",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104054,7 +104054,7 @@
     {
       "id": 9420,
       "title": "With decreasing, the mistake in below_lets.sw is told as a bare type mismatch two lines too early",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104072,7 +104072,7 @@
     {
       "id": 9421,
       "title": "cases on a map with exactly 8 inserts on one key still runs out of steps (6, 7 and 9 to 12 pass): just under the limit it is written out whole each time",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
