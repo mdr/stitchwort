@@ -443,7 +443,7 @@ pub(crate) fn pure_first(
     // may have become a computation with abilities once later arguments were
     // checked, which makes the row effectful (D1124) rather than empty
     // (SW-437).
-    let found = plain(cx).and_then(|found| {
+    let found = crate::known_arms::leaving_nothing(cx, plain).and_then(|found| {
         while cx.e.retry_rows_from(first_new)? {}
         Ok(found)
     });
@@ -3115,6 +3115,12 @@ fn type_inferred(
         ty @ Value::Neutral(Head::Meta(_), _) => {
             if default != Some(Sort::Type(0)) && !is_equation_side(cx, expr) {
                 let waits = crate::queue::stands(cx, &term, TestPlace::Proposition).is_some();
+                if !waits
+                    && default == Some(Sort::Prop)
+                    && let Some(prop) = read_once_known(cx, &term, &ty)?
+                {
+                    return Ok((prop, Universe::Is(Sort::Prop)));
+                }
                 if default.is_none()
                     && (waits || matches!(written, Expr::Pi { .. } | Expr::Arrow(..)))
                 {
@@ -3211,6 +3217,110 @@ pub(crate) fn bool_as_prop(
     Ok(Some(crate::logic::true_prop(cx, term.clone())?))
 }
 
+/// `term`, standing where a proposition is expected, if its type `ty` is the
+/// unknown one of a dot call that waits for what it is called on: `t` in
+/// `List.All (c => let t := c.isWhitespace; ¬t) cs`, or an `if` whose `then` is
+/// such a call. A placeholder that is filled once the type is known, with what
+/// [`bool_as_prop`] would have given (SW-9450). The call itself is told where it
+/// stands instead ([`crate::queue::stands`]).
+pub(super) fn read_once_known(cx: &Ctx, term: &Term, ty: &Value) -> Result<Option<Term>> {
+    let Some(blocker) = crate::queue::result_of_waiting_call(cx, ty)? else {
+        return Ok(None);
+    };
+    let error = Diagnostic::cannot_infer("can't tell yet what this states")
+        .with_label(cx.span, "the type of this isn't known here");
+    let reads = ReadOnceKnown {
+        term: term.clone(),
+        ty: ty.clone(),
+    };
+    let needs = crate::queue::on(blocker);
+    crate::queue::queue(cx, Rc::new(reads), needs, Value::Sort(Sort::Prop), error).map(Some)
+}
+
+/// See [`read_once_known`].
+struct ReadOnceKnown {
+    term: Term,
+    ty: Value,
+}
+
+impl crate::queue::Check for ReadOnceKnown {
+    fn display(&self, cx: &Ctx) -> Option<String> {
+        Some(cx.show(&cx.eval(&self.term).ok()?))
+    }
+
+    fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
+        use crate::queue::Resumed;
+        Ok(match force(&cx.g(), self.ty.clone())? {
+            Value::Sort(Sort::Prop) => Resumed::Done(self.term.clone()),
+            Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::Bool, d) => {
+                Resumed::Done(crate::logic::true_prop(cx, self.term.clone())?)
+            }
+            Value::Neutral(Head::Meta(m), _) => Resumed::Waiting(crate::queue::on(m)),
+            found => return Err(cx.mismatch(&Value::Sort(Sort::Prop), &found)),
+        })
+    }
+}
+
+/// Whether the first result of `expr`, an `if` or a `let`, is a dot call on a
+/// variable whose type isn't known yet, or a `let`'s name for one. Whether that is
+/// a `Bool`, and `expr` then a test, isn't known before the call is made.
+fn first_result_waits(cx: &Ctx, expr: &Expr) -> Result<bool> {
+    let mut lets: Vec<(&str, &Expr)> = Vec::new();
+    let mut at = expr;
+    loop {
+        at = match at {
+            Expr::Bracketed(inner, _) => inner,
+            Expr::If { then, .. } => then,
+            Expr::Let {
+                name,
+                ty: None,
+                value,
+                body,
+                ..
+            } => {
+                lets.push((&name.text, value));
+                body
+            }
+            Expr::Var(name) => {
+                // What the value names is from above its own `let`.
+                let Some(i) = lets
+                    .iter()
+                    .rposition(|(bound, _)| *bound == name.text.as_str())
+                else {
+                    return Ok(false);
+                };
+                let value = lets[i].1;
+                lets.truncate(i);
+                value
+            }
+            Expr::App(f, _) => {
+                let mut head = &**f;
+                while let Expr::App(f, _) = head {
+                    head = f;
+                }
+                match head {
+                    Expr::Field(..) => head,
+                    _ => return Ok(false),
+                }
+            }
+            Expr::Field(receiver, ..) => {
+                let Expr::Var(name) = &**receiver else {
+                    return Ok(false);
+                };
+                if lets.iter().any(|(bound, _)| *bound == name.text.as_str()) {
+                    return Ok(false);
+                }
+                let Some(level) = cx.lookup(&name.text) else {
+                    return Ok(false);
+                };
+                let ty = force(&cx.g(), cx.types[level].clone())?;
+                return Ok(matches!(ty, Value::Neutral(Head::Meta(_), _)));
+            }
+            _ => return Ok(false),
+        };
+    }
+}
+
 pub(super) fn is_equation_side(cx: &Ctx, expr: &Expr) -> bool {
     let address = std::ptr::from_ref(expr) as usize;
     cx.e.decl.not_coerced.borrow().contains(&address)
@@ -3288,6 +3398,21 @@ pub(super) fn whole_test(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<
     results(expr, &mut at);
     if at.is_empty() {
         return Ok(None);
+    }
+    if !is_equation_side(cx, expr) && first_result_waits(cx, expr)? {
+        let whole = crate::undo::attempt(cx, |cx| {
+            let (term, found) = infer(cx, expr)?;
+            if matches!(force(&cx.g(), found.clone())?, Value::Sort(Sort::Prop)) {
+                return Ok(term);
+            }
+            match read_once_known(cx, &term, &found)? {
+                Some(prop) => Ok(prop),
+                None => Err(Diagnostic::error("E-TYPE-MISMATCH", "not a test")),
+            }
+        })?;
+        if whole.is_some() {
+            return Ok(whole);
+        }
     }
     let pushed = without_coercion(cx, at, |cx| {
         crate::undo::attempt(cx, |cx| check_inner(cx, expr, expected))

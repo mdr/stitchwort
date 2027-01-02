@@ -1337,6 +1337,11 @@ const DECISION_PROCEDURES: &[(&str, &str, &str)] = &[
         "def p (xs: List Nat): Prop := ∀ (x ∈ xs) => x < 3\n",
     ),
     (
+        "Std.List.decAnyMem",
+        "List/Toolkit.sw",
+        "def p (xs: List Nat): Prop := ∃ (x ∈ xs) => x < 3\n",
+    ),
+    (
         "Std.List.decDistinct",
         "List/Toolkit.sw",
         "import Std (List)\ndef p (xs: List Nat): Prop := List.Distinct xs\n",
@@ -1696,7 +1701,8 @@ fn no_library_file_declares_a_decision_procedure() {
         // `List.decSubset` (SW-5735), which decides `∀ x => List.Mem x xs →
         // List.Mem x ys`, declared beside `List.Mem` in std/List/Toolkit.sw
         // as `List.decMem` is, and `List.decAllMem` (SW-9438), which decides
-        // `∀ x => List.Mem x xs → p x`, beside it; `Set.decSubset` (std/Set/Spec.sw),
+        // `∀ x => List.Mem x xs → p x`, and `List.decAnyMem` (SW-9451), which
+        // decides `∃ x => List.Mem x xs ∧ p x`, beside it; `Set.decSubset` (std/Set/Spec.sw),
         // `NonEmptyList.decMem` and `BiMap.decEq` (SW-6140), and
         // `Sql.Shape.decWhole` (SW-8113), `Http.RecordPath.decWhole` (SW-8451)
         // and `Spelling.Open.decKeeps` (SW-8717), each deciding a

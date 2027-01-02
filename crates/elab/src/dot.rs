@@ -2471,6 +2471,11 @@ fn alias_fits(
         None => Box::new(cx.e.scope.keys()),
     };
     for key in keys {
+        // Every name there is comes here, at each dot call that finds nothing:
+        // most end in another name, and are looked at no further.
+        if name.is_some_and(|n| !key.ends_with(n)) {
+            continue;
+        }
         let Some((owner, member)) = key.rsplit_once('.') else {
             continue;
         };

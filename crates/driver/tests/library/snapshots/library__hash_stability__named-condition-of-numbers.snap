@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.test "every one is small" 65d0163ac6b5dc2d270e2e64cbc58eb5048064bfd8c01b975e5a0efd1f4ccc95
+Main.test "some are equal" 0b3d91dd2043836399af7b0b30ef9ac6f8da9ca81e13cd4cc411b6a29ca1f7fc
+Main.below 7b50b289d9dfd82b80af38228790d3820255fd46ed0a288d97b80da093ba3058
+Main.used c9be3f1957613a49ec85ac2703d8f309a7dfe55717d677fcf2dba6ad0e86acf7
+Main.used.eq.ifTrue ed9f8463fa371c2703fedbd5cc5d1861a9cebe80b45ee0482aa4a96d23bcf662
+Main.used.eq.ifFalse 16e90d4337bda20b0f15895f3d03879f65f4e8c74ba389e4dceecc00520e12ae
+Main.test "the type comes from what is beside them" f3a89f5fd1d10a845dbf2c0fd204c0cc77acf6ffd396d4b101d422c741e532f0

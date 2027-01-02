@@ -394,6 +394,41 @@ fn a_wrong_last_step_costs_no_factor_for_each_step_before_it() {
     );
 }
 
+/// A proof by `match`es on what a function asks, whose last step is wrong.
+const BELOW_IFS: &str = include_str!("failed_arm_cost/below_ifs.sw");
+
+/// That mistake, and what was meant.
+const BELOW_IFS_MISTAKE: [&str; 2] = ["quiet.right.left", "quiet.right"];
+
+/// The most steps the mistake may add below one `if`, and how many more for each
+/// `if` above that: 2.2 M and 0.3 M after SW-9449, and some 50 M with five `if`s
+/// before.
+const BELOW_IFS_LIMITS: [u64; 2] = [3_500_000, 500_000];
+
+/// The innermost `match` is to be lifted, so no failure of what is around it was
+/// known to be one that had been found: each `if` was tried as plain calls and
+/// run, twice, and had all below it checked again each time. So was one whose
+/// other arm is a `?`, for the goal it leaves (SW-9449).
+#[test]
+fn a_wrong_step_below_ifs_costs_no_factor_for_each_if() {
+    for arm in ["noneStale x0 held", "?"] {
+        let added = [1, 5].map(|ifs| {
+            let above = format!("    if held: x0 ∈ stale then {arm}\n").repeat(ifs);
+            let program = BELOW_IFS.replace("    -- ABOVE\n", &above);
+            let (_, added, errors) = cost(&program, BELOW_IFS_MISTAKE);
+            let told = "E-UNKNOWN-FIELD: `Eq` has no field or function `left`";
+            assert_eq!(errors, [told]);
+            added
+        });
+        let [first, each] = BELOW_IFS_LIMITS;
+        assert!(
+            added[0] < first && added[1] < first + 4 * each,
+            "below 1 and 5 `if`s with `{arm}` the mistake adds {added:?} steps, over {first} and \
+             {each} for each `if` more"
+        );
+    }
+}
+
 /// A proof that a parser reads brackets, with the mistake below two `let`s that
 /// take a lemma's result apart.
 const BELOW_LETS: &str = include_str!("failed_arm_cost/below_lets.sw");
