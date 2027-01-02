@@ -1,5 +1,5 @@
 {
-  "next": 9443,
+  "next": 9450,
   "tickets": [
     {
       "id": 47,
@@ -104436,7 +104436,7 @@
     {
       "id": 9442,
       "title": "Trial 26: a build tool (a graph of rules, order, cycles, what is stale), written and proved from the guide alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104444,7 +104444,121 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "Maps, sets, graphs and recursion with a measure, which trials 19 to 25 hardly used. Report: docs/reviews/SW-9442-trial-26-build.md.",
+      "body": "Maps, sets, graphs and recursion with a measure, which trials 19 to 25 hardly used. Report: docs/reviews/SW-9442-trial-26-build.md.\n\nWritten and all eight laws proved in 23 minutes, no wrong answer; eight breaks all caught. Findings filed as SW-9443 to SW-9449. Model result: Opus, worked, 34 min (est. 80).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": [
+        "4e74660f7c"
+      ]
+    },
+    {
+      "id": 9443,
+      "title": "(2.pow 64 - 1) * (2.pow 64 - 1) == 5 is refused with E-RESOURCE: the product of two numbers that are computed is unfolded",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): RefusedProduct.sw. The cost grows with the number's value; with the number written out it checks. SW-9265 and SW-6480 are of the same kind: three, so look at the design.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9444,
+      "title": "In a case of match induct a membership is shown as (match …) and .read is refused, where writing its type out mends it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): ReadLost.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9445,
+      "title": "E-NO-INDUCT says that a function doesn't call itself where its measure was refused",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): NoInduct.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9446,
+      "title": "rewrite takes x ∈ s as a rule but not x ∉ s, and doesn't name Bool.falseOfNotTrue",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): NotInRewrite.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9447,
+      "title": "match induct keeps a result variable fixed in its hypotheses, and nothing says so where a hypothesis can't be used for the inner result",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): InductFixed.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9448,
+      "title": "search: three queries of trial 26 miss laws that exist (Map.getNoneOfNotMem from ?k ∉ ?m; List.findNoneFails); and no hint for Map.modify (adjust), ^ (.pow); doc List.groupBy doesn't list its law; a Map law like Set.containsInsertIff",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): SearchNotIn.sh; oldOrNew in the project's Stale.sw is the Map law.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9449,
+      "title": "A wrong step at the end takes 7 s to refuse, the right one 0.27 s, growing with each unrelated if above it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): SlowWrongStep.sw and SlowWrongStepRight.sw; 19 to 24 s in the project. Next after SW-9426 and SW-9440; measure on main of 2 Jan 2027 11:28 first.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
