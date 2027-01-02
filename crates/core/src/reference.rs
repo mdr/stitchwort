@@ -1116,6 +1116,10 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
                 let (k2, base) = native::view_with(g, &rest, force)?;
                 return Ok(native::from_view(k + k2, base));
             }
+            Some(native::Outcome::TimesStuck { k, product }) => {
+                let read = reread_sum(g, &product)?;
+                return Ok(native::times_stuck(k, product, read));
+            }
             Some(native::Outcome::AddStuck { k, m, n }) => {
                 return native::add_stuck(g, id, k, m, n, force);
             }
@@ -1126,7 +1130,6 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
     if let Some(body) = def.body.as_ref().map(|body| counted_body(g, def, body))
         && def.arity == spine.len()
         && !folds(g, id)
-        && !folds_mul(g, id, &spine)
     {
         let args: Option<Vec<Value>> = spine
             .iter()

@@ -37,8 +37,8 @@
 //!
 //! Looking at the second argument while evaluating forces it (a glued call
 //! is unfolded, a solved metavariable replaced), but does not unfold a call
-//! left folded by name (a `decreasing` definition's, or `k * x` with `x` a
-//! variable, `native::folds_mul`): evaluation leaves `x + two 0` as written.
+//! left folded by name (a `decreasing` definition's, or `k * x` with `x`
+//! stuck, `native::folds_mul`): evaluation leaves `x + two 0` as written.
 //! The comparisons and eliminations that read such a sum unfold those calls
 //! with [`reread`], as rule E asks (docs/core.md, "The equality rule").
 //!
@@ -121,9 +121,15 @@ pub fn stuck(
 /// and read-back keep `x + two 0`, and `rewrite` and `match` find the sum
 /// as written; only the comparisons and `case`s that read the sum call it.
 ///
-/// The walk goes to the bottom of a right-nested chain of sums, including
-/// one that unfolding builds (`y + f m y` for each `m` below `f 200 y`);
-/// the one cut is a folded `k * x`, whose head is `x`'s. It's a loop, not
+/// `value` may also be a product `k * x` left folded (`native::folds_mul`), or
+/// have one in its `n` (SW-9455). Its head is `x`'s: with `k > 0`, `k * 0` is
+/// 0, `k * (j + x')` is `k·j + k * x'` (by R1 to R4 and induction on `k`, as
+/// at `native::multiple_of_succ`), and it is stuck where `x` is. So `x` is
+/// read as `n` is, and nothing is unfolded `k` times.
+///
+/// The walk goes to the bottom of a right-nested chain of sums and products,
+/// including one that unfolding builds (`y + f m y` for each `m` below
+/// `f 200 y`). It's a loop, not
 /// a recursion, and takes a step per sum it goes down to, so a deep chain
 /// costs budget and not stack. A comparison reads the chain's sums one
 /// after another as it goes down the two sides, so `unread` keeps the sums
@@ -204,7 +210,7 @@ impl Walk {
     /// stuck sum, or is one already found to read as nothing.
     pub(crate) fn start(g: &Ev, value: &Value, unread: &mut Unread) -> Option<(Walk, Need)> {
         let sum = Sum::of(g, value)?;
-        if unread.contains(value) {
+        if unread.contains(value) || is_multiple_of_variable(g, value) {
             return None;
         }
         let need = Need::View(sum.n.clone());
@@ -237,24 +243,31 @@ impl Walk {
             // What `stuck` makes of the sum (its rules are bound to
             // `sum.id`: `Sum::of` checked).
             let sum = &self.sum;
-            let read = match base {
-                None => Some(crate::native::from_view(k, Some(sum.m.clone()))),
-                Some(_) if k.is_zero() => None,
-                Some(base) => Some(crate::native::from_view(
+            let read = match (&sum.with, base) {
+                (With::Plus(m), None) => Some(crate::native::from_view(k, Some(m.clone()))),
+                (With::Plus(_) | With::Times(_), Some(_)) if k.is_zero() => None,
+                (With::Plus(m), Some(base)) => Some(crate::native::from_view(
                     k,
-                    Some(call(sum.id, sum.m.clone(), base)),
+                    Some(call(sum.id, m.clone(), base)),
                 )),
+                (With::Times(times), base) => {
+                    Some(crate::native::multiple(g, sum.id, times, k, base)?)
+                }
             };
             return Ok(self.climb(read));
         }
+        // A sum's `n` was looked at when it was evaluated, and a number or a
+        // `Succ` in it taken out. A product's `x` may be an unknown that was
+        // solved since.
+        if matches!(self.sum.with, With::Times(_)) && (base.is_none() || !k.is_zero()) {
+            self.sum.unfolded = true;
+            self.unfolded_any = true;
+        }
         Ok(match base {
             None => self.read_sum(),
-            // `k * x` left folded unfolds to `x + (k - 1) * x`, and so on `k`
-            // levels down, all stuck on the variable `x`: R3 and R4 never
-            // find a `Zero` or a `Succ` in it, and `k` can be 2^53.
-            Some(Value::Neutral(Head::Def(f), args)) if crate::native::folds_mul(g, f, &args) => {
-                self.read_sum()
-            }
+            // As stuck as a variable is, which needs no step to see.
+            Some(base) if is_multiple_of_variable(g, &base) => self.read_sum(),
+            Some(base) if crate::native::is_folded_mul(g, &base) => self.down(g, k, base)?,
             Some(base) => {
                 self.unfolding = Some((k, base.clone()));
                 Need::Unfold(base)
@@ -272,6 +285,12 @@ impl Walk {
             self.sum.unfolded = true;
             return Ok(Need::View(self.sum.n.clone()));
         }
+        self.down(g, k, base)
+    }
+
+    /// Goes down to `base`, which is under `k` `Succ`s in `sum.n` and has
+    /// nothing to unfold itself, if it's a sum or a product not walked before.
+    fn down(&mut self, g: &Ev, k: BigUint, base: Value) -> budget::Result<Need> {
         Ok(match Sum::of(g, &base) {
             Some(below) if !self.unread.contains(&base) => {
                 g.machine.budget.step()?;
@@ -322,14 +341,20 @@ impl Walk {
     }
 }
 
-/// A stuck `m + n` of the `Nat.add` the rules are bound to, as
-/// [`reread`] reads it: `n` as read so far, and whether anything in it
-/// was unfolded.
+/// A stuck `m + n` of the `Nat.add` the rules are bound to, or a folded
+/// product `k * n`, as [`reread`] reads it: `n` as read so far, and whether
+/// anything in it was unfolded. `id` is the `Nat.add` or the `Nat.mul`.
 struct Sum {
     id: DefId,
-    m: Value,
+    with: With,
     n: Value,
     unfolded: bool,
+}
+
+/// What is done with a [`Sum`]'s `n`.
+enum With {
+    Plus(Value),
+    Times(Rc<BigUint>),
 }
 
 impl Sum {
@@ -340,13 +365,26 @@ impl Sum {
         let [Elim::App(m, _), Elim::App(n, _)] = &spine[..] else {
             return None;
         };
-        (g.env.builtins().nat_add_rule == Some(*id)).then(|| Sum {
+        let rule = g.env.builtins().nat_add_rule?;
+        let with = match m {
+            m if rule == *id => With::Plus(m.clone()),
+            Value::Nat(k) if crate::native::folds_mul(g, *id, spine) => With::Times(k.clone()),
+            _ => return None,
+        };
+        Some(Sum {
             id: *id,
-            m: m.clone(),
+            with,
             n: n.clone(),
             unfolded: false,
         })
     }
+}
+
+/// Whether `value` is a folded `k * x` with `x` a variable, applied or not.
+fn is_multiple_of_variable(g: &Ev, value: &Value) -> bool {
+    matches!(value, Value::Neutral(Head::Def(_), spine)
+        if matches!(spine.last(), Some(Elim::App(Value::Neutral(Head::Var(..), _), _))))
+        && crate::native::is_folded_mul(g, value)
 }
 
 /// The stuck sums [`reread`] found nothing to unfold in, kept for the rest

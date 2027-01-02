@@ -4293,7 +4293,8 @@ fn parameter_type(g: &Ev, ty: &Term, args: &[Value]) -> Result<Option<Value>> {
 /// A stuck `m + n` with a call folded by name in `n`, as what R3 and R4
 /// make of it once that is unfolded ([`crate::nat_add::reread`]): for a
 /// comparison or a `case` that reads the sum (rule E, G2), never for
-/// evaluation itself.
+/// evaluation itself, except of a product that is to be left folded
+/// ([`native::Outcome::TimesStuck`]).
 fn reread_sum(g: &Ev, value: &Value, unread: &mut Unread) -> Result<Option<Value>> {
     crate::nat_add::reread(g, value, force, |x| unfold_folded(g, x), unread)
 }
@@ -5106,6 +5107,10 @@ fn run_native(g: &Ev, stack: &mut Stack, id: DefId, spine: Spine, asked: usize) 
         Some(native::Outcome::Succs(k, spine)) => {
             return Ok(Control::UnfoldAfterSuccs(Rc::new(k), id, spine.into()));
         }
+        Some(native::Outcome::TimesStuck { k, product }) => {
+            let read = reread_sum(g, &product, &mut Unread::default())?;
+            return Ok(Control::Return(native::times_stuck(k, product, read)));
+        }
         Some(native::Outcome::AddStuck { k, m, n }) => {
             let stuck = native::from_view(
                 k.clone(),
@@ -5282,7 +5287,6 @@ fn case_tree(g: &Ev, id: DefId, spine: Spine, glue: bool, shortcut: bool) -> Res
     if let Some(body) = &def.body
         && def.arity == spine.len()
         && !folds(g, id)
-        && !native::folds_mul(g, id, &spine)
     {
         let args: Option<Vec<Value>> = spine
             .iter()

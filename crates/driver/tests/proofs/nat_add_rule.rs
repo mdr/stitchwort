@@ -257,6 +257,83 @@ fn a_multiple_of_a_sum_is_the_sum_of_the_multiples() {
     });
 }
 
+/// `k * x` stays folded for an `x` stuck on anything (`native::folds_mul`,
+/// SW-9455), and equals what it equalled as a sum, by R3 and R4 too: `1 * x`
+/// is `x`, and a product as a sum's second summand is read through where
+/// that computes. With each evaluator, natives on (folded) and off (a sum).
+#[test]
+fn a_multiple_of_something_stuck_equals_its_sum() {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        let g = &mut session.elab.kernel;
+        let (add, sub, mul) = {
+            let def = |b: Builtin| g.env.registry().def(b).expect("bound");
+            (def(Builtin::Add), def(Builtin::Sub), def(Builtin::Mul))
+        };
+        let apply = |f: DefId, a: Term, b: Term| Term::app(Term::app(Term::Def(f), a), b);
+        let plus = |a: Term, b: Term| apply(add, a, b);
+        let times = |k: u64, x: Term| apply(mul, num(k), x);
+        let (x, y) = (|| Term::Var(1), || Term::Var(0));
+        let env = [Value::var(0), Value::var(1)];
+        // A variable, then stuck calls: a product, a difference, a sum, and a
+        // multiple, which is folded itself.
+        let factors = [
+            x(),
+            apply(mul, x(), y()),
+            apply(sub, x(), y()),
+            plus(x(), y()),
+            times(2, apply(sub, x(), y())),
+        ];
+        for t in &factors {
+            let t = || t.clone();
+            let three = || plus(t(), plus(t(), t()));
+            // Each pair, and whether it is equal.
+            let pairs = [
+                (times(0, t()), num(0), true),
+                (times(1, t()), t(), true),
+                (times(3, t()), three(), true),
+                (times(3, t()), plus(t(), times(2, t())), true),
+                (
+                    times(3, plus(t(), num(1))),
+                    plus(num(3), times(3, t())),
+                    true,
+                ),
+                (plus(times(3, t()), num(2)), plus(num(2), three()), true),
+                (plus(y(), times(3, t())), plus(y(), three()), true),
+                (
+                    times(2, times(2, t())),
+                    plus(times(2, t()), times(2, t())),
+                    true,
+                ),
+                (times(3, t()), times(2, t()), false),
+                (times(3, t()), num(3), false),
+                (times(3, t()), plus(t(), num(3)), false),
+                (plus(y(), times(3, t())), plus(y(), times(2, t())), false),
+            ];
+            for (a, b, equal) in &pairs {
+                let mut made = Vec::new();
+                in_every_mode(g, &env, 2, &[a, b], |g, v, evaluator, natives| {
+                    for (v, w) in [(&v[0], &v[1]), (&v[1], &v[0])] {
+                        assert_eq!(
+                            conv(&g.ev(), 2, v, w, evaluator),
+                            *equal,
+                            "{a:?} and {b:?}, {evaluator:?}, natives {natives}"
+                        );
+                    }
+                    made.extend([(0, v[0].clone()), (1, v[1].clone())]);
+                });
+                // Across the modes: what was a sum and is now the call.
+                for (i, v) in &made {
+                    for (j, w) in &made {
+                        let same = conv(&g.ev(), 2, v, w, Evaluator::Machine);
+                        assert_eq!(same, *equal || i == j, "{a:?} and {b:?} across modes");
+                    }
+                }
+            }
+        }
+    });
+}
+
 /// Sums stuck on their first argument compute on their second, to the same
 /// value with each evaluator, natives on and off; and a sum stuck on both
 /// stays stuck. `x` and `y` are variables (levels 0 and 1).
