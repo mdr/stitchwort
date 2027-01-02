@@ -3647,7 +3647,10 @@ fn node_choice(
         return Ok(Choice::Closed(term));
     }
     if let Some(void) = case_phase(&g, "denied", || {
-        crate::denied::void(cx, visible(cx).into_iter())
+        match crate::denied::void(cx, visible(cx).into_iter())? {
+            None => crate::denied_test::void(cx, visible(cx).into_iter()),
+            found => Ok(found),
+        }
     })? && !holds_unknown(cx, goal)?
     {
         run.closed.borrow_mut().contradiction += 1;

@@ -84,7 +84,7 @@ pub(crate) fn holds(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
 /// A proof of the proposition `goal` by its shape.
 ///
 /// Depth: one frame for each `∨` or `∧` inside another, at most [`NESTED`].
-fn by_shape(cx: &Ctx, goal: &Value, depth: usize) -> Result<Option<Term>> {
+pub(crate) fn by_shape(cx: &Ctx, goal: &Value, depth: usize) -> Result<Option<Term>> {
     if depth >= NESTED {
         return Ok(None);
     }

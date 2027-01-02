@@ -76,6 +76,7 @@ mod decide_match;
 mod decreasing;
 mod defaults;
 mod denied;
+mod denied_test;
 mod derive;
 mod derive_decide;
 mod derive_ext;
