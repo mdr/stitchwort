@@ -71,7 +71,7 @@
 //! (SW-8807): [`Fired::finish`], [`ran_out_after`] and [`report_first`].
 //! [`Site::first_is_the_programs`] says for which sites.
 //!
-//! **How many whole checks** a failing body can cost: at most six, in this
+//! **How many whole checks** a failing body can cost: at most seven, in this
 //! order. The first three are only for a theorem in no group with others, each
 //! has all its steps, and each may be two (`CheckedFurther`):
 //! 1. with fields taken and early looks;
@@ -224,7 +224,7 @@ thread_local! {
 
 static TOTAL: Mutex<Table> = Mutex::new(EMPTY);
 
-fn printing() -> bool {
+pub(crate) fn printing() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| stitchwort_core::env_flag::env_flag(VAR))
 }
@@ -556,6 +556,9 @@ pub(crate) fn fire(site: Site, at: Option<Span>, first: &Diagnostic) -> Fired {
             first: kept,
         };
     }
+    if crate::known_parts::on() {
+        crate::known_parts::retrying(site, 1);
+    }
     DECL.with(|d| d.borrow_mut()[site as usize].fires += 1);
     let depth = DEPTH.with(|d| d.replace(d.get() + 1));
     if tracing() {
@@ -662,6 +665,9 @@ impl Fired {
 
 impl Drop for Fired {
     fn drop(&mut self) {
+        if crate::known_parts::on() {
+            crate::known_parts::retrying(self.site, -1);
+        }
         if self.live {
             DEPTH.with(|d| d.set(d.get().saturating_sub(1)));
         }
@@ -695,6 +701,9 @@ pub(crate) fn place(span: Option<Span>) -> String {
 
 /// A declaration is about to be checked: starts its counts afresh.
 pub(crate) fn begin_declaration() {
+    if crate::known_parts::on() {
+        crate::known_parts::begin_declaration();
+    }
     if enabled() {
         DECL.with(|d| *d.borrow_mut() = EMPTY);
     }
@@ -702,7 +711,10 @@ pub(crate) fn begin_declaration() {
 
 /// The declaration `label` has been checked: adds its counts to the total,
 /// and prints them if it retried.
-pub(crate) fn end_declaration(label: impl FnOnce() -> String) {
+pub(crate) fn end_declaration(label: impl Fn() -> String) {
+    if crate::known_parts::on() {
+        crate::known_parts::end_declaration(&label);
+    }
     if !enabled() {
         return;
     }

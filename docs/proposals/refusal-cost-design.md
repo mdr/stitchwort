@@ -381,3 +381,90 @@ briefs and review:
   with no rescue [measured]. Section 12's leaving out doesn't reach a chain's steps.
 - The old note's sections 2 to 6 describe a design that wasn't built; a line at its top saying so, and
   pointing at `retries.rs` for the list, would save the next reader an hour.
+
+## 7. Stage 0 counted (SW-9369, 2 January 2027)
+
+**The answer is stop.** On every program counted, the code that joins known parts is over half of the
+steps (55% to 99.5%), and proved parts are 23% of them at most, mostly under 1%. Stage 2 would save from
+nothing to 22%. What stage 1 would save isn't settled: the count can't tell which whole-body rules a failed
+check read, and that is the whole difference.
+
+### What was counted
+
+`STITCHWORT_RETRY_METRICS=1` now also prints, for a declaration with a failed pass, how each pass's steps
+divide (`crates/elab/src/known_parts.rs`, to be deleted after the decision). Taken as "outermost" parts the
+failed one is the whole body, 99.9% of every failed pass, and the stop rule could never fire. So the steps
+are divided into: **proved** (in known parts that succeeded, at any depth), **wrong** (in the innermost
+known parts that failed, without proved ones) and **joining** (the rest).
+
+| Program | proved | wrong | joining |
+|---|---:|---:|---:|
+| `chain.sw`, 3 steps | 5% | 40% | 55% |
+| 6 steps | 17% | 20% | 63% |
+| 8 steps | 23% | 16% | 61% |
+| `later.sw` | 0.0% | 35% | 65% |
+| `handler.sw` | 0.2% | 33% | 67% |
+| `others.sw` | 0.1% | 20% | 80% |
+| `named.sw` | 0.0% | 42% | 58% |
+| section 16, 1 law | 0.1% | 0.4% | 99.5% |
+| `searchDistinct`, rebuilt | 2% | 10% | 88% |
+
+### What the stages would leave
+
+Steps in M, without those taken aside (so `chain.sw` at 3 steps is 27.7, not section 32's 28.9). A stage
+leaves out what a part met before took; admitting and finding a kept part is counted as free. Stage 1 has
+two figures: a failure holds only under **the same** retries of the whole body, or under **any**. The note's
+rule, "where the failed check used them", lies between.
+
+| Program | right | today | stage 1, same / any | stage 2 | both, same / any |
+|---|---:|---:|---:|---:|---:|
+| `chain.sw`, 3 steps | 0.27 | 27.7 | 27.7 / 0.8 | 26.3 | 26.3 / 0.7 |
+| 6 steps | 1.15 | 38.4 | 38.4 / 0.9 | 31.8 | 31.8 / 0.8 |
+| 8 steps | 1.92 | 58.2 | 58.2 / 1.2 | 45.1 | 45.1 / 1.0 |
+| `later.sw` | 6.1 | 25.1 | 14.8 / 14.4 | 25.1 | 14.8 / 14.4 |
+| `handler.sw` | 1.77 | 14.8 | 9.2 / 4.1 | 14.8 | 9.2 / 4.1 |
+| `others.sw` | 1.78 | 14.9 | 9.1 / 4.2 | 14.9 | 9.1 / 4.2 |
+| `named.sw` | 3.16 | 20.3 | 13.7 / 11.9 | 20.3 | 13.7 / 11.9 |
+| section 16, 1 law | 10.7 | 66.3 | 66.2 / 63.0 | 66.2 | 66.2 / 63.0 |
+| `searchDistinct`, rebuilt | 0.48 | 13.8 | 13.7 / 0.3 | 13.4 | 13.4 / 0.3 |
+| section 33, `checkExact` | 35.2 | 351.3 | not counted | | |
+
+- The chain rows are shares of the counted run applied to today's steps (see below).
+- `checkExact` was refused in 70 s; with the count on it didn't end in 150 s.
+- `searchDistinct` is today's proof with section 1's `rewrite <- same then inRest` put in. It is refused
+  with `E-REWRITE-NOTHING` in 15 M steps, not section 1's mismatch after 1,000 M: not that repro.
+- Section 16 with 2 and 3 laws (1,469 and 4,292 M there) wasn't run.
+- `others.sw` and `named.sw` are extra, for the one not counted.
+
+### Where the estimates were wrong
+
+- **"3 to 8 times less" for the chains.** Both stages give 1.05 to 1.3 times where a failure holds only
+  under the same retries, and 38 to 60 times under any. In a chain every pass runs under another set of
+  retries, and within a pass today's memos leave nothing to repeat. So the gain is all in refusing a
+  later pass without running it, which is what the retries are for.
+- **"`chain.sw` at six steps from 40 M to 5 to 12 M" from stage 2.** 31.8 M.
+- **"A factor of 7 within a pass" at three steps, stage 1.** In the chains no part is refused twice in one
+  pass that isn't left out already. The `match` proofs do repeat within a pass: stage 1 saves 32% to 41% there
+  under the same retries.
+- **"Each right part once".** Right parts are a small share: nowhere do they come near the rest.
+- **5.1's "an inner step's goal is free of unknowns when it is checked".** True in the `match` proofs
+  (`later`, `handler`, `named`: every check of a proposition was a known part; `others`: 12 unknown goals and
+  48 checks left waiting of 400). Not in the chains: at three steps 370 of 2,271 checks of a proposition had
+  an unknown in the goal and 323 solved one from outside (31% together; 16% at eight steps). In
+  `searchDistinct` 134 solved one from outside and 276 left a check waiting, of 3,816. No part was refused for
+  an unknown in scope.
+- **Stage 1's own stop rule** (hits under half of the failing part's checks) wasn't measured: the count is of
+  steps.
+
+### How the counting could mislead
+
+- **It changes the chains it counts.** Reading a goal computes values, later checks then take fewer steps,
+  and memos and limits go by steps. The counted runs took 0.9%, 53% and 52% more than today's at 3, 6 and 8
+  steps: at 8, a try that runs out of its step limit today finishes. The other six programs took the same
+  steps within 0.002%.
+- **Only what goes through `check` is a part.** What is elaborated another way counts as joining code, which
+  may overstate it; the one-law program has only 49 known parts in five passes.
+- **"The same" is compared as written** (no call computed) and by the retries running, so it can miss a
+  repeat. "Any" ignores all rules, so it overstates.
+- A part is found again by its place and form in the source; a call of its own theorem goes by the name's
+  last part.

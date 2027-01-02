@@ -1,5 +1,8 @@
 # One error, re-elaborated at every level (SW-6291)
 
+**Sections 2 to 6 describe a design that was not built as written.** The retries there are today are
+listed in [`crates/elab/src/retries.rs`](../../crates/elab/src/retries.rs).
+
 **Status:** design note, 8 December 2026 (SW-6291, an Opus paper lane,
 from SW-6256's diagnosis). Nothing is built. The decisions in
 [§8](#8-decisions-for-matt) are Matt's. Read against `main` at `8a63fe5d3`.
