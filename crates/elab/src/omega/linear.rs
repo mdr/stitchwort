@@ -1,6 +1,7 @@
 //! One linear search: reading the context, the facts the divisions and `natAbs` terms add, and the search with its certificate.
 
 use super::*;
+use crate::unread::{Against, Named, read_fact};
 
 /// The hypotheses in scope and `extra`, read.
 pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> Result<Reader<'l>> {
@@ -10,6 +11,7 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
+        given: 0..0,
     };
     for level in 0..cx.level() {
         // In a case `cases` made, a hypothesis it has copied is read as its
@@ -43,14 +45,15 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
         if let Some(note) = unknown_type_note(cx, &name, &ty)? {
             reader.waiting.push(note);
         }
-        reader.read(cx, proof, &ty, &name, 0)?;
+        reader.read_unless_too_large(cx, proof, &ty, &name)?;
     }
     for (name, term, ty) in cx.visible_locals()? {
         if let Some(note) = unknown_type_note(cx, &name, &ty)? {
             reader.waiting.push(note);
         }
-        reader.read(cx, term, &ty, &name, 0)?;
+        reader.read_unless_too_large(cx, term, &ty, &name)?;
     }
+    let first_given = reader.facts.len();
     for e in extra {
         let before = reader.facts.len() + reader.disjunctions.len();
         reader.read(cx, e.term.clone(), &e.ty, &e.name, 0)?;
@@ -64,6 +67,7 @@ pub(super) fn read_context<'l>(cx: &mut Ctx, lib: &'l Lib, extra: &[Extra]) -> R
             ));
         }
     }
+    reader.given = first_given..reader.facts.len();
     if lib.record_fields.get() {
         read_records(cx, &mut reader)?;
     }
@@ -79,6 +83,7 @@ pub(super) fn records_have_facts(cx: &mut Ctx, lib: &Lib) -> Result<bool> {
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
+        given: 0..0,
     };
     read_records(cx, &mut reader)?;
     Ok(!reader.facts.is_empty() || !reader.disjunctions.is_empty())
@@ -281,6 +286,23 @@ fn leave_out(
     Ok(())
 }
 
+/// [`quote_or_leave_out`] of a fact in scope, left out too if it is too large to
+/// compute ([`crate::unread`]).
+fn quote_unless_too_large(
+    cx: &mut Ctx,
+    lib: &Lib,
+    quoter: &mut Quoter,
+    fact: &Fact,
+    span: Span,
+    left_out: &mut Vec<String>,
+) -> Result<Option<Sides>> {
+    let named = (&fact.prop, Named::Text(&fact.origin));
+    let quoted = read_fact(cx, named, Against::Goal, |cx| {
+        quote_or_leave_out(cx, lib, quoter, fact, span, left_out)
+    })?;
+    Ok(quoted.flatten())
+}
+
 /// [`quote_fact`], with `fact` left out if a number in it is too large.
 fn quote_or_leave_out(
     cx: &mut Ctx,
@@ -344,8 +366,12 @@ fn linear(
         Goal::Void => None,
     };
     let mut quoted: Vec<Quoted> = Vec::new();
-    for fact in reader.facts {
-        if let Some(sides) = quote_or_leave_out(cx, lib, &mut quoter, &fact, span, left_out)? {
+    for (i, fact) in reader.facts.into_iter().enumerate() {
+        let sides = match reader.given.contains(&i) {
+            true => quote_or_leave_out(cx, lib, &mut quoter, &fact, span, left_out)?,
+            false => quote_unless_too_large(cx, lib, &mut quoter, &fact, span, left_out)?,
+        };
+        if let Some(sides) = sides {
             quoted.push(Quoted {
                 fact,
                 t: None,
@@ -757,6 +783,7 @@ pub(super) fn int_division_facts(cx: &Ctx, lib: &Lib, division: &IntDivision) ->
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
+        given: 0..0,
     };
     for (which, args) in [
         (lib.int_div_add_mod, &law[..]),
@@ -784,6 +811,7 @@ pub(super) fn fin_facts(cx: &Ctx, lib: &Lib, value: &Value, fins: &Fins) -> Resu
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
+        given: 0..0,
     };
     let (proof, prop) = lemma(cx, fins.to_nat_lt, &[both(cx, k)?, both(cx, i)?])?;
     reader.read(
@@ -830,6 +858,7 @@ pub(super) fn division_facts(
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
+        given: 0..0,
     };
     // `x / 0`: the atom is `Nat.divFuel f x 0`, and `Nat.divFuelZero f x`
     // proves it is 0 (by cases on the fuel `f`: `Nat.divFuel 0 x 0` is 0,

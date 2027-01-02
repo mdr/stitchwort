@@ -227,6 +227,7 @@ pub(super) fn scaled_facts(
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
+        given: 0..0,
     };
     for (law, args) in laws {
         let origin = format!(
@@ -289,6 +290,7 @@ pub(super) fn quotient_facts(
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
+        given: 0..0,
     };
     let Some((numerator, fuel, divisor)) = quotient_times(cx, lib, quoter, x, y)? else {
         return Ok(reader.facts);

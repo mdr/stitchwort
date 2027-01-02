@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
+    ╭─[ reject/fact-too-large-listed.sw:10:1 ]
+    │
+ 10 │ theorem listed ∀ (k n: Nat) (h: spin 3000000000 k = 3) (small: n < 5): n < 6 := arithmetic [h]
+    │ ──────────────────────────────────────┬─────────────────────────────────────  
+    │                                       ╰─────────────────────────────────────── while checking this
+    │ 
+    │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
+    │ 
+    │ Note 2: it happened while checking `listed`
+    │ 
+    │ Note 3: it ran out while unfolding `spin`
+    │ 
+    │ Note 4: `spin` is unfolded a step at a time, counting down from 3000000000, written at reject/fact-too-large-listed.sw:10:38; if the proof doesn't need that number, prove it for any number, as a parameter, or name the number with `opaque def`, which stays folded
+────╯

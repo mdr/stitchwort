@@ -1,6 +1,7 @@
 //! Reading hypotheses as facts (the `Reader`), the syntax trees over atoms (`NTerm`, `ITerm`), and the quoter's own types.
 
 use super::*;
+use crate::unread::{Against, Named, read_fact};
 
 /// A fact the search may use: `a <= b`, `a = b` or `Not (a <= b)`, with a
 /// proof of exactly `prop`; or what an operation atom is (`Op`, from
@@ -221,9 +222,32 @@ pub(super) struct Reader<'l> {
     /// `let`s that are functions ending in a fact, so `arithmetic` can't use them,
     /// for messages.
     pub(super) waiting: Vec<String>,
+    /// Which of `facts` `arithmetic` was given, by name or by another tactic.
+    pub(super) given: std::ops::Range<usize>,
 }
 
 impl Reader<'_> {
+    /// [`Reader::read`] of a fact in scope, which says nothing if it is too
+    /// large to compute ([`crate::unread`]).
+    pub(super) fn read_unless_too_large(
+        &mut self,
+        cx: &Ctx,
+        proof: Term,
+        prop: &Value,
+        origin: &str,
+    ) -> Result<()> {
+        let (facts, disjunctions) = (self.facts.len(), self.disjunctions.len());
+        let fact = (prop, Named::Text(origin));
+        let read = read_fact(cx, fact, Against::Nothing, |cx| {
+            self.read(cx, proof.clone(), prop, origin, 0)
+        })?;
+        if read.is_none() {
+            self.facts.truncate(facts);
+            self.disjunctions.truncate(disjunctions);
+        }
+        Ok(())
+    }
+
     /// Reads the proof fields of `value: ty` when `ty` is a record that
     /// holds data: `weight.ok` for a `weight: Weight` in scope, with no
     /// `let ok := weight.ok` to name it. A field that is itself such a
