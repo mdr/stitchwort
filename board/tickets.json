@@ -103262,7 +103262,7 @@
     {
       "id": 9376,
       "title": "Counterexample search: run the statement's own hypotheses and conclusion on unknowns too, as proof fields are now, to find the inputs that break it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103270,15 +103270,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9325's lane, 2 Jan 2027: the trial ledger's two missed statements (an entry has exactly two postings; one currency) need a third or fourth balanced posting. docs/proposals/counterexample-values.md.",
+      "body": "From SW-9325's lane, 2 Jan 2027: the trial ledger's two missed statements (an entry has exactly two postings; one currency) need a third or fourth balanced posting. docs/proposals/counterexample-values.md.\n\nWhere the listed and random inputs find nothing, the statement itself is run on unknown inputs (2 M of the search's 10 M steps; not in an audit): 20 of 26 false statements found, 12 before, none lost; none of 13 true ones called false. Left: whole lines of a parser with a date in them; building shrinking candidates one at a time. Model result (three tickets): Opus, worked, 105 min (est. 75).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "2baf6e5b6c"
+      ]
     },
     {
       "id": 9377,
       "title": "'No counterexample in N cases' overstates the evidence for a type that few values fit: the values tried are alike (none in 6,631 cases of a false statement)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103286,15 +103288,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9325's lane, 2 Jan 2027.",
+      "body": "From SW-9325's lane, 2 Jan 2027.\n\nThe verdict says how many values were found of a type with a proof in it, where fewer than 20, and counts as weak evidence.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "d1b5afcf18"
+      ]
     },
     {
       "id": 9378,
       "title": "A counterexample with a long input is shown as [..., ...], which says nothing",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103302,10 +103306,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9325's lane, 2 Jan 2027: entries of the trial ledger.",
+      "body": "From SW-9325's lane, 2 Jan 2027: entries of the trial ledger.\n\nAn input over 200 characters is shown without its proofs, up to 500 characters; shrinking gets the steps that are left.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "1969edb342"
+      ]
     },
     {
       "id": 9379,
@@ -103488,7 +103494,7 @@
     {
       "id": 9390,
       "title": "Library: t ++ \"\" = t, Text.concat of a cons, Nat.toText is injective; search for _ ++ \"\" = (_: Text) lists equations of the library's own tests first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
