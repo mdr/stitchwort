@@ -1,5 +1,5 @@
 {
-  "next": 9482,
+  "next": 9484,
   "tickets": [
     {
       "id": 47,
@@ -104953,7 +104953,7 @@
     {
       "id": 9470,
       "title": "One comparison changed in a handler (≥ to >): its proof takes 537 s to be refused, 14 s when right",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104961,15 +104961,20 @@
         "impact:high"
       ],
       "epic": "diagnostics",
-      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 1; docs/reviews/SW-9469-probes/2-six-loans.patch. The final message is right. Plain stitchwort test waits for the same proof, so the failing test isn't seen. A wrong leaf under a loop of writes takes 24 s against 2 s (2-wrong-leaf.patch). Earlier of the kind: SW-9365, SW-9398, SW-9419.",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 1; docs/reviews/SW-9469-probes/2-six-loans.patch. The final message is right. Plain stitchwort test waits for the same proof, so the failing test isn't seen. A wrong leaf under a loop of writes takes 24 s against 2 s (2-wrong-leaf.patch). Earlier of the kind: SW-9365, SW-9398, SW-9419.\n\nThe six loans take 72 s (537 s), 469 M steps (2,030 M), the same message; a wrong leaf 4 s (24 s). Root cause: each match is made in up to fourteen ways and each way checked every arm, and the body was checked nine times for rules that had nothing to do with what failed. Now a way that is undone stops at its first failing arm, and a repeat without a rule isn't made where the rule had no part in the failure. Guarded by steps in failed_arm_cost; section 39 of docs/proposals/error-retry-cost.md. Left: 198 M steps of a second check, which hangs on D4267. Model result: Opus, worked, 85 min for two (est. 90).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "3bb6b6f69a",
+        "3f3c5d0397",
+        "94087781c3",
+        "bb850af7d9"
+      ]
     },
     {
       "id": 9471,
       "title": "A call with its first arguments missing (Nat.leTrans a b) in a case is reported as E-CASES-BUDGET at a cases that is right, after 58 s and 1.7 GB",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104977,10 +104982,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 2; docs/reviews/SW-9469-probes/5-three-arguments-short.patch.",
+      "body": "Found by trial 28: docs/reviews/SW-9469-trial-28-loans.md, finding 2; docs/reviews/SW-9469-probes/5-three-arguments-short.patch.\n\n1 s and 0.5 GB (58 s, 1.7 GB), and the error is at the argument: a theorem given where a data type goes is refused before its arguments are looked at, and the note names the parameters left out.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "7bce1ff92d"
+      ]
     },
     {
       "id": 9472,
@@ -105138,6 +105145,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Two changes broke on it on 2 Jan 2027 (SW-9456, SW-9465). Also: a guess that runs out inside a limited way that then answers Ok(None) or Ok(false) counts as an answer, not as run out; no case known. Wanted: a list of the places, and a type or a scan that makes the dependence visible.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9482,
+      "title": "A namespace with an error is checked twice: the worker's failure is thrown away and the reporting check makes it again",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Found in SW-9470 (docs/proposals/error-retry-cost.md, section 39). Handing the worker's errors over should about halve every slow refusal in a project (estimated; the six loans 72 s).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9483,
+      "title": "The note of a theorem given where data goes shows List _a, where the type is still unknown",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "examples/reject/theorem-where-data-goes.sw, third error: expected List _a; it was List Nat before SW-9471.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
