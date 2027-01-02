@@ -53,8 +53,9 @@ Part of the [proving guide](../proving-guide.md): each step in full, with the co
      proof checked. Narrow hypotheses (a list of exactly 50 elements) can
      also hold in no case; read the statement and say which it is.
    - `~` **none found**: evidence, not proof. **Weak evidence** is a `~`
-     whose hypotheses held only for small inputs, and it can hide a false
-     statement. This one is false (an increasing list of 6 elements), yet
+     whose hypotheses held only for small inputs, or for which only a few
+     different values of a type were found, and it can hide a false
+     statement. This one is false (an increasing list of 30 elements), yet
      the search found nothing (`examples/goals/counterexample-weak-evidence.sw`):
 
      ```

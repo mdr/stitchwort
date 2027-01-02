@@ -22,7 +22,7 @@ use std::rc::Rc;
 use self::narrow::Pattern;
 use crate::Elaborator;
 use crate::check::{Ctx, quote_internal};
-use stitchwort_core::collections::{HashMap, HashSet};
+use stitchwort_core::collections::HashMap;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{apply, conv, eval, force, same_term};
 use stitchwort_core::{BigUint, DataId, DefId, Ev, Icit, Name, ProofMark, Sort, Term, Value};
@@ -260,8 +260,10 @@ pub struct Inputs<'g> {
     /// The characters written in the program and the statement, listed after
     /// [`ALPHABET`] and drawn among the others ([`Inputs::with_chars`]).
     chars: Vec<char>,
-    /// The data plans that a value has been made of.
-    built: RefCell<HashSet<usize>>,
+    /// The data plans that a value has been made of, each with the different ones
+    /// of its first: at most [`FEW_VALUES`], and only for a type with a proof in
+    /// it.
+    built: RefCell<HashMap<usize, Vec<Term>>>,
     /// For each plan whose values have been asked for, those that its proof
     /// fields were read for ([`Inputs::find_patterns`]): none where enough are
     /// made without.
@@ -276,6 +278,10 @@ const CONSTANT_ODDS: u64 = 3;
 /// ends after eight sizes in a row without an input, so a type that only one
 /// long text fits is still listed.
 const TEXT_SIZE: usize = 8;
+
+/// A search that found fewer different values than this of a type with a proof in
+/// it says little, however many inputs it made of them.
+const FEW_VALUES: usize = 20;
 
 impl<'g> Inputs<'g> {
     pub fn new(e: &'g Elaborator, g: &'g Ev<'g>, tier_cap: usize) -> Self {
@@ -693,13 +699,23 @@ impl<'g> Inputs<'g> {
     /// several, one that isn't made of another.
     pub fn without_values(&self, plans: &[usize]) -> Option<String> {
         let built = self.built.borrow();
-        let missing = |p: usize| match &self.plans[p] {
-            Plan::Data { ctors, .. } => {
-                let proofs = |c: &Vec<Field>| c.iter().any(|f| matches!(f, Field::Proof { .. }));
-                !built.contains(&p) && ctors.iter().any(proofs)
-            }
-            _ => false,
-        };
+        let at = self.innermost(plans, &|p| self.has_proofs(p) && !built.contains_key(&p))?;
+        self.shown_type(at)
+    }
+
+    /// A type with a proof field that one of `plans` has in it and that fewer than
+    /// [`FEW_VALUES`] different values were made of, as it is shown, and how many.
+    /// Of several, one that isn't made of another.
+    pub fn with_few_values(&self, plans: &[usize]) -> Option<(String, usize)> {
+        let built = self.built.borrow();
+        let few = |p: usize| (built.get(&p)).is_some_and(|values| values.len() < FEW_VALUES);
+        let at = self.innermost(plans, &few)?;
+        Some((self.shown_type(at)?, built[&at].len()))
+    }
+
+    /// The first plan that one of `plans` has in it and that `is` is true of: one
+    /// that no other such is part of, if there is one.
+    fn innermost(&self, plans: &[usize], is: &dyn Fn(usize) -> bool) -> Option<usize> {
         let within = |plan: usize| {
             let mut seen = Vec::new();
             self.reaches(plan, &mut |p| {
@@ -710,18 +726,16 @@ impl<'g> Inputs<'g> {
         };
         let found: Vec<usize> = (plans.iter())
             .flat_map(|p| within(*p))
-            .filter(|p| missing(*p))
+            .filter(|p| is(*p))
             .collect();
-        let innermost = |p: &usize| {
-            within(*p)
-                .iter()
-                .all(|inner| inner == p || !missing(*inner))
-        };
-        let at = found
-            .iter()
-            .copied()
+        let innermost = |p: &usize| (within(*p).iter()).all(|inner| inner == p || !is(*inner));
+        (found.iter().copied())
             .find(innermost)
-            .or(found.first().copied())?;
+            .or(found.first().copied())
+    }
+
+    /// The type of data plan `at`, as it is shown.
+    fn shown_type(&self, at: usize) -> Option<String> {
         let Plan::Data { data, args, .. } = &self.plans[at] else {
             return None;
         };
@@ -733,8 +747,20 @@ impl<'g> Inputs<'g> {
     /// proof fields made: `None` if one doesn't hold.
     fn build(&self, plan: usize, c: usize, parts: Vec<Term>) -> Option<Term> {
         let value = self.build_value(plan, c, parts)?;
-        self.built.borrow_mut().insert(plan);
+        if self.has_proofs(plan) {
+            let mut built = self.built.borrow_mut();
+            let values = built.entry(plan).or_default();
+            if values.len() < FEW_VALUES && !values.iter().any(|v| same_term(v, &value)) {
+                values.push(value.clone());
+            }
+        }
         Some(value)
+    }
+
+    /// Whether a constructor of plan `plan` has a proof among its fields.
+    fn has_proofs(&self, plan: usize) -> bool {
+        let proofs = |c: &Vec<Field>| c.iter().any(|f| matches!(f, Field::Proof { .. }));
+        matches!(&self.plans[plan], Plan::Data { ctors, .. } if ctors.iter().any(proofs))
     }
 
     fn build_value(&self, plan: usize, c: usize, parts: Vec<Term>) -> Option<Term> {

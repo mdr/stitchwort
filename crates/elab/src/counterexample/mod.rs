@@ -372,6 +372,9 @@ pub struct SearchLog {
     /// A type in an input that no value was found of, since its proof fields
     /// held for none tried: every input tried is one without it.
     pub no_values_of: Option<String>,
+    /// A type in an input that only few different values were found of, for the
+    /// same reason, and how many: inputs made of those are much alike.
+    pub few_values_of: Option<(String, usize)>,
     /// The largest total size enumerated, and the size random inputs grew
     /// to.
     pub enumerated_size: usize,
@@ -1831,6 +1834,7 @@ impl Elaborator {
         }
         log.results = checker.results.get();
         log.no_values_of = inputs.without_values(&plans);
+        log.few_values_of = inputs.with_few_values(&plans).filter(|_| !exhaustive);
         let (mut input, mut fast, phase) = found?;
         log.found_by = Some(phase);
         // That there is such an input is all that is asked.
