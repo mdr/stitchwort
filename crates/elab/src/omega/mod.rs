@@ -53,13 +53,13 @@
 //! computes to exactly the source: a number is `NLit`, `k + x` (what `Succ`
 //! makes) is `NSucc` or `NAdd (NLit k)`, a stuck `a + b` is `NAdd`, `x * k`
 //! is `MulRight`, and `k * x` is `MulLeft k x`,
-//! left folded as the call when `x` is a variable (`native::folds_mul`) and
+//! left folded as the call when `x` is stuck (`native::folds_mul`) and
 //! otherwise computed to `x + (x + … + 0)`, whose copies are found by
 //! reading them back with calls folded, also when `x` is a sum, so `x` is
-//! quoted once. Past [`MUL_LEFT_LIMIT`] a computed `k * x` is the copies
-//! past the limit as sums around `MulLeft limit x`, and a folded one is
-//! refused, to be read turned round where nothing else is left
-//! (`multiples.rs`). `a - b`, `Nat.max a b` and
+//! quoted once. Past [`MUL_LEFT_LIMIT`] a `k * x` is the copies
+//! past the limit as sums around `MulLeft limit x`; for a variable `x`, or
+//! where those are too many, it is refused, to be read turned round where
+//! nothing else is left (`multiples.rs`). `a - b`, `Nat.max a b` and
 //! `Nat.min a b` (stage 2) are atoms with an operation fact saying what
 //! they are (`FSub`/`FMax`/`FMin`, proved by `byComputing` since the environment
 //! holds the atom's own term), whose rows always hold and whose two cases

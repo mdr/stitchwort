@@ -257,6 +257,83 @@ fn a_multiple_of_a_sum_is_the_sum_of_the_multiples() {
     });
 }
 
+/// `k * x` stays folded for an `x` stuck on anything (`native::folds_mul`,
+/// SW-9455), and equals what it equalled as a sum, by R3 and R4 too: `1 * x`
+/// is `x`, and a product as a sum's second summand is read through where
+/// that computes. With each evaluator, natives on (folded) and off (a sum).
+#[test]
+fn a_multiple_of_something_stuck_equals_its_sum() {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        let g = &mut session.elab.kernel;
+        let (add, sub, mul) = {
+            let def = |b: Builtin| g.env.registry().def(b).expect("bound");
+            (def(Builtin::Add), def(Builtin::Sub), def(Builtin::Mul))
+        };
+        let apply = |f: DefId, a: Term, b: Term| Term::app(Term::app(Term::Def(f), a), b);
+        let plus = |a: Term, b: Term| apply(add, a, b);
+        let times = |k: u64, x: Term| apply(mul, num(k), x);
+        let (x, y) = (|| Term::Var(1), || Term::Var(0));
+        let env = [Value::var(0), Value::var(1)];
+        // A variable, then stuck calls: a product, a difference, a sum, and a
+        // multiple, which is folded itself.
+        let factors = [
+            x(),
+            apply(mul, x(), y()),
+            apply(sub, x(), y()),
+            plus(x(), y()),
+            times(2, apply(sub, x(), y())),
+        ];
+        for t in &factors {
+            let t = || t.clone();
+            let three = || plus(t(), plus(t(), t()));
+            // Each pair, and whether it is equal.
+            let pairs = [
+                (times(0, t()), num(0), true),
+                (times(1, t()), t(), true),
+                (times(3, t()), three(), true),
+                (times(3, t()), plus(t(), times(2, t())), true),
+                (
+                    times(3, plus(t(), num(1))),
+                    plus(num(3), times(3, t())),
+                    true,
+                ),
+                (plus(times(3, t()), num(2)), plus(num(2), three()), true),
+                (plus(y(), times(3, t())), plus(y(), three()), true),
+                (
+                    times(2, times(2, t())),
+                    plus(times(2, t()), times(2, t())),
+                    true,
+                ),
+                (times(3, t()), times(2, t()), false),
+                (times(3, t()), num(3), false),
+                (times(3, t()), plus(t(), num(3)), false),
+                (plus(y(), times(3, t())), plus(y(), times(2, t())), false),
+            ];
+            for (a, b, equal) in &pairs {
+                let mut made = Vec::new();
+                in_every_mode(g, &env, 2, &[a, b], |g, v, evaluator, natives| {
+                    for (v, w) in [(&v[0], &v[1]), (&v[1], &v[0])] {
+                        assert_eq!(
+                            conv(&g.ev(), 2, v, w, evaluator),
+                            *equal,
+                            "{a:?} and {b:?}, {evaluator:?}, natives {natives}"
+                        );
+                    }
+                    made.extend([(0, v[0].clone()), (1, v[1].clone())]);
+                });
+                // Across the modes: what was a sum and is now the call.
+                for (i, v) in &made {
+                    for (j, w) in &made {
+                        let same = conv(&g.ev(), 2, v, w, Evaluator::Machine);
+                        assert_eq!(same, *equal || i == j, "{a:?} and {b:?} across modes");
+                    }
+                }
+            }
+        }
+    });
+}
+
 /// Sums stuck on their first argument compute on their second, to the same
 /// value with each evaluator, natives on and off; and a sum stuck on both
 /// stays stuck. `x` and `y` are variables (levels 0 and 1).
@@ -734,6 +811,49 @@ fn a_long_chain_through_rule_e_takes_constant_stack() {
             ),
         );
         assert!(ok.is_ok(), "{ok:?}");
+    });
+}
+
+/// Nests of folded products thousands deep (SW-9455), of products only, with
+/// a sum at each level, and each level a call folded by name: a `case` on one
+/// and a comparison of two take constant stack, and few enough steps to be
+/// done at all. A statement about two that differ is refused, not given up.
+/// (The two chains of sums are one definition's. Two definitions' the unifier
+/// compares on the Rust stack, guarded, about 16,000 deep in the CLI's; so it
+/// does chains of `x + x * _`, with no number in them.)
+#[test]
+fn a_long_nest_of_folded_products_takes_constant_stack() {
+    const SMALL: usize = 4 << 20;
+    with_stack(SMALL, || {
+        let mut session = Session::for_stack(SMALL);
+        let nests = "import Std (Nat)\n\n\
+             def isZero (n: Nat): Bool := match n with\n  | Zero => True\n  | Succ _ => False\n\n\
+             def rep: Nat → Nat → Nat\n  | Zero, x => x\n  | Succ k, x => 2 * rep k x\n\n\
+             def rep2: Nat → Nat → Nat\n  | Zero, x => x\n  | Succ k, x => 2 * rep2 k x\n\n\
+             def alt: Nat → Nat → Nat\n  | Zero, x => x\n  | Succ k, x => x + 3 * alt k x\n\n\
+             def folded (n: Nat) (x: Nat): Nat\n    decreasing n\n:=\n  match n with\n    \
+             | Zero => x\n    | Succ k => 3 * folded k x\n\n";
+        let ok = session.load(
+            "nests.sw",
+            &format!(
+                "{nests}\
+                 theorem same (x: Nat): rep 20000 (x * x) = rep2 20000 (x * x) := byComputing\n\n\
+                 theorem read (x: Nat): isZero (rep 20000 (x * x)) = isZero (rep2 20000 (x * x)) := byComputing\n\n\
+                 theorem sums (x: Nat): isZero (alt 20000 (x * x)) = isZero (x * x + 3 * alt 19999 (x * x)) := byComputing\n\n\
+                 theorem calls (x: Nat): isZero (folded 2000 (x * x)) = isZero (3 * folded 1999 (x * x)) := byComputing\n"
+            ),
+        );
+        assert!(ok.is_ok(), "{ok:?}");
+        let mut session = Session::for_stack(SMALL);
+        let wrong = session.load(
+            "nests.sw",
+            &format!(
+                "{nests}\
+                 theorem wrong (x y: Nat): rep 200 (x * x) = rep2 200 (y * y) := byComputing\n"
+            ),
+        );
+        let wrong = format!("{:?}", wrong.expect_err("they differ"));
+        assert!(wrong.contains("E-REFL"), "{wrong}");
     });
 }
 

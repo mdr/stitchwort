@@ -2445,7 +2445,7 @@ impl crate::queue::Check for NumberGroup {
             &t,
             decider,
         )?;
-        Built { term }.resume(cx)
+        Ok(crate::queue::Resumed::Done(term))
     }
 
     fn default_priority(&self) -> Option<crate::queue::Priority> {
@@ -2487,63 +2487,6 @@ impl crate::queue::Check for NumberGroup {
         }
         Ok(true)
     }
-}
-
-/// A [`NumberGroup`] that is built, and waits again for an operand whose
-/// number isn't known yet ([`multiple_waits`]).
-struct Built {
-    term: Term,
-}
-
-impl crate::queue::Check for Built {
-    fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
-        Ok(match multiple_waits(cx, &self.term)? {
-            Some(blocker) => crate::queue::Resumed::WaitingAs(
-                crate::queue::on(blocker),
-                Rc::new(Built {
-                    term: self.term.clone(),
-                }),
-            ),
-            None => crate::queue::Resumed::Done(self.term.clone()),
-        })
-    }
-}
-
-/// The least `k` for which `k * x` isn't computed while `x` is unknown.
-const LARGE_MULTIPLE: u32 = 1 << 12;
-
-/// The unfilled placeholder in the second factor of a product in `term` whose
-/// first is a number of [`LARGE_MULTIPLE`] or more, if there is one. `k * x`
-/// is defined by taking 1 from `k` at a time, so with `x` unknown its value
-/// takes `k` steps and ends in a chain of `k` sums: `(2.pow 64 - 1) * (2.pow
-/// 64 - 1)` where only the first `2.pow 64` is known yet has none. Once `x` is
-/// a number, it is one multiplication.
-fn multiple_waits(cx: &Ctx, term: &Term) -> Result<Option<usize>> {
-    use stitchwort_core::native::Native;
-    if crate::queue::unfilled_in_term(cx, term)?.is_none() {
-        return Ok(None);
-    }
-    let g = cx.g();
-    let products: Vec<(&Term, &Term)> = (term.subterms())
-        .filter_map(|(t, under)| match (t.spine(), under) {
-            ((Term::Def(f), args), 0) if g.env.builtins().native(*f) == Some(Native::Mul) => {
-                let [a, b] = args[..] else { return None };
-                Some((a, b))
-            }
-            _ => None,
-        })
-        .collect();
-    // From the innermost: to ask for the value of a factor that waits itself
-    // is what this is to avoid.
-    for (a, b) in products.into_iter().rev() {
-        if let Some(blocker) = crate::queue::unfilled_in_term(cx, b)?
-            && let Value::Nat(k) = force(&g, cx.eval(a)?)?
-            && *k >= BigUint::from(LARGE_MULTIPLE)
-        {
-            return Ok(Some(blocker));
-        }
-    }
-    Ok(None)
 }
 
 /// The type of a group built at an unknown type (K4), waiting to be said:

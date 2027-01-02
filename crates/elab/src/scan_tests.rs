@@ -1641,3 +1641,180 @@ fn no_code_or_message_text_decisions() {
         problems.join("\n")
     );
 }
+
+/// What evaluates a program's term, and so may run out.
+const EVALUATES: &[&str] = &[
+    "apply",
+    "conv",
+    "conv_now",
+    "eval",
+    "force",
+    "force_solved",
+    "infer",
+    "quote_as_written",
+    "quote_as_written_shown",
+    "quote_at_most",
+    "quote_folded",
+    "quote_internal",
+    "quote_or_written",
+    "quote_unfolded",
+    "read_back",
+    "unfold_folded",
+    "unfold_once",
+];
+
+/// What goes on without an error that an evaluation gave.
+const DROPS: &[&str] = &[".ok()", ".unwrap_or", ".is_ok"];
+
+/// How many evaluations each file has whose error is dropped where they are
+/// made ([`dropped_evaluations`]). Most only say more in an error's notes, and
+/// the error ends the attempt they are in; a few are bounded by what calls them.
+/// None is known to refuse a right program, but each could come to. So these
+/// counts only go down: a new one is made a guess ([`crate::guess`]).
+const DROPPED_EVALUATIONS: &[(&str, usize)] = &[
+    ("arm_display.rs", 12),
+    ("arrow_bind.rs", 8),
+    ("assume.rs", 4),
+    ("auto.rs", 1),
+    ("calc.rs", 3),
+    ("case_path.rs", 6),
+    ("cases.rs", 2),
+    ("check.rs", 1),
+    ("check/apply.rs", 3),
+    ("check/checking.rs", 6),
+    ("check/compare.rs", 1),
+    ("check/ctx.rs", 3),
+    ("check/infer.rs", 4),
+    ("check/messages.rs", 34),
+    ("check/transport.rs", 5),
+    ("closing.rs", 1),
+    ("counterexample/functions.rs", 14),
+    ("counterexample/inputs.rs", 22),
+    ("counterexample/inputs/narrow.rs", 16),
+    ("counterexample/mod.rs", 13),
+    ("data_auto.rs", 3),
+    ("decreasing.rs", 4),
+    ("defaults.rs", 4),
+    ("derive.rs", 1),
+    ("dot.rs", 5),
+    ("effects.rs", 4),
+    ("facts.rs", 1),
+    ("false_part.rs", 1),
+    ("field_value.rs", 2),
+    ("goals.rs", 4),
+    ("induct_match.rs", 6),
+    ("interfaces.rs", 11),
+    ("library.rs", 1),
+    ("lift.rs", 1),
+    ("lint.rs", 1),
+    ("lint_spec_shape.rs", 1),
+    ("lint_unused_ability.rs", 1),
+    ("membership.rs", 4),
+    ("missing.rs", 1),
+    ("named.rs", 1),
+    ("omega/explain.rs", 3),
+    ("probe.rs", 1),
+    ("record_difference.rs", 1),
+    ("reify.rs", 3),
+    ("rewrite.rs", 16),
+    ("rewrite/repeatedly.rs", 1),
+    ("ring.rs", 2),
+    ("search.rs", 9),
+    ("shown.rs", 2),
+    ("signature_types.rs", 4),
+    ("time.rs", 3),
+    ("type_arguments.rs", 1),
+    ("walk/mod.rs", 1),
+];
+
+/// The evaluations in `source` whose error is dropped where they are made
+/// (`force(..).ok()`, `let Ok(v) = cx.eval(..)`), each as its line. One made
+/// through `guess` isn't one of them, and one whose result is kept in a
+/// variable first isn't followed.
+fn dropped_evaluations(source: &str) -> Vec<String> {
+    let code: String = (source.split("\n#[cfg(test)]").next().unwrap_or_default())
+        .lines()
+        .map(|line| strip_comment(line) + "\n")
+        .collect();
+    let mut found = Vec::new();
+    for (open, _) in code.match_indices('(') {
+        let before = &code[..open];
+        let name = before
+            .rsplit(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .next()
+            .unwrap_or_default();
+        if !EVALUATES.contains(&name) || before.ends_with(&format!("fn {name}")) {
+            continue;
+        }
+        let mut depth = 0i32;
+        let close = code[open..].char_indices().find(|(_, c)| {
+            depth += i32::from(*c == '(') - i32::from(*c == ')');
+            depth == 0
+        });
+        let Some((close, _)) = close else { continue };
+        let after = code[open + close + 1..].trim_start();
+        let in_path = |c: char| c.is_alphanumeric() || "_.:&".contains(c);
+        let assigned = before.trim_end_matches(in_path).trim_end();
+        let pattern = assigned
+            .strip_suffix('=')
+            .and_then(|pattern| Some(&pattern[pattern.rfind("let ")? + 4..]))
+            .is_some_and(|pattern| pattern.starts_with("Ok(") && !pattern.contains([';', '{']));
+        if pattern || DROPS.iter().any(|drop| after.starts_with(drop)) {
+            let start = code[..open].rfind('\n').map_or(0, |at| at + 1);
+            let line = code[start..].lines().next().unwrap_or_default();
+            found.push(line.trim().to_string());
+        }
+    }
+    found
+}
+
+/// An evaluation whose error is dropped is made as a guess, since the error is
+/// not all there is to drop: the operation stays run out, and an innocent step
+/// after it is refused (SW-9443, SW-9456).
+#[test]
+fn an_evaluation_whose_error_is_dropped_is_a_guess() {
+    let dropped = |source: &str| dropped_evaluations(source).len();
+    assert_eq!(dropped("let v = force(&g, ty.clone()).ok()?;"), 1);
+    assert_eq!(dropped("if conv(&g, n, a, b)\n    .unwrap_or(false)\n{"), 1);
+    assert_eq!(dropped("let Ok(v) = cx.eval(&term) else { return };"), 1);
+    assert_eq!(
+        dropped("if let Ok(Value::Eq(_, l, _)) = value::force(&g, ty) {"),
+        1
+    );
+    assert_eq!(dropped("let v = force(&g, ty.clone())?;"), 0);
+    assert_eq!(
+        dropped("let t = cx.guess(|| cx.quote_folded(ty)).ok()?;"),
+        0
+    );
+    assert_eq!(dropped("// force(&g, ty).ok()"), 0);
+
+    let src = workspace_root().join("crates/elab/src");
+    let mut files = BTreeSet::new();
+    collect_rs(&src, &mut files);
+    let mut problems = Vec::new();
+    for path in &files {
+        let rel = path.strip_prefix(&src).unwrap().to_string_lossy();
+        let rel = rel.replace('\\', "/");
+        if is_test_file(&rel) {
+            continue;
+        }
+        let found = dropped_evaluations(&fs::read_to_string(path).unwrap());
+        let known = (DROPPED_EVALUATIONS.iter())
+            .find(|(file, _)| *file == rel)
+            .map_or(0, |(_, count)| *count);
+        if found.len() != known {
+            problems.push(format!(
+                "(\"{rel}\", {}), not {known}:\n    {}",
+                found.len(),
+                found.join("\n    ")
+            ));
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "evaluations whose error is dropped, which leaves the operation run out: make a new one \
+         a guess (`crate::guess`), and lower the count in DROPPED_EVALUATIONS where there are \
+         fewer\n{}",
+        problems.join("\n")
+    );
+}

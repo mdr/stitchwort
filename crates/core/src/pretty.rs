@@ -35,7 +35,8 @@ impl HasBudget for Ev<'_> {
 /// an update helper reaches `Term::shift`.
 fn with_operation<T>(g: &Ev, f: impl FnOnce() -> T) -> T {
     let mut g = g;
-    within(&mut g, |_| f())
+    // What can't be printed is `…`: whoever asked for it goes on.
+    within(&mut g, |g| g.machine.budget.guess_shown(f))
 }
 
 /// A declaration a printed name stands for.
@@ -335,7 +336,9 @@ pub fn term_with_cases(g: &Ev, names: &[Name], term: &Term) -> String {
 /// Prints all of `term`, or fails if part of it is nested too deeply to
 /// print: for showing a result, where `…` would hide part of it.
 pub fn term_in_full(g: &Ev, names: &[Name], term: &Term) -> Result<String> {
-    with_operation(g, || {
+    // Not a guess: whoever asks is told that it can't be.
+    let mut g = g;
+    within(&mut g, |g| {
         let mut names = names.to_vec();
         let printer = Printer::new(g, None);
         let text = printer.print(&mut names, term, Prec::Arrow);

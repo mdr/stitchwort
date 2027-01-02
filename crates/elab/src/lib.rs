@@ -96,6 +96,7 @@ mod evaluated;
 mod families;
 mod field_value;
 mod goals;
+mod guess;
 mod guessed_links;
 mod hidden_copies;
 mod hidden_use;
@@ -4595,10 +4596,14 @@ impl Elaborator {
     /// rule never makes a body fail that checks without it. One retry for
     /// the whole body, as [`Self::settle_retried`]'s, and the rule is on
     /// nowhere else.
+    ///
+    /// Neither is made where what the body failed for had nothing to do with the
+    /// rule ([`Self::fails_without`]).
     fn variables_retried<T>(
         &mut self,
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
+        let before = (known_arms::steps(self), self.before_rules());
         let outer_plans = self.decl.variable_plans.replace(0);
         let outer_on = self.decl.variable_propagation.replace(true);
         let warnings = self.unit.warnings.len();
@@ -4617,6 +4622,11 @@ impl Elaborator {
                 return first;
             }
         };
+        if self.fails_without(known_arms::Rule::Variables, &before.1) {
+            self.decl.variable_propagation.set(outer_on);
+            known_arms::count_again(self, before.0);
+            return Err(first_error);
+        }
         let outer_part = self.failed_part_retrying(&first_error, branch_errors);
         // Pending since `attempt`'s first `clear_metas`, so all its own.
         self.drop_goals_since(0);
@@ -4687,6 +4697,7 @@ impl Elaborator {
             self.decl.settled.replace(outer);
             return result;
         }
+        let before = (known_arms::steps(self), self.before_rules());
         let outer = self.decl.settled.take();
         let outer_settling = self.decl.settling.replace(true);
         let warnings = self.unit.warnings.len();
@@ -4711,6 +4722,11 @@ impl Elaborator {
             }
             self.decl.settling.set(outer_settling);
             return Err(e);
+        }
+        if self.fails_without(known_arms::Rule::Settling, &before.1) {
+            self.decl.settling.set(outer_settling);
+            known_arms::count_again(self, before.0);
+            return Err(settle_note(e, &settled));
         }
         let outer_part = self.failed_part_retrying(&e, branch_errors);
         // Pending since `attempt`'s first `clear_metas`, so all its own.
@@ -4754,6 +4770,19 @@ impl Elaborator {
             }
             again => again,
         }
+    }
+
+    fn before_rules(&self) -> known_arms::BeforeRules {
+        let met_unjudged = self.decl.further.met_unjudged();
+        (self.decl.known_arms).before_rules(self.begins_with(), met_unjudged)
+    }
+
+    /// Whether the body, which has failed since `before`, would only fail as it
+    /// did if it were checked now without `rule`
+    /// ([`known_arms::KnownArms::fails_without`]).
+    fn fails_without(&self, rule: known_arms::Rule, before: &known_arms::BeforeRules) -> bool {
+        let met_unjudged = self.decl.further.met_unjudged();
+        (self.decl.known_arms).fails_without(rule, before, &self.begins_with(), met_unjudged)
     }
 
     /// Whether another way to check a body that failed with `e` waits for the
@@ -9407,7 +9436,9 @@ fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Res
     let outer = enter_walk(cx);
     let _made_up = check::made_up::where_open(cx, goal);
     let noted = cx.e.attempt.branch_errors.borrow().len();
+    let walk = known_arms::walk_began(cx);
     let mut result = check_tree(cx, tree, goal);
+    known_arms::walk_ended(cx, walk, result.is_err());
     if result.is_err() {
         both_branches::note_by_another(cx, goal);
     }
@@ -9516,6 +9547,27 @@ fn branch_failed(cx: &Ctx, error: Diagnostic, failed: &mut Vec<Diagnostic>) -> R
     Ok(())
 }
 
+/// Whether the branches after one that failed needn't be checked: the `match` is
+/// undone and made another way ([`known_arms::KnownArms::failure_undone`]), which
+/// checks them all, and nobody reads what this way says of them. Checked here
+/// too, the right ones cost most of a refusal: a wrong first arm of a `match`
+/// that is made fourteen times had all below the other arm checked as often
+/// (SW-9470).
+///
+/// Nothing is refused for it. The branch that failed would fail again in any
+/// other check of the body that differs only by a rule which had nothing to do
+/// in it or before it; and what it noted for those checks is noted.
+///
+/// Not where the type of the `match` is unknown, which a later branch may say,
+/// nor where one failed with a certain error, after which there is no other way:
+/// then what this one says is reported.
+fn others_unread(cx: &Ctx, failed: &[Diagnostic]) -> bool {
+    !failed.is_empty()
+        && !failed.iter().any(Diagnostic::is_certain)
+        && cx.e.decl.known_arms.failure_undone()
+        && !cx.e.decl.failed_arms.borrow().type_open
+}
+
 /// Fails with one failed branch's error ([`crate::undo::first_failed`]),
 /// leaving the others (those not already reported at the same place) for the
 /// definition to report after it (`Elaborator::branch_errors`).
@@ -9579,8 +9631,11 @@ fn check_leaf_in(
     }
     let open = enter_leaf(cx, tree, goal, guarded, texts_bound)?;
     let rhs = rhs.expect("enter_leaf refuses an arm without a right-hand side");
-    let failed = failed_before(cx, tree).or_else(|| known_to_fail(cx, tree, goal, guarded));
-    if let Some(error) = failed {
+    if let Some(error) = failed_before(cx, tree) {
+        return leave_leaf(cx, tree, open, Err(error));
+    }
+    if let Some(error) = known_to_fail(cx, tree, goal, guarded) {
+        known_arms::walked(cx, &open.began, true, guarded);
         return leave_leaf(cx, tree, open, Err(error));
     }
     let open_type = type_open(cx, goal)?;
@@ -9641,6 +9696,7 @@ fn leaf_checked(
     if let Ok(term) = &result {
         work_counts::arguments_left(leaf_types::arguments_left(cx, term));
     }
+    known_arms::walked(cx, &open.began, result.is_err(), open_type || guarded);
     let result = note_leaf(cx, tree, goal, open_type, split, result);
     if let Err(error) = &result
         && !split
@@ -11179,6 +11235,9 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
         if let Err(stop) = leave_branch(cx, entry, result, &mut checked) {
             return Err(branches_after_stop(cx, *x, branches, &split, c + 1, stop));
         }
+        if others_unread(cx, &checked.failed) {
+            break;
+        }
     }
     branches_checked(cx, *x, *span, split.d, checked)
 }
@@ -11742,8 +11801,14 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
                             let next = arm_index + 1;
                             return Err(numbers_after_stop(cx, numbers, goal, split, next, stop));
                         }
+                        if others_unread(cx, &failed) {
+                            break;
+                        }
                     }
                 }
+            }
+            if others_unread(cx, &failed) {
+                report_failed_branches(cx, std::mem::take(&mut failed))?;
             }
             // The variable as the default arm shows it: `n✝` unless that arm
             // names it.

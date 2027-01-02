@@ -7,7 +7,7 @@ expression: output
     │
  13 │     (List.permSym _ _ (List.sortOnPerm xs (x => x.fst)))
     │      ────────────────────────┬───────────────────────  
-    │                              ╰───────────────────────── expected `List (Nat, Nat)`, but this has type `xs.Perm (xs.sortOn (x => x.fst))`
+    │                              ╰───────────────────────── expected `List (Nat, Nat)`, but `List.permSym` gives a proof
     │ 
     │ Note: this statement is false; a counterexample:
     │         xs = []

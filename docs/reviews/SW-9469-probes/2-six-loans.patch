@@ -1,0 +1,12 @@
+diff -ru a/Lending/Service.sw b/Lending/Service.sw
+--- a/Lending/Service.sw	2027-01-02 15:56:01.792600000 +0000
++++ b/Lending/Service.sw	2027-01-02 15:56:01.810164553 +0000
+@@ -64,7 +64,7 @@
+       | None =>
+         let Some borrower := (memberById asked.member).first.fetch else notFound "member"
+         if !(bookById asked.book).any.fetch then notFound "book"
+-        if (outTo asked.member).total Sql.count |> .fetch ≥ borrower.mostLoans then
++        if (outTo asked.member).total Sql.count |> .fetch > borrower.mostLoans then
+           refusal TooManyLoans "a member may have ${borrower.mostLoans} loans at a time"
+         else
+           match chosen asked with

@@ -32,7 +32,7 @@
 //! here it keeps the one written, and so says no more than that.
 
 use stitchwort_core::value::{apply_icit, eval, force};
-use stitchwort_core::{DataId, DefId, Icit, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term, Value};
 use stitchwort_syntax::ast::Expr;
 
 use crate::Global;
@@ -251,6 +251,36 @@ fn applied(
         take(variable.clone(), icit)?;
         ty = cod.apply(g, variable)?;
     }
+}
+
+/// The explicit parameters of the definition `id` after its first `given`, up to
+/// the first whose type its signature doesn't say to be a data type: none if
+/// that is the next one. By name, and a proposition is no data type here.
+pub(crate) fn data_before(cx: &Ctx, id: DefId, given: usize) -> Vec<Name> {
+    let _unnoted = cx.metas().unnoted();
+    (cx.g().machine.budget)
+        .aside(crate::assume::side_limits(), || {
+            let g = &cx.g();
+            let mut names = Vec::new();
+            let Some((mut ty, mut level)) =
+                applied(cx, g.def(id).ty_value().clone(), 0, given, |_, _| Ok(())).ok()?
+            else {
+                return Some(names);
+            };
+            while let Value::Pi(x, icit, dom, cod, _) = force(g, ty).ok()? {
+                if !icit.is_implicit() {
+                    match force(g, (*dom).clone()).ok()? {
+                        Value::Data(d, _) if !ProofMark::of_sort(g.data(d).sort()).is_proof() => {}
+                        _ => break,
+                    }
+                    names.push(x.clone());
+                }
+                ty = cod.apply(g, Value::var_unmarked(level)).ok()?;
+                level += 1;
+            }
+            Some(names)
+        })
+        .unwrap_or_default()
 }
 
 /// The head of a call, without brackets, and how many arguments it has:

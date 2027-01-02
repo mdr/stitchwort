@@ -42,13 +42,11 @@ expression: output
     │ 
  21 │   | False => n
     │              ┬  
-    │              ╰── expected `Says (busy n (m + 5)) n`, but this has type `Nat`
+    │              ╰── expected `if busy n (m + 5) then n = n else Fine n`, but this has type `Nat`
     │ 
-    │ Note 1: `Says (busy n (m + 5)) n` is `if busy n (m + 5) then n = n else Fine n`
+    │ Note 1: `Fine` is opaque, so its body isn't used here
     │ 
-    │ Note 2: `Fine` is opaque, so its body isn't used here
-    │ 
-    │ Note 3: add `unfolding Fine` after this declaration's signature, or rewrite with `Fine.unfold`
+    │ Note 2: add `unfolding Fine` after this declaration's signature, or rewrite with `Fine.unfold`
 ────╯
 [E-UNKNOWN-NAME] Error: unknown name `nosuch`
     ╭─[ reject/match-near-unknown-names.sw:25:13 ]

@@ -217,7 +217,7 @@ fn charge_copies(g: &Ev, copies: &[(usize, Vec<(usize, usize)>)], spine: &[Elim]
         };
         let mut value = Some(force(g, arg.clone())?);
         for &(c, j) in path {
-            value = match unfold_folded(g, value.take().expect("a value"))? {
+            value = match unfold_folded(g, value.take().expect("a value"), false)? {
                 Value::Ctor(_, c2, fields) if c2 == c && j < fields.len() => {
                     Some(force(g, fields[j].clone())?)
                 }
@@ -228,7 +228,7 @@ fn charge_copies(g: &Ev, copies: &[(usize, Vec<(usize, usize)>)], spine: &[Elim]
             }
         }
         if let Some(value) = value
-            && let Value::Ctor(d, 0, fields) = unfold_folded(g, value)?
+            && let Value::Ctor(d, 0, fields) = unfold_folded(g, value, false)?
             && let [list] = &fields[..]
         {
             charge_array_copy(g, d, list)?;
@@ -813,7 +813,7 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
             {
                 eval(g, env, base)?
             } else {
-                match unfold_folded(g, force(g, eval(g, env, proof)?)?)? {
+                match unfold_folded(g, force(g, eval(g, env, proof)?)?, false)? {
                     Value::Refl => eval(g, env, base)?,
                     Value::Neutral(head, mut spine) => {
                         spine.push(Elim::J {
@@ -865,7 +865,7 @@ fn ill_typed(g: &Ev, what: &str) -> crate::budget::ResourceError {
 /// field, or the projection stuck on an unknown. Anything else is ill-typed
 /// ([`ill_typed`]).
 fn project(g: &Ev, d: crate::term::DataId, i: usize, value: Value) -> Result<Value> {
-    Ok(match unfold_folded(g, force(g, value)?)? {
+    Ok(match unfold_folded(g, force(g, value)?, false)? {
         Value::Ctor(d2, 0, fields) if d2 == d && i < fields.len() => {
             charge_array_copy(g, d, &fields[i])?;
             fields[i].clone()
@@ -909,7 +909,7 @@ fn apply_spine(g: &Ev, mut value: Value, spine: &[Elim]) -> Result<Value> {
     for elim in spine {
         value = match elim {
             Elim::App(arg, icit) => apply_icit(g, value, arg.clone(), *icit)?,
-            Elim::J { base, ends, .. } => match unfold_folded(g, force(g, value)?)? {
+            Elim::J { base, ends, .. } => match unfold_folded(g, force(g, value)?, false)? {
                 Value::Refl => (**base).clone(),
                 Value::Neutral(..) if matches!(ends, Some(e) if ends_equal(g, e)?) => {
                     (**base).clone()
@@ -1116,6 +1116,10 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
                 let (k2, base) = native::view_with(g, &rest, force)?;
                 return Ok(native::from_view(k + k2, base));
             }
+            Some(native::Outcome::TimesStuck { k, product }) => {
+                let read = reread_sum(g, &product)?;
+                return Ok(native::times_stuck(k, product, read));
+            }
             Some(native::Outcome::AddStuck { k, m, n }) => {
                 return native::add_stuck(g, id, k, m, n, force);
             }
@@ -1126,7 +1130,6 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
     if let Some(body) = def.body.as_ref().map(|body| counted_body(g, def, body))
         && def.arity == spine.len()
         && !folds(g, id)
-        && !folds_mul(g, id, &spine)
     {
         let args: Option<Vec<Value>> = spine
             .iter()
@@ -1188,7 +1191,7 @@ fn folded_numbers_read(g: &Ev, op: native::Native, mut spine: Vec<Elim>) -> Resu
         if !is_folded(g, &head) {
             break;
         }
-        let unfolded = force(g, unfold_folded(g, head)?)?;
+        let unfolded = force(g, unfold_folded(g, head, false)?)?;
         if !native::number_head(g, &unfolded) {
             break;
         }
@@ -1233,8 +1236,15 @@ fn is_folded(g: &Ev, value: &Value) -> bool {
 
 /// A dictionary left folded (or a definition folded on a
 /// `Quot.lift`), unfolded (repeatedly) for a `case` or `J` to take it apart,
-/// or a comparison; anything else as it is.
-fn unfold_folded(g: &Ev, value: Value) -> Result<Value> {
+/// or a comparison; anything else as it is. A folded product
+/// (`native::folds_mul`) is as rule E reads it, and not unfolded, but when
+/// `comparing` it with what is no product by the same number: then it is
+/// unfolded one step.
+fn unfold_folded(g: &Ev, value: Value, comparing: bool) -> Result<Value> {
+    let product = native::is_folded_mul(g, &value);
+    if product && !comparing {
+        return Ok(reread_sum(g, &value)?.unwrap_or(value));
+    }
     if let Value::Neutral(Head::Def(id), spine) = &value
         && (folds(g, *id) || folds_on_lift(g, *id) || folds_mul(g, *id, spine))
         && spine.len() == g.def(*id).arity
@@ -1258,7 +1268,11 @@ fn unfold_folded(g: &Ev, value: Value) -> Result<Value> {
                 Vec::new(),
             )?
         {
-            return unfold_folded(g, force(g, next)?);
+            let next = force(g, next)?;
+            return match product {
+                true => Ok(next),
+                false => unfold_folded(g, next, false),
+            };
         }
     }
     Ok(value)
@@ -1286,7 +1300,7 @@ fn unfold_folded_head(g: &Ev, value: &Value) -> Result<Option<Value>> {
         return Ok(None);
     }
     let call = Value::Neutral(Head::Def(*id), spine[..arity].iter().cloned().collect());
-    let unfolded = unfold_folded(g, call.clone())?;
+    let unfolded = unfold_folded(g, call.clone(), false)?;
     if matches!((&call, &unfolded), (Value::Neutral(Head::Def(i1), s1), Value::Neutral(Head::Def(i2), s2))
         if i1 == i2 && s1.ptr_eq(s2))
     {
@@ -1298,9 +1312,9 @@ fn unfold_folded_head(g: &Ev, value: &Value) -> Result<Option<Value>> {
 /// A `case`'s scrutinee with its head computed: folded calls unfolded, and
 /// a stuck `m + n` read by R3 and R4 through a folded `n` (G2).
 fn scrutinee(g: &Ev, value: Value) -> Result<Value> {
-    let value = unfold_folded(g, force(g, value)?)?;
+    let value = unfold_folded(g, force(g, value)?, false)?;
     Ok(match reread_sum(g, &value)? {
-        Some(value) => unfold_folded(g, force(g, value)?)?,
+        Some(value) => unfold_folded(g, force(g, value)?, false)?,
         None => value,
     })
 }
@@ -1319,7 +1333,7 @@ fn reread_sum(g: &Ev, value: &Value) -> Result<Option<Value>> {
             if !is_folded(g, x) {
                 return Ok(None);
             }
-            let x2 = unfold_folded(g, x.clone())?;
+            let x2 = unfold_folded(g, x.clone(), false)?;
             Ok(match (x, &x2) {
                 (Value::Neutral(Head::Def(i1), s1), Value::Neutral(Head::Def(i2), s2))
                     if i1 == i2 && s1.ptr_eq(s2) =>
@@ -1338,7 +1352,7 @@ fn reread_sum(g: &Ev, value: &Value) -> Result<Option<Value>> {
 /// recursion keeps a small one.
 #[inline(never)]
 fn number_view(g: &Ev, value: &Value) -> Result<(num_bigint::BigUint, Option<Value>)> {
-    let value = unfold_folded(g, force(g, value.clone())?)?;
+    let value = unfold_folded(g, force(g, value.clone())?, false)?;
     let (k, base) = native::view_with(g, &value, force)?;
     match base
         .as_ref()
@@ -1593,7 +1607,7 @@ fn wrapped_lift_leaf(g: &Ev, env: &[Value], leaf: &Term) -> Result<Option<Value>
         let Term::Quot(QuotForm::Lift, args, _, _) = fields[i].strip_loc() else {
             unreachable!("checked by next_wrapped_lift")
         };
-        let q = unfold_folded(g, force(g, eval(g, env, &args[5])?)?)?;
+        let q = unfold_folded(g, force(g, eval(g, env, &args[5])?)?, false)?;
         if quot_mk_rep(&q).is_none() {
             return Ok(None);
         }
@@ -1637,7 +1651,7 @@ fn lift(
     env: &[Value],
     args: &[std::rc::Rc<Term>],
 ) -> Result<std::result::Result<Value, Value>> {
-    let q = unfold_folded(g, force(g, eval(g, env, &args[5])?)?)?;
+    let q = unfold_folded(g, force(g, eval(g, env, &args[5])?)?, false)?;
     Ok(match quot_mk_rep(&q) {
         Some(a) => Ok(apply_icit(
             g,
@@ -1891,8 +1905,12 @@ fn conv_in(g: &Ev, level: usize, a: &Value, b: &Value) -> Result<bool> {
         {
             return Ok(true);
         }
-        let a2 = unfold_folded(g, a.clone())?;
-        let b2 = unfold_folded(g, b.clone())?;
+        // Two products by one number differ where their `x`s do.
+        if native::same_multiplier(g, a, b).is_some() {
+            return Ok(false);
+        }
+        let a2 = unfold_folded(g, a.clone(), true)?;
+        let b2 = unfold_folded(g, b.clone(), true)?;
         let moved = |x: &Value, y: &Value| match (x, y) {
             (Value::Neutral(Head::Def(i1), s1), Value::Neutral(Head::Def(i2), s2)) => {
                 !(i1 == i2 && s1.ptr_eq(s2))
@@ -1949,7 +1967,7 @@ fn conv_in(g: &Ev, level: usize, a: &Value, b: &Value) -> Result<bool> {
                 if !is_folded(g, x) {
                     return Ok(false);
                 }
-                let x2 = unfold_folded(g, x.clone())?;
+                let x2 = unfold_folded(g, x.clone(), true)?;
                 match (x, &x2) {
                     (Value::Neutral(Head::Def(i1), s1), Value::Neutral(Head::Def(i2), s2))
                         if i1 == i2 && s1.ptr_eq(s2) =>
@@ -2220,7 +2238,7 @@ fn same_trees(g: &Ev, level: usize, mut a: Tree, mut b: Tree) -> Result<bool> {
                 Term::Case(ix, d, branches) => {
                     // Rule E: the scrutinee's head, a folded call unfolded
                     // and a number split, as `eval_tree` takes it (G1, G3).
-                    let s = unfold_folded(g, force(g, e[e.len() - 1 - ix].clone())?)?;
+                    let s = unfold_folded(g, force(g, e[e.len() - 1 - ix].clone())?, false)?;
                     let split = match &s {
                         Value::Ctor(d2, c, fields) if d2 == d => Some((*c, fields.to_vec())),
                         Value::Nat(_) | Value::NatAdd(..) if Some(*d) == g.env.builtins().nat => {

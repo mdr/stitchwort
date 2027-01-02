@@ -2304,3 +2304,57 @@ a name's end first, and the check takes 1.8 s; with five, 0.67 s, where it took 
 **What is left.** With seven `if`s 421 failures still aren't kept as "an automatic argument can't be compared", and are
 checked again. Which of that note's causes it is wasn't looked at: more than 16 of them waiting outside (`MOST_WAITING`),
 or one whose goal can't be read. And the whole passes are made as before (section 37).
+
+## 39. A wrong arm above a loop of writes, and a theorem where a number goes (2 January 2027)
+
+SW-9470 and SW-9471, from trial 28's service (`docs/reviews/SW-9469-loans`, its mistakes in `SW-9469-probes`). All
+measured with `STITCHWORT_JOBS=2` and the retries traced; steps are of one check of the theorem's body, its passes added.
+
+| Program | right | wrong, before | wrong, after |
+|---|---|---|---|
+| `2-six-loans.patch` (`borrowedKeeps`) | 48 M | 2,030 M | 469 M |
+| `2-wrong-leaf.patch` (`returnedRefuses`) | 18 M | 165 M | 39 M |
+| `failed_arm_cost/below_test.sw`, the test changed | 3.8 M | 25.4 M | 17.0 M |
+| the same, its first arm wrong | 3.8 M | 23.0 M | 6.1 M |
+
+**The causes**, the largest first.
+
+1. *Each way a `match` is made checks all its arms.* Where the goal is a program's run, a `match` is made with its goal
+   folded, then computed, and again with the partial unfold off, and all but the last of these are undone if they fail.
+   The wrong arm was known from the first on (section 11's memo), but the right ones beside it were checked each time:
+   fourteen times in the wrong leaf, about five in each pass of the other.
+2. *Nine passes over the body, none of which helped.* Three in the first check (as it is, without variables checked
+   first, without settling), and the same three twice in the further check, the second time for its propositions. The
+   wrong arm had asked nothing of either
+   rule. Right arms beside it had, so the failure of the whole `match` wasn't known in the pass without the rule
+   (section 37's condition), and the passes were made since *something* in the body had asked.
+3. *The namespace is checked twice.* A worker checks it while others are still being proved, its failure is thrown away,
+   and the check that reports makes it again. The seconds are twice what the steps say. Not changed: see below.
+
+**The mend.** In a way that is undone if it fails, a `match` stops at its first branch that fails (`others_unread`): the way
+after it checks them all, and no one reads what this one says of them. An arm that failed having asked nothing of a rule
+fails without the rule too, and its `match` with it, whatever the other arms asked; so the `match` counts as having asked
+nothing (`known_arms::walked`), unless an arm before it solved an unknown from outside. And where nothing a body failed
+for asked anything of a rule, the pass without it isn't made (`KnownArms::fails_without`). All three only leave out what
+would fail again. Three passes are left of the nine: 199 M, 198 M and 72 M steps. The right proofs' steps are the same to
+within 0.1%.
+
+**What was tried and dropped.** Giving a failure that left other errors beside it in the last way too: the first
+failures have no wording about what is in the goal (`near.rs` leaves it out in a way that is undone), so the refusal told
+twelve errors and not one; kept with the wording they cost more than they saved (472 M a pass). And doing the top
+namespace last among the workers: it begins while others run, so it was still made twice.
+
+**A theorem where a number goes** (SW-9471). `Nat.leTrans (proof) (proof)` without its three numbers checked the first proof
+as a `Nat`. A `cases` in it had a goal with an unknown, and took its whole budget of 20 M steps in each of some sixty
+ways; the error was that budget, at a `cases` that is right. A theorem gives a proof whatever its arguments are, so a call
+of one where a data type is wanted is now refused before its arguments are looked at, with the parameters left out named.
+
+**In seconds**, untraced, the library's checks cached: the six loans 72 (trial 28: 537; the right one 12), the wrong leaf 4
+(24), the three numbers left out 1 (58).
+
+**What is left.** The six loans' first check still makes the pass without variables checked first, 198 M of the 469 M.
+Nothing that failed had asked the rule. But the first pass met a call that can't be judged before it is elaborated
+(`Checks::met_unjudged`) on its way, and the next begins knowing that, which may change a type: so it isn't the same check
+without the rule, and is made. Its right arms are all checked again, since its errors are the ones reported. The worker's failure could be handed to the check
+that reports, which would halve the seconds of any refusal in a namespace that others don't wait for. And each `match`
+still looks for its subject in the goal once for each way.

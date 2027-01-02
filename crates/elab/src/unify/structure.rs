@@ -136,6 +136,11 @@ pub(super) fn forced_rules(
         && !ctor_against_field(&a, &b)
         && !ctor_against_field(&b, &a)
     {
+        // Products by one number: their other factors, in this comparison.
+        if let Some((x, y)) = stitchwort_core::native::same_multiplier(g, &a, &b) {
+            work.push(Task::Values(level, x.clone(), y.clone()));
+            return Ok(Forced::Answer(true));
+        }
         if let (Value::Neutral(Head::Def(i1), s1), Value::Neutral(Head::Def(i2), s2)) = (&a, &b)
             && i1 == i2
             && same_arguments(g, level, s1, s2)?

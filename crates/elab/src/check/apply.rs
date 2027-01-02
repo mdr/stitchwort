@@ -1188,6 +1188,9 @@ pub(super) fn explicit_arg_ready<'a>(
             });
         }
     };
+    if let Some(e) = proof_for_data(cx, &term, value, &dom, named_head)? {
+        return Err(e);
+    }
     // A proof search (`arithmetic`, `cases`, `algebra`, `rewrite`, `byComputing`) is
     // checked last, once the other arguments, the application's
     // own waiting checks, the expected type and the instances
@@ -1297,6 +1300,69 @@ pub(super) fn explicit_arg_ready<'a>(
         as_lambda,
         snapshot,
     })))
+}
+
+/// The error for `value`, a theorem or a call of one, where `head` takes data
+/// of type `dom`, as in `Nat.leTrans (List.sumByLe …) …` with the three numbers
+/// before the proofs left out. A theorem gives a proof whatever its arguments
+/// are, so they aren't looked at: in a wrong place a proof left to `cases`
+/// among them has a goal nothing says, and searching for it took minutes, in
+/// every way of checking the declaration (SW-9471).
+///
+/// Certain where `head` is called by its name (`named_head`) and its signature
+/// says the parameter is of a data type ([`Signed`]): then it is so in all of
+/// them.
+///
+/// [`Signed`]: crate::signature_types::Signed
+#[inline(never)]
+fn proof_for_data(
+    cx: &Ctx,
+    head: &Term,
+    value: &Expr,
+    dom: &Value,
+    named_head: bool,
+) -> Result<Option<Diagnostic>> {
+    use crate::signature_types::{call, data_before, plain_name};
+    if !matches!(value, Expr::Var(_) | Expr::App(..) | Expr::Bracketed(..)) {
+        return Ok(None);
+    }
+    let Value::Data(d, _) = force(&cx.g(), dom.clone())? else {
+        return Ok(None);
+    };
+    if ProofMark::of_sort(cx.g().data(d).sort()).is_proof() {
+        return Ok(None);
+    }
+    let Expr::Var(name) = call(value).0 else {
+        return Ok(None);
+    };
+    let theorem = match plain_name(cx, &name.text)? {
+        Some(Global::Def(id)) if cx.g().def(id).proof() && !cx.e.has_error(id) => id,
+        _ => return Ok(None),
+    };
+    let theorem = cx.e.declared_told(Declaration::Def(theorem));
+    let says = format!("expected `{}`, but `{theorem}` gives a proof", cx.show(dom));
+    let mut e =
+        Diagnostic::error("E-TYPE-MISMATCH", "type mismatch").with_label(value.span(), says);
+    let Some((id, given)) = called_definition(head) else {
+        return Ok(Some(e));
+    };
+    let data = data_before(cx, id, given);
+    if let [_, ..] = &data[..] {
+        let function = cx.e.declared_told(Declaration::Def(id));
+        let names: Vec<String> = data.iter().map(|x| format!("`{x}`")).collect();
+        let (names, each) = match &names[..] {
+            [name] => (name.clone(), "it"),
+            names => (crate::opaque::join_and(names, "and"), "each"),
+        };
+        e = e.with_note(format!(
+            "`{function}` takes {names} here, before any proof: write `_` for {each} if the rest \
+             of the call says what it is"
+        ));
+        if named_head {
+            e = e.with_certain();
+        }
+    }
+    Ok(Some(e))
 }
 
 /// Whether `value`, a call given to a law whose lambdas are held for its goal
@@ -2556,7 +2622,7 @@ pub(super) fn parameter_statement(cx: &Ctx, head: &Term, at: Span) -> Option<Sta
         && env
             .iter()
             .zip(&cx.env)
-            .all(|(a, b)| stitchwort_core::value::conv(&g, cx.level(), a, b).unwrap_or(false));
+            .all(|(a, b)| crate::guess::conv(&g, cx.level(), a, b));
     same_scope.then(|| Statement {
         term: dom.clone(),
         level: env.len(),
