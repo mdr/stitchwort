@@ -1,0 +1,15 @@
+diff -ru a/Lending/Rules.sw b/Lending/Rules.sw
+--- a/Lending/Rules.sw	2027-01-02 15:56:01.793425000 +0000
++++ b/Lending/Rules.sw	2027-01-02 15:56:28.149091861 +0000
+@@ -123,9 +123,8 @@
+   rewrite (giveBack loan day).savedIs library after done then
+     (
+       (each there =>
+-        Nat.leTrans _ _ _
+-          (countsChanged library.loans _ _ each.id (r => backIsNotHome each.id day r))
+-          (before.left each there)),
++        rewrite List.sumByMap then
++          Nat.leTrans (List.sumByLe library.loans (atHome each.id) _ (r => cases)) (before.left each there)),
+       (onceChanged library.loans _ (r => { r | returned = Some day }) before.right.left (r => byComputing) (r isBack =>
+         Void.impossible (Option.someNotNone day isBack))),
+       before.right.right

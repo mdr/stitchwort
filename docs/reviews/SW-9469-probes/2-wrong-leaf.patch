@@ -1,0 +1,12 @@
+diff -ru a/Lending/Refusing.sw b/Lending/Refusing.sw
+--- a/Lending/Refusing.sw	2027-01-02 15:56:01.792259000 +0000
++++ b/Lending/Refusing.sw	2027-01-02 15:56:01.853528881 +0000
+@@ -118,7 +118,7 @@
+   let (closed, same) := Sql.Closed.aroundIs
+   rewrite same then
+     match (loanById id).first.means way library with
+-      | None => (byComputing, auto)
++      | None => (byComputing, byComputing)
+       | Some loan =>
+         match (copyById loan.copy).first.means way.asked library with
+           | None => (byComputing, auto)
