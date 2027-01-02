@@ -2991,7 +2991,10 @@ fn other_type(cx: &mut Ctx, expr: &Expr, default: Option<Sort>) -> Result<(Term,
         return Ok((term, Universe::Is(sort)));
     }
     let start = TypeStart::take(cx, written);
-    let inferred = infer(cx, expr);
+    let inferred = match start.before {
+        Some(_) => infer_test(cx, expr),
+        None => infer(cx, expr),
+    };
     type_inferred(cx, (expr, written), start, inferred, default)
 }
 
@@ -3421,7 +3424,7 @@ pub(super) fn whole_test(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<
         return Ok(Some(term));
     }
     let whole = crate::undo::attempt(cx, |cx| {
-        let (term, found) = infer(cx, expr)?;
+        let (term, found) = infer_test(cx, expr)?;
         match bool_as_prop(cx, expr, &term, &found)? {
             Some(prop) => Ok(prop),
             None => Err(Diagnostic::error("E-TYPE-MISMATCH", "not a test")),
@@ -3432,6 +3435,15 @@ pub(super) fn whole_test(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<
         // Neither: the error is the one pushing in gives.
         None => check_inner(cx, expr, expected).map(Some),
     }
+}
+
+/// [`infer`] of a construct with arms in a proposition's place, where an arm
+/// may make the whole a test: an arm that quantifies over values doesn't join it
+/// ([`Decl::no_quantified_tests`](crate::state::Decl)).
+fn infer_test(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    let e = cx.e;
+    let _propositions = crate::state::ScopedCell::set(&e.decl.no_quantified_tests, true);
+    infer(cx, expr)
 }
 
 pub(super) fn not_a_type(cx: &Ctx, span: Span, ty: &Value) -> Diagnostic {

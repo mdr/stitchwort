@@ -344,6 +344,12 @@ pub(crate) struct Decl {
     /// earlier arm gave the `match` (`note_arm_type`): an arm inside it
     /// isn't tried again that way.
     pub(crate) in_arm_probe: Cell<bool>,
+    /// While a `match`, `if` or `let` in a proposition's place is read as one
+    /// test (`check::infer::whole_test`): a statement about every value of a
+    /// type, or about some value (`∃ (x ∈ xs) => p x`), isn't decided, though an
+    /// instance could. Beside an arm that is a `Bool` (`| _ => True`) it is the
+    /// proposition it says, and not a run of that instance (SW-9451).
+    pub(crate) no_quantified_tests: Cell<bool>,
     /// Whether a call that failed is being elaborated again with an unknown
     /// for a parameter it may leave out (`left_out.rs`): a call inside it
     /// isn't tried that way.
@@ -876,6 +882,7 @@ impl Decl {
             in_hint_trial,
             unlisted,
             in_arm_probe,
+            no_quantified_tests,
             in_left_out_trial,
             call_checked,
             conjunction,
@@ -1011,6 +1018,7 @@ impl Decl {
             ("in_hint_trial", !in_hint_trial.get()),
             ("unlisted", unlisted.borrow().is_empty()),
             ("in_arm_probe", !in_arm_probe.get()),
+            ("no_quantified_tests", !no_quantified_tests.get()),
             ("in_left_out_trial", !in_left_out_trial.get()),
             ("call_checked", call_checked.get() == 0),
             ("conjunction", conjunction.borrow().is_none()),
