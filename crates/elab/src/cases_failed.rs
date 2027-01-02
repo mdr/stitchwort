@@ -97,6 +97,8 @@ pub(crate) struct Found {
     /// The steps it took of those the attempt at the body has for such tries
     /// ([`crate::known_arms::KnownArms::whole_left`]).
     pub(crate) whole: u64,
+    /// Which of the rules that differ between attempts at the body it went by.
+    pub(crate) read: crate::pass_rules::Read,
 }
 
 /// What a `cases` is asked: the goal, and each variable's type and value.
@@ -584,6 +586,7 @@ mod tests {
                 split_or: false,
                 wants: Wants::default(),
                 whole: 0,
+                read: Default::default(),
             };
             keep(&Ctx::new(&e, span), asked, &goal, found, 0, false);
             assert!(known(&Ctx::new(&e, span), asked, &goal).is_some());

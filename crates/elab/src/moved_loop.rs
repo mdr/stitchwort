@@ -73,14 +73,15 @@ fn may_be_law(expr: &Expr) -> bool {
 /// Whether a law that fails now is tried once more: not in the first check of a
 /// body, which only notes it ([`note`]).
 pub(crate) fn tries(cx: &Ctx, expr: &Expr) -> bool {
-    may_be_law(expr) && !cx.e.unit.loading_prelude && cx.e.decl.further.check() != Check::First
+    // Noted where there is more to try ([`again_or`], [`note`]).
+    may_be_law(expr) && !cx.e.unit.loading_prelude && cx.e.decl.further.compared() != Check::First
 }
 
 /// Whether a law that fails against `goal` is tried with a loop moved, where
 /// its error is being worded.
 #[cold]
 pub(crate) fn tried_moved(cx: &Ctx, goal: &Value) -> bool {
-    cx.e.decl.further.check() == Check::Second && waits_for_moved(cx, goal).is_some()
+    waits_for_moved(cx, goal).is_some() && cx.e.decl.further.check() == Check::Second
 }
 
 /// Notes, in the first check of a body, that `expr` failed against `goal` with
@@ -90,7 +91,7 @@ pub(crate) fn tried_moved(cx: &Ctx, goal: &Value) -> bool {
 pub(crate) fn note(cx: &Ctx, expr: &Expr, goal: &Value, failed: &Diagnostic) {
     if may_be_law(expr)
         && !cx.e.unit.loading_prelude
-        && cx.e.decl.further.check() == Check::First
+        && cx.e.decl.further.compared() == Check::First
         && !crate::undo::fatal(failed)
         && waits_for_moved(cx, goal).is_some()
     {

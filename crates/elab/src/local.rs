@@ -339,6 +339,7 @@ fn component(
     }
     let mut heads = Vec::new();
     let mut todo = Vec::new();
+    crate::pass_rules::note(crate::pass_rules::Rule::Helpers);
     for (m, &i) in members.iter().enumerate() {
         let found = e
             .decl

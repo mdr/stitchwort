@@ -639,6 +639,7 @@ impl<'e> Ctx<'e> {
         let Some(s) = self.stated.iter().rev().find(|s| s.matched == x) else {
             return Ok(false);
         };
+        crate::pass_rules::note(crate::pass_rules::Rule::Propositions);
         if !self.e.decl.settle_propositions.get() {
             self.e.decl.proposition_waited.set(true);
             return Ok(self.restating_differs(s));

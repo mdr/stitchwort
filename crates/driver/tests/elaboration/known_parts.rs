@@ -67,4 +67,9 @@ fn a_pass_s_counts_add_up_and_counting_takes_no_step() {
         let sum: u64 = passes.iter().map(|pass| number(pass, name)).sum();
         assert_eq!(number(total, name), sum, "{name} in {lines:#?}");
     }
+    // A failure that holds under the same rules does where those it read are
+    // the same, and that holds under any.
+    let left = mine.iter().find(|l| l.contains(": left one_")).unwrap();
+    let [same, read, any] = ["one_same", "one_read", "one_any"].map(|name| number(left, name));
+    assert!(same >= read && read >= any, "{left}");
 }

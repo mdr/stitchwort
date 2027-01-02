@@ -171,6 +171,7 @@ mod omega;
 mod omega_search;
 mod opaque;
 mod partial;
+mod pass_rules;
 mod passed_whole;
 mod patlet;
 mod pipe;

@@ -2149,6 +2149,7 @@ fn attempt(
             known = true;
             crate::metrics::collect("cases: known to fail");
             cx.e.decl.known_arms.take_whole(found.whole);
+            crate::pass_rules::note_all(found.read);
             found
         }
         None => match attempt_plain(cx, asked, expected)? {
@@ -2190,6 +2191,7 @@ fn attempt_plain(
     let whole_left = cx.e.decl.known_arms.whole_left();
     let lines = cx.e.decl.case_lines.borrow().len();
     let noted = cx.e.decl.further.begin_leaves();
+    let began = crate::pass_rules::mark();
     let result = attempt_once(
         cx,
         &[],
@@ -2221,6 +2223,7 @@ fn attempt_plain(
         split_or: split_or.get(),
         wants,
         whole: whole_left - left,
+        read: crate::pass_rules::since(began),
     };
     let short = asked.way.pooled() && whole_left < asked.way.steps() && left == 0;
     if steps >= cases_failed::WORTH_KEEPING && !short {

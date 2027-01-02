@@ -38,6 +38,7 @@ use stitchwort_syntax::ast::Expr;
 use crate::Elaborator;
 use crate::check::{Ctx, Result};
 use crate::known_arms::{self, Modes};
+use crate::pass_rules;
 use crate::retries::Site;
 
 /// The most nodes a goal and scope are read to.
@@ -97,10 +98,27 @@ struct Tally {
     two: u64,
     both_same: u64,
     both_any: u64,
+    /// Stage 1 and both, where a part is refused again under rules of which
+    /// those it read are the same ([`crate::pass_rules`]).
+    one_read: u64,
+    both_read: u64,
+    /// About what `one_read` could reach if what a part read were told better:
+    /// a part is refused again unless a rule that isn't the same made a
+    /// difference in either check ([`Refused::may_hold`]), which is told only
+    /// once the second is made.
+    one_sure: u64,
+    /// `one_read`, had it not read each of the rules.
+    one_but: [u64; pass_rules::RULES],
 }
 
 impl Tally {
     fn add(&mut self, other: Tally) {
+        self.one_read += other.one_read;
+        self.both_read += other.both_read;
+        self.one_sure += other.one_sure;
+        for (but, other) in self.one_but.iter_mut().zip(other.one_but) {
+            *but += other;
+        }
         self.proved += other.proved;
         self.proved_again += other.proved_again;
         self.refused += other.refused;
@@ -130,8 +148,21 @@ impl Tally {
                 tally.two = steps;
                 tally.both_same = steps;
                 tally.both_any = steps;
+                tally.both_read = steps;
             }
         } else {
+            if before.refused_read {
+                tally.one_read = steps;
+                tally.both_read = steps;
+            }
+            if before.refused_sure {
+                tally.one_sure = steps;
+            }
+            for (but, known) in tally.one_but.iter_mut().zip(before.refused_but) {
+                if known {
+                    *but = steps;
+                }
+            }
             tally.refused = steps;
             tally.inner_proved = inner.proved + inner.inner_proved;
             if inner.refused == 0 {
@@ -170,6 +201,80 @@ struct Before {
     proved: bool,
     refused: bool,
     refused_same: bool,
+    refused_read: bool,
+    refused_sure: bool,
+    refused_but: [bool; pass_rules::RULES],
+}
+
+/// How a part was refused: under which rules, those that differ between passes
+/// apart, and which of these it read.
+struct Refused {
+    rules: Rules,
+    passes: pass_rules::Rules,
+    read: pass_rules::Read,
+    sure: pass_rules::Read,
+}
+
+impl Refused {
+    /// Whether a part asked the same now is refused again if it goes by what was
+    /// `read`, `but` aside.
+    fn holds(
+        &self,
+        (now, passes): (&Rules, &pass_rules::Rules),
+        read: pass_rules::Read,
+        but: Option<usize>,
+    ) -> bool {
+        let (Some(was), Some(now)) = (&self.rules, now) else {
+            return false;
+        };
+        // What is noted of rows isn't told by what is read.
+        let rows = |running: &Running| {
+            [
+                Site::RowsKnown,
+                Site::RowsJoined,
+                Site::RetypeTotal,
+                Site::CostTimes,
+                Site::SaidWhere,
+                Site::BothBranches,
+                Site::ClosedArms,
+            ]
+            .map(|site| running[site as usize])
+        };
+        (was.1, was.2) == (now.1, now.2)
+            && rows(&was.3) == rows(&now.3)
+            && self.passes.same_for(read, but, passes)
+            && was.0.within_a_pass() == now.0.within_a_pass()
+    }
+
+    /// Whether it might be refused again, told from what made a difference, in
+    /// it or in this check, which read `sure`. Left out are helpers, builds and
+    /// calls that can't be judged, as their notes don't say, and the rules that
+    /// differ within a pass.
+    fn may_hold(&self, passes: &pass_rules::Rules, sure: pass_rules::Read) -> bool {
+        let read = self.sure.with(sure).decided();
+        self.passes.same_for(read, None, passes)
+    }
+
+    /// What keeps this refusal from holding, by name.
+    fn differs_by(&self, now: &Rules, passes: &pass_rules::Rules) -> String {
+        let mut by: Vec<String> = (self.passes.differing(self.read, passes).iter())
+            .map(|name| name.to_string())
+            .collect();
+        let (Some(was), Some(now)) = (&self.rules, now) else {
+            by.push("rules_not_told".into());
+            return by.join("+");
+        };
+        by.extend((was.0.within_a_pass()).differing(&now.0.within_a_pass()));
+        if (was.1, was.2) != (now.1, now.2) {
+            by.push("searches".into());
+        }
+        by.extend(
+            (was.3.iter().zip(now.3).enumerate())
+                .filter(|(_, (was, now))| **was != *now)
+                .map(|(site, _)| format!("site{site}")),
+        );
+        by.join("+")
+    }
 }
 
 /// What the rules in force are: what a failed arm compares, and which
@@ -216,7 +321,7 @@ impl Asked {
 struct Met {
     asked: Asked,
     proved: bool,
-    refused: Vec<Rules>,
+    refused: Vec<Refused>,
 }
 
 /// Why a check of a proposition isn't a known part.
@@ -252,6 +357,13 @@ struct State {
     /// for what is around them: counted as known all the same.
     made_helper: u64,
     left_note: u64,
+    /// The innermost refused parts, and those of them, and of all refused,
+    /// that noted a rule at each place in this compiler.
+    innermost: u64,
+    sites: std::collections::BTreeMap<String, [u64; 2]>,
+    /// Why an innermost part refused before, under other rules, isn't taken to
+    /// be refused again: for each such refusal, all that differs.
+    blocked: std::collections::BTreeMap<String, u64>,
 }
 
 impl Default for State {
@@ -265,6 +377,9 @@ impl Default for State {
             spoiled: [0; SPOILED.len()],
             made_helper: 0,
             left_note: 0,
+            innermost: 0,
+            sites: Default::default(),
+            blocked: Default::default(),
         }
     }
 }
@@ -347,7 +462,9 @@ pub(crate) fn counted(
         let running = STATE.with_borrow(|s| s.running);
         (modes, searches, cx.parts_as_written, running)
     });
+    let passes = pass_rules::Rules::now(cx);
     let began = Box::new(known_arms::began(cx));
+    let mark = pass_rules::mark();
     let level = cx.level();
     let waited = known_arms::something_waits(cx);
     let obligations = cx.e.attempt.obligations.borrow().len();
@@ -356,6 +473,8 @@ pub(crate) fn counted(
     let before = steps(cx.e);
     let result = check(cx, expr, expected);
     let took = steps(cx.e).saturating_sub(before);
+    let read_rules = pass_rules::since(mark);
+    let sure = pass_rules::sure_since(mark);
     let inner = STATE.with_borrow_mut(|s| s.open.pop().unwrap_or_default());
     let read = match cx.level() == level {
         true => read(cx, expr, expected),
@@ -411,12 +530,37 @@ pub(crate) fn counted(
         let before = Before {
             proved: met.proved,
             refused: !met.refused.is_empty(),
-            refused_same: rules.is_some() && met.refused.contains(&rules),
+            refused_same: rules.is_some() && met.refused.iter().any(|r| r.rules == rules),
+            refused_read: (met.refused.iter()).any(|r| r.holds((&rules, &passes), r.read, None)),
+            refused_sure: (met.refused.iter()).any(|r| r.may_hold(&passes, sure)),
+            refused_but: std::array::from_fn(|but| {
+                (met.refused.iter()).any(|r| r.holds((&rules, &passes), r.read, Some(but)))
+            }),
         };
+        let innermost = u64::from(result.is_err() && inner.refused == 0);
+        if innermost == 1 && before.refused && !before.refused_read {
+            for refused in &met.refused {
+                let by = refused.differs_by(&rules, &passes);
+                *s.blocked.entry(by).or_default() += 1;
+            }
+        }
         if result.is_ok() {
             met.proved = true;
-        } else if !met.refused.contains(&rules) {
-            met.refused.push(rules);
+        } else if !before.refused_read || !before.refused_same {
+            met.refused.push(Refused {
+                rules,
+                passes,
+                read: read_rules,
+                sure,
+            });
+        }
+        if result.is_err() {
+            s.innermost += innermost;
+            for site in pass_rules::sites_since(mark) {
+                let [wrong, all] = s.sites.entry(site).or_default();
+                *wrong += innermost;
+                *all += 1;
+            }
         }
         let tally = Tally::of_part(took, inner, result.is_ok(), before);
         if let Some(around) = s.open.last_mut() {
@@ -572,13 +716,36 @@ pub(crate) fn end_declaration(label: impl FnOnce() -> String) {
         counts(sum, &total),
     ));
     lines.push(format!(
-        "parts {label}: left one_same={} one_any={} two={} both_same={} both_any={}",
+        "parts {label}: left one_same={} one_read={} one_sure={} one_any={} two={} both_same={} both_read={} \
+         both_any={}",
         sum.saturating_sub(total.one_same),
+        sum.saturating_sub(total.one_read),
+        sum.saturating_sub(total.one_sure),
         sum.saturating_sub(total.one_any),
         sum.saturating_sub(total.two),
         sum.saturating_sub(total.both_same),
+        sum.saturating_sub(total.both_read),
         sum.saturating_sub(total.both_any),
     ));
+    let but: Vec<String> = (pass_rules::NAMES.iter().zip(total.one_but))
+        .filter(|(_, saved)| *saved > total.one_read)
+        .map(|(name, saved)| format!("{name}={}", sum.saturating_sub(saved)))
+        .collect();
+    lines.push(format!(
+        "parts {label}: left unless it reads {}",
+        but.join(" ")
+    ));
+    for (by, n) in &state.blocked {
+        lines.push(format!(
+            "parts {label}: innermost kept apart {n} times by {by}"
+        ));
+    }
+    for (site, [wrong, all]) in &state.sites {
+        let of = state.innermost;
+        lines.push(format!(
+            "parts {label}: read {site} by {wrong} of {of} innermost, {all} in all"
+        ));
+    }
     let spoiled: Vec<String> = (SPOILED.iter().zip(state.spoiled))
         .map(|(name, n)| format!("{name}={n}"))
         .collect();

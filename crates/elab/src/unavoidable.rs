@@ -178,7 +178,8 @@ pub(crate) struct Receiver {
 /// Looks at the receiver `recv` before it is elaborated. `None` where its
 /// errors aren't to be marked.
 pub(crate) fn receiver(cx: &Ctx, recv: &Expr) -> Result<Option<Receiver>> {
-    let first = match cx.e.decl.further.check() {
+    // Noted where an error is marked by it.
+    let first = match cx.e.decl.further.compared() {
         Check::Outside => return Ok(None),
         Check::First => true,
         Check::Second => false,
@@ -214,6 +215,7 @@ impl Receiver {
 
     /// `e`, the error the receiver, `recv`, failed with.
     pub(crate) fn failed(&self, cx: &Ctx, recv: &Expr, e: Diagnostic) -> Diagnostic {
+        cx.e.decl.further.check();
         if self.plain && e.unavoidable().is_none() && self.whole(cx, recv) {
             e.with_unavoidable(self.all)
         } else {
@@ -231,6 +233,7 @@ impl Receiver {
         ty: &Value,
         e: Diagnostic,
     ) -> Result<Diagnostic> {
+        cx.e.decl.further.check();
         let of_values = !effects::holds_computation(cx, ty)?;
         let same = if self.first {
             of_values && effects::performs_in_bare_rows_alone(cx, recv)?
@@ -267,10 +270,7 @@ pub(crate) struct BeforeLet {
 /// Looks at a `let` before it is elaborated. `None` where nothing is to be
 /// marked.
 pub(crate) fn before_let(cx: &Ctx) -> Option<BeforeLet> {
-    if cx.e.decl.further.check() == Check::Outside
-        || cx.pipe_began.is_some()
-        || effects::rows_given(cx.e)
-    {
+    if cx.e.decl.further.outside() || cx.pipe_began.is_some() || effects::rows_given(cx.e) {
         return None;
     }
     let mark = cx.e.attempt.mark();
@@ -396,7 +396,7 @@ fn is_unit(cx: &Ctx, level: usize) -> Result<bool> {
 /// is of another data type, and neither has a computation in it: for
 /// [`argument`].
 pub(crate) fn note_another_type(cx: &Ctx, expr: &Expr, found: &Value, expected: &Value) {
-    if cx.e.decl.further.check() != Check::Outside {
+    if !cx.e.decl.further.outside() {
         let another = another_type(cx, found, expected).unwrap_or(false);
         cx.e.decl
             .further
@@ -606,7 +606,7 @@ pub(crate) fn needs_no_run(cx: &Ctx, expr: &Expr, began: Began, e: &Diagnostic) 
     if !unavoidable(began, e) {
         return Ok(false);
     }
-    if cx.e.decl.further.check() == Check::First {
+    if cx.e.decl.further.compared() == Check::First {
         effects::performs_in_bare_rows_alone(cx, expr)?;
     }
     Ok(true)

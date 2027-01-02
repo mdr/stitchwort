@@ -2477,7 +2477,11 @@ impl Elaborator {
         let (term, ty) = crate::check::infer(cx, value)?;
         let (term, ty) = crate::check::insert(cx, term, ty)?;
         if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) {
-            if before.snapshot.is_none() && Self::own_left(cx, &before) {
+            let left = Self::own_left(cx, &before);
+            if left {
+                crate::pass_rules::note(crate::pass_rules::Rule::Propositions);
+            }
+            if before.snapshot.is_none() && left {
                 cx.e.decl.proposition_differs.set(true);
             }
             Self::settle_own(cx, &before)?;
@@ -2499,7 +2503,11 @@ impl Elaborator {
     /// left to settle is noted, as a reason to try again.
     pub(crate) fn settle_proposition(cx: &Ctx, before: &BeforeProposition) -> Result<()> {
         let e = cx.e;
-        if before.snapshot.is_none() && Self::own_left(cx, before) {
+        let left = Self::own_left(cx, before);
+        if left {
+            crate::pass_rules::note(crate::pass_rules::Rule::Propositions);
+        }
+        if before.snapshot.is_none() && left {
             e.decl.proposition_waited.set(true);
             e.decl.proposition_differs.set(true);
         }

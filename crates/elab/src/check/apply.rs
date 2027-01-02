@@ -447,8 +447,7 @@ pub(super) fn settle_from_expected(
     expected: &Value,
     supply: &mut Supply,
 ) -> Result<(Term, Value)> {
-    if !cx.e.decl.settling.get()
-        || !supply.is_empty()
+    if !supply.is_empty()
         || !matches!(args.first(), Some(Arg::Explicit(_)))
         || args
             .iter()
@@ -459,6 +458,11 @@ pub(super) fn settle_from_expected(
     let Some((want, want_spine)) = call_parts(expected) else {
         return Ok((term, ty));
     };
+    // With settling on, noted once there is something to settle.
+    if !cx.e.decl.settling.get() {
+        crate::pass_rules::could(crate::pass_rules::Rule::Settling);
+        return Ok((term, ty));
+    }
     let g = cx.g();
     let base = cx.level();
     // The leading implicit parameters, whether each is a type, and the
@@ -522,6 +526,7 @@ pub(super) fn settle_from_expected(
     if given.iter().all(Option::is_none) {
         return Ok((term, ty));
     }
+    crate::pass_rules::note(crate::pass_rules::Rule::Settling);
     let mut noted = false;
     for value in given {
         let Value::Pi(x, icit, dom, cod, _) = force(&g, ty.clone())? else {

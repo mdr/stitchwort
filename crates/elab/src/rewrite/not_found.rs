@@ -55,6 +55,7 @@ pub(crate) struct NotFound {
     /// The steps that took, and what was left of the `rewrite`'s.
     steps: u64,
     left: u64,
+    read: crate::pass_rules::Read,
 }
 
 /// What can be compared of a rule without reading a term.
@@ -75,6 +76,7 @@ pub(super) struct Start {
     written: Option<Term>,
     steps: u64,
     snapshot: Snapshot,
+    began: crate::pass_rules::Mark,
 }
 
 impl Start {
@@ -103,6 +105,7 @@ impl Start {
             written: written.clone(),
             steps: crate::known_arms::taken(cx.e),
             snapshot: Snapshot::take(cx),
+            began: crate::pass_rules::mark(),
         })
     }
 
@@ -136,6 +139,7 @@ impl Start {
             return Ok(None);
         };
         crate::metrics::collect("rewrite: known to find nothing");
+        crate::pass_rules::note_all(known.read);
         known.marks.clone().set(cx.e);
         crate::known_arms::count_saved(cx.e, known.steps);
         *remaining = known.left;
@@ -184,6 +188,7 @@ impl Start {
             marks: Marks::of(cx.e),
             steps,
             left: remaining,
+            read: crate::pass_rules::since(self.began),
         });
         Ok(())
     }
