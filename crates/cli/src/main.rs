@@ -9834,8 +9834,8 @@ fn evaluate_parts(
         return Ok((expr.to_string(), session.elab.show(&ty)));
     }
     let evaluated = (session.elab.evaluate_expr(&parsed)).map_err(|d| session.naming_goals(d))?;
-    if let Some(part) = &evaluated.uncomputed {
-        eprintln!("note: this isn't a whole value: `{part}` can't be computed further");
+    if let Some(note) = evaluated.note() {
+        eprintln!("note: {note}");
     }
     Ok((evaluated.value, evaluated.ty))
 }
