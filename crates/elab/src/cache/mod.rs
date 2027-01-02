@@ -1100,14 +1100,21 @@ impl Elaborator {
 
     fn modes_tagged(&self, tag: &str) -> String {
         let g = &self.ev();
-        format!(
+        let mut modes = format!(
             "natives {} compact {} {} nav {:?} lints {}",
             !g.env.builtins().disable_natives,
             g.env.builtins().compact_literals().is_some(),
             self.options.cache_key(),
             tag,
             crate::lint::lints_switch(),
-        )
+        );
+        // A program's abilities are in no library file.
+        for (name, sorts_as) in &self.options.row_names {
+            if name.starts_with("Std.") {
+                modes.push_str(&format!(" {name} sorts as {sorts_as}"));
+            }
+        }
+        modes
     }
 
     /// [`Self::modes`], and what else changes what checking a namespace of a
@@ -6807,6 +6814,26 @@ mod tests {
         let second = e.library_keys(&all);
         assert_eq!(second, fresh(&two));
         assert_ne!(second, first);
+    }
+
+    /// `stitchwort dev rename-library` checks the library with an ability where
+    /// its old name sorts: a library file's entry of that is none of one where it
+    /// sorts by its own. A program's ability is in no library file (SW-9363).
+    #[test]
+    fn a_library_key_holds_what_the_librarys_abilities_sort_by() {
+        let files = [("A", "namespace A\n")];
+        let index = crate::library::LibraryIndex::build(crate::prelude(), &files, 1 << 20);
+        let mut e = Elaborator::new();
+        e.install_library(std::sync::Arc::new(index.expect("an index")));
+        let own = e.library_key(0);
+        let sorts = |e: &mut Elaborator, name: &str| {
+            (e.options.row_names).insert(name.to_string(), "Std.Emit".to_string());
+            e.library_key(0)
+        };
+        assert_eq!(sorts(&mut e, "Shop.Zmit"), own);
+        assert_ne!(sorts(&mut e, "Std.Zmit"), own);
+        e.options.row_names.clear();
+        assert_eq!(e.library_key(0), own);
     }
 
     /// Rule 4 (docs/proposals/interface-digest-cache.md §1.4): a position an

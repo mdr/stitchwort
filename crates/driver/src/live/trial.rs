@@ -264,7 +264,7 @@ impl Promise {
     }
 
     /// The name declaration `old` should have after the edit.
-    pub(crate) fn renamed(&self, old: &str) -> String {
+    pub fn renamed(&self, old: &str) -> String {
         let member = match self {
             Promise::SameMeaningRenamed { names, .. } => names.member_renamed(old),
             _ => None,

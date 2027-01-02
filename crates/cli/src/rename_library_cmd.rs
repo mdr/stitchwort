@@ -222,6 +222,9 @@ struct Reading<'a> {
     edited: &'a BTreeMap<String, String>,
     /// Before a rename of a name that is hashed: the promise back.
     reversed: Option<&'a Promise>,
+    /// The names that renamed abilities sort by in a row, by their own
+    /// (`Options::row_names`).
+    row_names: &'a BTreeMap<String, String>,
 }
 
 impl Reading<'_> {
@@ -244,6 +247,7 @@ impl Reading<'_> {
         let dir = self.repository.root.join(folder);
         let (_, mut live) = trial_cmd::open(Some(&dir), &self.cache(), super::PROJECT_ONLY)
             .map_err(|why| format!("{folder}: {}", why.join("; ")))?;
+        live.session.elab.options.row_names = self.row_names.clone();
         for (path, text) in self.edited {
             if let Some(path) = under(path, folder) {
                 live.set_text(path, Some(text.clone()));
@@ -269,6 +273,21 @@ impl Reading<'_> {
         }
     }
 
+    /// What is found of each project and file, by its folder or path.
+    fn programs(&self, programs: &Programs) -> Result<BTreeMap<String, Checked>, String> {
+        let mut found = BTreeMap::new();
+        for (folder, files) in &programs.projects {
+            let mut live = self.project(folder, files)?;
+            let answers = live.answers();
+            let checked = self.checked_project(&live, folder, &answers);
+            found.insert(folder.clone(), checked);
+        }
+        self.files(&programs.files, &mut |path, _, checked| {
+            found.insert(path.to_string(), checked);
+        })?;
+        Ok(found)
+    }
+
     /// Checks each file of `files` alone, and hands on what was found of it.
     fn files(
         &self,
@@ -277,6 +296,7 @@ impl Reading<'_> {
     ) -> Result<(), String> {
         let cache = self.cache();
         let mut session = super::new_live_session(&self.repository.root);
+        session.elab.options.row_names = self.row_names.clone();
         super::use_cache(&mut session, &cache, &self.repository.root);
         let base = session.mark();
         for path in files {
@@ -390,23 +410,34 @@ fn after(args: &Args, overlay: &Path) -> Result<(), String> {
         root: args.root.ok_or("no --root")?.to_path_buf(),
         tracked: Vec::new(),
     };
-    let reading = Reading {
+    let row_names: BTreeMap<String, String> =
+        serde_json::from_value(part("row_names")).map_err(malformed)?;
+    let programs = Programs { projects, files };
+    let as_named = BTreeMap::new();
+    let mut reading = Reading {
         repository: &repository,
         edited: &edited,
         reversed: None,
+        row_names: &as_named,
     };
-    let mut found = serde_json::Map::new();
-    found.insert("std".into(), to_json(&checked_library(None)?.0));
-    for (folder, files) in &projects {
-        let mut live = reading.project(folder, files)?;
-        let answers = live.answers();
-        let checked = reading.checked_project(&live, folder, &answers);
-        found.insert(folder.clone(), to_json(&checked));
+    let mut found = BTreeMap::from([("std".to_string(), checked_library(None)?.0)]);
+    found.extend(reading.programs(&programs)?);
+    if !row_names.is_empty() {
+        // A row's order is in the hashes, and is in part by name: they are
+        // compared with the ability where it was.
+        reading.row_names = &row_names;
+        let mut sorted = reading.programs(&programs)?;
+        let declarations = declhash::library_hashes_with_rows(STACK, &row_names)?;
+        let said = Vec::new();
+        sorted.insert("std".to_string(), Checked { declarations, said });
+        for (name, checked) in &mut found {
+            if let Some(sorted) = sorted.remove(name) {
+                checked.declarations = sorted.declarations;
+            }
+        }
     }
-    reading.files(&files, &mut |path, _, checked| {
-        found.insert(path.to_string(), to_json(&checked));
-    })?;
-    println!("{}", Value::Object(found));
+    let found = (found.iter()).map(|(name, checked)| (name.clone(), to_json(checked)));
+    println!("{}", Value::Object(found.collect()));
     Ok(())
 }
 
@@ -460,10 +491,12 @@ fn rename(args: &Args) -> Result<ExitCode, String> {
     let library = repository.writing(&[&format!("{STD}/")], &words);
     let mut answers = in_repository(library_answers(&repository, &library)?, None);
     let unedited = BTreeMap::new();
+    let as_named = BTreeMap::new();
     let as_is = Reading {
         repository: &repository,
         edited: &unedited,
         reversed: None,
+        row_names: &as_named,
     };
     for (folder, files) in &programs.projects {
         let found = as_is.project(folder, files)?.answers();
@@ -588,6 +621,10 @@ fn compare(
         "edited": overlay,
         "projects": programs.projects,
         "files": programs.files,
+        "row_names": match plan.kind {
+            "ability" => BTreeMap::from([(plan.promise.renamed(&plan.name), &plan.name)]),
+            _ => BTreeMap::new(),
+        },
     });
     std::fs::write(&asked, request.to_string()).map_err(failed)?;
     let exe = std::env::current_exe().map_err(|e| format!("can't find myself: {e}"))?;
@@ -649,17 +686,10 @@ fn before(
         repository,
         edited: &unedited,
         reversed: hashed.then_some(reversed),
+        row_names: &BTreeMap::new(),
     };
-    let mut found = BTreeMap::from([("std".to_string(), library)]);
-    for (folder, files) in &programs.projects {
-        let mut live = reading.project(folder, files)?;
-        let answers = live.answers();
-        let checked = reading.checked_project(&live, folder, &answers);
-        found.insert(folder.clone(), checked);
-    }
-    reading.files(&programs.files, &mut |path, _, checked| {
-        found.insert(path.to_string(), checked);
-    })?;
+    let mut found = reading.programs(programs)?;
+    found.insert("std".to_string(), library);
     Ok(found)
 }
 

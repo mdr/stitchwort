@@ -265,6 +265,17 @@ pub fn library_hashes(stack: usize) -> Result<Vec<DeclHash>, String> {
     Ok(session_hashes(&session, (0, 0)))
 }
 
+/// [`library_hashes`] with abilities that sort in a row by other names than
+/// theirs ([`Session::try_eager_library_with_rows`]).
+pub fn library_hashes_with_rows(
+    stack: usize,
+    row_names: &BTreeMap<String, String>,
+) -> Result<Vec<DeclHash>, String> {
+    let session = Session::try_eager_library_with_rows(stack, row_names.clone())
+        .map_err(|f| f.to_string())?;
+    Ok(session_hashes(&session, (0, 0)))
+}
+
 /// A warning of the library, with the file and line it is in (the spans a
 /// loaded session gives mean nothing to another process, which is why a
 /// sweep over the library reads them here).
