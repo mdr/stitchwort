@@ -9,9 +9,27 @@ expression: output
    │                                                         ──┬──  
    │                                                           ╰──── this `cases`
    │ 
-   │ Note 1: goal: False = True
+   │ Note 1: this statement is false; a counterexample:
+   │           t = True
+   │           a = 1
+   │           b = 1
+   │           c = 1
+   │           d = 1
+   │           e = 1
+   │           f = 1
+   │           g = 1
+   │         `a ≠ 0` holds
+   │         `b ≠ 0` holds
+   │         `c ≠ 0` holds
+   │         `d ≠ 0` holds
+   │         `e ≠ 0` holds
+   │         `f ≠ 0` holds
+   │         `g ≠ 0` holds
+   │         `(if t then 8 else 6) ≤ a + b + c + d + e + f + g` is false
    │ 
-   │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
+   │ Note 2: goal: False = True
    │ 
-   │ Note 3: 1 other case was closed (1 by `arithmetic`)
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
+   │ 
+   │ Note 4: 1 other case was closed (1 by `arithmetic`)
 ───╯
