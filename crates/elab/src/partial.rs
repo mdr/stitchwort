@@ -293,6 +293,7 @@ impl Elaborator {
         if let Some(recursion) = &self.decl.recursion {
             recursion.may_leave_out.set(false);
         }
+        self.attempt.branch_errors.take();
         let first = match self.described_body_once(desc, def_name, equations) {
             Err(d)
                 if !defaults.is_empty() && !crate::undo::fatal(&d) && d.kind != Kind::OpenGoal =>
@@ -304,7 +305,7 @@ impl Elaborator {
         self.forget_failed_run();
         self.unit.warnings.truncate(warnings);
         self.attempt.lambda_warnings.take();
-        self.attempt.branch_errors.take();
+        let first_branches = self.attempt.branch_errors.take();
         // They hold answers for calls without the defaults.
         self.decl.performs_memo.take();
         self.caches.forget_dot_calls();
@@ -317,7 +318,10 @@ impl Elaborator {
         }
         let left_out = (self.decl.recursion.as_ref()).is_some_and(|r| r.may_leave_out.get());
         match again {
-            Err(d) if !left_out && !crate::undo::fatal(&d) => Err(first),
+            Err(d) if !left_out && !crate::undo::fatal(&d) => {
+                self.attempt.branch_errors.replace(first_branches);
+                Err(first)
+            }
             again => again,
         }
     }
@@ -629,7 +633,7 @@ impl Elaborator {
                     pending_helpers.extend(joined);
                     bodies.push(body);
                 }
-                Err(d) => out.push((item, crate::retries::told_alone(d))),
+                Err(d) => self.report_failed_body(item, d, &mut out),
             }
         }
         self.decl.recursion = None;

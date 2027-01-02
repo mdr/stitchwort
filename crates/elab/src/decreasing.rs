@@ -921,6 +921,7 @@ impl Elaborator {
             e.unit.module.phase = crate::module::Phase::Body;
             e.decl.local_helpers.clear();
             e.decl.preadmitted.borrow_mut().clear();
+            e.attempt.branch_errors.take();
             let result = e.decreasing_definition(f, name, measure, *theorem, *span, equations);
             *e.decl.decreasing.borrow_mut() = None;
             result
@@ -987,7 +988,7 @@ impl Elaborator {
                 // `f` itself is admitted partway through generating, so a
                 // later refusal must fail it, or its tests would run.
                 kernel::fail_admitted(&mut self.kernel, f);
-                out.push((item, d));
+                self.report_failed_body(item, d, &mut out);
             }
         }
         out
