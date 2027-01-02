@@ -1,0 +1,5 @@
+-- A parameter called `at` in a `rewrite` rule.
+import Std (Nat)
+
+theorem addZero ∀ (at more: Nat): at + more + 0 = at + more := rewrite Nat.addZero at more
+theorem moved ∀ (at more: Nat): at + more = more + at := rewrite Nat.addComm at more

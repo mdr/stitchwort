@@ -80,6 +80,13 @@ pub(crate) struct Said {
     shown: Option<Term>,
 }
 
+impl Said {
+    /// [`Said::shown`].
+    pub(crate) fn shown_mut(&mut self) -> Option<&mut Term> {
+        self.shown.as_mut()
+    }
+}
+
 impl Silent {
     /// What notes on it and those around it say, with what `lasting` makes of a
     /// term in the context of so many variables; `None` if that is nothing.
