@@ -1,0 +1,47 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a < b`
+   ╭─[ reject/arithmetic-tests-not-the-same.sw:5:71 ]
+   │
+ 5 │ theorem wrong ∀ (a b c: Nat): (a <= b && b < c) = (a < b && b < c) := arithmetic
+   │                                                                       ─────┬────  
+   │                                                                            ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 0
+   │           b = 0
+   │           c = 1
+   │         `(a <= b && b < c) = (a < b && b < c)` is false at those values:
+   │           left:  True
+   │           right: False
+   │ 
+   │ Note 2: facts: `a ≤ b` (case), `b < c` (case)
+   │ 
+   │ Note 3: atoms: `a`, `b`, `c`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a = 0, b = 0, c = 1
+   │ 
+   │ Note 5: in the case where the left side, `a <= b && b < c`, is `True`
+───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `3 ≤ b`
+   ╭─[ reject/arithmetic-tests-not-the-same.sw:7:64 ]
+   │
+ 7 │ theorem wrongTurned ∀ (a b: Nat): False = (a <= b && b < 3) := arithmetic
+   │                                                                ─────┬────  
+   │                                                                     ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = 0
+   │           b = 0
+   │         `False = (a <= b && b <= 2)` is false at those values:
+   │           left:  False
+   │           right: True
+   │ 
+   │ Note 2: facts: `a ≤ b` (case)
+   │ 
+   │ Note 3: atoms: `b`, `a`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): b = 0, a = 0
+───╯
