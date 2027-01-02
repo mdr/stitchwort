@@ -162,6 +162,9 @@ pub(super) fn near_try(
         {
             return Ok(None);
         }
+        if let Some(term) = crate::moved_pure::for_cases(cx, *span, expected)? {
+            return Ok(Some(term));
+        }
         let unused = Cell::new(false);
         let way = Way {
             thrifty: false,
