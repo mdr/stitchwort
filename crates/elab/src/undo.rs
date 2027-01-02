@@ -376,9 +376,27 @@ impl Said {
 /// code around it (the arms of a `match` on it), that is told instead.
 pub(crate) fn wrong_too(first: Diagnostic, second: &Diagnostic) -> Diagnostic {
     let found = std::iter::once(second).chain(second.beside());
-    past_beside(first, found.clone()).keep_beside_for(
+    keep_found_too(past_beside(first, found.clone()), found)
+}
+
+/// `first`, with those errors beside it that are [`found_too`], each told if
+/// it is [`told_too`].
+///
+/// An error not to be told itself has beside it those that one way found
+/// further on, which are told instead ([`crate::further::WayTried`]). Another
+/// way that stopped before those says nothing of them, so they stay told where
+/// nothing else would be: the first error was known to be that way's alone.
+fn keep_found_too<'d>(
+    first: Diagnostic,
+    found: impl Iterator<Item = &'d Diagnostic> + Clone,
+) -> Diagnostic {
+    let instead =
+        first.is_untold() && !told_beside(&first).any(|other| told_too(other, found.clone()));
+    first.keep_beside_for(
         |other| found_too(other, found.clone()),
-        |other| told_too(other, found.clone()),
+        |other| {
+            told_too(other, found.clone()) || instead && other.is_unnoted() && !other.is_untold()
+        },
     )
 }
 
@@ -453,10 +471,7 @@ pub(crate) fn wrong_too_noted(
     let later = errors.get_mut(noted..).unwrap_or_default();
     let found = std::iter::once(second).chain(&*later);
     let found = found.flat_map(|e| std::iter::once(e).chain(e.beside()));
-    let first = first.keep_beside_for(
-        |other| found_too(other, found.clone()),
-        |other| told_too(other, found.clone()),
-    );
+    let first = keep_found_too(first, found);
     for e in later {
         let mut beside = first.beside().iter().filter(|other| same_place(other, e));
         let noted = beside.clone().any(|other| !other.is_unnoted());
@@ -485,7 +500,16 @@ pub(crate) fn told_by_run(plain: Diagnostic, mut run: Diagnostic) -> Diagnostic 
         told_too(e, run)
     };
     let found_here = same(&plain);
-    let mut told = plain.clone().keep_beside_for(|_| true, same);
+    // As in [`keep_found_too`], where the run found nothing but `plain`.
+    let instead = plain.is_untold()
+        && !told_beside(&plain).any(same)
+        && !found
+            .iter()
+            .any(|e| !e.is_untold() && !same_place(&plain, e));
+    let mut told = (plain.clone()).keep_beside_for(
+        |_| true,
+        |e| same(e) || instead && e.is_unnoted() && !e.is_untold(),
+    );
     found.retain(|e| {
         let said = found_here && same_place(&plain, e);
         !said && !e.is_untold() && !told_beside(&told).any(|t| same_place(t, e))
@@ -995,6 +1019,43 @@ mod tests {
                 noted(&first_noted.keep_beside(|e| found_too(e, all(&second_noted).iter()))),
             );
         }
+    }
+
+    /// What one way found further on is told in place of an error that only
+    /// another way made, also once a third way is tried that stops at that
+    /// error too; and an error of an arm that the third way got past isn't
+    /// (SW-9398).
+    #[test]
+    fn what_is_told_in_place_of_an_error_stays_told() {
+        let error = |message: &str, start: u32| {
+            let at = Span {
+                start,
+                end: start + 5,
+                ..span()
+            };
+            Diagnostic::error("E-TEST", message).with_label(at, "")
+        };
+        let told = |e: &Diagnostic| {
+            (std::iter::once(e).chain(e.beside()))
+                .filter(|e| !e.is_untold())
+                .map(|e| e.message.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut untold = error("before the mistake", 10).with_told(vec![error("mistake", 30)]);
+        untold.mark_untold();
+        assert_eq!(told(&untold), ["mistake"]);
+        let third = error("before the mistake", 10);
+        let both = wrong_too(untold.clone(), &third);
+        assert_eq!(told(&both), ["mistake"]);
+        assert_eq!(told(&wrong_too(both, &third)), ["mistake"]);
+        let e = crate::Elaborator::test_elaborator();
+        let cx = Ctx::new(&e, span());
+        let noted = wrong_too_noted(&cx, untold.clone(), &third, 0);
+        assert_eq!(told(&noted), ["mistake"]);
+        assert_eq!(told(&told_by_run(untold, third)), ["mistake"]);
+
+        let arm = error("mistake", 10).with_beside(vec![error("arm", 30)]);
+        assert_eq!(told(&wrong_too(arm, &error("mistake", 10))), ["mistake"]);
     }
 
     /// `a = b`: a value with two parts, unified left to right.
