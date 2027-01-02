@@ -256,7 +256,8 @@ fn running_out_after_a_by_facts_that_closed_is_the_error() {
 
 /// In the first check each arm fails after some work, and isn't checked again
 /// where the `match` around it is (`known_arms.rs`, SW-8326); the second check
-/// still searches further in it.
+/// still searches further in it. The arms with the work come first, where `False`
+/// does: a try that is undone stops at the first arm that fails (SW-9470).
 #[test]
 fn an_arm_known_to_fail_is_searched_further_in_the_second_check() {
     let (errors, lines) = load_collecting(
@@ -265,12 +266,12 @@ fn an_arm_known_to_fail_is_searched_further_in_the_second_check() {
             "{COUNT}def Fine (n: Nat): Prop := n ≤ 6\n\n\
              theorem nested ∀ {FACTS} (q r s: Nat → Bool): Fine n :=\n  \
              match q n with\n    \
-             | False => byFacts\n    \
-             | True =>\n      match r n with\n        \
-             | False => byFacts\n        \
-             | True =>\n          match s n with\n            \
-             | False => byFacts\n            \
-             | True =>\n              let big: count 40000 = 40000 := byComputing\n              \
+             | True => byFacts\n    \
+             | False =>\n      match r n with\n        \
+             | True => byFacts\n        \
+             | False =>\n          match s n with\n            \
+             | True => byFacts\n            \
+             | False =>\n              let big: count 40000 = 40000 := byComputing\n              \
              byFacts\n"
         ),
     );

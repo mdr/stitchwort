@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/theorem-where-data-goes.sw:11:16 ]
+    │
+ 11 │   Nat.leTrans (List.sumByLe xs (x => x) _ (x => cases)) le
+    │                ───────────────────┬──────────────────  
+    │                                   ╰──────────────────── expected `Nat`, but `List.sumByLe` gives a proof
+    │ 
+    │ Note: `Nat.leTrans` takes `a`, `b` and `c` here, before any proof: write `_` for each if the rest of the call says what it is
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/theorem-where-data-goes.sw:14:67 ]
+    │
+ 14 │ theorem one ∀ (n m: Nat) (le: n + 1 ≤ m): n ≤ m := Nat.leTrans n (Nat.leSucc n) le
+    │                                                                   ──────┬─────  
+    │                                                                         ╰─────── expected `Nat`, but `Nat.leSucc` gives a proof
+    │ 
+    │ Note: `Nat.leTrans` takes `b` and `c` here, before any proof: write `_` for each if the rest of the call says what it is
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/theorem-where-data-goes.sw:16:99 ]
+    │
+ 16 │ theorem list ∀ (xs ys: List Nat): (xs ++ ys).length = xs.length + ys.length := List.lengthAppend (Nat.leSucc 2) ys
+    │                                                                                                   ──────┬─────  
+    │                                                                                                         ╰─────── expected `List _a`, but `Nat.leSucc` gives a proof
+    │ 
+    │ Note: `List.lengthAppend` takes `xs` and `ys` here, before any proof: write `_` for each if the rest of the call says what it is
+────╯

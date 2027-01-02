@@ -31,6 +31,10 @@ fn load(source: String) -> (Vec<&'static str>, usize) {
         .unwrap()
 }
 
+// In both programs the arms on the way to the one that is known come first in
+// their `match`es, where `False` does: a try that is undone stops at the first
+// that fails (SW-9470).
+
 /// The proposition that a named `match` splits on is kept as it was
 /// elaborated, with an unknown for `self`'s type that is solved by the time
 /// the arms are checked: the arms inside are comparable all the same
@@ -44,12 +48,12 @@ fn an_arm_under_a_named_test_of_solved_unknowns_is_known_to_fail() {
              def Fine (n: Nat): Prop := n ≤ 6\n\n\
              theorem nested ∀ (n a b: Nat) (q r: Nat → Bool): Fine n :=\n  \
              match full: {test} with\n    \
-             | False => arithmetic\n    \
-             | True =>\n      match q n with\n        \
-             | False => arithmetic\n        \
-             | True =>\n          match r n with\n            \
-             | False => arithmetic\n            \
-             | True =>\n              let big: count 40000 = 40000 := byComputing\n              \
+             | True => arithmetic\n    \
+             | False =>\n      match q n with\n        \
+             | True => arithmetic\n        \
+             | False =>\n          match r n with\n            \
+             | True => arithmetic\n            \
+             | False =>\n              let big: count 40000 = 40000 := byComputing\n              \
              arithmetic\n"
         ))
     };
@@ -71,12 +75,12 @@ fn a_proof_with_an_arm_known_to_fail_is_accepted_by_the_second_check() {
          theorem nested ∀ (n a b: Nat) (q r p: Nat → Bool)\n    \
          (h: ¬(p n = True)) (rule: p n = False → n ≤ 6): Fine n :=\n  \
          match full: self (a + n) > b with\n    \
-         | False => byFacts\n    \
-         | True =>\n      match q n with\n        \
-         | False => byFacts\n        \
-         | True =>\n          match r n with\n            \
-         | False => byFacts\n            \
-         | True =>\n              let big: count 40000 = 40000 := byComputing\n              \
+         | True => byFacts\n    \
+         | False =>\n      match q n with\n        \
+         | True => byFacts\n        \
+         | False =>\n          match r n with\n            \
+         | True => byFacts\n            \
+         | False =>\n              let big: count 40000 = 40000 := byComputing\n              \
          byFacts\n"
             .to_string(),
     );
