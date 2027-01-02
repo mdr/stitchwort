@@ -1,0 +1,39 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/call-inside-an-expression.sw:19:104 ]
+    │
+ 19 │ theorem carried ∀ (item: () → {Asks} Nat) (good: Good (() => named item)): Good (() => inline item) := good
+    │                                                                                                        ──┬─  
+    │                                                                                                          ╰─── expected `(_ => inline item) = (_ => inline item)`, but this has type `Good (_ => named item)`
+    │ 
+    │ Note 1: the two make the same calls in the same order, and differ only in where a call's result is named: `inline` has a call written inside a larger expression, which isn't equal by computing to the same call named first. Give each such call a line of its own, `let x := …`, and use `x` in the expression: written so on both sides, they are equal
+    │ 
+    │ Note 2: `Good (_ => named item)` is `(_ => let n := item (); Some (-n.toInt)) = (_ => let n := item (); Some (-n.toInt))`
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/call-inside-an-expression.sw:21:86 ]
+    │
+ 21 │ theorem equal ∀ (item: () → {Asks} Nat): (() => named item) = (() => inline item) := byComputing
+    │                                                                                      ─────┬─────  
+    │                                                                                           ╰─────── `_ => named item` and `_ => inline item` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `_ => let n := item (); Some (-n.toInt)` and `_ => Some (-(item ()).toInt)`
+    │ 
+    │ Note 2: the two make the same calls in the same order, and differ only in where a call's result is named: `inline` has a call written inside a larger expression, which isn't equal by computing to the same call named first. Give each such call a line of its own, `let x := …`, and use `x` in the expression: written so on both sides, they are equal
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/call-inside-an-expression.sw:26:88 ]
+    │
+ 26 │ theorem same ∀ (item: () → {Asks} Nat): (() => inline item) = (() => positive item) := byComputing
+    │                                                                                        ─────┬─────  
+    │                                                                                             ╰─────── `_ => inline item` and `_ => positive item` aren't equal
+    │ 
+    │ Note 1: computing both sides gives `_ => Some (-(item ()).toInt)` and `_ => Some (item ()).toInt`
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
+────╯

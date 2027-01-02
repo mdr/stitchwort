@@ -102,7 +102,7 @@ theorem degreeAt ∀ (wiring: Wiring) (side: Nat) (light: Position → LightId) 
       _ ↔ (other ∈ (gridNeighbours side position).map light) := {
         forward = found =>
           Exists.elim [goal := other ∈ (gridNeighbours side position).map light] found (next both =>
-            rewrite <- both.right then List.memMap (gridNeighbours side position) next both.left light),
+            rewrite <- both.right then List.memMapIntro (gridNeighbours side position) next both.left light),
         backward = member => List.memMapElim light other (gridNeighbours side position) member
       }
   calc wiring.degree (light position)

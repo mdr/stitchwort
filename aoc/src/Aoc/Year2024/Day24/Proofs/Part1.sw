@@ -96,14 +96,14 @@ theorem settleSound ∀ (device: Device) (values: Values) (waiting: List Gate)
     | True =>
       let fit: ∀ (gate ∈ waiting.filter (.ready values)) => gate ∈ device.gates ∧ gate.ready values = True :=
         (gate member =>
-          let kept := List.memFilter waiting (.ready values) member
+          let kept := List.memFilterElim waiting (.ready values) member
           Both (wired gate kept.left) kept.right)
       rewrite settleMore values waiting fewer then
         settleSound device
           (fireAll values (waiting.filter (.ready values)))
           (waiting.filter (gate => ¬(gate.ready values)))
           (fireOntoSound device values sound (waiting.filter (.ready values)) fit values sound)
-          (gate member => wired gate (List.memFilter waiting (gate => ¬(gate.ready values)) member).left)
+          (gate member => wired gate (List.memFilterElim waiting (gate => ¬(gate.ready values)) member).left)
 
 theorem settledSound ∀ (device: Device): Sound device device.settled :=
   settleSound device device.initial.toMap device.gates (initialSound device) (gate member => member)

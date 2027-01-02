@@ -18,9 +18,9 @@ theorem initialUnique ∀ (wire: Wire) (first second: Bool) (pairs: List (Wire, 
     | [pair, ..rest], Both fresh distinct, Inl isFirst, Inl isSecond =>
       Eq.cong Pair.snd (Eq.trans isFirst.flipped isSecond)
     | [pair, ..rest], Both fresh distinct, Inl isFirst, Inr inSecond =>
-      Void.impossible (fresh (rewrite isFirst then List.memMap rest (wire, second) inSecond .fst))
+      Void.impossible (fresh (rewrite isFirst then List.memMapIntro rest (wire, second) inSecond .fst))
     | [pair, ..rest], Both fresh distinct, Inr inFirst, Inl isSecond =>
-      Void.impossible (fresh (rewrite isSecond then List.memMap rest (wire, first) inFirst .fst))
+      Void.impossible (fresh (rewrite isSecond then List.memMapIntro rest (wire, first) inFirst .fst))
     | [pair, ..rest], Both fresh distinct, Inr inFirst, Inr inSecond =>
       initialUnique wire first second rest distinct inFirst inSecond
 
@@ -35,9 +35,9 @@ theorem gateUnique ∀ (first second: Gate) (gates: List Gate)
     | [], distinct, inFirst, inSecond => inFirst.impossible
     | [gate, ..rest], Both fresh distinct, Inl isFirst, Inl isSecond => Eq.trans isFirst.flipped isSecond
     | [gate, ..rest], Both fresh distinct, Inl isFirst, Inr inSecond =>
-      Void.impossible (fresh (rewrite isFirst, same then List.memMap rest second inSecond .output))
+      Void.impossible (fresh (rewrite isFirst, same then List.memMapIntro rest second inSecond .output))
     | [gate, ..rest], Both fresh distinct, Inr inFirst, Inl isSecond =>
-      Void.impossible (fresh (rewrite isSecond, <- same then List.memMap rest first inFirst .output))
+      Void.impossible (fresh (rewrite isSecond, <- same then List.memMapIntro rest first inFirst .output))
     | [gate, ..rest], Both fresh distinct, Inr inFirst, Inr inSecond =>
       gateUnique first second rest distinct inFirst inSecond same
 
@@ -53,10 +53,12 @@ theorem carriesUnique ∀ (device: Device)
       initialUnique wire first second device.initial wellFormed.right.left inFirst inSecond
     | Starts inFirst, Fires gate wired onto left right leftCarries rightCarries output =>
       Void.impossible
-        (wellFormed.right.right gate wired (rewrite onto then List.memMap device.initial (wire, first) inFirst .fst))
+        (wellFormed.right.right gate wired
+          (rewrite onto then List.memMapIntro device.initial (wire, first) inFirst .fst))
     | Fires gate wired onto left right leftCarries rightCarries output, Starts inSecond =>
       Void.impossible
-        (wellFormed.right.right gate wired (rewrite onto then List.memMap device.initial (wire, second) inSecond .fst))
+        (wellFormed.right.right gate wired
+          (rewrite onto then List.memMapIntro device.initial (wire, second) inSecond .fst))
     | Fires gate wired onto left right leftCarries rightCarries output, Fires otherGate otherWired otherOnto otherLeft
           otherRight otherLeftCarries otherRightCarries otherOutput =>
       let same :=

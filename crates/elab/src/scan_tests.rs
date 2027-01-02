@@ -546,11 +546,9 @@ const NAME_CHOICES: &[(&str, &str, usize, &str)] = &[
     ("driver/src/float_gate.rs", "== name", 1, "a development command that looks up the library's own definitions, with no program loaded"),
     ("driver/src/run.rs", "*main_name", 1, "`main` is the program's: the last one declared, and the library declares none"),
     ("elab/src/array_copy.rs", "starts_with(&prefix)", 1, "whether what a definition's own body calls is its lifted `match`"),
-    ("elab/src/check/apply.rs", "helper_keys", 1, "words a message: the table of local definitions is by name"),
     ("elab/src/equations.rs", "is_some_and(|o|", 1, "whether the owner in a generated name is a type: a function isn't named as one"),
     ("elab/src/equations.rs", "== *f", 1, "where the owner ends in a generated name, which the function is given alone"),
     ("elab/src/equations/induct.rs", "starts_with(&prefix)", 2, "whether what a definition's own body calls is its helper"),
-    ("elab/src/interfaces.rs", "helper_keys", 1, "words a note: the table of local definitions is by name"),
     ("elab/src/interfaces.rs", "== *ty &&", 1, "words a note: a declaration that failed has only its name, and whether it is the library's"),
     ("elab/src/time.rs", "== step.as_str()", 1, "whether what a definition's own run body calls is its `.%step`"),
 ];

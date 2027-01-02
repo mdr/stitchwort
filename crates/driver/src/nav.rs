@@ -8,14 +8,14 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
 use stitchwort_core::collections::HashMap;
-use stitchwort_elab::{NavIndex, NavTarget, method_part};
+use stitchwort_elab::{NavIndex, NavRef, NavTarget, method_part};
 use stitchwort_syntax::{
     Counterexample, Diagnostic, FileId, GoalData, MissingCases, Severity, SourceMap, Span,
     SuggestedImport, Tok,
 };
 
 use stitchwort_syntax::ast::Import;
-use stitchwort_syntax::docs::Doc;
+use stitchwort_syntax::docs::{Doc, DocLink};
 
 use crate::driver::Session;
 use crate::fixes::{Fix, fixes_of};
@@ -211,6 +211,7 @@ type ParseCache<T> = Mutex<BTreeMap<(usize, u64), Arc<T>>>;
 
 static DOCS: ParseCache<BTreeMap<u32, Doc>> = Mutex::new(BTreeMap::new());
 static IMPORTS: ParseCache<Vec<Import>> = Mutex::new(BTreeMap::new());
+static LINKS: ParseCache<Vec<DocLink>> = Mutex::new(BTreeMap::new());
 
 /// `parse` of `text`, shared with earlier calls on the same text unless the
 /// file is the user's (which is parsed afresh: it changes with every edit).
@@ -508,9 +509,11 @@ pub fn index_data_within(
     let mut parens: HashMap<FileId, Parens> = HashMap::default();
     // Each file's docs, read once from the text the session checked.
     let mut docs: HashMap<FileId, Arc<BTreeMap<u32, Doc>>> = HashMap::default();
-    // Each file's namespace, from its first top-level declaration, which a
-    // doc link in it may name things in.
-    let mut namespaces: HashMap<FileId, Option<String>> = HashMap::default();
+    // Each file's namespace, which a doc link in it may name things in: a
+    // library file's by its first top-level declaration, a program's by its
+    // `namespace` line, or without one, by what its declarations are all under
+    // (the first may be `Pt.sum`).
+    let mut namespaces: HashMap<FileId, String> = HashMap::default();
     // Each file's `import` lines, which a doc link in it may use (SW-1045).
     let mut imports: HashMap<FileId, Arc<Vec<Import>>> = HashMap::default();
     for symbol in &index.symbols {
@@ -518,9 +521,22 @@ pub fn index_data_within(
             && symbol.kind != "test"
             && let Some((namespace, _)) = symbol.name.rsplit_once('.')
         {
-            namespaces
+            let known = namespaces
                 .entry(symbol.span.file)
-                .or_insert_with(|| Some(namespace.to_string()));
+                .or_insert_with(|| namespace.to_string());
+            if user(symbol.span.file) && namespace.len() < known.len() {
+                *known = namespace.to_string();
+            }
+        }
+    }
+    for (&file, namespace) in &mut namespaces {
+        if user(file) && in_within(file) {
+            let text = &sources.get(file).text;
+            let stack = session.elab.options.limits.stack;
+            let line = stitchwort_syntax::docs::file_doc_namespace(file, text, None, stack);
+            if let Some(written) = line {
+                *namespace = written;
+            }
         }
     }
     // The equations generated so far, by definition (function-equations §3.4).
@@ -544,42 +560,9 @@ pub fn index_data_within(
         }
     };
     let mut symbols = Vec::with_capacity(index.symbols.len());
-    // The links in the docs of the program's declarations that name a
-    // declaration: file, range of the name, and the declaration's full name.
-    let mut doc_links: Vec<(usize, Range, String, String)> = Vec::new();
-    let mut file_docs_read: stitchwort_core::collections::HashSet<FileId> =
-        stitchwort_core::collections::HashSet::default();
     for (i, symbol) in index.symbols.iter().enumerate() {
         let file = file_of(symbol.span, &mut files);
         let at = range(&mut lines, sources, symbol.span, last_component(symbol));
-        // The doc above a file's `namespace` line belongs to no symbol:
-        // its links are read once per file.
-        if user(symbol.span.file)
-            && in_within(symbol.span.file)
-            && file_docs_read.insert(symbol.span.file)
-        {
-            let text = &sources.get(symbol.span.file).text;
-            if let Some(doc) = stitchwort_syntax::docs::file_doc(symbol.span.file, text) {
-                let file_imports = stitchwort_syntax::docs::file_imports(
-                    symbol.span.file,
-                    text,
-                    session.elab.options.limits.stack,
-                );
-                for link in &doc.links {
-                    let namespace = namespaces.get(&symbol.span.file).and_then(|n| n.as_deref());
-                    if let Some(target) =
-                        session
-                            .elab
-                            .doc_link_target(&link.name, namespace, &file_imports)
-                    {
-                        let name =
-                            Span::new(link.span.file, link.span.start + 2, link.span.end - 2);
-                        let at = range(&mut lines, sources, name, None);
-                        doc_links.push((file, at, link.name.clone(), target));
-                    }
-                }
-            }
-        }
         if !needed[i] {
             symbols.push(Symbol {
                 name: symbol.name.clone(),
@@ -642,7 +625,7 @@ pub fn index_data_within(
                         text: link.name.clone(),
                         target: session.elab.doc_link_target(
                             &link.name,
-                            namespaces.get(&symbol.span.file).and_then(|n| n.as_deref()),
+                            namespaces.get(&symbol.span.file).map(String::as_str),
                             imports.entry(symbol.span.file).or_insert_with(|| {
                                 let text = &sources.get(symbol.span.file).text;
                                 file_parse(
@@ -663,21 +646,6 @@ pub fn index_data_within(
                     })
                     .collect(),
             });
-        if user(symbol.span.file)
-            && let Some(doc) = &doc
-            && let Some(parsed) = docs
-                .get(&symbol.span.file)
-                .and_then(|d| d.get(&symbol.span.start))
-        {
-            for (link, resolved) in parsed.links.iter().zip(&doc.links) {
-                if let Some(target) = &resolved.target {
-                    // Inside the brackets and backticks.
-                    let name = Span::new(link.span.file, link.span.start + 2, link.span.end - 2);
-                    let at = range(&mut lines, sources, name, None);
-                    doc_links.push((file, at, link.name.clone(), target.clone()));
-                }
-            }
-        }
         symbols.push(Symbol {
             written: symbol.written.clone(),
             name: symbol.name.clone(),
@@ -745,7 +713,9 @@ pub fn index_data_within(
             refs.push(found);
         }
     }
-    // A link in a doc is a reference to the declaration it names.
+    // A link in a doc is a reference to the declaration it names. Every link
+    // of a file is, whatever its comment is above: each is checked
+    // (`W-DOC-LINK`), so a rename must find each.
     let by_name: HashMap<&str, usize> = symbols
         .iter()
         .enumerate()
@@ -753,28 +723,79 @@ pub fn index_data_within(
         .map(|(i, s): (usize, &Symbol)| (s.name.as_str(), i))
         .collect();
     let mut linked = false;
-    for (file, at, written, target) in doc_links {
-        let Some(&s) = by_name.get(target.as_str()) else {
+    let mut read: stitchwort_core::collections::HashSet<FileId> = Default::default();
+    for symbol in &index.symbols {
+        let source = symbol.span.file;
+        if !wanted(source) || !read.insert(source) {
             continue;
-        };
-        let tail = written.rsplit('.').next().unwrap_or(&written);
-        let last = target.rsplit('.').next().unwrap_or(&target);
-        let width: u32 = tail.chars().map(|c| c.len_utf16() as u32).sum();
-        let name_range = [at[0], at[3] - width, at[2], at[3]];
-        linked = true;
-        refs.push(Ref {
-            file,
-            range: at,
-            target: RefTarget::Symbol(s),
-            ty: symbols[s].ty.clone(),
-            cases: None,
-            unfolded: symbols[s].unfolded.clone(),
-            defaults: None,
-            name_range,
-            alias: last != tail,
-            pun: false,
-            binding: false,
+        }
+        let text = &sources.get(source).text;
+        let links = file_parse(&LINKS, source, text, user(source), || {
+            stitchwort_syntax::docs::links(source, text)
         });
+        if links.is_empty() {
+            continue;
+        }
+        let imports = imports.entry(source).or_insert_with(|| {
+            let stack = session.elab.options.limits.stack;
+            file_parse(&IMPORTS, source, text, user(source), || {
+                stitchwort_syntax::docs::file_imports(source, text, stack)
+            })
+        });
+        let namespace = namespaces.get(&source).map(String::as_str);
+        for link in links.iter() {
+            let Some(target) = (session.elab).doc_link_target(&link.name, namespace, imports)
+            else {
+                continue;
+            };
+            // What no symbol is, as a generated equation (`f.eq1`) or a local
+            // definition (`f.go`), is written after the name of one that is.
+            let (mut target, mut written) = (target.as_str(), link.name.as_str());
+            let mut found: Vec<(RefTarget, Option<String>, &str, &str)> = Vec::new();
+            loop {
+                if let Some(&s) = by_name.get(target) {
+                    let ty = symbols[s].ty.clone();
+                    found.push((RefTarget::Symbol(s), ty, target, written));
+                    break;
+                }
+                if let Some((name, binder)) = local_definition(session, &index.refs, target) {
+                    let file = file_of(binder, &mut files);
+                    let range = range(&mut lines, sources, binder, method_part(&name).as_deref());
+                    let target_of = RefTarget::Binder { name, file, range };
+                    found.push((target_of, None, target, written));
+                }
+                match (target.rsplit_once('.'), written.rsplit_once('.')) {
+                    (Some((owner, _)), Some((before, _))) => (target, written) = (owner, before),
+                    _ => break,
+                }
+            }
+            for (target, ty, full, written) in found {
+                let tail = written.rsplit('.').next().unwrap_or(written);
+                let last = full.rsplit('.').next().unwrap_or(full);
+                // Inside the brackets and backticks.
+                let start = link.span.start + 2;
+                let end = start + written.len() as u32;
+                let name = Span::new(source, end - tail.len() as u32, end);
+                let file = file_of(link.span, &mut files);
+                linked = true;
+                refs.push(Ref {
+                    file,
+                    range: range(&mut lines, sources, Span::new(source, start, end), None),
+                    unfolded: match target {
+                        RefTarget::Symbol(s) => symbols[s].unfolded.clone(),
+                        RefTarget::Binder { .. } => None,
+                    },
+                    target,
+                    ty,
+                    cases: None,
+                    defaults: None,
+                    name_range: range(&mut lines, sources, name, None),
+                    alias: last != tail,
+                    pun: false,
+                    binding: false,
+                });
+            }
+        }
     }
     if linked {
         refs.sort_by_key(|r| (r.file, r.range));
@@ -1106,6 +1127,26 @@ impl Lines {
 /// `def List.length`. (A test's name is its description.)
 fn last_component(symbol: &stitchwort_elab::NavSymbol) -> Option<&str> {
     (symbol.kind != "test").then(|| symbol.name.rsplit('.').next().unwrap_or_default())
+}
+
+/// The local definition whose full name is `key` (`f.go`): its name where it is
+/// bound, and where that is, as the references to it say.
+fn local_definition(session: &Session, refs: &[NavRef], key: &str) -> Option<(String, Span)> {
+    let whole = session.elab.local_definition_span(key)?;
+    let last = key.rsplit('.').next().unwrap_or(key);
+    let bound = refs.iter().filter_map(|r| match &r.target {
+        NavTarget::Binder { name, span } => Some((name, *span)),
+        NavTarget::Symbol(_) => None,
+    });
+    bound
+        .filter(|(name, at)| {
+            name.rsplit('.').next() == Some(last)
+                && at.file == whole.file
+                && whole.start <= at.start
+                && at.end <= whole.end
+        })
+        .min_by_key(|(_, at)| at.start)
+        .map(|(name, at)| (name.clone(), at))
 }
 
 /// The range of the last component of the name written at `span` (`range`

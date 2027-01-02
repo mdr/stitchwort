@@ -1000,6 +1000,11 @@ pub fn namespace_of<'a>(analysis: &'a Analysis, name: &str) -> Option<&'a str> {
         .map(|ns| ns.name.as_str())
 }
 
+/// The note for a `run` of `namespace` itself.
+pub(crate) fn name_a_function(namespace: &str) -> String {
+    format!("write the function's full name, as in `{namespace}.main`")
+}
+
 /// `E-RUN-UNKNOWN` for a name that's in no namespace of the project.
 pub fn run_unknown_namespace(project: &str, name: &str, analysis: &Analysis) -> Diagnostic {
     let mut d = Diagnostic::error(
@@ -1007,9 +1012,7 @@ pub fn run_unknown_namespace(project: &str, name: &str, analysis: &Analysis) -> 
         format!("there's no `{name}` in project {project}/"),
     );
     if analysis.namespace(name).is_some() {
-        return d.with_note(format!(
-            "write the function's full name, as in `{name}.main`"
-        ));
+        return d.with_note(name_a_function(name));
     }
     let parts: Vec<&str> = name.split('.').collect();
     let nearest = analysis

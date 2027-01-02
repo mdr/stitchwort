@@ -126,7 +126,7 @@ theorem mergePinsSelf ∀ (trip: Trip)
 -- Albums
 
 theorem holdsOf ∀ (album: Album) (photo: Photo) (m: photo ∈ album.photos): holds album photo.id = True :=
-  (List.decMem photo.id (album.photos.map Photo.id)).complete (List.memMap album.photos photo m Photo.id)
+  (List.decMem photo.id (album.photos.map Photo.id)).complete (List.memMapIntro album.photos photo m Photo.id)
 
 -- With photo ids distinct across the albums, the first album holding a
 -- photo is the album it is in.
@@ -143,7 +143,7 @@ theorem holderOf: ∀ (albums: List Album) => List.Distinct (photoIds albums)
         photo.id
         rest
         m
-        (List.memMap album.photos photo p Photo.id)
+        (List.memMapIntro album.photos photo p Photo.id)
     let notHere: holds first photo.id = False :=
       Decidable.holdsFalse (List.decMem photo.id (first.photos.map Photo.id)) (h =>
         List.distinctAppendApart (first.photos.map Photo.id) (photoIds rest) d photo.id h inRest)

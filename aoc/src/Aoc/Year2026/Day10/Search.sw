@@ -114,7 +114,7 @@ theorem shelteredDistance ∀ (region: Region) (robot: Position)
       (Witness Shelter (Both (DecEq.sound sheltered) byComputing))
   let (Witness found (Both atRobot le)) :=
     (shelterDistancesShortest region).right robot 0
-      (List.memMap region.shelters robot listed (shelter => (shelter, 0)))
+      (List.memMapIntro region.shelters robot listed (shelter => (shelter, 0)))
       []
       robot
       byComputing

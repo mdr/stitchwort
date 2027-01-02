@@ -173,6 +173,45 @@ impl Elaborator {
         link_candidates_with_imports(name, namespace, imports)
             .into_iter()
             .find(|key| self.is_known_key(key, None))
+            .or_else(|| self.linked_constructor(name, namespace, imports))
+    }
+
+    /// The constructor or operation that the short name `name` in a doc link
+    /// means: one that comes with a type of the file's `namespace`, else with
+    /// one that its `imports` bring, else with one of the library's. `None` if
+    /// there is none there, or more than one.
+    fn linked_constructor(
+        &self,
+        name: &str,
+        namespace: Option<&str>,
+        imports: &[Import],
+    ) -> Option<String> {
+        if name.contains('.') {
+            return None;
+        }
+        let mut levels: [Vec<&String>; 3] = Default::default();
+        for key in self.followers_named(name) {
+            let Some(owner) = crate::scope::parent(key) else {
+                continue;
+            };
+            let ty = short(owner);
+            let level = if crate::scope::parent(owner) == namespace {
+                0
+            } else if link_candidates(ty, namespace).iter().any(|n| n == owner) {
+                2
+            } else if (link_candidates_with_imports(ty, namespace, imports).iter())
+                .any(|n| n == owner)
+            {
+                1
+            } else {
+                continue;
+            };
+            levels[level].push(key);
+        }
+        match levels.iter().find(|level| !level.is_empty())?.as_slice() {
+            [key] => Some(key.to_string()),
+            _ => None,
+        }
     }
 
     /// A digest of every project namespace's pre-pass names: what a doc

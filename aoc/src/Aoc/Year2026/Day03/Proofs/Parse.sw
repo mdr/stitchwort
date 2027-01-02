@@ -26,7 +26,8 @@ theorem memLocationsOf ∀ [auto eq: DecEq a] (rows: List (List a)) (wanted: a) 
       let (position, inPositions, same) := List.memMapElim Position.toCoords location _ member
       (position, same.flipped, (memPositionsOf rows wanted position).forward inPositions),
     backward = (position, same, found) =>
-      rewrite same then List.memMap _ position ((memPositionsOf rows wanted position).backward found) Position.toCoords
+      rewrite same then
+        List.memMapIntro _ position ((memPositionsOf rows wanted position).backward found) Position.toCoords
   }
 
 --| The characters of the map, line by line.

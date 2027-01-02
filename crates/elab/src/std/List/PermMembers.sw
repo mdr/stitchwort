@@ -125,7 +125,7 @@ theorem List.permOfSameMembers ∀ [auto eq: DecEq a] (xs ys: List a)
                 | True => Void.impossible (notMem (rewrite <- e.read then m))
                 | False => byComputing))
           (z m =>
-            match List.memFilter ys (z => ¬(z == x)) m with
+            match List.memFilterElim ys (z => ¬(z == x)) m with
               | Both inYs notX =>
                 match back z inYs with
                   | Inl e => Void.impossible (Bool.falseNotTrue (rewrite e, DecEq.refl z at notX))

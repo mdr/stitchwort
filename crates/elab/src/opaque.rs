@@ -777,9 +777,8 @@ pub(crate) fn opaque_notes(e: &Elaborator, ids: &[DefId]) -> Vec<String> {
 /// definition.
 fn local_owner(g: &Ev, tables: &crate::state::Tables, id: DefId) -> Option<Option<DefId>> {
     let is_local = |id: DefId| {
-        let name = g.def(id).name();
-        tables.helper_keys.contains_key(name.as_ref())
-            || tables.helper_keys.contains_key(&format!("Std.{name}"))
+        let def = g.def(id);
+        (tables.helper_keys).contains_key(crate::scope::key_from(def.name(), def.path()))
     };
     if !is_local(id) {
         return None;

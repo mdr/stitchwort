@@ -20,7 +20,7 @@ theorem Sql.Unique.keptFilter ∀ (unique: Sql.Unique row) (rows: List row) (kee
               let apart: (rest.filter keep).any (unique.clash head) = False :=
                 (List.anyReadsFalse (rest.filter keep) (unique.clash head)).backward (other inKept =>
                   (List.anyReadsFalse rest (unique.clash head)).forward noClash other
-                    (List.memFilter rest keep inKept).left)
+                    (List.memFilterElim rest keep inKept).left)
               rewrite apart, later
 
 --| Rows that don't share the key still don't when each is changed and
@@ -120,7 +120,7 @@ theorem Sql.Table.changeNotTaken ∀ [table: Sql.Table db row] [state: db] (new:
   refused =>
     match table.changeTakenFound state new name keyed refused with
       | (r, blocks, there) =>
-        let passes := (List.memFilter (table.rows state) _ blocks).right
+        let passes := (List.memFilterElim (table.rows state) _ blocks).right
         let split := Sql.Condition.andHolds (Sql.Unique.anyShares table.unique new) (table.key.shares new).notTrue r
         Bool.falseNotTrue (rewrite only at split then Eq.trans split.flipped (rewrite only at passes then passes))
 

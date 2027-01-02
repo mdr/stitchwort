@@ -113,7 +113,7 @@ theorem positionsOnMap ∀ (lab: Lab) (position: Position)
     (inside: onMap lab position = True):
     (positions lab).any (other => Map.Spec.sameKey position other) = True :=
   let inRow: position ∈ (0 ..< lab.width |> .map (column => ({ row = position.row, column }: Position))) :=
-    rewrite positionEta position at List.memMap
+    rewrite positionEta position at List.memMapIntro
       (0 ..< lab.width)
       position.column
       (List.memRangeFromIntro position.column lab.width 0 arithmetic (arithmetic))

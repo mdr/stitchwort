@@ -253,6 +253,39 @@ fn a_project_file_importing_the_project_is_file_mode() {
     assert!(message.contains("`stitchwort check Day`"), "{message}");
 }
 
+/// So is one whose own namespace is inside the one it imports, which makes the
+/// imported one a namespace here too, with none of its names. What it would have
+/// brought is put down to the import, a type's function as well (SW-9399).
+#[test]
+fn a_file_of_a_namespace_inside_the_one_it_imports_is_file_mode() {
+    let shop = "namespace Shop\n\ntype Till = { pence: Nat }\n\ndef Till.empty: Till := { pence = 0 }\n\ndef one: Nat := 1\n";
+    let cli = "namespace Shop.Cli\n\nimport Std (IO)\nimport Shop (..)\n\ndef till: Till := Till.empty\n\ndef main(): {IO} () := IO.print \"${one}\"\n";
+    let items = "namespace Shop.Items\n\nimport Shop (one, Till)\n\ndef two: Nat := one + one\n";
+    let dir = project(
+        "file_mode_inside",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/Shop.sw", shop),
+            ("src/Cli.sw", cli),
+            ("src/Items.sw", items),
+        ],
+    );
+    let message = fails(&dir, &["run", "src/Cli.sw"], "E-FILE-MODE");
+    assert!(
+        message.contains("`stitchwort run Shop.Cli.main`"),
+        "{message}"
+    );
+    let message = fails(&dir, &["check", "src/Cli.sw"], "E-FILE-MODE");
+    assert!(message.contains("`stitchwort check Shop.Cli`"), "{message}");
+    assert!(!message.contains("E-IMPORT-UNKNOWN"), "{message}");
+    assert!(!message.contains("E-UNKNOWN-NAME"), "{message}");
+    let message = fails(&dir, &["check", "src/Items.sw"], "E-FILE-MODE");
+    assert_eq!(message.matches("Error:").count(), 1, "{message}");
+    let message = fails(&dir, &["run", "Shop.Cli"], "E-RUN-UNKNOWN");
+    assert!(message.contains("as in `Shop.Cli.main`"), "{message}");
+    assert_eq!(succeeds(&dir, &["run", "Shop.Cli.main"]), "1\n");
+}
+
 /// A project's file with no namespace is told the one its name gives, unless
 /// the project has that already.
 #[test]

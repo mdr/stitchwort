@@ -43,6 +43,154 @@ theorem Parse.runsFromLocated ∀ (state: Parse.State Char) (p: () → {Parse Ch
           { value = v, offset = state.at.offset, length = read.length }
           (rewrite sameLength then Parse.runsPure _ rest middle)))
 
+--| `located p` declines where `p` does.
+theorem Parse.declinesLocated ∀ (p: () → {Parse Char} a) (input: List Char)
+    (declines: Parse.Declines p input):
+    Parse.Declines (() => Parse.located p) input :=
+  Parse.declinesMark
+    (start =>
+      let value := p()
+      let finish := Parse.mark()
+      { value, offset = start.offset, length = finish.offset - start.offset })
+    input
+    (start is => Parse.declinesBind p _ input declines)
+
+-- `Parse.lexer blanks token`. What it reads is described by steps, one for
+-- each token: the token's characters, the blanks after them, and its value.
+
+--| What the steps of a lexer read, one after another.
+def Parse.lexerReads: (steps: List (List Char, List Char, a)) → List Char
+  | [] => []
+  | [(word, space, _), ..steps] => word ++ space ++ Parse.lexerReads steps
+
+--| The tokens that the steps of a lexer give, each with where it is read, the
+--| first at `offset`.
+def Parse.lexedSteps (offset: Nat): (steps: List (List Char, List Char, a)) → List (Parse.Located a)
+  | [] => []
+  | [(word, space, value), ..steps] =>
+    [{ value, offset, length = word.length }, ..Parse.lexedSteps (offset + word.length + space.length) steps]
+
+--| `Parse.lexer blanks token` reads the steps to the end of the input: `token`
+--| reads each one's characters (never none) where its blanks come next,
+--| `blanks` reads those where the next token comes, and at the end `token`
+--| declines, which is what stops the lexer.
+def Parse.LexerRuns (blanks: () → {Parse Char} ()) (token: () → {Parse Char} a):
+    (steps: List (List Char, List Char, a)) → Prop
+  | [] => Parse.Declines token []
+  | [(word, space, value), ..steps] =>
+    word ≠ []
+      ∧ Parse.Runs token word (space ++ Parse.lexerReads steps) value
+      ∧ Parse.Runs blanks space (Parse.lexerReads steps) ()
+      ∧ Parse.LexerRuns blanks token steps
+
+--| The values of a lexer's tokens are those of its steps, wherever it starts.
+theorem Parse.lexedStepsValues ∀ (offset: Nat) (steps: List (List Char, List Char, a)):
+    (Parse.lexedSteps offset steps).map .value = steps.map (step => step.snd.snd) :=
+  match steps with
+    | [] => byComputing
+    | [(word, space, _), ..later] => rewrite Parse.lexedStepsValues (offset + word.length + space.length) later
+
+--| What a round of `lexer` does once it has its token.
+-- A function of its own, and the round too, so that the proofs can name them.
+def Parse.lexerSkip (blanks: () → {Parse Char} ()) (found: Parse.Located a): {Parse Char} Parse.Located a :=
+  blanks()
+  found
+
+--| A round of `lexer`: a token, and the blanks after it.
+def Parse.lexerRound (blanks: () → {Parse Char} ()) (token: () → {Parse Char} a): {Parse Char} Parse.Located a :=
+  Parse.lexerSkip blanks (Parse.located token)
+
+--| A round of `lexer` reads a token and the blanks after it, and gives the
+--| token with where it is.
+theorem Parse.runsLexerRound ∀ (blanks: () → {Parse Char} ()) (token: () → {Parse Char} a) (state: Parse.State Char)
+    (word space rest: List Char) (value: a)
+    (reads: Parse.Runs token word (space ++ rest) value)
+    (skips: Parse.Runs blanks space rest ()):
+    Parse.RunsFrom state (() => Parse.lexerRound blanks token) (word ++ space) rest {
+      value,
+      offset = state.at.offset,
+      length = word.length
+    } :=
+  Parse.runsFromBindAt state
+    (() => Parse.located token)
+    (Parse.lexerSkip blanks)
+    word
+    space _ _ _ _
+    byComputing
+    (Parse.runsFromLocated state token word (space ++ rest) value reads)
+    (middle restIs leftIs offsetIs =>
+      Parse.runsOnMap (_ => { value, offset = state.at.offset, length = word.length }) skips middle)
+
+--| The steps of a lexer as those of its `many` ([`Parse.ManyRunsAt`]).
+def Parse.lexerRounds: (steps: List (List Char, List Char, a)) → List (List Char, Nat → Parse.Located a)
+  | [] => []
+  | [(word, space, value), ..steps] =>
+    [(word ++ space, offset => { value, offset, length = word.length }), ..Parse.lexerRounds steps]
+
+theorem Parse.lexerRoundsReads ∀ (steps: List (List Char, List Char, a)):
+    Parse.joinReads (Parse.lexerRounds steps) = Parse.lexerReads steps :=
+  match steps with
+    | [] => byComputing
+    | [(word, space, _), ..later] =>
+      rewrite Parse.lexerRoundsReads later, List.appendAssoc word space (Parse.lexerReads later)
+
+theorem Parse.lexerRoundsValues ∀ (offset: Nat) (steps: List (List Char, List Char, a)):
+    Parse.stepValuesAt offset (Parse.lexerRounds steps) = Parse.lexedSteps offset steps :=
+  match steps with
+    | [] => byComputing
+    | [(word, space, _), ..later] =>
+      rewrite List.lengthAppend word space,
+          <- Nat.addAssoc offset word.length space.length,
+          Parse.lexerRoundsValues (offset + word.length + space.length) later
+
+theorem Parse.lexerRoundsRun ∀ (blanks: () → {Parse Char} ())
+    (token: () → {Parse Char} a) (steps: List (List Char, List Char, a))
+    (runs: Parse.LexerRuns blanks token steps):
+    Parse.ManyRunsAt (() => Parse.lexerRound blanks token) (Parse.lexerRounds steps) [] :=
+  match steps with
+    | [] =>
+      Parse.declinesBind (() => Parse.located token) (Parse.lexerSkip blanks) [] (Parse.declinesLocated token [] runs)
+    | [(word, space, value), ..later] =>
+      let (some, reads, skips, others) := runs
+      (
+        (match word with | [] | [_, .._] => cases),
+        (state =>
+          rewrite Parse.lexerRoundsReads later, List.appendNil (Parse.lexerReads later) then
+            Parse.runsLexerRound blanks token state word space (Parse.lexerReads later) value reads skips),
+        Parse.lexerRoundsRun blanks token later others
+      )
+
+--| `Parse.lexer blanks token` on input that is some blanks, `before`, and then
+--| tokens with blanks after each ([`Parse.LexerRuns`]): it reads all of it
+--| and gives the tokens with where each is. About one state
+--| (`Parse.RunsFrom`), since the offsets count from where the parse is.
+--| [`Parse.runsTokensLexer`] is about a text read by `Parse.tokens`.
+theorem Parse.runsLexer ∀ (blanks: () → {Parse Char} ()) (token: () → {Parse Char} a) (before: List Char)
+    (steps: List (List Char, List Char, a)) (state: Parse.State Char)
+    (starts: Parse.Runs blanks before (Parse.lexerReads steps) ())
+    (runs: Parse.LexerRuns blanks token steps):
+    Parse.RunsFrom state
+      (() => Parse.lexer blanks token)
+      (before ++ Parse.lexerReads steps)
+      []
+      (Parse.lexedSteps (state.at.offset + before.length) steps) :=
+  Parse.runsFromBind state blanks
+    (_ => Parse.many (() => Parse.lexerRound blanks token))
+    before
+    (Parse.lexerReads steps) _
+    []
+    () _
+    byComputing
+    (rewrite List.appendNil (Parse.lexerReads steps) then starts)
+    (middle restIs leftIs offsetIs =>
+      rewrite <- offsetIs, <- Parse.lexerRoundsReads steps, <- Parse.lexerRoundsValues middle.at.offset steps then
+        Parse.runsManyAt
+          (() => Parse.lexerRound blanks token)
+          (Parse.lexerRounds steps)
+          []
+          middle
+          (Parse.lexerRoundsRun blanks token steps runs))
+
 --| `lexeme` reads the input lexeme by lexeme, to its end: each step's
 --| characters (never none) and value, read by `lexeme` given the characters
 --| left, as `Parse.locatedToEnd` calls it.
@@ -263,3 +411,30 @@ theorem Parse.runsTokens ∀ (input: Text) (lexer: () → {Parse Char} List (Par
     (runs: Parse.Runs parser tokens [] v):
     Fail.toResult (() => Parse.tokens input lexer parser) = Ok v :=
   rewrite Fail.toResultThen _ _, lexed, Parse.runsWhole tokens parser v runs
+
+--| `Parse.tokens` with `Parse.lexer blanks token`, on a text that is some
+--| blanks, `before`, and then tokens with blanks after each
+--| ([`Parse.LexerRuns`]): where the parser reads those tokens, each with its
+--| place, and gives `value`, so does the whole. For a proof that what a
+--| program writes is read back; a parser that looks at the values alone is
+--| told them by [`Parse.lexedStepsValues`].
+theorem Parse.runsTokensLexer ∀ (input: Text) (blanks: () → {Parse Char} ()) (token: () → {Parse Char} a)
+    (parser: () → {Parse (Parse.Located a)} b) (before: List Char) (steps: List (List Char, List Char, a)) (value: b)
+    (source: input.toList = before ++ Parse.lexerReads steps)
+    (starts: Parse.Runs blanks before (Parse.lexerReads steps) ())
+    (runs: Parse.LexerRuns blanks token steps)
+    (parses: Parse.Runs parser (Parse.lexedSteps before.length steps) [] value):
+    Fail.toResult (() => Parse.tokens input (() => Parse.lexer blanks token) parser) = Ok value :=
+  Parse.runsTokens input
+    (() => Parse.lexer blanks token)
+    parser
+    (Parse.lexedSteps before.length steps)
+    value
+    (Parse.runsFromAll input
+      (() => Parse.lexer blanks token)
+      (before ++ Parse.lexerReads steps)
+      [] _
+      (rewrite List.appendNil (before ++ Parse.lexerReads steps) then source)
+      byComputing
+      (Parse.runsLexer blanks token before steps (Parse.State.start input.toList) starts runs))
+    parses

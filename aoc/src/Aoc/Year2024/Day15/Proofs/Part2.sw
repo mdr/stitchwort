@@ -54,7 +54,7 @@ theorem coversInBoxesAt ∀ (warehouse: Warehouse) (box cell: Cell)
 theorem inBoxesAtCovers ∀ (warehouse: Warehouse) (box cell: Cell)
     (found: box ∈ warehouse.boxesAt cell):
     (box ∈ warehouse.boxes) ∧ (Covers box cell) :=
-  match List.memFilter [cell, cell.step Left] (other => other ∈ warehouse.boxes) found with
+  match List.memFilterElim [cell, cell.step Left] (other => other ∈ warehouse.boxes) found with
     | Both near boxed =>
       Both boxed
         (match near with

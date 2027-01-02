@@ -53,7 +53,7 @@ theorem bestOfStep ∀ (score: answer → Nat) (limit: Nat) (seen: List answer) 
                   (
                     List.memAppendLeft _ _ _ among,
                     other isThere =>
-                      match List.memAppend _ _ _ isThere with
+                      match List.memAppendElim _ _ _ isThere with
                         | Inl before => low other before
                         | Inr (Inl same) => rewrite <- same then better
                         | Inr (Inr no) => cases
@@ -69,7 +69,7 @@ theorem bestOfStep ∀ (score: answer → Nat) (limit: Nat) (seen: List answer) 
                   (
                     isIn,
                     other isThere =>
-                      match List.memAppend _ _ _ isThere with
+                      match List.memAppendElim _ _ _ isThere with
                         | Inl before => arithmetic [low other before]
                         | Inr (Inl same) => rewrite <- same then arithmetic
                         | Inr (Inr no) => cases

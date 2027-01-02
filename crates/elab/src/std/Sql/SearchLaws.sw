@@ -35,7 +35,7 @@ theorem Sql.Folding.lettersAre ∀ (folded: Text) (from to: Char):
       List.memFlatMap.backward (
         to,
         (List.memUnique to folded.toList).backward isTo,
-        List.memMap _ from isFrom (other => (other, to))
+        List.memMapIntro _ from isFrom (other => (other, to))
       )
   }
 

@@ -31,7 +31,7 @@ theorem edgeBelow ∀ (limit: Nat) (buttons: List Button) (value next weight: Na
       (List.memMapElim (.press value) next buttons pressed, isOne, ((List.memRange next 0 limit).forward listed).right),
     backward = (Witness button (Both offered same), isOne, fits) =>
       edge.backward (
-        rewrite <- same then List.memMap buttons button offered (.press value),
+        rewrite <- same then List.memMapIntro buttons button offered (.press value),
         isOne,
         (List.memRange next 0 limit).backward (arithmetic, fits)
       )

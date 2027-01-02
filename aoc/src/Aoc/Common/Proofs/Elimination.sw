@@ -68,7 +68,7 @@ theorem settleSteps ∀ [auto eq: DecEq a] (settled: List a) (slots next: List (
                   (Both byComputing (sound item same =>
                     rewrite <- Option.someInjective same then
                       And.left
-                        (List.memFilter slot.candidates
+                        (List.memFilterElim slot.candidates
                           (item => not (item ∈ settled))
                           (rewrite left then Inl byComputing))))
                   (stepsRefl slots)
@@ -111,7 +111,9 @@ theorem settleAdds ∀ [auto eq: DecEq a] (settled: List a) (slots next: List (S
             | [only] =>
               let kept :=
                 And.right
-                  (List.memFilter slot.candidates (item => not (item ∈ settled)) (rewrite left then Inl byComputing))
+                  (List.memFilterElim slot.candidates
+                    (item => not (item ∈ settled))
+                    (rewrite left then Inl byComputing))
               rewrite <- Option.someInjective found then
                 Witness only
                   (Both (Bool.notTrue _ kept) (other =>
@@ -190,7 +192,7 @@ theorem settledIn ∀ [auto eq: DecEq a] (pick: a) (other: List a) (slots: List 
     pick ∈ other :=
   match other, slots with
     | [item, ..other], [slot, ..slots] =>
-      match List.memAppend pick (chosen [slot]) (chosen slots) (rewrite <- settledCons slot slots then member) with
+      match List.memAppendElim pick (chosen [slot]) (chosen slots) (rewrite <- settledCons slot slots then member) with
         | Inl here =>
           match settledField: slot.choice with
             | Some settledHere =>
@@ -211,7 +213,7 @@ theorem freshOf ∀ [auto eq: DecEq a] (outside other: List a) (slots: List (Slo
     | [], [], agrees, distinct => Trivial
     | [item, ..other], [slot, ..slots], Both (Both candidate settledHere) agrees, Both fresh distinct =>
       let restApart: ∀ (pick ∈ outside ++ chosen [slot]) => pick ∉ other := pick member =>
-        match List.memAppend pick outside (chosen [slot]) member with
+        match List.memAppendElim pick outside (chosen [slot]) member with
           | Inl outer => inOther => apart pick outer (Inr inOther)
           | Inr here =>
             match settledField: slot.choice with
@@ -222,10 +224,10 @@ theorem freshOf ∀ [auto eq: DecEq a] (outside other: List a) (slots: List (Slo
                 rewrite same, <- settledHere settledThere byComputing then fresh
       Both
         (isOpen member =>
-          match List.memAppend item outside (chosen [slot, ..slots]) member with
+          match List.memAppendElim item outside (chosen [slot, ..slots]) member with
             | Inl outer => apart item outer (Inl byComputing)
             | Inr settled =>
-              match List.memAppend item
+              match List.memAppendElim item
                 (chosen [slot])
                 (chosen slots)
                 (rewrite <- settledCons slot slots then settled) with

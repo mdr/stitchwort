@@ -122,7 +122,7 @@ theorem part2Correct ∀ (coordinates: NonEmptyList Location) (limit: Nat):
     location =>
       {
         forward = member =>
-          let kept := (List.memFilter searched.locations inRegion member).right
+          let kept := (List.memFilterElim searched.locations inRegion member).right
           arithmetic,
         backward = under =>
           List.memFilterIntro searched.locations inRegion

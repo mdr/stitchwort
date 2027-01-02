@@ -12,7 +12,7 @@ import Std (And, Bool, DecEq, Eq, Exists, List, Nat, Option, Or, Void)
 --| `a` is `a / 8` times 8 plus a number below 8, so it is among the values
 --| built from `a / 8`.
 theorem amongLows ∀ (a: Nat): a ∈ List.map (List.range 0 8) (low => a / 8 * 8 + low) :=
-  rewrite Eq.flipped (Nat.divModEq a 8) at List.memMap
+  rewrite Eq.flipped (Nat.divModEq a 8) at List.memMapIntro
     (0 ..< 8)
     (a % 8)
     (List.memRangeFromIntro (a % 8) 8 0 (Nat.zeroLe (a % 8)) (Nat.modLess a 8 (Nat.succNotZero 7)))
@@ -52,7 +52,7 @@ theorem candidatesComplete ∀ (output: Nat → List Nat)
 theorem lowestSound ∀ (output: Nat → List Nat) (target: List Nat) (a: Nat)
     (found: lowestOutputting output target = Some a):
     (0 < a) ∧ (output a = target) :=
-  let kept := And.right (List.memFilter _ _ (List.minimumSome _ a found).left)
+  let kept := And.right (List.memFilterElim _ _ (List.minimumSome _ a found).left)
   let Both positive outputs := kept
   Both positive outputs.read
 

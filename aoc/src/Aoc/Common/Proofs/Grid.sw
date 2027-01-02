@@ -224,7 +224,7 @@ theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): t
   match at, other with
     | { row = r, column = c }, { row = a, column = b } =>
       let (Both inBlock apart) :=
-        List.memFilter
+        List.memFilterElim
           (aroundBlock r c)
           (near => not (near.row == r && near.column == c))
           (rewrite aroundFiltered { row = r, column = c } at member then member)
@@ -264,7 +264,7 @@ theorem touchingAround ∀ (at other: Position) (near: touching at other = True)
             (r - 1 ..= r + 1)
             (((List.memRange a (r - 1) (r + 1 + 1)).backward
               (Both (rowAboveOfTouching r c a b near) (Nat.leLessSucc a (r + 1) (rowBelowOfTouching r c a b near)))))
-            (List.memMap
+            (List.memMapIntro
               (c - 1 ..= c + 1)
               b
               (((List.memRange b (c - 1) (c + 1 + 1)).backward
@@ -325,7 +325,7 @@ theorem atInBlock ∀ (centre: Position): centre ∈ aroundBlock centre.row cent
       { row = r, column = c }
       (r - 1 ..= r + 1)
       ((List.memRange r (r - 1) (r + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc r (r + 1) (arithmetic))))
-      (List.memMap
+      (List.memMapIntro
         (c - 1 ..= c + 1)
         c
         ((List.memRange c (c - 1) (c + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc c (c + 1) (arithmetic))))

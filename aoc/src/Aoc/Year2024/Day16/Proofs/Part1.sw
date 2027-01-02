@@ -105,7 +105,8 @@ theorem endListed ∀ (maze: Maze) (reindeer: Reindeer)
   match reindeer with
     | { position, facing } =>
       rewrite atEnd then
-        List.memMap headings facing (headingsComplete facing) (way => ({ position = maze.end, facing = way }: Reindeer))
+        List.memMapIntro headings facing (headingsComplete facing) (way =>
+          ({ position = maze.end, facing = way }: Reindeer))
 
 --| Each listed way of standing on the end tile is on it.
 theorem listedAtEnd ∀ (maze: Maze) (reindeer: Reindeer)

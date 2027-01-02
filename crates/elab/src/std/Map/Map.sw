@@ -611,7 +611,7 @@ theorem Map.memValues ∀ [auto ord: Ord k] (m: Map k v) (value: v):
       let ((key, found), inList, same) := List.memMapElim Pair.snd value (Map.toList m) member
       (key, rewrite <- same then (Map.memToList m key found).forward inList),
     backward = (key, found) =>
-      List.memMap (Map.toList m) (key, value) ((Map.memToList m key value).backward found) Pair.snd
+      List.memMapIntro (Map.toList m) (key, value) ((Map.memToList m key value).backward found) Pair.snd
   }
 
 --| `any` is whether `find` finds something.
@@ -748,7 +748,7 @@ theorem Map.memMaxKeysBy ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (
           (other otherValue there => atMost (other, otherValue) ((Map.memToList m other otherValue).backward there))
         ),
     backward = (value, there, atMost) =>
-      List.memMap
+      List.memMapIntro
         (m.toList.maxAllBy (e => f e.fst e.snd))
         (key, value)
         ((List.memMaxAllBy m.toList (e => f e.fst e.snd) (key, value)).backward
@@ -776,7 +776,7 @@ theorem Map.memMinKeysBy ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (
           (other otherValue there => atLeast (other, otherValue) ((Map.memToList m other otherValue).backward there))
         ),
     backward = (value, there, atLeast) =>
-      List.memMap
+      List.memMapIntro
         (m.toList.minAllBy (e => f e.fst e.snd))
         (key, value)
         ((List.memMinAllBy m.toList (e => f e.fst e.snd) (key, value)).backward
@@ -1109,7 +1109,7 @@ theorem Map.containsOfMemToList ∀ [auto ord: Ord k] (m: Map k v) (key: k) (e: 
 
 theorem Map.memKeysOfContains ∀ [auto ord: Ord k] (m: Map k v) (key: k) (h: key ∈ m): key ∈ Map.keys m :=
   match c: Map.get m key with
-    | Some value => List.memMap (Map.toList m) (key, value) ((Map.memToList m key value).backward c) Pair.fst
+    | Some value => List.memMapIntro (Map.toList m) (key, value) ((Map.memToList m key value).backward c) Pair.fst
 
 theorem Map.memKeys ∀ [auto ord: Ord k] (m: Map k v) (key: k): key ∈ Map.keys m ↔ key ∈ m := {
   forward = inKeys =>
@@ -2481,7 +2481,7 @@ theorem Map.memKeysIndexBy ∀ [auto ord: Ord k] (xs: List a) (key: a → k) (kk
       let found: xs.any (x => key x == kk) :=
         Eq.trans (Map.containsIndexBy xs key kk).flipped ((Map.memKeys (Map.indexBy xs key) kk).forward inKeys)
       let Witness x (Both inXs e) := found
-      rewrite <- e.read then List.memMap xs x inXs key,
+      rewrite <- e.read then List.memMapIntro xs x inXs key,
     backward = inMap =>
       (Map.memKeys (Map.indexBy xs key) kk).backward
         (Eq.trans
@@ -2516,7 +2516,7 @@ theorem Map.getIndexByOfMem ∀ [auto ord: Ord k] (xs: List a) (key: a → k) (x
       Void.impossible
         (List.findKeySome xs key
           (key x)
-          (List.memMap xs x m key)
+          (List.memMapIntro xs x m key)
           (Eq.trans (Eq.flipped (Map.getIndexByEq xs (key x) key)) c))
 
 --| Indexing words by length, any word's length finds a word of that length.
@@ -2914,12 +2914,12 @@ theorem Map.memInvert ∀ [auto ord: Ord k] [auto vOrd: Ord v] (m: Map k v) (key
       forward = member =>
         let ((found, other), kept, same) :=
           List.memMapElim Pair.fst key (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd)) member
-        let Both inList passes := List.memFilter (Map.toList m) (e => Map.Spec.sameKey value e.snd) kept
+        let Both inList passes := List.memFilterElim (Map.toList m) (e => Map.Spec.sameKey value e.snd) kept
         let sameKey: found = key := same
         let sameValue: value = other := Map.Spec.sameKeySound value other passes
         rewrite <- sameKey, sameValue then (Map.memToList m found other).forward inList,
       backward = found =>
-        List.memMap
+        List.memMapIntro
           (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd))
           (key, value)
           (List.memFilterIntro

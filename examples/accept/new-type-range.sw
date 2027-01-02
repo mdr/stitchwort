@@ -35,4 +35,4 @@ theorem memFrom ∀ (a b m: Minute) (h: m ∈ a ..< b): a ≤ m :=
     match List.memRangeBounds n a.value b.value both.left with | Both lo hi => rewrite <- both.right then lo)
 
 theorem memOf ∀ (a b: Minute) (n: Nat) (lo: a.value ≤ n) (hi: n < b.value): Minute n ∈ a ..< b :=
-  List.memMap (a.value ..< b.value) n (List.memRangeOf n a.value b.value (Both lo hi)) Minute
+  List.memMapIntro (a.value ..< b.value) n (List.memRangeOf n a.value b.value (Both lo hi)) Minute

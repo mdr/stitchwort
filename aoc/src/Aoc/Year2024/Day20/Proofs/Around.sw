@@ -45,7 +45,7 @@ theorem aroundComplete ∀ (position: Position) (length: Nat) (other: Position)
           (position.row - length ..= position.row + length)
           (((List.memRange row (position.row - length) (position.row + length + 1)).backward
             (Both (arithmetic) (Nat.leLessSucc row (position.row + length) (arithmetic)))))
-          (List.memMap
+          (List.memMapIntro
             (position.column - spare ..= position.column + spare)
             column
             (((List.memRange column (position.column - spare) (position.column + spare + 1)).backward

@@ -185,6 +185,100 @@ fn eval_computes_every_part_of_a_value() {
     }
 }
 
+/// The proofs in a value don't keep it from being shown: a map's, that its keys
+/// are in order, doubles with each insert, and a long one in a record is `…`,
+/// where a short one is written (SW-9396).
+#[test]
+fn eval_leaves_out_long_proofs() {
+    let dir = TempFolder::new("sw-eval-proofs");
+    std::fs::write(
+        dir.join("t.sw"),
+        "namespace Probe\n\nimport Std (Map, Nat, Set)\n\n\
+         type Counts = { seen: Map Nat Nat, turns: Nat }\n\n\
+         def count (turns: Nat) (counts: Counts): Counts := match turns with\n  \
+         | Zero => counts\n  \
+         | Succ fewer => count fewer { seen = counts.seen.insert 1 turns, turns = counts.turns + 1 }\n\n\
+         def none: Counts := { seen = Map.empty, turns = 0 }\n\n\
+         def parities (turns: Nat) (set: Set Nat): Set Nat := match turns with\n  \
+         | Zero => set\n  \
+         | Succ fewer => parities fewer (set.insert (turns % 2))\n\n\
+         type Even = { half: Nat, whole: Nat, twice: half + half = whole }\n\n\
+         def zero: Even := { half = 0, whole = 0, twice = byComputing }\n\n\
+         def evens (turns: Nat) (even: Even): Even := match turns with\n  \
+         | Zero => even\n  \
+         | Succ fewer =>\n    evens fewer {\n      half = even.half + 1,\n      \
+         whole = even.whole + 2,\n      \
+         twice = rewrite <- even.twice then arithmetic\n    }\n",
+    )
+    .expect("write t.sw");
+    for (expression, value) in [
+        (
+            "count 20 none",
+            "{ seen = Map.fromList [(1, 1)], turns = 20 }: Probe.Counts",
+        ),
+        (
+            "[(count 20 none).seen]",
+            "[Map.fromList [(1, 1)]]: List (Map Nat Nat [ord := Nat.instOrd])",
+        ),
+        ("(parities 20 Set.empty).toList", "[0, 1]: List Nat"),
+        (
+            "parities 20 Set.empty",
+            "Set.fromList [0, 1]: Set Nat [ord := Nat.instOrd]",
+        ),
+        (
+            "zero",
+            "{ half = 0, whole = 0, twice = byComputing }: Probe.Even",
+        ),
+        (
+            "evens 200 zero",
+            "{ half = 200, whole = 400, twice = … }: Probe.Even",
+        ),
+    ] {
+        let evaluated = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["eval", "t.sw", expression])
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&evaluated.stderr);
+        assert_eq!(
+            String::from_utf8_lossy(&evaluated.stdout).trim(),
+            value,
+            "{expression}: {stderr}"
+        );
+        assert!(!stderr.contains("isn't a whole value"), "{stderr}");
+    }
+}
+
+/// A `byComputing` that fails on maps too large to write out with their proofs
+/// still says what the two are (SW-9396).
+#[test]
+fn a_false_equation_of_maps_with_long_proofs_is_told() {
+    let dir = TempFolder::new("sw-false-maps");
+    std::fs::write(
+        dir.join("t.sw"),
+        "namespace Probe\n\nimport Std (Map, Nat)\n\n\
+         def count (turns: Nat) (seen: Map Nat Nat): Map Nat Nat := match turns with\n  \
+         | Zero => seen\n  \
+         | Succ fewer => count fewer (seen.insert 1 turns)\n\n\
+         theorem wrong: count 20 Map.empty = Map.empty.insert 1 2 := byComputing\n",
+    )
+    .expect("write t.sw");
+    let checked = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "t.sw"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stderr = String::from_utf8_lossy(&checked.stderr);
+    assert!(stderr.contains("[E-REFL]"), "{stderr}");
+    assert!(
+        stderr.contains("gives `Map.fromList [(1, 1)]` and `Map.fromList [(1, 2)]`"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("E-RESOURCE"), "{stderr}");
+}
+
 /// A value that an axiom keeps from being computed is shown as it is, and
 /// `eval` says so (SW-9385).
 #[test]

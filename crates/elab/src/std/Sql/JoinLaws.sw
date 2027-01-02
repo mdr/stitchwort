@@ -57,7 +57,7 @@ theorem Sql.Query.joinSound ∀ (left: Sql.Query db a) (right: Sql.Query db b) (
         ((right.rows state).filter (on.matches l))
         inMatches with
         | Witness r (Both kept same) =>
-          let both := List.memFilter (right.rows state) (on.matches l) kept
+          let both := List.memFilterElim (right.rows state) (on.matches l) kept
           rewrite <- same then Both inLeft (Both both.left both.right)
 
 --| Two rows that go together, one of each side, are a row of the join.
@@ -72,7 +72,7 @@ theorem Sql.Query.joinFinds ∀ (left: Sql.Query db a) (right: Sql.Query db b) (
     { left = l, right = r }
     (left.rows state)
     inLeft
-    (List.memMap
+    (List.memMapIntro
       ((right.rows state).filter (on.matches l))
       r
       (List.memFilterIntro (right.rows state) (on.matches l) inRight together)
@@ -100,7 +100,7 @@ theorem Sql.Query.whereAnyMeans ∀ (query: Sql.Query db a) (others: Sql.Query d
     (l ∈ (query.whereAny others on).rows state) ↔ (∃ (pair ∈ (query.join others on).rows state) => pair.left = l) :=
   {
     forward = kept =>
-      let both := List.memFilter (query.rows state) (r => (others.rows state).any (on.matches r)) kept
+      let both := List.memFilterElim (query.rows state) (r => (others.rows state).any (on.matches r)) kept
       match (List.anyReads (others.rows state) (on.matches l)).forward both.right with
         | (r, inOthers, together) =>
           ({ left = l, right = r }, query.joinFinds others on state l r both.left inOthers together, byComputing),
@@ -120,7 +120,7 @@ theorem Sql.Query.whereAnyMeans ∀ (query: Sql.Query db a) (others: Sql.Query d
 theorem Sql.Query.whereNoneSound ∀ (query: Sql.Query db a) (others: Sql.Query db b) (on: Sql.On a b) (state: db) (l: a)
     (kept: l ∈ (query.whereNone others on).rows state):
     (l ∈ query.rows state) ∧ (∀ (r ∈ others.rows state) => on.matches l r = False) :=
-  let both := List.memFilter (query.rows state) (r => !((others.rows state).any (on.matches r))) kept
+  let both := List.memFilterElim (query.rows state) (r => !((others.rows state).any (on.matches r))) kept
   let none: (others.rows state).any (on.matches l) = False := Bool.notTrue _ both.right
   Both both.left ((List.anyReadsFalse (others.rows state) (on.matches l)).forward none)
 
@@ -309,7 +309,7 @@ theorem Sql.Members.splitsAll ∀ [auto eq: DecEq k] (get: row → k) (groups: L
             | True =>
               let key: group.key = first.key := DecEq.sound same
               let none: left.filter (r => get r == group.key) = [] := List.filterNone _ _ (r inLeft =>
-                rewrite key then Bool.notTrue _ (List.memFilter rows (r => !(get r == first.key)) inLeft).right)
+                rewrite key then Bool.notTrue _ (List.memFilterElim rows (r => !(get r == first.key)) inLeft).right)
               let empty: group.members.isEmpty = True := rewrite here, none
               (Bool.trueNotFalse (Eq.trans empty.flipped someHere)).impossible
             | False =>
@@ -497,7 +497,7 @@ theorem Sql.On.foundSound ∀ (on: Sql.On a b) (rights: List b) (l: a) (pair: Sq
       match List.memMapElim (r => { left = l, right = Some r }) pair [first, ..rest] inFound with
         | Witness r (Both inMatching same) =>
           let kept: r ∈ rights.filter (on.matches l) := rewrite matching then inMatching
-          let both := List.memFilter rights (on.matches l) kept
+          let both := List.memFilterElim rights (on.matches l) kept
           rewrite <- same then Both byComputing (Both both.left both.right)
 
 --| Every row of a left join is a row of the left side, with a right row
@@ -586,7 +586,7 @@ theorem Sql.Ordered.allowedAll ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db
     | Witness whole (Both isWhole cut) =>
       let inWhole := List.memPerm _ whole (List.permSym whole _ isWhole.left) r found
       let all: answer = whole.map ordered.shown := rewrite unlimited at cut then cut
-      rewrite all then List.memMap whole r inWhole ordered.shown
+      rewrite all then List.memMapIntro whole r inWhole ordered.shown
 
 --| With no limit, every answer a database may give an ordered read is
 --| all the rows in some allowed order, each as the answer shows it:

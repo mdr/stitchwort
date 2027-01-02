@@ -80,7 +80,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
   let isMonster := (start: List Nat) => monster.roughAt.all (at => shift start at ∈ rough)
   {
     forward = member =>
-      match List.memFilter starts isMonster member with
+      match List.memFilterElim starts isMonster member with
         | Both inStarts kept =>
           match List.memFlatMap.forward inStarts with
             | Witness row (Both inRows inRow) =>
@@ -103,7 +103,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
             (Witness row
               (Both
                 (List.memRangeOf row 0 rows (arithmetic))
-                (List.memMap _ column (List.memRangeOf column 0 columns (arithmetic)) (column => [row, column]))))
+                (List.memMapIntro _ column (List.memRangeOf column 0 columns (arithmetic)) (column => [row, column]))))
         rewrite same then
           List.memFilterIntro starts isMonster inStarts ((monsterIff image monster row column).backward monsterAt)
   }
@@ -142,7 +142,8 @@ theorem monsterPixelsIff ∀ (image monster: Image) (at: List Nat):
           (List.memFlatMap.backward
             (Witness
               [row, column]
-              (Both isStart (rewrite same then List.memMap monster.roughAt [r, c] onMonster (shift [row, column])))))
+              (Both isStart
+                (rewrite same then List.memMapIntro monster.roughAt [r, c] onMonster (shift [row, column])))))
   }
 
 --| Counted over any listing of the image's `#`s, the spec's roughness with

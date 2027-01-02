@@ -50,6 +50,7 @@ pub use builtin_docs::is_builtin;
 pub use module::declaration_being_checked;
 pub mod cache;
 mod calc;
+mod call_grouping;
 mod carry;
 mod cases_followed;
 mod chain;
@@ -273,7 +274,7 @@ use stitchwort_core::partial::Primitive;
 use stitchwort_core::pins;
 use stitchwort_core::registry::{self, Builtin};
 use stitchwort_core::term::{Branch, NumArm};
-use stitchwort_core::value::{Apart, Head, Spine, eval, force};
+use stitchwort_core::value::{Apart, Head, Spine, eval, force, quote_short_proofs};
 use stitchwort_core::{DataId, DefId, Ev, Icit, Kernel, Name, Sort, Term, Value, pretty};
 use stitchwort_syntax::ast::{Decl, Expr, Pattern};
 use stitchwort_syntax::{Diagnostic, Kind, Span, ast};
@@ -396,6 +397,16 @@ pub struct Evaluated {
     /// The first part of the value that couldn't be computed, if one couldn't:
     /// a cast along an equation that doesn't hold, say.
     pub uncomputed: Option<String>,
+}
+
+impl Evaluated {
+    /// What is to be said of a value that isn't whole.
+    pub fn note(&self) -> Option<String> {
+        let part = self.uncomputed.as_ref()?;
+        Some(format!(
+            "this isn't a whole value: `{part}` can't be computed further"
+        ))
+    }
 }
 
 /// A `test "name" = expr` declaration, checked as a definition of type `Bool`.
@@ -2134,13 +2145,13 @@ impl Elaborator {
             let (term, ty) = inferred?;
             let value = eval(&self.ev(), &[], &term)?;
             let g = &self.ev();
-            let mut quoted = crate::check::quote_internal(g, 0, &value)?;
+            let mut quoted = quote_short_proofs(g, 0, &value)?;
             let mut left = None;
             if quoted.subterms().any(|(t, _)| matches!(t, Term::Def(_)))
                 && self.is_data_type(&ty, expr.span())?
             {
                 let computed = self.computed(&term)?;
-                quoted = crate::check::quote_internal(g, 0, &computed.value)?;
+                quoted = quote_short_proofs(g, 0, &computed.value)?;
                 left = computed.left;
             }
             // A value stuck on an open goal standing for data stops, as a
@@ -2152,7 +2163,7 @@ impl Elaborator {
                 return Err(goals::reached(self, id));
             }
             let show = |v: &Value| -> std::result::Result<String, stitchwort_core::ResourceError> {
-                pretty::term_in_full(g, &[], &crate::check::quote_internal(g, 0, v)?)
+                pretty::term_in_full(g, &[], &quote_short_proofs(g, 0, v)?)
             };
             Ok(Evaluated {
                 value: pretty::term_in_full(g, &[], &quoted)?,

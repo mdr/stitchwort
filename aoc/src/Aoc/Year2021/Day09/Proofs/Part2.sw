@@ -172,7 +172,7 @@ theorem closedNoBasin ∀ (map: HeightMap) (low: Position) (height: Nat)
       match h: map.heightAt next with
         | Some other =>
           let nextCell := memCellsOfHeight map next other h
-          let lowInfo := List.memFilter map.cells _ member
+          let lowInfo := List.memFilterElim map.cells _ member
           let atNext := List.allMem _ (next, other) map.cells (List.allToAll _ map.cells lowInfo.right) nextCell
           let lower: (height < other) = True := rewrite near at atNext then atNext
           let below: height < other := lower

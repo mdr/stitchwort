@@ -572,6 +572,12 @@ pub(crate) fn parent(key: &str) -> Option<&str> {
     key.rfind('.').map(|i| &key[..i])
 }
 
+/// The key of a declaration with the kernel's `name` and `path`: the name, with
+/// `Std.` for the library's.
+pub(crate) fn key_from<'a>(name: &'a str, path: &'a str) -> &'a str {
+    if path.starts_with("Std.") { path } else { name }
+}
+
 /// How a key is written from the program's root: the library's without
 /// `Std.`. For messages, and for declarations' names in the kernel.
 pub fn display(key: &str) -> &str {
@@ -3648,11 +3654,7 @@ impl Elaborator {
                 (data.name(), data.path())
             }
         };
-        if path.starts_with("Std.") {
-            path.to_string()
-        } else {
-            name.to_string()
-        }
+        key_from(name, path).to_string()
     }
 
     /// The data type among `keys`, if there is one and every other is a
@@ -4891,6 +4893,7 @@ impl Elaborator {
                     self.is_data_key(&key).then_some(key)
                 })
                 .collect();
+            let mut told_left_out = false;
             for whole in &import.items {
                 let (name, item) = (&whole.name, whole.local());
                 if name.text.contains('.') {
@@ -4915,6 +4918,15 @@ impl Elaborator {
                             match self.import_unparsed_at(&namespace, name) {
                                 Some(d) => {
                                     diagnostics.push(d);
+                                    self.item_failed(name);
+                                }
+                                None if let Some(d) =
+                                    self.left_out_of_file_mode(import, &namespace) =>
+                                {
+                                    if !told_left_out {
+                                        diagnostics.push(d);
+                                    }
+                                    told_left_out = true;
                                     self.item_failed(name);
                                 }
                                 None => {
@@ -5126,6 +5138,18 @@ impl Elaborator {
         ))
     }
 
+    /// `E-FILE-MODE` for an import that found nothing in `namespace`, where
+    /// this file is on its own and its path is a namespace of the project the
+    /// file is in. That a file says `namespace Shop.Till` makes `Shop` a
+    /// namespace here, with none of its names.
+    fn left_out_of_file_mode(&self, import: &Import, namespace: &str) -> Option<Diagnostic> {
+        let context = self.unit.file_mode.as_ref()?;
+        let path = &import.path;
+        (namespace == path.text)
+            .then(|| context.diagnostic(&path.text, path.span))
+            .flatten()
+    }
+
     /// Records that `import`, if it's a `(..)`, failed with an error of its
     /// own.
     fn wildcard_failed(&mut self, import: &Import) {
@@ -5224,13 +5248,17 @@ impl Elaborator {
             }
             Some(WildcardSource::Unknown) => {}
             None => {
-                diagnostics.push(
+                let unknown = || {
                     error(
                         "E-IMPORT-UNKNOWN",
                         import.path.span,
                         format!("there's no namespace `{}`", import.path.text),
                     )
-                    .with_note("`import` takes a namespace, such as `List` or `Text`"),
+                    .with_note("`import` takes a namespace, such as `List` or `Text`")
+                };
+                diagnostics.push(
+                    self.left_out_of_file_mode(import, k)
+                        .unwrap_or_else(unknown),
                 );
                 (self.scope.wildcard_failed.entry(file))
                     .or_insert_with(|| (import.path.text.clone(), import.path.span));

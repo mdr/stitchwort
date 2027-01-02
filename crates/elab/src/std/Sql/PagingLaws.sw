@@ -131,7 +131,7 @@ theorem Sql.Ordered.afterSorted ∀ (ordered: Sql.Ordered db row out) (front: Li
                 (ordered.rank r)
                 (List.sortedHeadLe ordered.inOrder trans last r rest sorted inRest)
                 back
-            (apart.left (rewrite level then List.memMap rest r inRest ordered.rank)).impossible)
+            (apart.left (rewrite level then List.memMapIntro rest r inRest ordered.rank)).impossible)
       rewrite Ord.compareSelf (ordered.rank last), all
     | [first, ..front] =>
       let there: last ∈ front ++ [last, ..rest] := List.memAppendRight last front [last, ..rest] (Inl byComputing)
@@ -198,7 +198,7 @@ theorem Sql.Ordered.sortedSame ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db
                   (ordered.rank y)
                   (List.sortedHeadLe ordered.inOrder trans x y xs sorted inXs)
                   (List.sortedHeadLe ordered.inOrder trans y x ys sortedToo inYs)
-              (apart.left (rewrite level then List.memMap xs y inXs ordered.rank)).impossible
+              (apart.left (rewrite level then List.memMapIntro xs y inXs ordered.rank)).impossible
       let left: List.Perm xs ys := p =>
         let all := same p
         rewrite List.occurrencesCons xs x p, List.occurrencesCons ys y p, head at all then arithmetic
@@ -231,7 +231,7 @@ theorem Sql.Ordered.apartByKey ∀ (ordered: Sql.Ordered db row out) (key: row �
         (level =>
           match List.memMapElim ordered.rank (ordered.rank first) rest level with
             | Witness second (Both member same) =>
-              (apart.left (rewrite <- tells second first same then List.memMap rest second member key)).impossible)
+              (apart.left (rewrite <- tells second first same then List.memMapIntro rest second member key)).impossible)
         (ordered.apartByKey key rest tells apart.right)
 
 --| A filter that may be left out leaves no two rows with one key where there

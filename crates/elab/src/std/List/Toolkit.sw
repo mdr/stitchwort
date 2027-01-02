@@ -50,7 +50,7 @@ def List.filterStep (x: a) (rest: List a): (keep: Bool) → List a
   | True => [x, ..rest]
   | False => rest
 
---| The elements satisfying `p`, in order ([`List.memFilter`]; there are `List.count xs p` of them,
+--| The elements satisfying `p`, in order ([`List.memFilterElim`]; there are `List.count xs p` of them,
 --| [`List.lengthFilter`]). `p` may perform abilities: it runs on
 --| each element once, in list order (the `let` runs it before the rest of the
 --| list is filtered), so a `Fail` reports the first bad element.

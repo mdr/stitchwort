@@ -52,7 +52,7 @@ theorem unvisitedRemove ∀ (length: Nat) (done: List Int) (unvisited: Set Nat)
             forward = held =>
               let (Both below out) := (left other).forward held
               Both below (m =>
-                match List.memAppend other.toInt done [position.toInt] m with
+                match List.memAppendElim other.toInt done [position.toInt] m with
                   | Inl inDone => out inDone
                   | Inr (Inl same) => differ (Int.ofNatInjective other position same.flipped)
                   | Inr (Inr none) => none),

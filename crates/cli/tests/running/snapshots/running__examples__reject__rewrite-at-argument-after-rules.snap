@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `name` in the type of the term after `at`
+   ╭─[ reject/rewrite-at-argument-after-rules.sw:8:11 ]
+   │
+ 8 │   rewrite same, Map.getInsert m at 1
+   │           ──┬─  
+   │             ╰─── looking for `name`
+   │ 
+   │ Note 1: its type: `_`
+   │ 
+   │ Note 2: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+   │ 
+   │ Note 3: to replace the right side by the left, write `rewrite <- …`
+   │ 
+   │ Note 4: `at` is the rewrite keyword, so `1` after it is read as the hypothesis to rewrite, not as an argument of the rule, which could take the variable `at` as its next argument. To pass it, bracket the rule together with `at 1`, or rename the variable
+───╯

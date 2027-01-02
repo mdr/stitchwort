@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/library-local-signature.sw:7:60 ]
+   │
+ 7 │ def spelled (code: Text): Text := Postgres.Scram.shown.hex code
+   │                                                            ──┬─  
+   │                                                              ╰─── expected `Nat`, but this has type `Text`
+   │ 
+   │ Note: `Postgres.Scram.shown.hex` is a local definition with the signature `(code: Nat) -> Text`; its leading parameters are the variables it uses, in the order they are written (the header's parameters, then the arm's pattern variables from left to right)
+───╯

@@ -1,4 +1,4 @@
-//! `stitchwort dev rename-library OLD NEW` (SW-5145): renames a declaration of
+//! `stitchwort dev rename-library OLD NEW…` (SW-5145): renames declarations of
 //! the standard library in the library's own files and in what uses it in this
 //! repository. For the library's maintainers: `stitchwort rename` and the
 //! editor refuse a library's name, since the compiler's sources and the
@@ -12,6 +12,9 @@
 //! is given the programs' edited texts. Nothing may have a new error or
 //! warning, and every declaration must hash as it did, but for the renamed
 //! name ([`Promise::reversed`]).
+//!
+//! Several functions and theorems are renamed as one (`OLD NEW OLD NEW`): most of
+//! the time goes on checking the library before and after.
 //!
 //! Only the programs that write a word of the rename, old or new, are read and
 //! compared: in the others no name can mean another thing.
@@ -27,8 +30,8 @@ use std::rc::Rc;
 use serde_json::{Value, json};
 use stitchwort_driver::declhash::{self, DeclHash};
 use stitchwort_driver::live::{
-    Answers, FileAnswers, LiveFile, LiveProject, Place, Progress, Promise, Scope, answers_from,
-    apply_edits,
+    Answers, Edit, FileAnswers, LiveFile, LiveProject, Place, Progress, Promise, Scope,
+    answers_from, apply_edits,
 };
 use stitchwort_driver::nav::index_data;
 use stitchwort_driver::rename::{self, RenamePlan, Target};
@@ -37,8 +40,8 @@ use stitchwort_syntax::Severity;
 use super::{CacheArgs, DiskFiles, STACK, sweep_cmd, trial_cmd};
 
 pub(super) struct Args<'a> {
-    pub old: &'a str,
-    pub new: &'a str,
+    /// Each declaration's full name, then its new one.
+    pub names: &'a [String],
     pub dry_run: bool,
     /// The repository: the folder with `crates/elab/src/std`.
     pub root: Option<&'a Path>,
@@ -63,15 +66,36 @@ const PROGRAMS: [&str; 10] = [
     "tools/",
 ];
 
-/// Where a name is only history.
+/// Where the apps and programs of reviews are, which must go on checking
+/// (`task check:trials`), among what is only history.
+const REVIEWS: &str = "docs/reviews/";
+
+/// Whether the file `path` is of a program that is edited. A review's probes are
+/// not: they show what a compiler did when they were written.
+fn is_program(path: &str) -> bool {
+    PROGRAMS.iter().any(|folder| path.starts_with(folder))
+        || path.strip_prefix(REVIEWS).is_some_and(|path| {
+            (path.ends_with(".sw"))
+                && !(path.split('/')).any(|part| part == "probes" || part.ends_with("-probes"))
+        })
+}
+
+/// Where a name is only history, but in a program ([`is_program`]).
 const HISTORY: [&str; 6] = [
     "board/",
     "docs/agent-feedback/",
     "docs/performance/",
     "docs/proposals/",
-    "docs/reviews/",
+    REVIEWS,
     "docs/worklog/",
 ];
+
+impl Args<'_> {
+    fn renames(&self) -> impl Iterator<Item = (&str, &str)> {
+        let (pairs, _) = self.names.as_chunks::<2>();
+        pairs.iter().map(|[old, new]| (old.as_str(), new.as_str()))
+    }
+}
 
 pub(super) fn run(args: &Args) -> ExitCode {
     let done = match args.after {
@@ -139,11 +163,11 @@ impl Repository {
         std::fs::read_to_string(self.root.join(path)).ok()
     }
 
-    /// The tracked `.sw` files under `folders` that write one of `words`.
-    fn writing(&self, folders: &[&str], words: &BTreeSet<String>) -> Vec<String> {
+    /// The tracked `.sw` files that are `wanted` and write one of `words`.
+    fn writing(&self, wanted: &dyn Fn(&str) -> bool, words: &BTreeSet<String>) -> Vec<String> {
         (self.tracked.iter())
             .filter(|path| path.ends_with(".sw"))
-            .filter(|path| folders.iter().any(|folder| path.starts_with(folder)))
+            .filter(|path| wanted(path))
             .filter(|path| {
                 (self.read(path)).is_some_and(|text| words.iter().any(|w| writes_word(&text, w)))
             })
@@ -156,7 +180,7 @@ impl Repository {
             .filter_map(|path| path.strip_suffix("/stitchwort.yaml"))
             .collect();
         let mut programs = Programs::default();
-        for path in self.writing(&PROGRAMS, words) {
+        for path in self.writing(&is_program, words) {
             let project = (folders.iter())
                 .filter(|folder| under(&path, folder).is_some())
                 .max_by_key(|folder| folder.len());
@@ -188,14 +212,19 @@ fn words_in<'a>(line: &'a str, word: &'a str) -> impl Iterator<Item = usize> + '
     })
 }
 
+/// A full name's last part.
+fn last(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
+}
+
 fn writes_word(text: &str, word: &str) -> bool {
     words_in(text, word).next().is_some()
 }
 
 /// The words a program could write the renamed name with, before or after: a
 /// constructor's equations are named after it in lower case.
-fn words_of(names: [&str; 2]) -> BTreeSet<String> {
-    (names.iter())
+fn words_of<'a>(names: impl IntoIterator<Item = &'a str>) -> BTreeSet<String> {
+    (names.into_iter())
         .flat_map(|name| {
             let lower: String = (name.chars().take(1).flat_map(char::to_lowercase))
                 .chain(name.chars().skip(1))
@@ -328,7 +357,6 @@ impl Reading<'_> {
             session = live.session;
             session.rewind(&base);
         }
-        super::discard(session);
         Ok(())
     }
 }
@@ -476,19 +504,20 @@ fn library_answers(repository: &Repository, files: &[String]) -> Result<Answers,
     }
     let index = index_data(&session, "", &[]);
     let answers = answers_from(&index, &BTreeSet::new(), "");
-    super::discard(session);
     Ok(answers)
 }
 
 fn rename(args: &Args) -> Result<ExitCode, String> {
     let repository = Repository::at(args.root)?;
-    let old = args.old.rsplit('.').next().unwrap_or(args.old);
-    let words = words_of([old, args.new]);
+    if !args.names.len().is_multiple_of(2) {
+        return Err("give each declaration's full name, then its new one".to_string());
+    }
+    let words = words_of((args.renames()).flat_map(|(old, new)| [last(old), new]));
     let programs = repository.programs(&words);
     let count = programs.files.len() + programs.projects.values().map(Vec::len).sum::<usize>();
     eprintln!("note: reading the library and {count} files that write one of the names");
 
-    let library = repository.writing(&[&format!("{STD}/")], &words);
+    let library = repository.writing(&|path| under(path, STD).is_some(), &words);
     let mut answers = in_repository(library_answers(&repository, &library)?, None);
     let unedited = BTreeMap::new();
     let as_named = BTreeMap::new();
@@ -511,22 +540,28 @@ fn rename(args: &Args) -> Result<ExitCode, String> {
         .collect();
     rename::outline_library(&mut answers, &texts, STACK);
 
-    let plan = plan(&answers, &repository, args)?;
-    let edited = apply_edits(&plan.edits, &|path| repository.read(path))
+    let plans = (args.renames())
+        .map(|(old, new)| plan(&answers, &repository, old, new))
+        .collect::<Result<Vec<_>, _>>()?;
+    let all = Renames::of(&plans)?;
+    let edited = apply_edits(&all.edits, &|path| repository.read(path))
         .map_err(|why| why.describe("the rename"))?;
-    println!(
-        "`{}` to `{}`: {} places in {} files",
-        plan.name,
-        plan.new,
-        plan.edits.len(),
-        edited.len()
-    );
-    for (path, places) in edits_by_file(&plan) {
-        println!("  {path} ({places})");
+    for plan in &plans {
+        let places = edits_by_file(plan);
+        println!(
+            "`{}` to `{}`: {} places in {} files",
+            plan.name,
+            plan.new,
+            plan.edits.len(),
+            places.len()
+        );
+        for (path, places) in places {
+            println!("  {path} ({places})");
+        }
     }
 
     eprintln!("note: checking the library and the files, before and after");
-    let problems = compare(&repository, &programs, &plan, &edited, args)?;
+    let problems = compare(&repository, &programs, &all, &edited, args)?;
     let written = problems.is_empty() && !args.dry_run;
     if written {
         for (path, text) in &edited {
@@ -534,10 +569,12 @@ fn rename(args: &Args) -> Result<ExitCode, String> {
                 .map_err(|e| format!("can't write {path}: {e}"))?;
         }
     }
-    for note in &plan.notes {
-        println!("note: {note}");
+    for plan in &plans {
+        for note in &plan.notes {
+            println!("note: {note}");
+        }
+        print_left(&repository, &edited, plan);
     }
-    print_left(&repository, &edited, &plan);
     if !problems.is_empty() {
         println!("\nproblems:");
         for problem in &problems {
@@ -555,9 +592,56 @@ fn rename(args: &Args) -> Result<ExitCode, String> {
     Ok(ExitCode::from(u8::from(!problems.is_empty())))
 }
 
-fn plan(answers: &Answers, repository: &Repository, args: &Args) -> Result<RenamePlan, String> {
-    let target = Target::Name(args.old.to_string());
-    let plan = rename::plan_rename(answers, &|path| repository.read(path), &target, args.new)
+/// What the renames change, as one.
+struct Renames {
+    edits: Vec<Edit>,
+    promise: Promise,
+    /// As [`Reading::row_names`], for a renamed ability.
+    row_names: BTreeMap<String, String>,
+}
+
+impl Renames {
+    fn of(plans: &[RenamePlan]) -> Result<Renames, String> {
+        if let [plan] = plans {
+            let sorted_as = (plan.promise.renamed(&plan.name), plan.name.clone());
+            return Ok(Renames {
+                edits: plan.edits.clone(),
+                promise: plan.promise.clone(),
+                row_names: (plan.kind == "ability")
+                    .then_some(sorted_as)
+                    .into_iter()
+                    .collect(),
+            });
+        }
+        let mut edits = Vec::new();
+        let mut all = BTreeMap::new();
+        for plan in plans {
+            let Promise::SameMeaning { renames } = &plan.promise else {
+                return Err(format!(
+                    "`{}` is a {}: only functions and theorems are renamed together, so \
+                     rename it alone",
+                    plan.name, plan.kind
+                ));
+            };
+            edits.extend(plan.edits.iter().cloned());
+            all.extend(renames.clone());
+        }
+        Ok(Renames {
+            edits,
+            promise: Promise::SameMeaning { renames: all },
+            row_names: BTreeMap::new(),
+        })
+    }
+}
+
+fn plan(
+    answers: &Answers,
+    repository: &Repository,
+    old: &str,
+    new: &str,
+) -> Result<RenamePlan, String> {
+    let target = Target::Name(old.to_string());
+    let plan = rename::plan_rename(answers, &|path| repository.read(path), &target, new)
         .map_err(|why| why.describe())?;
     if !matches!(&plan.place, Place::Program(path) if path.starts_with(STD)) {
         return Err(format!("`{}` isn't the library's", plan.name));
@@ -598,7 +682,7 @@ impl Drop for Scratch {
 fn compare(
     repository: &Repository,
     programs: &Programs,
-    plan: &RenamePlan,
+    plan: &Renames,
     edited: &BTreeMap<String, String>,
     args: &Args,
 ) -> Result<Vec<String>, String> {
@@ -621,32 +705,28 @@ fn compare(
         "edited": overlay,
         "projects": programs.projects,
         "files": programs.files,
-        "row_names": match plan.kind {
-            "ability" => BTreeMap::from([(plan.promise.renamed(&plan.name), &plan.name)]),
-            _ => BTreeMap::new(),
-        },
+        "row_names": plan.row_names,
     });
     std::fs::write(&asked, request.to_string()).map_err(failed)?;
     let exe = std::env::current_exe().map_err(|e| format!("can't find myself: {e}"))?;
-    let child = (Command::new(exe).arg("--std-dir").arg(&std))
-        .args(["dev", "rename-library", args.old, args.new, "--root"])
+    // Not both checks at once: each holds the whole library (about 2 GB).
+    let output = (Command::new(exe).arg("--std-dir").arg(&std))
+        .args(["dev", "rename-library"])
+        .args(args.names)
+        .arg("--root")
         .arg(&repository.root)
         .arg("--after")
         .arg(&asked)
         .stdout(Stdio::piped())
-        .spawn()
+        .stderr(Stdio::inherit())
+        .output()
         .map_err(|e| format!("can't run the check after: {e}"))?;
-
-    // Meanwhile, as it is.
-    let reversed = plan.promise.reversed();
-    let before = before(repository, programs, &reversed);
-    let output = (child.wait_with_output()).map_err(|e| format!("the check after: {e}"))?;
-    let before = before?;
     if !output.status.success() {
         return Ok(vec![
             "the edited library doesn't check: its errors are above".to_string(),
         ]);
     }
+    let before = before(repository, programs, &plan.promise.reversed())?;
     let after: BTreeMap<String, Value> =
         serde_json::from_slice(&output.stdout).map_err(|e| format!("the check after: {e}"))?;
 
@@ -703,7 +783,7 @@ fn print_left(repository: &Repository, edited: &BTreeMap<String, String>, plan: 
     let mut alone = Vec::new();
     let mut snapshots = Vec::new();
     for path in &repository.tracked {
-        if HISTORY.iter().any(|folder| path.starts_with(folder)) {
+        if HISTORY.iter().any(|folder| path.starts_with(folder)) && !is_program(path) {
             continue;
         }
         let Some(text) = (edited.get(path).cloned()).or_else(|| repository.read(path)) else {
@@ -731,7 +811,7 @@ fn print_left(repository: &Repository, edited: &BTreeMap<String, String>, plan: 
         }
     }
     if !named.is_empty() {
-        println!("\nleft to rename by hand:");
+        println!("\n`{}` is left to rename by hand:", plan.name);
         named.iter().for_each(|place| println!("  {place}"));
     }
     if !snapshots.is_empty() {
@@ -774,6 +854,17 @@ mod tests {
         assert!(is_named("see `Std.List.", "List"));
         assert!(!is_named("see `MyList.", "List"));
         assert!(!is_named("xs.", "List"));
+    }
+
+    #[test]
+    fn a_review_s_app_is_edited_and_its_probes_are_not() {
+        assert!(is_program(
+            "docs/reviews/library-loans/src/Village/Rules.sw"
+        ));
+        assert!(is_program("docs/reviews/service-newcomer-trial/rooms.sw"));
+        assert!(!is_program("docs/reviews/SW-5215-probes/a.sw"));
+        assert!(!is_program("docs/reviews/library-loans.md"));
+        assert!(!is_program("docs/proposals/a.sw"));
     }
 
     #[test]

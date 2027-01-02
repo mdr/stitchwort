@@ -399,10 +399,11 @@ enum DevCommand {
     /// checks the whole library twice. Exit status 0 renamed, 1 problems and
     /// 2 refused, with nothing written (SW-5145)
     RenameLibrary {
-        /// The declaration's full name (`Std.Int.signCases`)
-        old: String,
-        /// Its new name, without what is before the last dot
-        new: String,
+        /// The declaration's full name (`Std.Int.signCases`), then its new
+        /// name, without what is before the last dot; more pairs rename as many
+        /// functions and theorems in the time of one
+        #[arg(required = true, num_args = 2.., value_names = ["OLD", "NEW"])]
+        names: Vec<String>,
         /// Do all but write the files
         #[arg(long)]
         dry_run: bool,
@@ -2828,6 +2829,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 limit,
                 within,
                 time: Some(time),
+                typed: true,
             };
             search(
                 &query,
@@ -3115,14 +3117,12 @@ fn run(mut cli: Cli) -> ExitCode {
         Command::Dev(DevCommand::FmtTree { paths, print }) => fmt_tree_command(&paths, print),
         Command::Dev(DevCommand::JsTailrec) => js_tailrec_command(),
         Command::Dev(DevCommand::RenameLibrary {
-            old,
-            new,
+            names,
             dry_run,
             root,
             after,
         }) => rename_library_cmd::run(&rename_library_cmd::Args {
-            old: &old,
-            new: &new,
+            names: &names,
             dry_run,
             root: root.as_deref(),
             after: after.as_deref(),
@@ -9834,8 +9834,8 @@ fn evaluate_parts(
         return Ok((expr.to_string(), session.elab.show(&ty)));
     }
     let evaluated = (session.elab.evaluate_expr(&parsed)).map_err(|d| session.naming_goals(d))?;
-    if let Some(part) = &evaluated.uncomputed {
-        eprintln!("note: this isn't a whole value: `{part}` can't be computed further");
+    if let Some(note) = evaluated.note() {
+        eprintln!("note: {note}");
     }
     Ok((evaluated.value, evaluated.ty))
 }

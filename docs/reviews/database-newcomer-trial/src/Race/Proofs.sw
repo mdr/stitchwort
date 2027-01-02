@@ -44,7 +44,7 @@ theorem withdrawFair ∀ (event after: Event) (id: Nat) (before: event.Fair)
       let (r, entered, isIt, running) := before f member
       match held: ((Sql.is id).on (.id)).holds r with
         | False =>
-          let kept := List.memMap _ r entered (r =>
+          let kept := List.memMapIntro _ r entered (r =>
             if ((Sql.is id).on (.id)).holds r then Sql.Change.all [Sql.to (.withdrawn) True] r else r)
           (r, rewrite held at kept then kept, isIt, running)
         | True =>
@@ -71,7 +71,7 @@ theorem removeFair ∀ (event after: Event) (id: Nat) (before: event.Fair)
           | False => (r, List.memFilterIntro event.runners _ entered (rewrite held), isIt, running)
           | True =>
             let (other, listed, goes) := Event.finishOf.intactFinds _ intact f member byComputing
-            let (_, notIt) := List.memFilter event.runners _ listed
+            let (_, notIt) := List.memFilterElim event.runners _ listed
             let itsId: other.id = id :=
               (Sql.matchesSound (.runner) (.id) f other goes).trans (isIt.flipped.trans (Sql.isSound (.id) id r held))
             let passes: ((Sql.is id).on (.id)).holds other = True :=

@@ -67,7 +67,7 @@ theorem sortedShortfall ∀ (here: Color) (arranged: Program) (furthest: Nat)
 theorem furthestBound ∀ (program: Program) (color: Color)
     (member: color ∈ program):
     color.backFromRed ≤ (program.maximumOf .backFromRed).getOr 0 :=
-  let mapped := List.memMap program color member .backFromRed
+  let mapped := List.memMapIntro program color member .backFromRed
   rewrite List.maximumOfMap program .backFromRed then
     match found: (program.map .backFromRed).maximum with
       | Some most => (List.maximumSome _ most found).right color.backFromRed mapped

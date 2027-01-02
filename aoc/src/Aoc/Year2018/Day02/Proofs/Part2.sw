@@ -21,7 +21,7 @@ theorem memTemplates ∀ (boxId: BoxId) (template: Template)
 theorem templateMem ∀ (boxId: BoxId) (position: Nat)
     (below: position < boxId.letters.length):
     boxId.templateWithBlankAt position ∈ boxId.templates :=
-  List.memMap (0 ..< boxId.letters.length) position arithmetic boxId.templateWithBlankAt
+  List.memMapIntro (0 ..< boxId.letters.length) position arithmetic boxId.templateWithBlankAt
 
 --| An ID has no template twice: each has its blank somewhere else.
 theorem templatesDistinct ∀ (boxId: BoxId): List.Distinct boxId.templates :=

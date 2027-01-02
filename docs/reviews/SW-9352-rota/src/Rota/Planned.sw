@@ -73,7 +73,7 @@ theorem teamManned ∀ (problem: Problem) (shift: Shift) (needs: Nat) (people: L
     | Succ less =>
       rewrite teamStep problem shift less people rota at found then
         let ((person, later), chosen, inside) := List.memFlatMap.forward found
-        let (offered, fine) := List.memFilter _ _ chosen
+        let (offered, fine) := List.memFilterElim _ _ chosen
         let (here, others) := memWithLater people later person offered
         let free := (free problem.rules rota shift person).forward fine
         let rest :=

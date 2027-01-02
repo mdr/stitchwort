@@ -296,13 +296,13 @@ fn the_most_used_theorems_come_first() {
         (
             "List.map",
             &[
-                "List.memMap",
+                "List.memMapIntro",
                 "List.lengthMap",
                 "List.mapMap",
                 "List.mapAppend",
             ][..],
         ),
-        ("List.filter", &["List.memFilter", "List.filterAppend"]),
+        ("List.filter", &["List.memFilterElim", "List.filterAppend"]),
         ("List.length", &["List.lengthAppend", "List.lengthMap"]),
         // `+` is it, so statements written with `+` count.
         ("Nat.add", &["Nat.addZero", "Nat.addComm", "Nat.addAssoc"]),
@@ -566,6 +566,8 @@ theorem twiceIsSum ∀ (pence: Nat): twice pence = pence + pence := byComputing
 def rate: Pence := 3
 
 def rated (pence: Nat): Nat := pence * rate
+
+def halved (pence: Nat): Nat := pence / 2
 ",
     )
     .unwrap();
@@ -590,6 +592,10 @@ def rated (pence: Nat): Nat := pence * rate
         "{out}"
     );
     assert!(out.contains("prices.sw:7)"), "{out}");
+    // Nobody searched for the name, so nothing is said of how (SW-9399).
+    let out = ask("Prices.halved");
+    assert!(out.contains("Theorems: none mention it\n"), "{out}");
+    assert!(!out.contains("searched as a pattern"), "{out}");
 }
 
 #[test]

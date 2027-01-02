@@ -77,7 +77,7 @@ theorem printsEveryColor ∀ (instructions: List Color) (barcode: Barcode)
   List.distinctLength barcode.colors instructions
     (List.distinctFilter Finite.all barcode.shows ((List.isDistinctIff Finite.all).forward byComputing))
     (color member =>
-      let (_, shown) := List.memFilter Finite.all barcode.shows member
+      let (_, shown) := List.memFilterElim Finite.all barcode.shows member
       let (stripe, inBarcode, same) :=
         List.anyMember
           (stripe => stripe.shows color = True)

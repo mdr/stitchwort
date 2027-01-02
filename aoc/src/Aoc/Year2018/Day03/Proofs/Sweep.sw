@@ -231,7 +231,7 @@ theorem columnCount ∀ (claims: List Claim) (height: Nat)
     (0 ..< height).count (isDoubled (coveredAt claims x)) = doubledLength (columnRects claims x) :=
   let within: ∀ (rect ∈ columnRects claims x) => rect.bottom ≤ height := rect member =>
     let (claim, inFilter, made) := List.memMapElim .rect rect (claims.filter (.spans x)) member
-    let (inClaims, _) := List.memFilter claims (.spans x) inFilter
+    let (inClaims, _) := List.memFilterElim claims (.spans x) inFilter
     rewrite <- made then tall claim inClaims
   rewrite doubledLengthCounts (columnRects claims x) height within then
     List.countCongMem (0 ..< height) _ _ (y _ => rewrite columnCover claims x y)
@@ -372,7 +372,7 @@ theorem part1SweepCorrect ∀ (claims: List Claim):
   let members: ∀ (point: Point) => point ∈ inches ↔ coveredBy claims point ≥ 2 := point =>
     {
       forward = member =>
-        let (_, passes) := List.memFilter (grid width height) twice member
+        let (_, passes) := List.memFilterElim (grid width height) twice member
         passes,
       backward = many =>
         let (claim, member, inClaim) := List.existsOfCountPositive claims (.rect.contains point) (arithmetic)
@@ -385,7 +385,7 @@ theorem part1SweepCorrect ∀ (claims: List Claim):
                 { x, y }
                 (0 ..< width)
                 (arithmetic)
-                (List.memMap (0 ..< height) y (arithmetic) (row => ({ x, y = row }: Point)))
+                (List.memMapIntro (0 ..< height) y (arithmetic) (row => ({ x, y = row }: Point)))
             List.memFilterIntro (grid width height) twice inGrid many
     }
   (

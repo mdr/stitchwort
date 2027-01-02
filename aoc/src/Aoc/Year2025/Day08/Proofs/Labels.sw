@@ -64,7 +64,7 @@ theorem memSnoc ∀ (a b: Nat) (e: (Nat, Nat)) (xs: List (Nat, Nat))
     (m: (a, b) ∈ xs.append [e])
     (goal: Prop) (old: (a, b) ∈ xs → goal) (new: (a = e.fst) ∧ (b = e.snd) → goal):
     goal :=
-  match List.memAppend (a, b) xs [e] m with
+  match List.memAppendElim (a, b) xs [e] m with
     | Inl o => old o
     | Inr (Inl h) => new (Both (Eq.cong Pair.fst h).flipped (Eq.cong Pair.snd h).flipped)
     | Inr (Inr v) => v.impossible

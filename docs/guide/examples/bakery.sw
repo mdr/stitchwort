@@ -431,7 +431,7 @@ theorem settleKeepsPaid ∀ (id: Nat) (paid: Text): KeptBySettle (Bakery.PaidBy 
           let same: change o = o := match o.id == order with
             | True => rewrite isPaid
             | False => byComputing
-          (o, rewrite <- same then List.memMap _ o there change, isIt, isPaid, by)
+          (o, rewrite <- same then List.memMapIntro _ o there change, isIt, isPaid, by)
 -- end rule
 
 -- begin worker-keeps
@@ -566,7 +566,7 @@ theorem settleKeepsOrdered ∀ (id: Nat) (cake: Text) (pence: Nat): KeptBySettle
               | False => (byComputing, byComputing, byComputing)
           (
             change o,
-            List.memMap _ o there change,
+            List.memMapIntro _ o there change,
             Eq.trans same.left isIt,
             Eq.trans same.right.left sameCake,
             Eq.trans same.right.right samePence

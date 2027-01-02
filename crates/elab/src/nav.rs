@@ -2067,6 +2067,16 @@ impl Elaborator {
             && !generated(key.rsplit('.').next().unwrap_or_default())
     }
 
+    /// Where the local definition whose full name is `key` (`sumTo.go`) is
+    /// written, from its `def` on; `None` if `key` is no local definition.
+    pub fn local_definition_span(&self, key: &str) -> Option<Span> {
+        let (global, span) = self.scope.get(key)?;
+        let crate::Global::Def(id) = global else {
+            return None;
+        };
+        self.is_local_helper(id).then_some(span)
+    }
+
     /// The names the file whose scope is current can write unqualified
     /// ([`Elaborator::use_file_scope`]; after a module is checked, its
     /// last file's), for completing a name: its namespace's own, then

@@ -451,7 +451,7 @@ theorem addKeeps ∀ (books: Books) (file text: Text) (so: BooksDeclared books):
   let read := linesKeep text.lines start 1 { entries = byFacts, drafts = byFacts }
   {
     entries = entry inside posting listed =>
-      match List.memAppend entry books.entries _ inside with
+      match List.memAppendElim entry books.entries _ inside with
         | Inl before => linesDeclare text.lines start 1 posting.account (so.entries entry before posting listed)
         | Inr new => read.entries entry ((List.memReverse entry _).forward new) posting listed
   }

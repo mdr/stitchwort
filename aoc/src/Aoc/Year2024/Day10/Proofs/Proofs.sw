@@ -79,7 +79,7 @@ theorem memTrailEnds ∀ (map: TopographicMap) (steps: Nat) (from end: Position)
                   [next, ..rest]
                   map.positions
                   both.left
-                  (List.memMap (pathsOf map steps) rest restIn (Cons next)))
+                  (List.memMapIntro (pathsOf map steps) rest restIn (Cons next)))
                 (rewrite And.right both then climbing))),
       backward = has =>
         let Witness path (Both pathIn climbing) := has
@@ -173,16 +173,16 @@ theorem scoreCorrect ∀ (map: TopographicMap) (start: Position)
             List.memFilterIntro
               ((pathsOf map 9).map (Cons start))
               (isHikingTrail map)
-              (List.memMap (pathsOf map 9) rest restIn (Cons start))
+              (List.memMapIntro (pathsOf map 9) rest restIn (Cons start))
               hiking
           List.memFilterIntro map.positions reached
             (positionsComplete map nine 9 height)
             (Both (rewrite height then DecEq.refl (Some 9)) (Witness [start, ..rest] (Both inTrails last))))
         (nine member =>
-          let both := List.memFilter map.positions reached member
+          let both := List.memFilterElim map.positions reached member
           let Both _ anyTrail := both.right
           List.anyTrueElim (trailsFrom map start) (.last == Some nine) _ anyTrail (trail trailIn last =>
-            let candidate := List.memFilter ((pathsOf map 9).map (Cons start)) (isHikingTrail map) trailIn
+            let candidate := List.memFilterElim ((pathsOf map 9).map (Cons start)) (isHikingTrail map) trailIn
             List.anyElim
               (rest => [start, ..rest] = trail) _
               (pathsOf map 9)
@@ -260,7 +260,7 @@ theorem climbsPaths ∀ (map: TopographicMap) (from: Position) (rest: List Posit
           [next, ..rest]
           map.positions
           (positionsComplete map next (height + 1) nextHeight)
-          (List.memMap (pathsOf map rest.length) rest later.right (Cons next)))
+          (List.memMapIntro (pathsOf map rest.length) rest later.right (Cons next)))
 
 --| An empty path is no trail.
 theorem emptyIsNoTrail ∀ (map: TopographicMap): isHikingTrail map [] = False := byComputing
@@ -281,7 +281,7 @@ theorem trailsAreCandidates ∀ (map: TopographicMap) (start: Position) (rest: L
     (List.memFilterIntro
       ((pathsOf map 9).map (Cons start))
       (isHikingTrail map)
-      (List.memMap (pathsOf map 9) rest (rewrite ten at restPath) (Cons start))
+      (List.memMapIntro (pathsOf map 9) rest (rewrite ten at restPath) (Cons start))
       hiking)
 
 --| `pathsOf` lists each path once, so the spec counts distinct trails.

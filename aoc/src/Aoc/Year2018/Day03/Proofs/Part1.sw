@@ -34,7 +34,7 @@ theorem memPoints ∀ (rect: Rect) (point: Point): point ∈ rect.points ↔ rec
       List.memFlatMapIntro rect.row row _
         (0 ..< rect.size.height)
         (arithmetic)
-        (List.memMap (0 ..< rect.size.width) column (arithmetic) (across =>
+        (List.memMapIntro (0 ..< rect.size.width) column (arithmetic) (across =>
           { x = rect.corner.x + across, y = rect.corner.y + row }))
 }
 
@@ -93,14 +93,14 @@ theorem part1Correct ∀ (claims: List Claim):
     {
       forward = member =>
         let (entry, inEntries, isPoint) := List.memMapElim Pair.fst point entries member
-        let (inList, big) := List.memFilter covering.entries overOne inEntries
+        let (inList, big) := List.memFilterElim covering.entries overOne inEntries
         let (key, count) := entry
         let (_, counted) := (Bag.memEntries covering key count).forward inList
         rewrite <- isPoint, <- coverageAt claims key, counted then arithmetic,
       backward = twice =>
         let atLeast: covering.count point ≥ 2 := rewrite coverageAt claims point then twice
         let listed := (Bag.memEntries covering point (covering.count point)).backward (arithmetic, byComputing)
-        List.memMap entries
+        List.memMapIntro entries
           (point, covering.count point)
           (List.memFilterIntro covering.entries overOne listed (arithmetic))
           Pair.fst

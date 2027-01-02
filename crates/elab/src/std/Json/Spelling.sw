@@ -84,7 +84,7 @@ theorem Spelling.jsonKeyReads ∀ [a: Type] (spelling: Spelling a) (text: Text):
       match found: spelling.read text with
         | Some x =>
           let (_, among) := List.findSome spelling.values (x => spelling.word x == text) x found
-          rewrite <- spelling.wordOfRead text x found then List.memMap spelling.values x among spelling.word)
+          rewrite <- spelling.wordOfRead text x found then List.memMapIntro spelling.values x among spelling.word)
   }
 
 --| The word of a value of a type that `@[json]` writes as words.

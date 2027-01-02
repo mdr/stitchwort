@@ -452,7 +452,8 @@ fn unescape_line(text: &str) -> String {
 }
 
 /// Evaluates an expression in the context of a program:
-/// `{"ok": true, "value": "…", "type": "…"}`.
+/// `{"ok": true, "value": "…", "type": "…"}`, with a `"note": "…"` for a value
+/// that isn't whole.
 ///
 /// `imports` is the `import` lines entered so far (the Evaluate tab keeps
 /// them, as the REPL does); `expr` may be empty to only check them.
@@ -499,13 +500,17 @@ fn evaluate_in(session: &mut Session, imports: &str, expr: &str) -> String {
     }
     let result = session
         .parse_expression("expression", expr)
-        .and_then(|e| session.elab.eval_expr(&e));
+        .and_then(|e| session.elab.evaluate_expr(&e));
     match result {
-        Ok((value, ty)) => format!(
-            r#"{{"ok":true,"value":{},"type":{}}}"#,
-            json_string(&value),
-            json_string(&ty)
-        ),
+        Ok(evaluated) => {
+            let note = evaluated.note();
+            format!(
+                r#"{{"ok":true,"value":{},"type":{}{}}}"#,
+                json_string(&evaluated.value),
+                json_string(&evaluated.ty),
+                note.map_or_else(String::new, |n| format!(r#","note":{}"#, json_string(&n)))
+            )
+        }
         Err(error) => failure_in(session, &[session.naming_goals(error)]),
     }
 }
@@ -1221,6 +1226,24 @@ mod tests {
             evaluate("", "import Std (List)", ""),
             r#"{"ok":true,"value":"","type":""}"#
         );
+    }
+
+    /// A value that an axiom keeps from being computed has the note that
+    /// `stitchwort eval` prints (SW-9404).
+    #[test]
+    fn a_value_that_is_not_whole_has_a_note() {
+        let source = "import Std (Eq, Nat, Quot)\n\n\
+             def f (n: Nat): Nat := n\n\n\
+             def g: (n: Nat) → Nat\n  | 0 => 0\n  | Succ n => Succ (g n)\n\n\
+             theorem same ∀ (n: Nat): f n = g n := match n with\n  \
+             | 0 => byComputing\n  | Succ n => Eq.cong Succ (same n)\n\n\
+             def moved: Nat := J (_ _ => Nat) 7 (Quot.funext Nat (_ => Nat) f g same)\n";
+        let answer = evaluate(source, "", "[moved]");
+        assert!(
+            answer.contains(r#""note":"this isn't a whole value: `J (_ _ => Nat) 7 ("#),
+            "{answer}"
+        );
+        assert!(!evaluate(source, "", "f 2").contains("note"));
     }
 
     /// `:t expr` is the CLI REPL's type-only form: the expression as typed,
