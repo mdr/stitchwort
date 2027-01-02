@@ -512,6 +512,15 @@ fn one_for_the_file(d: &Diagnostic) -> Option<(FileId, String)> {
 const LARGE_ARGUMENT: &str = "to keep it small, make the large argument a variable: state a lemma \
                               for any value of it, and use the lemma here";
 
+/// What a module does with the imports in scope when it begins.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EarlierImports {
+    /// They are another module's: its files have their own.
+    Forget,
+    /// They are the session's that its declarations are typed into.
+    Keep,
+}
+
 impl Elaborator {
     /// Elaborates and checks every declaration of one file, continuing past
     /// errors. Declarations may refer to each other in any order.
@@ -534,6 +543,20 @@ impl Elaborator {
             module,
         };
         self.elaborate_namespace(namespace, &[unit], None)
+    }
+
+    /// Elaborates declarations typed into a session (the REPL), which see what
+    /// an expression typed there sees: the session's imports
+    /// ([`Self::add_session_imports`]), which stay for what is typed next.
+    pub fn elaborate_typed(&mut self, module: &Module) -> Vec<Diagnostic> {
+        self.session.owners.begin(self.ids());
+        self.unit_changed();
+        let unit = SourceUnit {
+            file: None,
+            name: "",
+            module,
+        };
+        self.elaborate_unit(None, &[unit], None, EarlierImports::Keep)
     }
 
     /// Elaborates the files of namespace `namespace` as one module
@@ -618,7 +641,17 @@ impl Elaborator {
         files: &[SourceUnit],
         closure: Option<&[String]>,
     ) -> Vec<Diagnostic> {
-        if let Some(d) = self.module_begins(namespace, files, closure) {
+        self.elaborate_unit(namespace, files, closure, EarlierImports::Forget)
+    }
+
+    fn elaborate_unit(
+        &mut self,
+        namespace: Option<&str>,
+        files: &[SourceUnit],
+        closure: Option<&[String]>,
+        earlier: EarlierImports,
+    ) -> Vec<Diagnostic> {
+        if let Some(d) = self.module_begins(namespace, files, closure, earlier) {
             return vec![d];
         }
         let marks: Vec<crate::marks::Reading> =
@@ -646,6 +679,7 @@ impl Elaborator {
         namespace: Option<&str>,
         files: &[SourceUnit],
         closure: Option<&[String]>,
+        earlier: EarlierImports,
     ) -> Option<Diagnostic> {
         // A namespace has its own scope, so its own congruence lemmas.
         self.caches.cong_candidates.borrow_mut().clear();
@@ -702,7 +736,9 @@ impl Elaborator {
         }
         // Until set below, after the loads: not the last module's.
         self.unit.omega_for_auto = Default::default();
-        self.scope.clear_imports();
+        if earlier == EarlierImports::Forget {
+            self.scope.clear_imports();
+        }
         if !std::mem::take(&mut self.unit.skip_navigation_walk) {
             let modules: Vec<_> = files.iter().map(|f| f.module).collect();
             self.unit.module.written_names = self.walk_for_navigation(&modules, true);

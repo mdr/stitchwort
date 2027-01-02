@@ -1253,6 +1253,25 @@ impl Session {
         )
     }
 
+    /// [`Self::try_eager_library_for_stack`] with abilities that sort in a row
+    /// by other names than theirs (`Options::row_names`).
+    pub fn try_eager_library_with_rows(
+        stack: usize,
+        row_names: std::collections::BTreeMap<String, String>,
+    ) -> Result<Self, StartFault> {
+        Self::start_in(
+            new_elaborator(|elab| elab.options.row_names = row_names),
+            prelude(),
+            Library::Standard,
+            SessionOptions {
+                eager: true,
+                ..Default::default()
+            },
+            Limits::for_stack(stack),
+            StdCache::Source,
+        )
+    }
+
     /// [`Session::eager_for_stack`], checking the whole library from source
     /// (the test cache is not used): for the tests whose point is that
     /// check (docs/testing.md, "The test std cache").
@@ -2403,7 +2422,7 @@ impl Session {
         self.elab.retire_names(&declared);
         let first_new_def = self.elab.kernel.env.defs().len();
         self.elab.set_file_mode(None);
-        let mut diagnostics = self.elab.elaborate_module(&module);
+        let mut diagnostics = self.elab.elaborate_typed(&module);
         self.statement_style(&mut diagnostics, &[(file, &module)]);
         match self.finish_load(first_new_def, diagnostics) {
             Ok(()) => {
