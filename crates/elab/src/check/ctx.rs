@@ -1627,6 +1627,17 @@ impl<'e> Ctx<'e> {
         shown
     }
 
+    /// `term`, in this context, shown as it stands with what is solved of its
+    /// unknowns put in, and nothing computed: its value may be costly, or have
+    /// none while an unknown is open (`2.pow 64 * _` is unfolded as often as
+    /// the number says). What a waiting check is shown as is made so, since it
+    /// is made for every one, whether or not a message shows it.
+    pub(crate) fn show_written(&self, term: &Term) -> String {
+        let (g, names) = (self.g(), self.shown_names(false));
+        let solved = crate::unify::zonk_in(&self.u(), self.level(), term, &|_| true, &[]).ok();
+        pretty::term_for_message_in(&g, self.e, &names, solved.as_ref().unwrap_or(term))
+    }
+
     pub fn show(&self, value: &Value) -> String {
         let g = self.g();
         let names = self.shown_names(false);
