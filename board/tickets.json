@@ -105056,7 +105056,7 @@
     {
       "id": 9476,
       "title": "lint --fix on a small service reaches 3.8 GB in its second round",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -105152,7 +105152,7 @@
     {
       "id": 9482,
       "title": "A namespace with an error is checked twice: the worker's failure is thrown away and the reporting check makes it again",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
