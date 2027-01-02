@@ -1,5 +1,5 @@
 {
-  "next": 9381,
+  "next": 9385,
   "tickets": [
     {
       "id": 47,
@@ -102857,7 +102857,7 @@
     {
       "id": 9353,
       "title": "A wrong last proof step: keep known failures between the whole-body passes (up to 24), by comparing all that they differ in; also check::pure_first asks the same goal twice, as written and unfolded, and unify::calls::afresh reads a stuck program back in full, a factor of 3 per step from 10 steps",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -102865,10 +102865,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9341 (1 Jan 2027), docs/proposals/error-retry-cost.md section 32. Now: 6 steps 40 M steps, 5 s; without a rewrite in the last step 149 M, 17 s; 10 steps 210 M, 24 s.",
+      "body": "Left by SW-9341 (1 Jan 2027), docs/proposals/error-retry-cost.md section 32. Now: 6 steps 40 M steps, 5 s; without a rewrite in the last step 149 M, 17 s; 10 steps 210 M, 24 s.\n\nCounted by what each failure used: 40, 32 and 28 % on chains of 3, 6 and 8 steps, under half on all programs: not built, by the rule set beforehand. In a chain each pass turns on a rule that the failing step really uses. Left as tickets: SW-9381, SW-9382, SW-9383. Counting code at 3e2be181a1, taken out again. Model result: Opus, worked (a 'stop'), 75 min (est. 120).",
       "created": "2027-01-01",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "3e2be181a1",
+        "a2a92c795e"
+      ]
     },
     {
       "id": 9354,
@@ -103332,6 +103335,70 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9375, 2 Jan 2027; both are among the guard's 11 exceptions.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9381,
+      "title": "known_arms.rs compares Ctx::fn_depth, which only a lint reads: it keeps known failures of a wrong proof apart for nothing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9353's count, 2 Jan 2027: check first that only the lint reads it. Within a pass it may leave out more today.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9382,
+      "title": "A wrong recursive theorem keeps no known failures at all (modes gives None), so every way checks it again: up to 94 % of searchDistinct's steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9353's count, 2 Jan 2027 (docs/proposals/refusal-cost-design.md section 7). Find out why a recursive theorem is left out, and whether the recursive call could be compared instead.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9383,
+      "title": "Failures that repeat within one pass under the same rules aren't all known: later, handler, others and named of failed_arm_cost could save 32 to 41 % of their steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9369's and SW-9353's counts, 2 Jan 2027. lane/SW-9353 at 3e2be181a1 has the counting code, which can say what keeps each failure from being known.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9384,
+      "title": "Trial 22: a folder of notes written in a small markup turned into web pages, by a newcomer: escaping, links, a table of contents, proofs that the pages are well formed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "An ordinary program written from the guide alone, to find what is wrong or missing.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
