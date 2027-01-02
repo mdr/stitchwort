@@ -104292,7 +104292,7 @@
     {
       "id": 9433,
       "title": "bound_performers::empty_branches_before_a_computed_call_take_even_steps fails on its first run after a new compiler: its first measurement loads the library",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104326,7 +104326,7 @@
     {
       "id": 9435,
       "title": "arithmetic doesn't prove a < b ↔ a + 1 <= b, nor the equation of two bare comparisons",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104360,7 +104360,7 @@
     {
       "id": 9437,
       "title": "In a lambda's body a negated test (c => ¬c.isWhitespace) stays a Bool where a Prop is expected, even with : Prop written; under ∀ it is accepted",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104396,7 +104396,7 @@
     {
       "id": 9439,
       "title": "rename-library refuses after 11 minutes for a new W-DOC-LINK without naming the link: look at doc links first, and name it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104446,7 +104446,7 @@
     {
       "id": 9442,
       "title": "Trial 26: a build tool (a graph of rules, order, cycles, what is stale), written and proved from the guide alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104464,7 +104464,7 @@
     {
       "id": 9443,
       "title": "(2.pow 64 - 1) * (2.pow 64 - 1) == 5 is refused with E-RESOURCE: the product of two numbers that are computed is unfolded",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104482,7 +104482,7 @@
     {
       "id": 9444,
       "title": "In a case of match induct a membership is shown as (match …) and .read is refused, where writing its type out mends it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104500,7 +104500,7 @@
     {
       "id": 9445,
       "title": "E-NO-INDUCT says that a function doesn't call itself where its measure was refused",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104518,7 +104518,7 @@
     {
       "id": 9446,
       "title": "rewrite takes x ∈ s as a rule but not x ∉ s, and doesn't name Bool.falseOfNotTrue",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104536,7 +104536,7 @@
     {
       "id": 9447,
       "title": "match induct keeps a result variable fixed in its hypotheses, and nothing says so where a hypothesis can't be used for the inner result",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104554,7 +104554,7 @@
     {
       "id": 9448,
       "title": "search: three queries of trial 26 miss laws that exist (Map.getNoneOfNotMem from ?k ∉ ?m; List.findNoneFails); and no hint for Map.modify (adjust), ^ (.pow); doc List.groupBy doesn't list its law; a Map law like Set.containsInsertIff",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104572,7 +104572,7 @@
     {
       "id": 9449,
       "title": "A wrong step at the end takes 7 s to refuse, the right one 0.27 s, growing with each unrelated if above it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104591,7 +104591,7 @@
     {
       "id": 9450,
       "title": "A dot call as a branch of an if, or through a let, in a lambda whose parameter's type comes later isn't read as a proposition",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
