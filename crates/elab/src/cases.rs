@@ -5363,7 +5363,7 @@ fn by_fact(cx: &Ctx, goal: &Value, parts: &mut Option<Parts>) -> Result<Option<T
 /// The hypotheses that can be referred to, by level, latest first: a
 /// variable's latest copy, never a stale one. Without those the `cases`
 /// around leaves out.
-fn visible(cx: &Ctx) -> Vec<usize> {
+pub(crate) fn visible(cx: &Ctx) -> Vec<usize> {
     (0..cx.level())
         .rev()
         .filter(|&l| cx.name_of_level(l).is_some())
