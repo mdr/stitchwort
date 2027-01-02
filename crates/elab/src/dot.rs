@@ -11,6 +11,7 @@
 //! (a glued call), so `codes.map (code => code.f)` with `codes: List Code`
 //! tries `Code.f` too.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use stitchwort_core::partial::Primitive;
@@ -28,6 +29,7 @@ use crate::check::{
     Arg, Ctx, Result, apply_args, implicit_arg_for_call, infer, insert, next_argument, note_origin,
 };
 use crate::named::Slot;
+use crate::queue::TestPlace;
 use crate::reads::Ask;
 use crate::{Global, scope};
 
@@ -1135,6 +1137,11 @@ struct DotCall {
     /// `{?e} List Nat` whose row nothing has said yet: that unknown, and
     /// the error of looking the field up on the computation itself.
     row: Option<(usize, Diagnostic)>,
+    /// Where it stands, if a `Bool` is read as a proposition there
+    /// ([`crate::queue::stands`]). Shared with the check it waits again as.
+    /// Said right after it is queued, by what had it elaborated, so a restore
+    /// that takes it back takes back the item too.
+    place: Rc<Cell<Option<TestPlace>>>,
 }
 
 /// An unknown, to wait on.
@@ -1169,6 +1176,7 @@ fn queue_call(
         kept,
         result: result.clone(),
         row: None,
+        place: Rc::default(),
     };
     let needs = on(blocked.blocker);
     let term = crate::queue::queue(cx, Rc::new(call), needs, result.clone(), blocked.error)?;
@@ -1233,12 +1241,45 @@ impl DotCall {
             kept: self.kept.clone(),
             result: self.result.clone(),
             row: Some((row, error)),
+            place: self.place.clone(),
         };
         Ok(crate::queue::Resumed::WaitingAs(on(row), Rc::new(call)))
+    }
+
+    /// The call's `term`, of type `ty`, as a proposition, if it stands where one
+    /// is read so: `term = True` if it is a `Bool`
+    /// (docs/proposals/bool-as-proposition.md §4), and itself if it is a
+    /// proposition that is a domain. The same term as where the receiver's type
+    /// was known at once.
+    fn as_proposition(&self, cx: &mut Ctx, term: &Term, ty: &Value) -> Result<Option<Term>> {
+        let Some(place) = self.place.get() else {
+            return Ok(None);
+        };
+        // A function type over a proposition and one over data are in the same
+        // universe, so as a domain it doesn't matter which was taken.
+        let as_domain = place == TestPlace::Domain
+            && matches!(force(&cx.g(), self.result.clone())?, Value::Sort(_));
+        match force(&cx.g(), ty.clone())? {
+            Value::Sort(Sort::Prop) if as_domain => return Ok(Some(term.clone())),
+            Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::Bool, d) => {}
+            _ => return Ok(None),
+        }
+        let stands = match place {
+            TestPlace::Proposition => cx.unify(&Value::Sort(Sort::Prop), &self.result)?,
+            TestPlace::Domain => as_domain,
+        };
+        match stands {
+            true => crate::logic::true_prop(cx, term.clone()).map(Some),
+            false => Ok(None),
+        }
     }
 }
 
 impl crate::queue::Check for DotCall {
+    fn stands(&self, place: TestPlace) {
+        self.place.set(Some(place));
+    }
+
     /// A waiting dot call's type is its method's result, which resuming it
     /// fixes: a comparison meeting that unknown meanwhile waits for it, as
     /// `f (Circle 4)` does for `f := (s) => s.size`, whose result type is
@@ -1343,6 +1384,7 @@ impl crate::queue::Check for DotCall {
                                 kept: Some(kept),
                                 result: self.result.clone(),
                                 row: None,
+                                place: self.place.clone(),
                             };
                             crate::queue::Resumed::WaitingAs(needs, Rc::new(call))
                         }
@@ -1366,6 +1408,9 @@ impl crate::queue::Check for DotCall {
                 (term, ty)
             }
         };
+        if let Some(prop) = self.as_proposition(cx, &term, &ty)? {
+            return Ok(crate::queue::Resumed::Done(prop));
+        }
         if !cx.unify(&ty, &self.result)? {
             return Err(cx.mismatch(&self.result, &ty));
         }

@@ -29,13 +29,15 @@ use std::rc::Rc;
 
 use serde_json::{Value, json};
 use stitchwort_driver::declhash::{self, DeclHash};
+use stitchwort_driver::driver::Session;
 use stitchwort_driver::live::{
     Answers, Edit, FileAnswers, LiveFile, LiveProject, Place, Progress, Promise, Scope,
     answers_from, apply_edits,
 };
 use stitchwort_driver::nav::index_data;
 use stitchwort_driver::rename::{self, RenamePlan, Target};
-use stitchwort_syntax::Severity;
+use stitchwort_syntax::ast::Import;
+use stitchwort_syntax::{FileId, Severity, docs};
 
 use super::{CacheArgs, DiskFiles, STACK, sweep_cmd, trial_cmd};
 
@@ -234,9 +236,14 @@ fn words_of<'a>(names: impl IntoIterator<Item = &'a str>) -> BTreeSet<String> {
         .collect()
 }
 
-/// An error or warning as compared: its file, line and code. Not its message,
-/// which may name the renamed declaration.
-type Said = (String, u32, String);
+/// An error or warning: its file, line, code and message.
+type Said = (String, u32, String, String);
+
+/// What is compared of it: not its message, which may name the renamed
+/// declaration.
+fn compared((path, line, code, _): &Said) -> (&str, u32, &str) {
+    (path, *line, code)
+}
 
 /// What the comparison reads of one project, or of one file on its own.
 struct Checked {
@@ -368,7 +375,10 @@ fn said(answers: &Answers, path_of: &dyn Fn(&str) -> String) -> Vec<Said> {
         };
         (file.diagnostics.iter())
             .filter(|d| matches!(d.severity, Severity::Error | Severity::Warning))
-            .map(|d| (path_of(path), d.range[0] + 1, d.code.to_string()))
+            .map(|d| {
+                let (line, code) = (d.range[0] + 1, d.code.to_string());
+                (path_of(path), line, code, d.message.clone())
+            })
             .collect()
     };
     let mut all: Vec<Said> = answers.iter().flat_map(|(at, file)| of(at, file)).collect();
@@ -380,13 +390,15 @@ fn said(answers: &Answers, path_of: &dyn Fn(&str) -> String) -> Vec<Said> {
 fn newly_said(before: &[Said], now: &[Said]) -> Vec<Said> {
     let mut left = before.to_vec();
     (now.iter())
-        .filter(|one| match left.iter().position(|was| was == *one) {
-            Some(at) => {
-                left.swap_remove(at);
-                false
-            }
-            None => true,
-        })
+        .filter(
+            |one| match left.iter().position(|was| compared(was) == compared(one)) {
+                Some(at) => {
+                    left.swap_remove(at);
+                    false
+                }
+                None => true,
+            },
+        )
         .cloned()
         .collect()
 }
@@ -399,7 +411,7 @@ fn checked_library(reversed: Option<&Promise>) -> Result<(Checked, bool), String
     let checked = Checked {
         declarations: library.declarations,
         said: (library.warnings.into_iter())
-            .map(|w| (w.file, w.line, w.code))
+            .map(|w| (w.file, w.line, w.code, w.message))
             .collect(),
     };
     Ok((checked, library.names_move))
@@ -484,7 +496,10 @@ fn in_repository(answers: Answers, folder: Option<&str>) -> Answers {
 }
 
 /// The library's files `files`, and those they need, as the editor knows them.
-fn library_answers(repository: &Repository, files: &[String]) -> Result<Answers, String> {
+fn library_answers(
+    repository: &Repository,
+    files: &[String],
+) -> Result<(Session, Answers), String> {
     let files: Vec<String> = (files.iter())
         .filter_map(|path| under(path, STD))
         // The core is loaded with every session.
@@ -504,7 +519,7 @@ fn library_answers(repository: &Repository, files: &[String]) -> Result<Answers,
     }
     let index = index_data(&session, "", &[]);
     let answers = answers_from(&index, &BTreeSet::new(), "");
-    Ok(answers)
+    Ok((session, answers))
 }
 
 fn rename(args: &Args) -> Result<ExitCode, String> {
@@ -518,7 +533,8 @@ fn rename(args: &Args) -> Result<ExitCode, String> {
     eprintln!("note: reading the library and {count} files that write one of the names");
 
     let library = repository.writing(&|path| under(path, STD).is_some(), &words);
-    let mut answers = in_repository(library_answers(&repository, &library)?, None);
+    let (session, answers) = library_answers(&repository, &library)?;
+    let mut answers = in_repository(answers, None);
     let unedited = BTreeMap::new();
     let as_named = BTreeMap::new();
     let as_is = Reading {
@@ -535,7 +551,7 @@ fn rename(args: &Args) -> Result<ExitCode, String> {
         answers.extend(of_programs(found, None));
     })?;
 
-    let texts = (library.into_iter())
+    let texts: BTreeMap<String, String> = (library.into_iter())
         .filter_map(|path| Some((path.clone(), repository.read(&path)?)))
         .collect();
     rename::outline_library(&mut answers, &texts, STACK);
@@ -559,6 +575,21 @@ fn rename(args: &Args) -> Result<ExitCode, String> {
             println!("  {path} ({places})");
         }
     }
+
+    // Told here, since the check of the library takes minutes (SW-9439).
+    let lost: Vec<String> = (texts.iter())
+        .flat_map(|(path, before)| {
+            let after = edited.get(path).unwrap_or(before);
+            lost_links(&session, &all.promise, path, before, after)
+        })
+        .collect();
+    if !lost.is_empty() {
+        println!("\nproblems:");
+        lost.iter().for_each(|link| println!("  {link}"));
+        println!("\nnothing was written");
+        return Ok(ExitCode::FAILURE);
+    }
+    drop(session);
 
     eprintln!("note: checking the library and the files, before and after");
     let problems = compare(&repository, &programs, &all, &edited, args)?;
@@ -659,6 +690,73 @@ fn plan(
     Ok(plan)
 }
 
+/// The doc links of the library's file `path` that name something before the
+/// rename, in the text `before`, and surely nothing after it, in `after`: each
+/// in a line. `session` has the library as it is. One that isn't sure is left
+/// to the check of the edited library.
+fn lost_links(
+    session: &Session,
+    promise: &Promise,
+    path: &str,
+    before: &str,
+    after: &str,
+) -> Vec<String> {
+    let (Promise::SameMeaning { renames } | Promise::SameMeaningRenamed { renames, .. }) = promise
+    else {
+        return Vec::new();
+    };
+    let namespace = Some("Std");
+    let file = FileId::SCRATCH;
+    let imports = |text: &str| docs::file_imports(file, text, STACK);
+    let named =
+        |link: &str, imports: &[Import]| (session.elab).doc_link_target(link, namespace, imports);
+    let renamed = |key: &str| {
+        (renames.keys()).any(|old| {
+            (key.strip_prefix(old.as_str()))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        })
+    };
+    let new = words_of(renames.values().map(|new| last(new)));
+    let (was, is) = (imports(before), imports(after));
+    let mut dead: BTreeSet<String> = (docs::links(file, before).into_iter())
+        .filter(|link| named(&link.name, &was).is_none())
+        .map(|link| link.name)
+        .collect();
+    let mut lost = Vec::new();
+    for link in docs::links(file, after) {
+        let stands = link.name.split('.').any(|part| new.contains(part))
+            || named(&link.name, &is).is_some_and(|key| !renamed(&key))
+            || (docs::link_candidates_with_imports(&link.name, namespace, &is).iter())
+                .any(|key| !renamed(key) && named(key, &[]).is_some_and(|key| !renamed(&key)));
+        if stands || !dead.insert(link.name.clone()) {
+            continue;
+        }
+        let line = after[..link.span.start as usize].matches('\n').count() + 1;
+        lost.push(format!(
+            "{path}:{line}: the doc link `{}` would name nothing, in {}",
+            link.name,
+            doc_of(after, link.span.start as usize)
+        ));
+    }
+    lost
+}
+
+/// Whose doc the comment at the byte `at` of `text` is: the first words of the
+/// line after it.
+fn doc_of(text: &str, at: usize) -> String {
+    let below = (text[at..].lines().skip(1)).find(|line| {
+        let line = line.trim_start();
+        !line.starts_with("--") && !line.starts_with("@[")
+    });
+    match below.map(str::trim).filter(|line| !line.is_empty()) {
+        Some(line) => {
+            let words: Vec<&str> = line.split_whitespace().take(2).collect();
+            format!("the doc of `{}`", words.join(" ").trim_end_matches(':'))
+        }
+        None => "a comment of the file".to_string(),
+    }
+}
+
 fn edits_by_file(plan: &RenamePlan) -> BTreeMap<&str, usize> {
     let mut files = BTreeMap::new();
     for edit in &plan.edits {
@@ -734,8 +832,8 @@ fn compare(
     for (name, before) in &before {
         let after = (after.get(name).and_then(from_json))
             .ok_or(format!("the check after says nothing of {name}"))?;
-        for (path, line, code) in newly_said(&before.said, &after.said) {
-            problems.push(format!("{path}:{line}: a new {code}"));
+        for (path, line, code, message) in newly_said(&before.said, &after.said) {
+            problems.push(format!("{path}:{line}: a new {code}: {message}"));
         }
         let diff = declhash::compare(&before.declarations, &after.declarations, &plan.promise);
         for change in &diff.changed {
@@ -873,11 +971,46 @@ mod tests {
         assert_eq!(words, ["Planned", "due", "planned"]);
     }
 
+    /// Told before the check of the library, which takes minutes, with the link and
+    /// whose doc it is in (SW-9439).
+    #[test]
+    fn a_link_that_a_rename_leaves_with_nothing_is_named() {
+        let session = Session::for_stack(STACK);
+        let text = "--| As [`List.headOr`], not [`List.nope`].\ndef f: Nat := 1\n\n\
+                    --| See [`Iff.refl`],\n--| [`List.headOr`] and [`List.firstOr`].\n\
+                    @[simp]\ntheorem List.g: 1 = 1 := Refl\n";
+        let renames = [(
+            "Std.List.headOr".to_string(),
+            "Std.List.firstOr".to_string(),
+        )];
+        let promise = Promise::SameMeaning {
+            renames: renames.into(),
+        };
+        let lost = |after: &str| lost_links(&session, &promise, "a.sw", text, after);
+        // Left as it was, it names nothing. What named nothing before isn't new,
+        // and the new name is there.
+        assert_eq!(
+            lost(text),
+            ["a.sw:1: the doc link `List.headOr` would name nothing, in the doc of `def f`"]
+        );
+        let renamed = text.replace("List.headOr", "List.firstOr");
+        assert_eq!(lost(&renamed), Vec::<String>::new());
+        let wrong = renamed.replace("Iff.refl", "Iff.refk");
+        assert_eq!(
+            lost(&wrong),
+            ["a.sw:4: the doc link `Iff.refk` would name nothing, in the doc of `theorem List.g`"]
+        );
+    }
+
     #[test]
     fn only_what_is_said_more_often_is_new() {
-        let one = |line| ("a.sw".to_string(), line, "W-X".to_string());
+        let worded = |line, message: &str| {
+            let code = "W-X".to_string();
+            ("a.sw".to_string(), line, code, message.to_string())
+        };
+        let one = |line| worded(line, "`old`");
         let before = [one(1), one(2)];
         assert_eq!(newly_said(&before, &[one(2), one(2), one(1)]), [one(2)]);
-        assert_eq!(newly_said(&before, &[one(1)]), []);
+        assert_eq!(newly_said(&before, &[one(1), worded(2, "`new`")]), []);
     }
 }
