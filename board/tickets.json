@@ -1,5 +1,5 @@
 {
-  "next": 9379,
+  "next": 9381,
   "tickets": [
     {
       "id": 47,
@@ -103032,7 +103032,7 @@
     {
       "id": 9363,
       "title": "Rename leaves two kinds of name: rename-library of an ability that sorts elsewhere is probably still refused (read from the code), and x.f on a variable in code that checking never reached (after a failed rewrite) stays stale",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103040,10 +103040,13 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Left by SW-9337 and SW-9347, 1 Jan 2027. rename-library itself was not run after SW-9347's second half.",
+      "body": "Left by SW-9337 and SW-9347, 1 Jan 2027. rename-library itself was not run after SW-9347's second half.\n\nA rename names the places .x in code with an error that it can't know; rename-library compares an ability that sorts elsewhere as project renames do (tried by hand on a copy; the real Std.Emit is still refused for doc links, SW-9379); a test's title no longer stops a rename.",
       "created": "2027-01-01",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "a8b14b90dd",
+        "80ef53aec6"
+      ]
     },
     {
       "id": 9364,
@@ -103156,7 +103159,7 @@
     {
       "id": 9370,
       "title": "cases on a false goal goes on to 20 M steps though its first open case shows at 1.5 M: what later cases say decides which tries follow",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103166,13 +103169,13 @@
       "epic": "proof-automation",
       "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (1).",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": []
     },
     {
       "id": 9371,
       "title": "cases: the try 'last, with the hypotheses' equations' often repeats the first try almost step for step",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103182,7 +103185,7 @@
       "epic": "proof-automation",
       "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (2).",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": []
     },
     {
@@ -103204,7 +103207,7 @@
     {
       "id": 9373,
       "title": "REPL: after import Std (BiMap), a typed def a: BiMap Nat Text := ... says BiMap isn't in scope",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103212,15 +103215,17 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-9364's lane, 2 Jan 2027, with a healthy library too; not investigated.",
+      "body": "From SW-9364's lane, 2 Jan 2027, with a healthy library too; not investigated.\n\nEvery typed declaration was checked as a module, which clears the imports in scope: none saw the session's imports, and any accepted one wiped them, since a602e0b91e (SW-3614). They are kept now (elaborate_typed). Model result (three tickets): Opus, worked, 70 min (est. 65).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "80ef53aec6"
+      ]
     },
     {
       "id": 9374,
       "title": "cases on the law of a handler whose clause loops runs about 10 s to E-CASES-BUDGET and never suggests byComputing, which proves it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103236,7 +103241,7 @@
     {
       "id": 9375,
       "title": "A guard in scan_tests.rs against finding a type or definition by .name() outside messages (fourth of the kind: SW-5475, SW-5489)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103244,10 +103249,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5489, 2 Jan 2027: what would catch the kind.",
+      "body": "From SW-5489, 2 Jan 2027: what would catch the kind.\n\nscan_tests.rs: a declaration compared or looked up by .name(), or find_data; 11 exceptions with reasons.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "36bbca07e5"
+      ]
     },
     {
       "id": 9376,
@@ -103293,6 +103300,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9325's lane, 2 Jan 2027: entries of the trial ledger.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9379,
+      "title": "rename-library leaves doc links in library files as they are, and is then refused for them (Std.Emit: eight W-DOC-LINK)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-9363's lane, 2 Jan 2027. Likely cause, from reading: the navigation index records doc links only for the program's own files.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9380,
+      "title": "Local definitions are looked up by shown name in check/apply.rs and interfaces.rs (helper_keys): only words messages, but a clash could give a wrong note",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9375, 2 Jan 2027; both are among the guard's 11 exceptions.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
