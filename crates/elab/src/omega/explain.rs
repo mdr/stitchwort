@@ -339,7 +339,6 @@ pub(super) fn says_something(cx: &Ctx, lib: &Lib, prop: &Value) -> Result<bool> 
         disjunctions: Vec::new(),
         skipped: Vec::new(),
         waiting: Vec::new(),
-        given: 0..0,
     };
     reader.read(cx, Term::Var(0), prop, "", 0)?;
     Ok(!reader.facts.is_empty() || !reader.disjunctions.is_empty())

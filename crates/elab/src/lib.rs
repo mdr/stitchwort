@@ -260,7 +260,6 @@ mod undo;
 mod unify;
 #[cfg(test)]
 mod unify_conv_tests;
-mod unread;
 mod unrolled_literal;
 mod unrun;
 mod update_lemmas;

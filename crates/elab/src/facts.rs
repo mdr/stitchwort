@@ -81,7 +81,6 @@ use stitchwort_syntax::{Diagnostic, Span};
 use crate::Global;
 use crate::check::{Ctx, Result, builtin_ctor, builtin_def, check};
 use crate::undo::Snapshot;
-use crate::unread::{Against, Named, read_fact, says};
 use crate::walk::{Piece, WalkExpansion};
 
 /// How deep a premise's proof may apply facts in turn: three chained
@@ -746,7 +745,7 @@ impl<'a> Search<'a> {
         // which reads as itself) adds nothing.
         if depth > 0 {
             for f in &self.facts {
-                if says(cx, f.level, &ty)? {
+                if conv(&g, cx.level(), &cx.types[f.level], &ty)? {
                     return Ok(());
                 }
             }
@@ -829,11 +828,7 @@ impl<'a> Search<'a> {
                 }
             }
             Value::Eq(..) => {
-                let fact = (&ty, Named::Level(level));
-                let reading = read_fact(&*cx, fact, Against::Nothing, |cx| {
-                    self.read(cx, level, &written, depth)
-                })?;
-                if let Some(reading) = reading.flatten() {
+                if let Some(reading) = self.read(cx, level, &written, depth)? {
                     let (proof, part_ty) = reading;
                     let part = self.define(cx, part_ty, proof, wraps)?;
                     self.add(cx, part, text.clone().field("read"), goal, wraps, depth + 1)?;
@@ -863,8 +858,9 @@ impl<'a> Search<'a> {
 
     /// Whether a fact in the list says `ty`.
     fn has_fact(&self, cx: &Ctx, ty: &Value) -> Result<bool> {
+        let g = cx.g();
         for f in &self.facts {
-            if says(cx, f.level, ty)? {
+            if conv(&g, cx.level(), &cx.types[f.level], ty)? {
                 return Ok(true);
             }
         }
@@ -980,12 +976,7 @@ impl<'a> Search<'a> {
         depth: usize,
     ) -> Result<()> {
         let g = cx.g();
-        let ty = cx.types[level].clone();
-        let fact = (&ty, Named::Level(level));
-        let parts = read_fact(&mut *cx, fact, Against::Nothing, |cx| {
-            crate::cases::field_equations(cx, level)
-        })?;
-        let Some(parts) = parts.flatten() else {
+        let Some(parts) = crate::cases::field_equations(cx, level)? else {
             return Ok(());
         };
         // Built where they were found; each earlier part, taken apart in
@@ -1349,7 +1340,8 @@ impl<'a> Search<'a> {
             if !fits(fact.key, goal_key) {
                 continue;
             }
-            if says(cx, fact.level, goal)? {
+            let ty = &cx.types[fact.level];
+            if conv(&g, cx.level(), ty, goal)? {
                 return Ok(Some((
                     Term::Var(cx.level() - 1 - fact.level),
                     fact.text.clone(),
@@ -1361,11 +1353,7 @@ impl<'a> Search<'a> {
                 let Value::Eq(_, fl, fr) = force(&g, cx.types[fact.level].clone())? else {
                     continue;
                 };
-                let named = (&cx.types[fact.level], Named::Level(fact.level));
-                let turned = read_fact(&*cx, named, Against::Goal, |cx| {
-                    Ok(conv(&g, cx.level(), &fl, r)? && conv(&g, cx.level(), &fr, l)?)
-                })?;
-                if turned == Some(true) {
+                if conv(&g, cx.level(), &fl, r)? && conv(&g, cx.level(), &fr, l)? {
                     let fact_term = Term::Var(cx.level() - 1 - fact.level);
                     let term = flipped_equation(cx, a.rc(), &fl, &fr, fact_term)?;
                     let text = Txt::s("Eq.flipped").applied(vec![fact.text.clone()]);
@@ -1412,7 +1400,7 @@ impl<'a> Search<'a> {
                         continue;
                     }
                     for other in self.facts.iter().rev() {
-                        if says(cx, other.level, &dom)? {
+                        if conv(&g, cx.level(), &cx.types[other.level], &dom)? {
                             return Ok(Some((
                                 Term::app(at(fact.level), at(other.level)),
                                 fact.text.clone().applied(vec![other.text.clone()]),
@@ -2250,17 +2238,13 @@ impl<'a> Search<'a> {
         let n = cx.level();
         let mut goal_free: Option<Vec<usize>> = None;
         for fact in self.facts.iter().rev() {
-            let named = (&cx.types[fact.level], Named::Level(fact.level));
-            let sides = read_fact(cx, named, Against::Nothing, |_| {
-                let Value::Eq(a, l, r) = force(&g, named.0.clone())? else {
-                    return Ok(None);
-                };
-                let (l, r) = (force(&g, (*l).clone())?, force(&g, (*r).clone())?);
-                Ok((!conv(&g, n, &l, &r)?).then_some((a, l, r)))
-            })?;
-            let Some((a, l, r)) = sides.flatten() else {
+            let Value::Eq(a, l, r) = force(&g, cx.types[fact.level].clone())? else {
                 continue;
             };
+            let (l, r) = (force(&g, (*l).clone())?, force(&g, (*r).clone())?);
+            if conv(&g, n, &l, &r)? {
+                continue;
+            }
             for (var_on_right, side, other) in [(true, &r, &l), (false, &l, &r)] {
                 let Value::Neutral(Head::Var(x, _, _), spine) = side else {
                     continue;
