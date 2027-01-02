@@ -18,4 +18,6 @@ expression: output
    │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
    │ 
    │ Note 5: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
+   │ 
+   │ Note 6: what is left once only what the goal waits for is split, and what the facts about the same variables wait for: True = False, in the case a = False, b = False, c = False, d = False, e = False, f = True, g.xor (h.xor i) = False, i = True, h.xor (g.xor True) = True
 ───╯

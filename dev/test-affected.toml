@@ -692,6 +692,14 @@ seconds = 1
 manual = ["task test:browser (the playground in headless Chrome, builds the WebAssembly bundle, about 35 s)"]
 
 [[rule]]
+id = "playground-server"
+rank = 1
+paths = ["web/serve.sh", "web/serve.mjs", "web/static-server.mjs", "web/tests/serve.test.mjs"]
+why = "the playground's local server (no browser)"
+commands = ["node --test web/tests/serve.test.mjs"]
+seconds = 2
+
+[[rule]]
 id = "vscode-extension"
 rank = 1
 paths = ["editors/vscode/**"]

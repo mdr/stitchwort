@@ -163,6 +163,12 @@
 //! split, `tok` under it is split too. The first try's proofs are
 //! unchanged.
 //!
+//! A first try that takes long, or runs out, stops for a *near try*, which
+//! splits what the goal waits for and then only what the facts about the
+//! goal's own variables do ([`near`], SW-9357,
+//! docs/proposals/cases-order.md). It too has few steps, and where it fails the
+//! tries are made as if it had not been.
+//!
 //! Where the first try would split what is left of an unknown program as data
 //! a second time on the way to one case, the last try that looks inside calls
 //! is made at once, in few steps; if it fails, the tries are made as if it had
@@ -239,6 +245,8 @@ use crate::met::Met;
 use crate::seals::{Bound, Law, Said};
 use crate::spared_facts::Spares;
 use crate::trace::case_phase;
+
+mod near;
 
 /// The most cases one `cases` makes (§5.8): the largest tree the motivating
 /// proofs need has 12.
@@ -318,9 +326,23 @@ struct Manner {
     /// Whether a value that a fact has in a long range is split before the
     /// range's numbers are ([`ranges_try`], SW-8772).
     ranges: bool,
+    /// Whether only what is near the goal is split ([`near`], SW-9357).
+    near: Near,
     /// Which facts that cost too much to read or to write out are left out
     /// ([`crate::spared_facts`], SW-7939).
     spares: Spares,
+}
+
+/// Whether a try follows only what is near the goal ([`near`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Near {
+    /// It follows every fact.
+    No,
+    /// It follows every fact, and stops after [`near::CUT`] steps for a near
+    /// try to be made.
+    Cut,
+    /// It is the near try.
+    Only,
 }
 
 /// What a try does in a case that waits for a call of a definition sealed
@@ -346,7 +368,11 @@ impl Manner {
     /// an attempt at a body has for them, not from the declaration's
     /// ([`crate::known_arms::KnownArms::whole_left`]).
     fn apart(self) -> bool {
-        self.reads == Reads::Whole || self.seals == Seals::Past || self.binders || self.ranges
+        self.reads == Reads::Whole
+            || self.seals == Seals::Past
+            || self.binders
+            || self.ranges
+            || self.near == Near::Only
     }
 }
 
@@ -393,6 +419,7 @@ impl Way {
                 large: false,
                 binders: false,
                 ranges: false,
+                near: Near::No,
                 spares: Spares::None,
             },
             early: Early::No,
@@ -407,9 +434,11 @@ impl Way {
 
     /// The most steps such a try has.
     fn steps(self) -> u64 {
-        match self.early {
-            Early::Looks(steps) => steps,
-            Early::No | Early::Stops => most_steps(),
+        match (self.early, self.manner.near) {
+            (Early::Looks(steps), _) => steps,
+            (_, Near::Cut) => near::CUT,
+            (_, Near::Only) => near::STEPS.min(most_steps()),
+            (Early::No | Early::Stops, Near::No) => most_steps(),
         }
     }
 }
@@ -441,6 +470,8 @@ pub(crate) struct Wants {
     early: Cell<bool>,
     /// [`Manner::ranges`]: a case had a value to split in a long range.
     ranges: Cell<bool>,
+    /// The try stopped for a near one ([`Near::Cut`]).
+    cut: Cell<bool>,
 }
 
 impl Wants {
@@ -453,6 +484,7 @@ impl Wants {
             (&self.whole, &other.whole),
             (&self.early, &other.early),
             (&self.ranges, &other.ranges),
+            (&self.cut, &other.cut),
         ] {
             mine.set(mine.get() || others.get());
         }
@@ -989,6 +1021,7 @@ fn waiting_try(cx: &mut Ctx, expr: &Expr, expected: &Value, failed: DefId) -> Re
             large: false,
             binders: false,
             ranges: false,
+            near: Near::No,
             spares: Spares::None,
         },
         early: Early::Stops,
@@ -1031,6 +1064,7 @@ fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             large: false,
             binders: false,
             ranges: false,
+            near: Near::No,
             spares,
         };
         let told = (&Wants::default(), &Failures::default());
@@ -1061,6 +1095,7 @@ fn followed(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
                 large: true,
                 binders: true,
                 ranges: false,
+                near: Near::No,
                 spares,
             },
             early: Early::No,
@@ -1137,6 +1172,7 @@ fn large_try(
                     large: true,
                     binders: false,
                     ranges: false,
+                    near: Near::No,
                     spares: Spares::None,
                 },
                 early: Early::No,
@@ -1356,6 +1392,7 @@ fn program_tries(
         large: false,
         binders: false,
         ranges: false,
+        near: Near::No,
         spares: Spares::None,
     };
     let Expr::Cases {
@@ -1541,22 +1578,49 @@ fn tries(
         unreachable!("only called on `cases`")
     };
     let g = cx.g();
-    let began = (
-        g.machine.budget.total_work(),
-        crate::known_arms::taken(cx.e),
-    );
+    let now = |cx: &Ctx| {
+        (
+            g.machine.budget.total_work(),
+            crate::known_arms::taken(cx.e),
+        )
+    };
+    let mut began = now(cx);
     let stops = match targets.is_empty() && cx.cases.is_none() && manner.seals != Seals::Past {
         true => first_try(cx),
         false => Early::No,
     };
     let mut wants = Wants::default();
-    let mut result = usual_tries(cx, expr, expected, manner, stops, (&wants, said));
+    let mut near = targets.is_empty() && near::worth_trying(cx, manner);
+    let mut made = None;
+    if near {
+        made = match near::cut_first(cx, expr, expected, (manner, stops), (&wants, said))? {
+            near::First::Near(term) => return Ok(term),
+            near::First::Made(made) => Some(made),
+            near::First::Again => {
+                near = false;
+                wants = Wants::default();
+                began = now(cx);
+                None
+            }
+        };
+    }
+    let first = FirstTry {
+        early: stops,
+        made,
+        near,
+    };
+    let mut result = usual_tries(cx, expr, expected, manner, first, (&wants, said));
     if wants.early.get() && matches!(&result, Err(e) if !crate::undo::fatal(e)) {
         if let Some(term) = inside_early(cx, expr, expected, manner, began)? {
             return Ok(term);
         }
         wants = Wants::default();
-        result = usual_tries(cx, expr, expected, manner, Early::No, (&wants, said));
+        let first = FirstTry {
+            early: Early::No,
+            made: None,
+            near,
+        };
+        result = usual_tries(cx, expr, expected, manner, first, (&wants, said));
     }
     let mut error = match result {
         Err(e) if !crate::undo::fatal(&e) => e,
@@ -1791,14 +1855,23 @@ pub(crate) fn holds_unknown(cx: &Ctx, goal: &Value) -> Result<bool> {
     }))
 }
 
-/// [`cases_start`]'s tries but the last ones. `first` is the first one's part
-/// in a look inside: one that stopped for it is the only one made.
+/// What [`usual_tries`] is to do about its first try.
+struct FirstTry {
+    /// Its part in a look inside: one that stopped for it is the only one made.
+    early: Early,
+    /// What it gave, if it is made already ([`near::cut_first`]).
+    made: Option<near::Made>,
+    /// Whether the near try is still to be made if it runs out.
+    near: bool,
+}
+
+/// [`cases_start`]'s tries but the last ones.
 fn usual_tries(
     cx: &mut Ctx,
     expr: &Expr,
     expected: &Value,
     manner: Manner,
-    first: Early,
+    first: FirstTry,
     (wants, said): (&Wants, &Failures),
 ) -> Result<Term> {
     let way = |thrifty, or_first| Way {
@@ -1843,20 +1916,34 @@ fn usual_tries(
     // the try without it, as `cases` was before, so what that proved it
     // still proves.
     let split_or = Cell::new(false);
-    let first = attempt(
-        cx,
-        targets,
-        body,
-        *span,
-        expected,
-        Way {
-            early: first,
-            ..way(false, true)
-        },
-        (&out_of_cases, &split_or, wants, said),
-    );
+    let FirstTry { early, made, near } = first;
+    let first = match made {
+        Some(made) => {
+            out_of_cases.set(made.out_of_cases);
+            split_or.set(made.split_or);
+            made.result
+        }
+        None => attempt(
+            cx,
+            targets,
+            body,
+            *span,
+            expected,
+            Way {
+                early,
+                ..way(false, true)
+            },
+            (&out_of_cases, &split_or, wants, said),
+        ),
+    };
     if manner.reads == Reads::Whole || wants.early.get() {
         return first;
+    }
+    if near
+        && matches!(&first, Err(e) if !crate::undo::fatal(e) && e.kind == Kind::CasesBudget)
+        && let Some(term) = near::near_try(cx, expr, expected, manner, said)?
+    {
+        return Ok(term);
     }
     if wants.ranges.get()
         && matches!(&first, Err(e) if !crate::undo::fatal(e))
@@ -2186,6 +2273,7 @@ fn attempt_once(
             run.count_steps(cx);
             run.over.set(true);
             run.over_steps.set(true);
+            run.wants.cut.set(way.manner.near == Near::Cut);
             let large = run.wants.large.get() || run.deciding.get();
             run.wants.large.set(large);
             Err(Diagnostic::cases_budget("over budget"))
@@ -2248,6 +2336,8 @@ fn way_name(way: Way) -> std::borrow::Cow<'static, str> {
     } = way;
     let name = match (thrifty, or_first, last) {
         _ if matches!(early, Early::Looks(_)) => "inside computations, early",
+        _ if manner.near == Near::Only => "near the goal",
+        _ if manner.near == Near::Cut => "`∨` first, for a few steps",
         _ if manner.large => "what the program tests, whole, in cases of any size",
         _ if manner.reads == Reads::Whole => "what the program tests, whole",
         _ if manner.ranges => "what is in a long range first",
@@ -2288,7 +2378,14 @@ fn new_run(
     } = way;
     Rc::new(Run {
         outer: cx.cases.clone(),
-        manner,
+        // A `cases` in its `t` makes its tries in full.
+        manner: match manner.near {
+            Near::Cut => Manner {
+                near: Near::No,
+                ..manner
+            },
+            Near::No | Near::Only => manner,
+        },
         spared: crate::spared_facts::SparedFacts::of(manner.spares),
         early,
         rests: Cell::new(0),
@@ -2363,9 +2460,12 @@ fn attempt_failed(
     // after this one (`check_tree`): one error says it for the `cases`.
     let others = cx.e.attempt.branch_errors.borrow().len() - errors;
     crate::trace::truncate(&mut cx.e.attempt.branch_errors.borrow_mut(), errors);
-    if run.wants.early.get() {
+    if run.wants.early.get() || run.wants.cut.get() {
         // Nobody reads it: the try is made again, or isn't needed.
         return Err(error);
+    }
+    if run.manner.near == Near::Only {
+        return Err(near::left_open(cx, run).unwrap_or(error));
     }
     if run.over.get() {
         // A case too large to split, or cases too costly to search, would
@@ -3357,6 +3457,12 @@ fn node_choice(
     if let Some(term) = case_phase(&g, KNOWN_VALUE, || by_known_value(cx, run, goal))? {
         return Ok(Choice::Closed(term));
     }
+    if run.manner.near == Near::Only
+        && let Some(term) = case_phase(&g, "by decision", || near::by_decision(cx, run, goal))?
+    {
+        run.closed.borrow_mut().decision += 1;
+        return Ok(Choice::Closed(term));
+    }
     if let Some(term) = case_phase(&g, "open parts", || open_parts(cx, run, goal))? {
         return Ok(Choice::Closed(term));
     }
@@ -3474,7 +3580,13 @@ fn node_choice(
     if let Some(term) = case_phase(&g, "the goal's sides", || goal_sides(cx, run, goal))? {
         return Ok(Choice::Closed(term));
     }
-    Err(open_error(cx, run, goal, stuck, failed_body, decided)?)
+    let error = open_error(cx, run, goal, stuck, failed_body, decided)?;
+    // The near try has failed by now, and its other cases say nothing that the
+    // tries after it don't: they fail at once.
+    if run.manner.near == Near::Only {
+        run.over.set(true);
+    }
+    Err(error)
 }
 
 /// [`node`]'s try of the proof's `t` on the case: the proof, or why `t`
@@ -4135,6 +4247,8 @@ fn decide_case(cx: &mut Ctx, run: &Run, goal: &Value) -> Result<Decided> {
 /// The decision closer (docs/proposals/decide.md §6.1.2): the goal's
 /// decision procedure, found as `auto` finds one (`auto::decide`), run now,
 /// and when its test is `True` the proof `d.sound byComputing` (`auto::from_yes`).
+/// Where the test is stuck and the case says that it is `True`, that is the
+/// proof of it ([`near::known_test`]).
 ///
 /// Trust: nothing new enters the trusted base. The term is the one `auto`
 /// writes for `[auto h: P]`; the kernel checks it by running `d` again
@@ -4158,7 +4272,10 @@ fn by_decision(cx: &mut Ctx, goal: &Value) -> Result<Decided> {
                 no = true;
                 Ok(None)
             }
-            None => Ok(None),
+            None => match near::known_test(cx, &decision)? {
+                Some(fact) => crate::auto::from_test(cx, &goal, decision, fact).map(Some),
+                None => Ok(None),
+            },
         }
     })?;
     Ok(match found {
@@ -7105,6 +7222,8 @@ struct Finder<'a, 'e> {
     /// Set for the search of a [`Reads::Whole`] try ([`Finder::whole_read`]):
     /// `chain` chooses only a value that a running program tests, itself.
     whole_only: bool,
+    /// In the near try, what a fact has to be about to be followed.
+    about: Option<near::About>,
 }
 
 /// What the survey pass records (SW-939): a chain of stuck calls whose
@@ -7206,6 +7325,7 @@ impl<'a, 'e> Finder<'a, 'e> {
             survey: None,
             resort_only: false,
             whole_only: false,
+            about: None,
         }
     }
 
@@ -7213,6 +7333,9 @@ impl<'a, 'e> Finder<'a, 'e> {
     fn find(&mut self, goal: &Value) -> Result<Option<Atom>> {
         let cx = self.cx;
         let g = cx.g();
+        if self.run.manner.near == Near::Only {
+            return self.nearest(goal);
+        }
         if self.run.manner.reads == Reads::Whole
             && let Some(atom) = Finder::new(cx, self.run).whole_read(goal)?
         {
@@ -8016,6 +8139,9 @@ impl<'a, 'e> Finder<'a, 'e> {
                 .into_iter()
                 .map(|(_, ty)| ty),
         );
+        if let Some(about) = &self.about {
+            types = about.nearest_first(cx, types, |ty| ty)?;
+        }
         self.in_goal = false;
         for ty in types {
             let fact = force(&g, ty.clone())?;
@@ -9094,6 +9220,10 @@ fn open_exists(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>
 fn or_hypothesis(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<usize>> {
     let g = cx.g();
     let levels = visible(cx);
+    let about = match run.manner.near {
+        Near::Only => Some(near::About::of(cx, goal)?),
+        Near::No | Near::Cut => None,
+    };
     let mut found = None;
     for &level in &levels {
         let Value::Data(d, args) = force(&g, cx.types[level].clone())? else {
@@ -9103,6 +9233,11 @@ fn or_hypothesis(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<usize>> {
             continue;
         }
         if run.split_ors.borrow().contains(&cx.names[level]) {
+            continue;
+        }
+        if let Some(about) = &about
+            && !about.near(cx, &cx.types[level])?
+        {
             continue;
         }
         let mut known = false;

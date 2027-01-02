@@ -18,4 +18,6 @@ expression: output
     │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
     │ 
     │ Note 5: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
+    │ 
+    │ Note 6: what is left once only what the goal waits for is split, and what the facts about the same variables wait for: n✝⁸ * n✝⁷ * n✝⁶ * n✝⁵ * n✝⁴ * n✝³ * n✝² * n✝¹ * n✝ = n✝ * n✝¹ * n✝² * n✝³ * n✝⁴ * n✝⁵ * n✝⁶ * n✝⁷ * n✝⁸, in the case a = n✝⁸.toInt, b = n✝⁷.toInt, c = n✝⁶.toInt, d = n✝⁵.toInt, e = n✝⁴.toInt, f = n✝³.toInt, g = n✝².toInt, h = n✝¹.toInt, i = n✝.toInt
 ────╯

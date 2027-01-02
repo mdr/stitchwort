@@ -4,7 +4,7 @@ namespace Rota.Reading
 import Rota (..)
 import Rota (Read)
 import Rota.Check (..)
-import Rota.Checked (checkExact, distinctOfPairs)
+import Rota.Checked (checkExact)
 import Rota.Made (..)
 import Rota.Main (..)
 import Rota.Plan (Stuck)
@@ -12,24 +12,6 @@ import Rota.Proofs (..)
 import Rota.Read (..)
 import Rota.Spec (..)
 import Std (Either, List, Nat, Option, Parse, Result, Text)
-
-theorem pairsFilterMap ∀ (f: a → Option b) (xs: List a) (one other: b)
-    (pair: (one, other) ∈ (xs.filterMap f).pairs):
-    ∃ (x y: a) => (x, y) ∈ xs.pairs ∧ f x = Some one ∧ f y = Some other :=
-  match xs with
-    | [x, ..rest] =>
-      match is: f x with
-        | None =>
-          let (a, b, among, facts) := pairsFilterMap f rest one other pair
-          (a, b, (List.memPairsCons _ _ _ _).backward (Inr among), facts)
-        | Some first =>
-          match (List.memPairsCons _ _ _ _).forward pair with
-            | Inl (same, later) =>
-              let (y, isIn, gives) := (List.memFilterMap _ _ _).forward later
-              (x, y, (List.memPairsCons _ _ _ _).backward (Inl (byComputing, isIn)), (rewrite same then is), gives)
-            | Inr further =>
-              let (a, b, among, facts) := pairsFilterMap f rest one other further
-              (a, b, (List.memPairsCons _ _ _ _).backward (Inr among), facts)
 
 theorem indexesGrow ∀ (start: Nat) (xs: List a) (one other: (Nat, a))
     (pair: (one, other) ∈ (List.withIndexFrom start xs).pairs):
@@ -60,8 +42,8 @@ theorem linesGrow ∀ (input: Text) (parser: () → {Parse Char} a) (one other: 
     (pair: (one, other) ∈ (eachEntry input parser).snd.pairs):
     one.line < other.line :=
   rewrite List.partitionMapFilters _ _ at pair then
-    let (x, y, near, isOne, isOther) := pairsFilterMap _ _ one other pair
-    let (i, j, far, wasX, wasY) := pairsFilterMap _ _ x y near
+    let (x, y, near, isOne, isOther) := (List.memPairsFilterMap _ _ one other).forward pair
+    let (i, j, far, wasX, wasY) := (List.memPairsFilterMap _ _ x y).forward near
     let grow := indexesGrow 0 input.lines i j far
     arithmetic [
       lineRead _ _ one isOne,
@@ -121,9 +103,9 @@ theorem problemOnce ∀ (input: Text) (problem: Problem)
   let entries := (eachEntry input entry).snd
   let (quiet, are) := accepted input problem read
   rewrite are then
-    distinctOfPairs _ (one other pair =>
+    List.distinctOfPairs _ (one other pair =>
       same =>
-        let (x, y, near, isOne, isOther) := pairsFilterMap shiftIn entries one other pair
+        let (x, y, near, isOne, isOther) := (List.memPairsFilterMap entries shiftIn one other).forward pair
         let (xIn, yIn) := List.memPairs _ _ near
         let differ := noRepeat Entry.sameAs Entry.label entries quiet x y xIn yIn (linesGrow input entry x y near)
         match x, y with
