@@ -229,7 +229,8 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::Branch;
 use stitchwort_core::value::{
     Elim, Head, alike_values, body_seen, conv, eval, force, force_solved, is_folded, quote_at_most,
-    quote_folded_at_most, same_value, unfold_folded, unfold_once,
+    quote_folded_at_most, quote_or_proofs_as_written_at_most, same_value, unfold_folded,
+    unfold_once,
 };
 use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Alt, Expr, Pattern};
@@ -9498,12 +9499,24 @@ fn too_large_to_split(cx: &Ctx, run: &Run, goal: &Value, most: u64) -> Result<bo
             None => return Ok(true),
         }
     }
-    let Some(goal) = quote_at_most(&cx.g(), cx.level(), goal, left)? else {
+    let Some(goal) = read_to_split(cx, run, goal, left)? else {
         return Ok(true);
     };
     let nodes = goal.subterms().count() as u64;
     crate::trace::case_size(nodes, most - left + nodes);
     Ok(false)
+}
+
+/// `value`, of this case, as the split would read it back, or `None` for more
+/// than `most` nodes: a long proof in a field as written, as in
+/// [`crate::check::quote_unfolded`] (SW-9407). [`large_try`] counts all of it,
+/// since what it does is for the cases that are large that way.
+fn read_to_split(cx: &Ctx, run: &Run, value: &Value, most: u64) -> Result<Option<Term>> {
+    let (g, level) = (cx.g(), cx.level());
+    Ok(match run.manner.large {
+        true => quote_at_most(&g, level, value, most)?,
+        false => quote_or_proofs_as_written_at_most(&g, level, value, most)?,
+    })
 }
 
 /// The fewest nodes of a fact that [`fact_nodes`] keeps the count of, and the
@@ -9540,7 +9553,7 @@ fn fact_nodes(cx: &Ctx, run: &Run, l: usize, most: u64) -> Result<Option<u64>> {
     {
         return Ok((read.nodes <= most).then_some(read.nodes));
     }
-    let Some(term) = quote_at_most(&g, level, ty, most)? else {
+    let Some(term) = read_to_split(cx, run, ty, most)? else {
         return Ok(None);
     };
     let nodes = term.subterms().count() as u64;

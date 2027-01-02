@@ -1,4 +1,4 @@
--- `stitchwort eval eval-a-map.sw 'loop 3 start'`
+-- `stitchwort eval eval-a-map.sw 'doubled 9 start'`
 import Std (Map, Nat, Text)
 
 type State = { vars: Map Text Nat, printed: List Nat }

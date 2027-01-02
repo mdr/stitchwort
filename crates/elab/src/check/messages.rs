@@ -1,7 +1,9 @@
 use super::*;
 use crate::case_path::{CasePath, computed_sides};
 use stitchwort_core::budget::read_words;
-use stitchwort_core::value::{quote_as_written, quote_as_written_or, quote_shown_within_words};
+use stitchwort_core::value::{
+    quote_as_written, quote_as_written_or, quote_or_proofs_as_written, quote_shown_within_words,
+};
 
 impl<'e> Ctx<'e> {
     #[track_caller]
@@ -2638,29 +2640,29 @@ pub(crate) fn relabel_unknowns(text: &str, relabels: &[(String, String)]) -> Str
 /// `value` read back unfolded, for a small term the elaborator made itself
 /// (an instance's field, a declared type, a literal) or a read-back that
 /// has its own fallback (`.ok()?`, a cheap-limits side budget, a recovery):
-/// the elaborator's one raw `value::quote`, with
-/// [`quote_unfolded`], so that clippy finds any new direct call (SW-4336).
-#[allow(clippy::disallowed_methods)]
+/// this and [`quote_unfolded`] are the elaborator's read-backs of a normal
+/// form, so that clippy finds any new direct call (SW-4336).
 pub(crate) fn quote_internal(
     g: &Ev,
     level: usize,
     value: &Value,
 ) -> std::result::Result<Term, ResourceError> {
-    quote(g, level, value)
+    quote_or_proofs_as_written(g, level, value)
 }
 
 /// `value` read back unfolded where the unfolded form is what the caller
 /// needs and the value may be a user's hypothesis or goal, so it can run out
 /// of resources (E-RESOURCE size): an occurrence or mention test, a
 /// comparison with another unfolded term, a scan for unsolved unknowns.
-/// Where the result need only be convertible, use [`quote_or_written`].
-#[allow(clippy::disallowed_methods)]
+/// Where the result need only be convertible, use [`quote_or_written`]. A
+/// proof in a field is unfolded only where there is room: a map's proof that
+/// its keys are in order holds each map it was made from, twice (SW-9407).
 pub(crate) fn quote_unfolded(
     g: &Ev,
     level: usize,
     value: &Value,
 ) -> std::result::Result<Term, ResourceError> {
-    quote(g, level, value)
+    quote_or_proofs_as_written(g, level, value)
 }
 
 /// The most evaluation steps a read-back of a normal form that has a cheaper

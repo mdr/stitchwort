@@ -30,7 +30,9 @@ use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
 use crate::kernel;
-use stitchwort_core::value::{ELIDED, Head, conv, force, quote_at_most, unfold_folded};
+use stitchwort_core::value::{
+    ELIDED, Head, conv, force, quote_at_most, surely_too_large, unfold_folded,
+};
 use stitchwort_core::{DataId, DefId, Icit, Name, Term, Value, pretty};
 use stitchwort_syntax::ast::{self, Decl};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
@@ -2932,10 +2934,31 @@ pub(crate) fn ord(e: &Elaborator) -> Option<DataId> {
 /// search for a decision procedure used to give (`Nat.decEq x y`); otherwise
 /// it's `DecEq.decide x y` with that dictionary, found later if it can't be
 /// yet.
-pub(crate) fn decide_eq(cx: &mut Ctx, ty: &Value, x: &Value, y: &Value) -> Result<Term> {
+///
+/// `written` is the equation as it was before it was computed: a side that is
+/// certain to be too large to write out is taken from there. A map's value has
+/// the proof that its keys are in order, and that the proof of each map it was
+/// made from, twice (SW-9407).
+pub(crate) fn decide_eq(
+    cx: &mut Ctx,
+    ty: &Value,
+    (x, y): (&Value, &Value),
+    written: Option<&Term>,
+) -> Result<Term> {
+    let (x_written, y_written) = match written.map(Term::strip_loc) {
+        Some(Term::Eq(_, x, y)) => (Some(x), Some(y)),
+        _ => (None, None),
+    };
+    let limit = cx.g().machine.budget.size_limit();
+    let side = |cx: &Ctx, value: &Value, written: Option<&Rc<Term>>| match written {
+        Some(written) if surely_too_large(&cx.g(), value, limit) => Ok((**written).clone()),
+        _ => cx.quote_folded(value),
+    };
     // The sides are read back only once there is an instance: that can compute
     // a huge number (`auto::decide_computed`).
-    decide_eq_by(cx, ty, |cx| Ok((cx.quote_folded(x)?, cx.quote_folded(y)?)))
+    decide_eq_by(cx, ty, |cx| {
+        Ok((side(cx, x, x_written)?, side(cx, y, y_written)?))
+    })
 }
 
 /// [`decide_eq`] for operands given as terms, as written: reading them back
