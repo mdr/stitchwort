@@ -638,6 +638,20 @@ theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b) (m:
       let (x, member, same) := List.memMapElim f y xs.tail inTail
       (x, NonEmptyList.tailMem xs x member, same)
 
+--| The image of a member is in the mapped list.
+theorem NonEmptyList.memMapIntro ∀ (xs: NonEmptyList a) (x: a) (member: x ∈ xs) (f: a → b): f x ∈ xs.map f :=
+  match member with
+    | Inl same => Inl (Eq.cong f same)
+    | Inr inTail => Inr (List.memMapIntro xs.tail x inTail f)
+
+--| What a mapped list holds is the images of the members:
+--| [`NonEmptyList.memMapElim`] and [`NonEmptyList.memMapIntro`] as one
+--| statement.
+theorem NonEmptyList.memMap ∀ [f: a → b] [y: b] [xs: NonEmptyList a]: (y ∈ xs.map f) ↔ (∃ (x ∈ xs) => f x = y) := {
+  forward = member => NonEmptyList.memMapElim xs f y member,
+  backward = found => Exists.elim found (x both => rewrite <- both.right then NonEmptyList.memMapIntro xs x both.left f)
+}
+
 --| `map`.
 
 --| Mapping twice maps the composition once (map fusion).

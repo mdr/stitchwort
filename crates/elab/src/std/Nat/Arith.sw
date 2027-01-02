@@ -734,6 +734,18 @@ theorem Nat.minSucc ∀ (m n: Nat): Nat.min (Succ m) (Succ n) = Succ (Nat.min m 
     (t => byComputing)
     (f => byComputing)
 
+--| The larger of two numbers is the same whichever comes first.
+theorem Nat.maxComm ∀ (m n: Nat): Nat.max m n = Nat.max n m :=
+  Nat.leAntisym _ _
+    (Nat.maxLe m n _ (Nat.leMaxRight n m) (Nat.leMaxLeft n m))
+    (Nat.maxLe n m _ (Nat.leMaxRight m n) (Nat.leMaxLeft m n))
+
+--| The smaller of two numbers is the same whichever comes first.
+theorem Nat.minComm ∀ (m n: Nat): Nat.min m n = Nat.min n m :=
+  Nat.leAntisym _ _
+    (Nat.leMin _ n m (Nat.minLeRight m n) (Nat.minLeLeft m n))
+    (Nat.leMin _ m n (Nat.minLeRight n m) (Nat.minLeLeft n m))
+
 --| The distance between two numbers; `(a - b) + (b - a)`, as one of them is 0.
 def Nat.absDiff (m n: Nat): Nat := (m - n) + (n - m)
 

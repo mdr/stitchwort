@@ -268,6 +268,24 @@ theorem Text.memTextsOfElim ∀ (text: Text) (fields: List (List Char))
         | Inl same => Inl (Eq.cong Text.toList same)
         | Inr among => Inr (Text.memTextsOfElim text later among)
 
+--| Characters among `fields` make a text among `Text.textsOf fields`.
+theorem Text.memTextsOfIntro ∀ (text: Text) (fields: List (List Char))
+    (member: text.toList ∈ fields):
+    text ∈ Text.textsOf fields :=
+  match fields with
+    | [field, ..later] =>
+      match member with
+        | Inl same => Inl (match text with | MkText chars => Eq.cong MkText same)
+        | Inr among => Inr (Text.memTextsOfIntro text later among)
+
+--| The texts of `Text.textsOf fields` are those whose characters are among
+--| `fields`.
+theorem Text.memTextsOf ∀ [text: Text] [fields: List (List Char)]: text ∈ Text.textsOf fields ↔ text.toList ∈ fields :=
+  {
+    forward = member => Text.memTextsOfElim text fields member,
+    backward = member => Text.memTextsOfIntro text fields member
+  }
+
 --| No piece of `Text.splitList` holds the separator: `"a,b".splitList ','` gives "a" and "b".
 --| This is the premise [`Text.splitListJoin`] asks for.
 theorem Text.splitListAbsent ∀ (text: Text) (separator: Char):
@@ -1474,3 +1492,93 @@ theorem Text.containsLineBreakTail ∀ (char: Char) (rest: List Char)
       let found := Text.containsCharsCons ['\n'] char rest later
       (Bool.falseNotTrue (Eq.trans free.flipped found)).impossible
     | False => byComputing
+
+--| An ASCII digit is not a blank.
+theorem Char.notWhitespaceOfDigit ∀ (char: Char) (digit: char.isAsciiDigit): ¬char.isWhitespace := blank =>
+  let (low, high) := digit.read
+  let offset: Nat := char.toNat - 48
+  let is: char.toNat = offset + 48 := arithmetic
+  let small: offset ≤ 9 := arithmetic
+  let none: Char.isWhitespaceCode (offset + 48) = False := match offset with
+    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 => byComputing
+    | Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ (Succ d))))))))) => cases
+  (rewrite is, none at blank then cases)
+
+--| One step of `Text.wordsChars`, from the front.
+theorem Text.wordsCharsCons ∀ (c: Char) (cs: List Char):
+    Text.wordsChars [c, ..cs] = Text.wordsStep c (Char.isWhitespace c) (Text.wordsChars cs) :=
+  let step: Pair (List Char) (List (List Char)) → Char → Pair (List Char) (List (List Char)) := seen char =>
+    Text.wordsStep char (Char.isWhitespace char) seen
+  calc Text.wordsChars [c, ..cs]
+    _ = (List.reverseOnto cs [] ++ [c]).foldLeft (MkPair [] []) step := rewrite <- List.reverseOntoAppend cs [c]
+    _ = [c].foldLeft ((List.reverseOnto cs []).foldLeft (MkPair [] []) step) step :=
+      List.foldLeftAppend (List.reverseOnto cs []) (MkPair [] []) [c] step
+
+--| Characters without a blank join the first word of what follows them.
+theorem Text.wordsCharsRun ∀ (word rest: List Char)
+    (solid: ∀ (c ∈ word) => ¬c.isWhitespace):
+    Text.wordsChars (word ++ rest) = MkPair (word ++ (Text.wordsChars rest).fst) (Text.wordsChars rest).snd :=
+  match word with
+    | [] => (match Text.wordsChars rest with | MkPair _ _ => byComputing)
+    | [c, ..more] =>
+      let here: Char.isWhitespace c = False := Bool.falseOfNotTrue _ (solid c (Inl byComputing))
+      rewrite Text.wordsCharsCons c (more ++ rest),
+          here,
+          Text.wordsCharsRun more rest (d member => solid d (Inr member))
+
+--| [`Text.wordsJoin`] for a list that has a first word.
+--|
+--| The first word runs up to the blank ([`Text.wordsCharsRun`]), the blank
+--| closes what follows it, and the rest is by recursion.
+theorem Text.wordsJoinCons ∀ (word: Text) (words: List Text)
+    (each: ∀ (w ∈ [word, ..words]) => w.toList ≠ [] ∧ (∀ (c ∈ w.toList) => ¬c.isWhitespace)):
+    (Text.join [word, ..words] ' ').words = [word, ..words] :=
+  match word with
+    | MkText chars =>
+      let (filled, solid) := each (MkText chars) (Inl byComputing)
+      match chars with
+        | [] => (filled byComputing).impossible
+        | [first, ..others] =>
+          match words with
+            | [] =>
+              let alone := Text.wordsCharsRun [first, ..others] [] solid
+              rewrite List.appendNil [first, ..others] at alone then rewrite alone
+            | [next, ..later] =>
+              let rest := Text.joinChars ' ' next.toList (Text.charListsOf later)
+              let ih := Text.wordsJoinCons next later (w member => each w (Inr member))
+              let blank: Char.isWhitespace ' ' = True := byComputing
+              let run: Text.wordsChars ([first, ..others] ++ [' ', ..rest])
+                = MkPair
+                  ([first, ..others] ++ [])
+                  (Text.wordsClose (Text.wordsChars rest).fst (Text.wordsChars rest).snd) :=
+                rewrite Text.wordsCharsRun [first, ..others] [' ', ..rest] solid,
+                    Text.wordsCharsCons ' ' rest,
+                    blank then
+                  (match Text.wordsChars rest with | MkPair _ _ => byComputing)
+              let after: Text.textsOf (Text.wordsClose (Text.wordsChars rest).fst (Text.wordsChars rest).snd)
+                = [next, ..later] :=
+                (match split: Text.wordsChars rest with
+                  | MkPair front done =>
+                    let same: (MkText rest).words = Text.textsOf (Text.wordsClose front done) := rewrite split
+                    Eq.trans same.flipped ih)
+              calc (MkText ([first, ..others] ++ [' ', ..rest])).words
+                _ = Text.wordsFinish (Text.wordsChars ([first, ..others] ++ [' ', ..rest])) := byComputing
+                _ = Text.wordsFinish
+                    (MkPair
+                      ([first, ..others] ++ [])
+                      (Text.wordsClose (Text.wordsChars rest).fst (Text.wordsChars rest).snd)) := rewrite run
+                _ = [
+                    MkText [first, ..others],
+                    ..Text.textsOf (Text.wordsClose (Text.wordsChars rest).fst (Text.wordsChars rest).snd)
+                  ] := rewrite List.appendNil others
+                _ = [MkText [first, ..others], next, ..later] := rewrite after
+
+--| The words of texts without blanks, joined by one blank, are those texts: a
+--| line printed this way is read back by `.words`. `Nat.toTextNoWhitespace` and
+--| `Date.textNoWhitespace` give the premise for numbers and dates.
+theorem Text.wordsJoin ∀ (words: List Text)
+    (each: ∀ (w ∈ words) => w.toList ≠ [] ∧ (∀ (c ∈ w.toList) => ¬c.isWhitespace)):
+    (Text.join words ' ').words = words :=
+  match words with
+    | [] => byComputing
+    | [word, ..more] => Text.wordsJoinCons word more each

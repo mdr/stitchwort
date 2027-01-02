@@ -127,6 +127,16 @@ theorem List.memCombinationsElim ∀ (xs: List a) (k: Nat) (ys: List a)
           match List.memCombinationsElim xs (Succ k) ys inRest with
             | Both len sub => Both len (List.subsequenceCons x ys xs sub)
 
+--| The choices of `k` from `xs` are the subsequences of `xs` of length `k`:
+--| [`List.memCombinationsElim`] and [`List.memCombinationsIntro`] as one
+--| statement.
+theorem List.memCombinations ∀ [xs: List a] [k: Nat] [ys: List a]:
+    ys ∈ List.combinations xs k ↔ List.length ys = k ∧ List.Subsequence ys xs :=
+  {
+    forward = member => List.memCombinationsElim xs k ys member,
+    backward = both => List.memCombinationsIntro xs ys k both.right both.left
+  }
+
 --| Taking apart a choice from `Cons x rest`: it starts with `x` and continues with a choice
 --| from `rest` of one fewer, or it is a choice from `rest`. (Each way round.)
 theorem List.memCombinationsCons ∀ (y: a) (zs: List a) (x: a) (rest: List a) (k: Nat):

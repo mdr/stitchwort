@@ -15,6 +15,12 @@ theorem List.memPermElim ∀ [auto eq: DecEq a] (xs ys: List a) (h: List.Perm xs
   let Witness y (Both inYs e) := found
   rewrite <- e.read then inYs
 
+--| Two permutations have the same elements: [`List.memPermElim`] both ways.
+theorem List.memPerm ∀ [auto eq: DecEq a] [xs ys: List a] [x: a] (h: List.Perm xs ys): x ∈ xs ↔ x ∈ ys := {
+  forward = member => List.memPermElim xs ys h x member,
+  backward = member => List.memPermElim ys xs (List.permSym xs ys h) x member
+}
+
 --| Counting with a test that passes wherever another does, on the list's
 --| elements, counts at least as many.
 theorem List.countLeMem ∀ (xs: List a) (p q: a → Bool)

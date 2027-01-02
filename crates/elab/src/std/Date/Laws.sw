@@ -564,3 +564,65 @@ theorem Date.leIsDays ∀ (date later: Date): date ≤ later ↔ date.days ≤ l
 --| Two dates are the same when their numbers of days are.
 theorem Date.sameIsDays ∀ (date later: Date): date = later ↔ date.days = later.days :=
   { forward = same => Eq.cong (.days) same, backward = same => Eq.cong (days => ({ days }: Date)) same }
+
+--| A date's text holds digits and `-` and nothing else, whatever its year.
+theorem Date.civilTextChars ∀ (year: Int) (month day: Nat):
+    (Date.civilText year month day).toList.all (c => c.isAsciiDigit || c == '-') :=
+  let p: Char → Bool := c => c.isAsciiDigit || c == '-'
+  let digits: ∀ (cs: List Char) => cs.all .isAsciiDigit → cs.all p := cs each =>
+    List.allOfAll p cs (List.allOfMem _ cs (c member => rewrite List.allMember _ cs each c member))
+  let years: ∀ (count: Nat) => (Date.yearDigits count).all p := count => digits _ (Date.yearDigitsAllDigits count)
+  let dashed: ∀ (number: Nat) => ['-', ..Date.twoDigits number].all p := number =>
+    List.allAppendTrue ['-'] (Date.twoDigits number) p byComputing (digits _ (Date.twoDigitsAllDigits number))
+  let rest: (['-', ..Date.twoDigits month] ++ ['-', ..Date.twoDigits day]).all p :=
+    List.allAppendTrue ['-', ..Date.twoDigits month] ['-', ..Date.twoDigits day] p (dashed month) (dashed day)
+  match year with
+    | OfNat count =>
+      List.allAppendTrue
+        (Date.yearDigits count)
+        (['-', ..Date.twoDigits month] ++ ['-', ..Date.twoDigits day])
+        p
+        (years count)
+        rest
+    | NegSucc before =>
+      List.allAppendTrue
+        ['-']
+        (Date.yearDigits (Succ before) ++ (['-', ..Date.twoDigits month] ++ ['-', ..Date.twoDigits day]))
+        p
+        byComputing
+        (List.allAppendTrue
+          (Date.yearDigits (Succ before))
+          (['-', ..Date.twoDigits month] ++ ['-', ..Date.twoDigits day])
+          p
+          (years (Succ before))
+          rest)
+
+--| [`Date.civilTextChars`] for a date.
+theorem Date.textChars ∀ (date: Date): date.text.toList.all (c => c.isAsciiDigit || c == '-') := match date.civil with
+  | (year, month, day) => Date.civilTextChars year month day
+
+--| A date's text holds no character but digits and `-`: no separator of a line
+--| is in it, as [`Text.splitJoin`] asks. `Date.notMemText date '|' byDecision
+--| byDecision`.
+theorem Date.notMemText ∀ (date: Date) (c: Char) (digit: ¬c.isAsciiDigit) (dash: c ≠ '-'): c ∉ date.text.toList :=
+  member =>
+    let either := List.allMember _ _ (Date.textChars date) c member
+    match either.read with
+      | Inl isDigit => digit isDigit
+      | Inr isDash => dash isDash.read
+
+--| A date's text holds no blank, so it is one word of a line
+--| ([`Text.wordsJoin`]).
+theorem Date.textNoWhitespace ∀ (date: Date): ∀ (c ∈ date.text.toList) => ¬c.isWhitespace := c member =>
+  let either := List.allMember _ _ (Date.textChars date) c member
+  match either.read with
+    | Inl isDigit => Char.notWhitespaceOfDigit c isDigit
+    | Inr isDash => blank => (rewrite isDash.read at blank then cases)
+
+--| A date's text is not empty, whatever its year.
+theorem Date.textNotEmpty ∀ (date: Date): date.text.toList ≠ [] := match date.civil with
+  | (year, month, day) => empty =>
+    let later := ['-', ..Date.twoDigits month] ++ ['-', ..Date.twoDigits day]
+    let dash: '-' ∈ (Date.civilText year month day).toList := match year with
+      | OfNat count => List.memAppendRight '-' (Date.yearDigits count) later (Inl byComputing)
+    (rewrite empty at dash then dash.impossible)

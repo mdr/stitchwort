@@ -290,6 +290,26 @@ theorem Set.memRemoveIntro ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     other ∈ Set.remove s key :=
   rewrite Set.containsRemoveOther s key other ne then there
 
+--| What is left after removing a key: the other keys that were there.
+theorem Set.memRemove ∀ [auto ord: Ord k] [s: Set k] [key other: k]:
+    other ∈ Set.remove s key ↔ other ∈ s ∧ other ≠ key :=
+  {
+    forward = held =>
+      (Set.containsOfRemove s key other held, (same => (rewrite same, Set.containsRemove s key at held then cases))),
+    backward = both => Set.memRemoveIntro s key other both.right both.left
+  }
+
+--| What `popMin` leaves holds the set's keys other than the least.
+theorem Set.memPopMinRest ∀ [auto ord: Ord k] [s rest: Set k] [least key: k]
+    (popped: s.popMin = Some (least, rest)):
+    key ∈ rest ↔ key ∈ s ∧ key ≠ least :=
+  {
+    forward = held =>
+      let (_, same) := Set.popMinSome s least rest popped
+      Set.memRemove.forward (rewrite same at held then held),
+    backward = both => Set.memPopMinRestIntro s rest least key popped both.left both.right
+  }
+
 --| Removing a key doesn't put a key that wasn't there into the set.
 theorem Set.notMemRemove ∀ [auto ord: Ord k] (s: Set k) (key other: k) (missing: other ∉ s): other ∉ Set.remove s key :=
   held => missing (Set.containsOfRemove s key other held)
