@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits bills.head = Some _, visits.head = Some _, orders.head = Some _, owners.head = Some _, parts.head = Some _, jobs.head = Some _, (1 < (note late).length) = False
+    ╭─[ reject/cases-last-try-repeats.sw:22:3 ]
+    │
+ 22 │   cases
+    │   ──┬──  
+    │     ╰──── this `cases`
+    │ 
+    │ Note 1: goal: False = True
+    │ 
+    │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 3: 7 other cases were closed (1 by computation, 6 by contradiction)
+────╯

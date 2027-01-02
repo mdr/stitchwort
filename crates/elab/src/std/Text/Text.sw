@@ -12,6 +12,27 @@ theorem Text.toListInjective ∀ (a b: Text) (same: Text.toList a = Text.toList 
   _ = Text.fromList (Text.toList b) := Eq.cong Text.fromList same
   _ = b := Text.fromToList b
 
+--| A text with the empty text after it is the text itself.
+theorem Text.appendEmpty ∀ (text: Text): text ++ "" = text := Text.ext _ _ (List.appendNil text.toList)
+
+--| The empty text with a text after it is that text.
+theorem Text.emptyAppend ∀ (text: Text): "" ++ text = text := byComputing
+
+--| Appending is associative: `(a ++ b) ++ c = a ++ (b ++ c)`. `++` groups to
+--| the right, so this moves the brackets of `(a ++ b) ++ c`, written with them.
+theorem Text.appendAssoc ∀ (a b c: Text): (a ++ b) ++ c = a ++ (b ++ c) :=
+  Text.ext _ _ (List.appendAssoc a.toList b.toList c.toList)
+
+--| Texts that are equal after the same front are equal:
+--| `"id-" ++ a = "id-" ++ b` gives `a = b`.
+theorem Text.appendCancelLeft ∀ (front a b: Text) (same: front ++ a = front ++ b): a = b :=
+  Text.ext _ _ (List.appendCancelLeft front.toList a.toList b.toList (Eq.cong Text.toList same))
+
+--| Texts that are equal before the same end are equal:
+--| `a ++ ".html" = b ++ ".html"` gives `a = b`.
+theorem Text.appendCancelRight ∀ (a b end: Text) (same: a ++ end = b ++ end): a = b :=
+  Text.ext _ _ (List.appendCancelRight a.toList b.toList end.toList (Eq.cong Text.toList same))
+
 -- Has a native, pinned by hash: read docs/natives.md before changing this or what it uses.
 --| The character at index `index`, counting from 0, or `None` past the end: as
 --| [`List.get`] on [`Text.toList`] ([`Text.getToList`]).
@@ -348,6 +369,22 @@ theorem Text.concatToList ∀ (texts: List Text): (Text.concat texts).toList = L
     | [] => byComputing
     | [text, ..texts] =>
       rewrite <- Text.charListsOfMap texts then Text.joinTextCharsEmpty text.toList (Text.charListsOf texts)
+
+--| Concatenating a list of texts with one in front is that text, then the rest
+--| concatenated.
+theorem Text.concatCons ∀ (first: Text) (rest: List Text): Text.concat [first, ..rest] = first ++ Text.concat rest :=
+  Text.ext _ _ (rewrite Text.concatToList [first, ..rest], Text.concatToList rest)
+
+--| Concatenating two lists of texts joined is concatenating each, then
+--| appending the two texts.
+theorem Text.concatAppend ∀ (first second: List Text):
+    Text.concat (first ++ second) = Text.concat first ++ Text.concat second :=
+  Text.ext _ _
+    (rewrite Text.concatToList (first ++ second),
+        Text.concatToList first,
+        Text.concatToList second,
+        List.mapAppend first second .toList,
+        List.concatAppend (first.map .toList) (second.map .toList))
 
 test "Text.concat" :=
   Text.concat ["ab", "", "c"] == "abc" ∧ Text.concat [] == "" ∧ Text.concat ["\u{2192}", "x"] == "\u{2192}x"

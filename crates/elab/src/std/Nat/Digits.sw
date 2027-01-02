@@ -567,6 +567,15 @@ theorem Text.toNatToText ∀ (n: Nat): Text.toNat (Nat.toText n) = Some n := cal
     Text.toNatMap (Nat.digits n).toList byComputing (Nat.digitsDigits n)
   _ = Some n := Eq.cong Some (Nat.fromDigitsDigits n)
 
+--| Different numbers are written differently: equal texts come from equal
+--| numbers.
+theorem Nat.toTextInjective ∀ (m n: Nat) (same: m.toText = n.toText): m = n :=
+  let read: Some m = Some n := calc Some m
+    _ = m.toText.toNat := (Text.toNatToText m).flipped
+    _ = n.toText.toNat := rewrite same
+    _ = Some n := Text.toNatToText n
+  Option.someInjective read
+
 --| A number written in digits isn't a text that no number is written as.
 theorem Nat.toTextNot ∀ (n: Nat) (other: Text) (none: other.toNat = None): (n.toText == other) = False :=
   match same: n.toText == other with

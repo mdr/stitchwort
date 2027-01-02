@@ -526,9 +526,7 @@ theorem atMostTwo ∀ (a: Bool) (n: Nat) (h: (a ∧ n ≤ 3) = True): n ≤ 2 :=
    │
    │ Note 4: goal: False = True
    │
-   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
-   │
-   │ Note 6: 1 other case was closed (1 by computation)
+   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
 ───╯
 1 error: in `atMostTwo`
 ```
@@ -569,7 +567,7 @@ theorem bonusGrows ∀ (lit: Bool) (n: Nat): n < bonus lit n := cases lit then a
 theorem smallSum ∀ (n: Nat) (h: n = 1 ∨ n = 2 ∨ n = 4): n + n ≤ 8 := cases h then arithmetic
 ```
 
-**When `cases` is slow to fail.** A closer that finds the goal costs milliseconds; a goal that nothing closes goes to splitting, and that is where the time goes. `cases` splits what the goal is stuck on, then the fallbacks, up to 64 cases and then a second try of 256, or until it has taken 20 million evaluation steps, about a few seconds. So a `cases` that can't succeed fails fast only when the goal is stuck on nothing it can split (`E-CASES` at once); a goal that waits on data, such as a call on a record whose fields are long texts, can take seconds to end in `E-CASES-BUDGET`. That matters most for `cases` given as an argument, `f x cases`, which is tried wherever the argument's type is known: a wrong one there costs its whole budget. Before reaching for it, make sure the fact is a hypothesis, a part of one, or follows by splitting a little; when `cases` runs long, name the splits (`cases x then t`), give the fact (`byFacts`, or the term), or split by hand with `match`. When it ran out inside a helper that performs abilities (it went into the helper's own `match`, or took the call apart as `Done` and `Call`), a note offers `match reify (() => helper …) with` on that call: a split on what the call did ([Proofs about effectful code](#proofs-about-effectful-code)). In one measured proof, a `cases` argument whose fact it couldn't find took 9.6 s to fail, where the hand term took 23 ms and the `cases`, once it found the fact, 0.5 s.
+**When `cases` is slow to fail.** A closer that finds the goal costs milliseconds; a goal that nothing closes goes to splitting, and that is where the time goes. `cases` splits what the goal is stuck on, then the fallbacks, up to 64 cases and then a second try of 256, or until it has taken 20 million evaluation steps, about a few seconds. So a `cases` that can't succeed fails fast only when the goal is stuck on nothing it can split (`E-CASES` at once), or when small values show that it is false in a case left open, and that case is the error; a goal that waits on data, such as a call on a record whose fields are long texts, can take seconds to end in `E-CASES-BUDGET`. That matters most for `cases` given as an argument, `f x cases`, which is tried wherever the argument's type is known: a wrong one there costs its whole budget. Before reaching for it, make sure the fact is a hypothesis, a part of one, or follows by splitting a little; when `cases` runs long, name the splits (`cases x then t`), give the fact (`byFacts`, or the term), or split by hand with `match`. When it ran out inside a helper that performs abilities (it went into the helper's own `match`, or took the call apart as `Done` and `Call`), a note offers `match reify (() => helper …) with` on that call: a split on what the call did ([Proofs about effectful code](#proofs-about-effectful-code)). In one measured proof, a `cases` argument whose fact it couldn't find took 9.6 s to fail, where the hand term took 23 ms and the `cases`, once it found the fact, 0.5 s.
 
 ## From the facts: `byFacts`
 

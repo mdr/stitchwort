@@ -251,6 +251,27 @@ fn what_a_type_brings_ranks_after_what_is_written_of_it() {
     assert_eq!(names(&report)[0], "Main.Point.iso", "{report}");
 }
 
+/// The library's own tests match general patterns, and follow what is written
+/// for use (SW-9390).
+#[test]
+fn the_librarys_test_namespaces_rank_after_the_rest() {
+    let dir = folder("library-tests");
+    let (code, report) = json(&dir, &["_ ++ \"\" = (_: Text)", "--limit", "1000"]);
+    assert_eq!(code, 0, "{report}");
+    let found = names(&report);
+    let first_test = (found.iter())
+        .position(|name| name.split('.').any(|part| part == "Tests"))
+        .expect("an equation of a test matches");
+    assert!(
+        (found[first_test..].iter()).all(|name| name.split('.').any(|part| part == "Tests")),
+        "{found:?}"
+    );
+    assert!(
+        found[..first_test].contains(&"Std.Text.appendEmpty"),
+        "{found:?}"
+    );
+}
+
 #[test]
 fn hidden_helpers_are_searched_only_with_all() {
     let dir = folder("hidden");

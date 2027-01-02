@@ -77,6 +77,15 @@ theorem Text.toIntToText ∀ (x: Int): Text.toInt (Int.toText x) = Some x := mat
       (Char.toTextMap n)
       (Text.toNatToText n)
 
+--| Different integers are written differently: equal texts come from equal
+--| integers.
+theorem Int.toTextInjective ∀ (x y: Int) (same: x.toText = y.toText): x = y :=
+  let read: Some x = Some y := calc Some x
+    _ = x.toText.toInt := (Text.toIntToText x).flipped
+    _ = y.toText.toInt := rewrite same
+    _ = Some y := Text.toIntToText y
+  Option.someInjective read
+
 -- A number's digits split at a place: the digits of the quotient by a power
 -- of ten, then the low digits.
 

@@ -162,6 +162,9 @@ pub(super) fn near_try(
         {
             return Ok(None);
         }
+        if let Some(term) = crate::moved_pure::for_cases(cx, *span, expected)? {
+            return Ok(Some(term));
+        }
         let unused = Cell::new(false);
         let way = Way {
             thrifty: false,
@@ -175,8 +178,11 @@ pub(super) fn near_try(
             },
             early: Early::No,
         };
-        let told = (&unused, &unused, &Wants::default(), &Failures::default());
-        attempt(cx, targets, body, *span, expected, way, told).map(Some)
+        let own = Failures::default();
+        let told = (&unused, &unused, &Wants::default(), &own);
+        let result = attempt(cx, targets, body, *span, expected, way, told);
+        said.take_refuted(&own);
+        result.map(Some)
     });
     cx.e.decl.known_arms.change_pools(pool);
     match result {

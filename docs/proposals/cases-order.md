@@ -114,6 +114,58 @@ written to take a `cases` to its limits.
 One proof in the sample has another term: `bookedTwoKeeps`, with 3 generated
 matches where it had 52. All the others keep their hashes.
 
+## A false goal
+
+*Added 2 January 2027 (SW-9370, SW-9371, SW-9374).*
+
+A try goes on after its first open case, and others follow it, since one of them
+may close what it left open. For a goal that is false none can. So at an open case
+`cases` looks for small values of the variables at which every fact in scope holds
+and the goal doesn't (`cases/refuted.rs`). If there are some, a proof would prove
+something false, so no try can find one: the `cases` stops and reports that case.
+
+- **What is checked.** The values must refute the goal that the `cases` was asked
+  for, with the facts around it, and not only what is left of it in the case.
+- **What says nothing.** No values found in 100,000 steps; a fact or a goal that
+  isn't decided; a variable of a type that no value is made for, such as a
+  proposition; a goal that is a function. Then every try is made, as before.
+- **Where it looks.** At the first three cases that the first try leaves open, and
+  the first of the near try. The later tries come to the same cases.
+
+The alternative was to ask whether everything in the case is computed, so that no
+try has anything to split. That is a special case: then any values will do. Of 18
+false goals tried, values refute 13, and everything is computed in the first open
+case of 3 (read off the cases, not built): most have a fact that is still stuck,
+such as `shift.skill ∈ person.skills`.
+
+| False goal | Before | After |
+|---|---|---|
+| `skilled` (rota), three false versions | 204.6, 170.0, 132.7 M | 2.3, 1.3, 1.8 M |
+| `skilled`, fewer than four duties | 141.7 M | 144.2 M |
+| the rota of trial 21: `roomLeft`, `isAway` | 294.5, 135.0 M | 2.8, 2.8 M |
+| the same, `onlyOne` | 23.3 M | 23.9 M |
+| `keptSame`, false | 3.02 M | 0.04 M |
+| the spreadsheet of trial 20: `left.compare right = right.compare left` | 1.03 M | 0.07 M |
+| `noted`, false, beside seven lists | 11.6 M | 10.9 M |
+| the law of a clause that loops, `picksEach` | 144.0 M, refused | 2.4 M, accepted |
+
+A `cases` that fails with no values found, or that closes after its first try left a
+case open, pays for the looks: at most 0.7 million steps, where the first try was
+cut short and made again. They are taken aside, and count towards no limit. Over
+1,109 declarations of 115 example programs that use `cases` that is 0.2% more steps,
+and every one keeps its hash.
+
+**A try that repeats.** "Last, with the hypotheses' equations" makes the first
+try's splits, and does otherwise only where a hypothesis says what a variable is or
+a variable has a type with no values. Where the first try left a case open with no
+such hypothesis on the way to it, the last one would leave it open too, and isn't
+made.
+
+**The law of a clause that loops.** What a program does next is any operation, so
+`cases` split it until its cases ran out. Where the first try was cut short or ran
+out, the near try now starts with the equation that `byComputing` uses there
+(`moved_pure::for_cases`).
+
 ## What was not done
 
 - **Near first, always.** It would be cheaper where facts are many, but every
@@ -124,13 +176,10 @@ matches where it had 52. All the others keep their hashes.
 
 ## What is next
 
-- **A refusal is as slow as before.** A try goes on after its first open case: in
-  a false version of `skilled` that case is found after 1.5 million steps, and the
-  try goes on to 20. Stopping there would make refusals several times cheaper,
-  but what the later cases say now decides which tries follow (`Wants`, and
-  whether the failure counts as running out), so that has to be settled first.
-- **Tries that repeat.** "Last, with the hypotheses' equations" often makes the
-  first try's splits again, almost step for step.
+- **False goals whose values are large.** A rota of four duties at least eight
+  hours apart, or a currency code of three capitals, isn't among the small values
+  that are looked for ("A false goal" above), so those refusals are as slow as
+  before.
 - **A definition, or a group of mutual theorems,** gets no near try: one that
   succeeds can change what a later part sees, and only a declaration that can be
   checked again without it may have one.

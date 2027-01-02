@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+data Main.Choose 53f6c24a0b46181fc6c8758a97850778fb3543cf82ab18fef4c00591cf82db6d
+Main.Choose.%res 8703d1c3b3af6dbe8a454d738eda281ea699491c3a3bf61d0fdd7390c8a63d9a
+Main.Choose.%elim 266e016a7ed1cc58ebd7a40669ce13550cb2b9d22fed4d3858b6598644e65cd1
+Main.answers db4267cecc820120f28eed87de09348ba763fdd21dc748526fbb5a809c4313b4
+Main.picksEach 7595a822e8f7ce9a078b54e9087a69bd5f93b95b09068a123a60dad8f90775e4

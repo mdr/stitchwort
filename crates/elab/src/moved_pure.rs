@@ -28,9 +28,10 @@
 //! **If that fails too**, the error is that of the comparison as written, with
 //! what still differs.
 
+use stitchwort_core::value::force;
 use stitchwort_core::{DefId, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{self, Expr};
+use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{BY_COMPUTING, Ctx, Result};
 use crate::further::Check;
@@ -105,6 +106,37 @@ pub(crate) fn by_result(
     let result = fired.finish(result);
     (cx.e.decl.further).tried(span, result.is_ok(), took);
     result.map(Some)
+}
+
+/// The proof that `byComputing` at `span` has of `goal` by the equation, for a
+/// `cases` there that has taken long or has failed: what the program does next is
+/// any operation to it, so it takes such a law apart until its steps run out
+/// (SW-9374). `None`, with nothing changed, if there is none.
+#[cold]
+#[inline(never)]
+pub(crate) fn for_cases(cx: &mut Ctx, span: Span, goal: &Value) -> Result<Option<Term>> {
+    let Some(equation) = equation(cx.e) else {
+        return Ok(None);
+    };
+    let g = cx.g();
+    let Value::Eq(_, a, b) = force(&g, goal.clone())? else {
+        return Ok(None);
+    };
+    if cx.lookup(MOVED).is_some() || !differ_so(cx, (&a, &b), goal) {
+        return Ok(None);
+    }
+    let close = Expr::Var(ast::Name {
+        text: BY_COMPUTING.to_string(),
+        span,
+    });
+    let mut allowed = TRY_STEPS;
+    let found = crate::undo::attempt(cx, |cx| {
+        let budget = &g.machine.budget;
+        budget.limited(&mut allowed, || {
+            crate::moved_loop::moved_then(cx, equation, &close, goal)
+        })
+    })?;
+    Ok(found.flatten())
 }
 
 /// `first`, with what is wrong once every such program is its result, `again`, or

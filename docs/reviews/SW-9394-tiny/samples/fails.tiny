@@ -1,0 +1,7 @@
+# Prints two numbers, then divides by zero.
+limit = 2 + 0 * 5
+n = limit
+while true {
+  print 10 / n
+  n = n - 1
+}
