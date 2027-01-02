@@ -534,6 +534,14 @@ theorem List.appendAssoc ∀ (xs ys zs: List a):
     | [] => byComputing
     | [x, ..xs] => Eq.cong (Cons x) (List.appendAssoc xs ys zs)
 
+--| Concatenating two lists of lists joined is concatenating each, then
+--| appending the two lists.
+theorem List.concatAppend ∀ (first second: List (List a)):
+    List.concat (first ++ second) = List.concat first ++ List.concat second :=
+  match first with
+    | [] => byComputing
+    | [xs, ..rest] => rewrite List.concatAppend rest second, List.appendAssoc xs (List.concat rest) (List.concat second)
+
 --| The optional singleton `if c then [x] else []` has one element when `c` holds
 --| and none otherwise (the length of a guarded literal item `if c => x`).
 theorem List.lengthIfSingleton ∀ (c: Bool) (x: a): List.length (if c then [x] else []) = if c then 1 else 0 :=
