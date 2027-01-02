@@ -99466,7 +99466,7 @@
       "epic": "elaborator-kernel",
       "body": "Found by SW-9155's lane on Overmind, 29 Dec 2026; it made the search on dyAfter dear. theorem v4 (a b: Nat): a = b := Eq.flipped (Eq.flipped (Eq.flipped (Eq.flipped cases)))\n\nTaken by lane/SW-9166 on Speedwell, not Overmind's.\n\nCorrection (SW-9166's lane, 29 Dec 2026): the tries at depths 1 to 6 are 4 x (2, 3, 5, 8, 12, 17), so they grow with the square of the depth, not as Fibonacci numbers. Two tries a level: explicit_arg in place, then finish_application after the expected type; around that, propagate fails and is retried. Remembering the failure (known_arms::failing_once) doesn't work: the two run under different modes that are part of the memo's key. A mend decides when a failure under one mode may stand for the other, and may change the final message. Low priority.",
       "created": "2026-12-29",
-      "updated": "2026-12-29",
+      "updated": "2027-01-02",
       "commits": []
     },
     {
@@ -102949,7 +102949,7 @@
     {
       "id": 9358,
       "title": "A wrong step in the middle of a proof takes 37 to 49 s to refuse, the right proof 4.5 s: measure again with SW-9341's mend",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102959,7 +102959,7 @@
       "epic": "diagnostics",
       "body": "Trial 21, finding 5: docs/reviews/SW-9352-probes/slow-wrong-step.patch on docs/reviews/SW-9352-rota.\n\nMeasured on lane/SW-9354, with SW-9341's mend: 46.7 s, 415 M steps (right: the namespace in 13.6 s). 18 passes, and about 8 checks of the innermost arm in each, one for each pattern let on a proof. Where to start: docs/proposals/error-retry-cost.md section 33. Back to the backlog.",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": [
         "988387bb85"
       ]
@@ -104106,7 +104106,7 @@
     {
       "id": 9423,
       "title": "task snap:hashes without NAME runs every fingerprint test: refuse, unless ALL=1",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104138,7 +104138,7 @@
     {
       "id": 9425,
       "title": "cases on a map made by exactly 8 inserts runs out of steps, and with 7 takes 738 MB: read sides with long proofs as written, as rewrite does",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104154,7 +104154,7 @@
     {
       "id": 9426,
       "title": "A wrong step is checked in 18 whole passes: skip settle_body and checked_further where they have nothing to do (111 of 162 M steps in trial 23)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
