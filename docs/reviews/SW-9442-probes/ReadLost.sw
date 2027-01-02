@@ -1,0 +1,18 @@
+--| `.read` on a membership that came out of an `∨`, in a case of `match induct`.
+import Std (List, Map, Nat, Set, Text)
+
+def count (open: Set Text) (todo: List Text): Nat := match todo with
+  | [] => 0
+  | [name, ..rest] => if name ∈ open then count (open.remove name) rest else 1
+
+theorem lost ∀ (m: Map Text Nat) (open: Set Text) (todo path: List Text)
+    (apart: ∀ (name ∈ m) => name ∈ open ∨ name ∈ path)
+    (all: ∀ (name ∈ todo) => name ∈ m):
+    count open todo = 1 → path ≠ [] :=
+  match induct (count open todo) with
+    | eq1 open => one => (match one with | ())
+    | eq2IfTrue open name rest free ih => ?
+    | eq2IfFalse open name rest shut => one none =>
+      match apart name (all name (Inl byComputing)) with
+        | Inl free => shut.read free.read
+        | Inr on => (rewrite none at on then on).impossible
