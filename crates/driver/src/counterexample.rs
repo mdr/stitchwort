@@ -61,6 +61,14 @@ pub enum Verdict {
     NotApplicable,
 }
 
+/// That few values were found of the type shown as `ty`, and how many.
+pub(crate) fn few_found((ty, values): &(String, usize)) -> String {
+    match values {
+        1 => format!("only 1 value of `{ty}` was found"),
+        _ => format!("only {values} different values of `{ty}` were found"),
+    }
+}
+
 impl TheoremSearch {
     /// The verdict, and the line that says it.
     pub fn verdict(&self) -> (Verdict, String) {
@@ -134,6 +142,19 @@ impl TheoremSearch {
                 ),
             );
         }
+        if held == 0
+            && let Some(few) = &log.few_values_of
+        {
+            return (
+                Verdict::NeverHeld,
+                format!(
+                    "gave up: the hypotheses held in 0 of {} cases, but {}, so the cases are \
+                     much alike",
+                    log.tried,
+                    few_found(few)
+                ),
+            );
+        }
         if held == 0 {
             return (
                 Verdict::NeverHeld,
@@ -158,6 +179,15 @@ impl TheoremSearch {
                 format!(
                     "{none} (evidence, not a proof), but no value of `{ty}` was found, so only \
                      inputs without one were tried: weak evidence, unless it has none"
+                ),
+            );
+        }
+        if let Some(few) = &log.few_values_of {
+            return (
+                Verdict::NoneFound,
+                format!(
+                    "{none} (evidence, not a proof), but {}: weak evidence, unless it has no more",
+                    few_found(few)
                 ),
             );
         }
@@ -187,10 +217,15 @@ impl TheoremSearch {
         )
     }
 
-    /// Whether finding no counterexample says little: no value was found of a
-    /// type in the inputs, or [`TheoremSearch::weak_evidence`].
+    /// Whether finding no counterexample says little: no value, or only few, was
+    /// found of a type in the inputs, or [`TheoremSearch::weak_evidence`].
     pub fn is_weak(&self) -> bool {
-        self.log.no_values_of.is_some() || self.weak_evidence().is_some()
+        let SearchLog {
+            no_values_of,
+            few_values_of,
+            ..
+        } = &self.log;
+        no_values_of.is_some() || few_values_of.is_some() || self.weak_evidence().is_some()
     }
 
     /// Whether the hypotheses held only for inputs far smaller than those

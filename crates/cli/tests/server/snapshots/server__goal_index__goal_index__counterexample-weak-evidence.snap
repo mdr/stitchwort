@@ -18,29 +18,29 @@ expression: json
           "type": "increasing xs"
         }
       ],
-      "lemma": "theorem shortIncreasingGoal1 (xs: List Nat) (h: increasing xs): xs.length < 6 := ?",
-      "target": "xs.length < 6",
-      "targetComputed": "xs.length ≤ 5"
+      "lemma": "theorem shortIncreasingGoal1 (xs: List Nat) (h: increasing xs): xs.length < 30 := ?",
+      "target": "xs.length < 30",
+      "targetComputed": "xs.length ≤ 29"
     },
     "labels": [
       {
         "file": 0,
-        "message": "xs: List Nat\nh: increasing xs\n⊢ xs.length < 6\n  computes to xs.length ≤ 5",
+        "message": "xs: List Nat\nh: increasing xs\n⊢ xs.length < 30\n  computes to xs.length ≤ 29",
         "range": [
-          13,
-          85,
-          13,
-          86
+          15,
+          86,
+          15,
+          87
         ]
       }
     ],
     "message": "in `shortIncreasing`",
     "notes": [],
     "range": [
-      13,
-      85,
-      13,
-      86
+      15,
+      86,
+      15,
+      87
     ],
     "severity": "goal"
   }

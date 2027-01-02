@@ -9,15 +9,41 @@ expression: output
     │   ──┬──  
     │     ╰──── this `cases`
     │ 
-    │ Note 1: it split on 9: `early`, `g`, `f`, `e`, `d`, `c`, `b`, `a`, `late`
+    │ Note 1: this statement is false; a counterexample:
+    │           n = 0
+    │           found = 0
+    │           late = False
+    │           early = False
+    │           a = False
+    │           b = False
+    │           c = False
+    │           d = False
+    │           e = False
+    │           f = False
+    │           g = False
+    │           x = 0
+    │           y = 5
+    │         `kept late n = Some found` holds
+    │         `choose a x y = 5` holds
+    │         `choose b x y = 5` holds
+    │         `choose c x y = 5` holds
+    │         `choose d x y = 5` holds
+    │         `choose e x y = 5` holds
+    │         `choose f x y = 5` holds
+    │         `choose g x y = 5` holds
+    │         `choose early n (n + 1) = found` is false at those values:
+    │           left:  1
+    │           right: 0
     │ 
-    │ Note 2: the first case still open: early = False, g = False, f = False, e = True, d = True, c = True, b = True
+    │ Note 2: it split on 9: `early`, `g`, `f`, `e`, `d`, `c`, `b`, `a`, `late`
     │ 
-    │ Note 3: every variable it split has a finite type (`early : Bool`, `g : Bool`, `f : Bool`, `e : Bool`, `d : Bool`, `c : Bool`, `b : Bool`, `a : Bool`, `late : Bool`): to check every value by computing instead, state it as a `Bool` function `p` of one record or pair holding them and prove `p v = True` by `Finite.check p byComputing v` (`import Std (Finite)`)
+    │ Note 3: the first case still open: early = False, g = False, f = False, e = True, d = True, c = True, b = True
     │ 
-    │ Note 4: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
+    │ Note 4: every variable it split has a finite type (`early : Bool`, `g : Bool`, `f : Bool`, `e : Bool`, `d : Bool`, `c : Bool`, `b : Bool`, `a : Bool`, `late : Bool`): to check every value by computing instead, state it as a `Bool` function `p` of one record or pair holding them and prove `p v = True` by `Finite.check p byComputing v` (`import Std (Finite)`)
     │ 
-    │ Note 5: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
+    │ Note 5: prove a fact that decides some of the cases at once and give it as `cases then t`, or split by hand with `match`
     │ 
-    │ Note 6: what is left once only what the goal waits for is split, and what the facts about the same variables wait for: choose False n (Succ n) = n, in the case early = False, late = False
+    │ Note 6: a second try, splitting the hypotheses before the goal and trying `arithmetic` before each split, didn't close them all either, in 256 cases
+    │ 
+    │ Note 7: what is left once only what the goal waits for is split, and what the facts about the same variables wait for: choose False n (Succ n) = n, in the case early = False, late = False
 ────╯

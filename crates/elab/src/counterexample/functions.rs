@@ -83,6 +83,7 @@ impl Budget {
         Budget {
             inputs: self.inputs.div_ceil(INSTANCES),
             steps: self.steps.div_ceil(INSTANCES as u64),
+            narrow: self.narrow.div_ceil(INSTANCES as u64),
             millis: self.millis.div_ceil(INSTANCES as u64),
         }
     }

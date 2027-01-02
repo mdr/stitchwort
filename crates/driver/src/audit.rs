@@ -475,6 +475,11 @@ impl Session {
                             "; no value of `{ty}` was found, so only inputs without one were tried"
                         )
                     });
+                    let few = || {
+                        let few = crate::counterexample::few_found(log.few_values_of.as_ref()?);
+                        Some(format!("; {few}, so the cases are much alike"))
+                    };
+                    let unmade = unmade.or_else(few);
                     // A list made at random is seldom what a filter leaves.
                     let list = rejecting
                         .and_then(|(index, _)| self.elab.list_made_from_a_parameter(id, index));
