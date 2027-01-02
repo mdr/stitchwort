@@ -490,7 +490,7 @@ def answers (prog: () → {Choose} a): List a :=
 
 theorem answersEach ∀ (options: List Nat) (rest: Nat → {Choose} a):
     answers (() => rest (Choose.oneOf options)) = options.flatMap (option => answers (() => rest option)) :=
-  rewrite Effect.translateNoOp
+  byComputing
 -- end handler-law
 
 -- begin walk

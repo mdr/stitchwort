@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected a pattern of a `match` arm, but found a second `|`
+   ╭─[ reject/match-bar-before-the-arms-below.sw:8:3 ]
+   │
+ 7 │ def size (found: Option Nat): Nat := found |> match |
+   │                                                     ┬  
+   │                                                     ╰── the first is here, at the end of the line above
+ 8 │   | Some n => n
+   │   ┬  
+   │   ╰── here
+   │ 
+   │ Note: drop that one: each line below starts with its own `|`
+───╯

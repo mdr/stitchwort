@@ -1097,7 +1097,7 @@ fn rewrite_repeatedly_once(
         _ if closed.is_some() => closed.expect("just checked"),
         Some(body) => {
             if !stated(body) {
-                warn_unstated(cx, header, body);
+                warn_unstated(cx, header, body, &goal, written_goal.as_ref());
             }
             (check(cx, body, &goal)?, Closer::Body(body.span()))
         }
@@ -2128,18 +2128,53 @@ fn stated(body: &Expr) -> bool {
     }
 }
 
-/// `W-REWRITE-REPEATEDLY-UNSTATED`, once per `rewrite repeatedly`.
-fn warn_unstated(cx: &Ctx, header: Span, body: &Expr) {
+/// The longest goal that `W-REWRITE-REPEATEDLY-UNSTATED` writes out.
+const STATED_SHOWN: usize = 120;
+
+/// Whether `body` is a tuple of hypotheses, `(one, two)`: what `cases` looks for
+/// where the goal is a conjunction.
+///
+/// Depth: one frame for each component of a tuple as written.
+fn hypotheses_in_turn(cx: &Ctx, body: &Expr) -> bool {
+    let hypothesis = |part: &Expr| match part {
+        Expr::Var(name) => cx
+            .lookup(&name.text)
+            .is_some_and(|level| matches!(super::is_proof_type(cx, &cx.types[level]), Ok(true))),
+        _ => false,
+    };
+    match body {
+        Expr::Bracketed(inner, _) => hypotheses_in_turn(cx, inner),
+        Expr::Tuple(first, rest, _) => {
+            hypothesis(first) && (hypothesis(rest) || hypotheses_in_turn(cx, rest))
+        }
+        _ => false,
+    }
+}
+
+/// `W-REWRITE-REPEATEDLY-UNSTATED`, once per `rewrite repeatedly` whose rules left
+/// `goal`, `written_goal` as written.
+fn warn_unstated(cx: &Ctx, header: Span, body: &Expr, goal: &Value, written_goal: Option<&Term>) {
+    let (left, hypotheses) = crate::known_arms::uncounted_note(cx.e, || {
+        let left = written_goal.map_or_else(|| cx.show(goal), |w| cx.show_term(w));
+        (left, hypotheses_in_turn(cx, body))
+    });
+    let state = match left.chars().count() <= STATED_SHOWN && !left.contains(['…', '?', '%']) {
+        true => format!("state what is left, here `then (t: {left})` with this proof as `t`"),
+        false => "state what is left, `then (t: P)` or a typed `let`".to_string(),
+    };
+    let closer = match hypotheses {
+        true => "or write `then cases`, which finds hypotheses such as these itself",
+        false => "or end with a closer (`arithmetic`, `cases`)",
+    };
     let warning = Diagnostic::warning(
         "W-REWRITE-REPEATEDLY-UNSTATED",
         "the proof after `rewrite repeatedly … then` depends on exactly what the rules left",
     )
     .with_label(header, "what this leaves isn't written in the proof")
     .with_label(body.span(), "this proves it as it is now")
-    .with_note(
-        "if a rule changes, this step breaks with no goal to compare against; state what is \
-         left, `then (t: P)` or a typed `let`, or end with a closer (`arithmetic`, `cases`)",
-    );
+    .with_note(format!(
+        "if a rule changes, this step breaks with no goal to compare against; {state}, {closer}"
+    ));
     let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
     let span = Some(header);
     if !(warnings.iter())

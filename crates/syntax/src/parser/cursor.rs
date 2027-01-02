@@ -673,12 +673,39 @@ impl<'t> Parser<'t> {
     /// Where nothing is (the declaration, the statement or the step ends
     /// here), an open bracket is the likely cause, so it gets a label.
     pub(super) fn unexpected(&self, expected: &str) -> Diagnostic {
+        if let Some(twice) = self.bar_written_twice(expected) {
+            return twice;
+        }
         let error = self.unexpected_token(expected);
         if self.peek().is_none() {
             self.with_unclosed_bracket(error)
         } else {
             error
         }
+    }
+
+    /// The error for a `|` that starts a line where the line above ends with one,
+    /// `match |` with its arms below it.
+    #[cold]
+    #[inline(never)]
+    fn bar_written_twice(&self, expected: &str) -> Option<Diagnostic> {
+        let [above, here] = self.tokens.get(self.pos.checked_sub(1)?..=self.pos)? else {
+            return None;
+        };
+        if above.tok != Tok::Pipe || here.tok != Tok::Pipe || !here.line_start {
+            return None;
+        }
+        Some(
+            error(
+                here.span,
+                format!("expected {expected}, but found a second `|`"),
+            )
+            .with_label(
+                above.span,
+                "the first is here, at the end of the line above",
+            )
+            .with_note("drop that one: each line below starts with its own `|`"),
+        )
     }
 
     fn unexpected_token(&self, expected: &str) -> Diagnostic {

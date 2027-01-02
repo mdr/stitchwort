@@ -1256,6 +1256,33 @@ fn a_library_file_that_doesnt_check_is_reported_as_a_broken_library() {
     assert!(errors.len() > 1);
 }
 
+/// Whoever asks for a library file with errors is told them, also after
+/// another has been, and whether it is the file itself that is asked for or
+/// one that needs it (SW-1931).
+#[test]
+fn a_broken_library_file_gives_its_errors_to_every_request() {
+    let files = [
+        ("A.sw", "def Nat.bad (n: Nat): Nat := True\n"),
+        ("B.sw", "def Nat.worse (n: Nat): Nat := Nat.bad n\n"),
+        ("C.sw", "def Nat.good (n: Nat): Nat := n\n"),
+    ];
+    let mut session = Session::with_library_files(&files, false, false).unwrap();
+    let mut ask = |name: &str| session.elab.load_library_name(name);
+    let errors = ask("Nat.bad").unwrap_err();
+    assert_eq!(first_error(&errors).unwrap().code, "E-STD-BROKEN");
+    assert_eq!(ask("Nat.bad").unwrap_err(), errors);
+    assert_eq!(ask("Nat.worse").unwrap_err(), errors);
+    assert_eq!(ask("Nat.worse").unwrap_err(), errors);
+    assert_eq!(ask("Nat.good").unwrap().as_deref(), Some("Std.Nat.good"));
+    for _ in 0..2 {
+        let told = session.parse_expression("typed", "Std.Nat.bad 1");
+        let told = told.expect_err("its file has errors");
+        assert_eq!(told.code, "E-STD-BROKEN");
+    }
+    let program = "import Std (Nat)\ndef x: Nat := Nat.bad 1\n";
+    assert_eq!(session.load("t.sw", program).unwrap_err(), errors);
+}
+
 /// A reading declared in the core before the built-in its proof needs
 /// (`Bool.decTrue`, for the `if`) fails the core's load; the error names the
 /// reading and says to move it (SW-3089).

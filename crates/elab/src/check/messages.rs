@@ -2448,15 +2448,8 @@ fn moves_note(cx: &Ctx, moves: &pretty::MovesApart, sides: [&str; 2]) -> String 
         ));
     }
     // One that performs nothing is its result wherever it is moved.
-    let pure = (moves.from.is_empty() && !moves.nested)
-        .then(|| {
-            cx.e.library_index()?
-                .marked(crate::attributes::MOVED_PURE)
-                .first()
-                .cloned()
-        })
-        .flatten();
-    if let Some((theorem, _)) = &pure {
+    let index = moves.is_pure().then(|| cx.e.library_index()).flatten();
+    if let Some((theorem, _)) = index.as_ref().and_then(|index| index.moved_pure()) {
         let theorem = theorem.strip_prefix("Std.").unwrap_or(theorem);
         ways.push(format!(
             "it performs nothing, so moved or not it is its result, which `rewrite {theorem}` \

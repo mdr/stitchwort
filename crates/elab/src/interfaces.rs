@@ -2027,13 +2027,15 @@ pub(crate) fn failed_signature_notes(
                     f.name
                 ));
             };
-            head.is_none_or(|h| **e.ev().data(h).name() == *ty)
-                .then(|| {
-                    format!(
-                        "`{ty}`'s mark, `@[{}]`, has an error; this may be a result of it",
-                        mark.name
-                    )
-                })
+            let is_its = |h| {
+                **e.ev().data(h).name() == *ty && e.data_key(h).starts_with("Std.") == f.library
+            };
+            head.is_none_or(is_its).then(|| {
+                format!(
+                    "`{ty}`'s mark, `@[{}]`, has an error; this may be a result of it",
+                    mark.name
+                )
+            })
         })
         .collect()
 }
@@ -2365,8 +2367,9 @@ fn none(
     // Instances of this module that aren't checked where this is.
     for name in e.unchecked_instances(interface) {
         if let Some((mark, ty)) = crate::marks::Mark::generated_for(&name) {
-            // Every such instance is listed, and a mark's is for one type.
-            if head.is_none_or(|h| **g.data(h).name() != *ty) {
+            // Every such instance is listed, and a mark's is for one type, of
+            // this module's.
+            if head.is_none_or(|h| *g.data(h).path() != e.unit.path(&ty.into())) {
                 continue;
             }
             d = d.with_note(format!(

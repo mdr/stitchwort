@@ -3550,6 +3550,8 @@ pub(super) fn rfl_against_equation(
             "E-REFL",
             "`byComputing` can't prove this",
         ))
+    } else if let Some(term) = crate::moved_pure::by_result(cx, name, (a, b), expected)? {
+        Ok(term)
     } else {
         // The message shows the sides as the failed comparison left
         // them.

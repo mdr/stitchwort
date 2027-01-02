@@ -2063,7 +2063,7 @@ impl<'e> Ctx<'e> {
 
     /// Where what `a` and `b` compute to first differ, when that is in how a
     /// computation was moved between rows of abilities. Error path only.
-    pub(super) fn moves_apart(&self, a: &Value, b: &Value) -> Option<pretty::MovesApart> {
+    pub(crate) fn moves_apart(&self, a: &Value, b: &Value) -> Option<pretty::MovesApart> {
         let (x, y) = self.read_for_difference(a, b)?;
         pretty::moves_apart_in(&self.g(), self.e, &self.shown_names(false), &x, &y)
     }
