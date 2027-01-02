@@ -104692,14 +104692,16 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9443-closed-products.md has the rule and four things to look at first. 2.pow 64 * xs.length ≥ 0 by arithmetic still runs out. crates/core: its own lane, a review and docs/core.md.\n\nBuilt: a product stays folded where x is stuck as rule E reads it; no new conversion rule. It also cures what SW-9465 broke (arithmetic-very-large-multiplier). In critical review (Fable). Model result: Opus, worked, 60 min after the build (est. 90).\n\nCritical review (Fable, docs/reviews/SW-9455-kernel-review.md, 475b9ab225): nothing against soundness; not to be merged yet. F1: a case on 2 * (2 * (… (a * a))) takes time exponential in the nest (depth 8: 4 s, 12: over 40 s; before: 1 s), and rep 14 (a * a) = rep2 14 (a * a), accepted before, is lost. To mend: read the head of a product through Walk, or keep its unfolding; 1 * x for a stuck x is x directly. Then F3 (nested machines on the Rust stack) and F4 (three places in docs/core.md), and a second look by the reviewer. Waits for a free lane (two at most).",
+      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9443-closed-products.md has the rule and four things to look at first. 2.pow 64 * xs.length ≥ 0 by arithmetic still runs out. crates/core: its own lane, a review and docs/core.md.\n\nBuilt: a product stays folded where x is stuck as rule E reads it; no new conversion rule. It also cures what SW-9465 broke (arithmetic-very-large-multiplier). In critical review (Fable). Model result: Opus, worked, 60 min after the build (est. 90).\n\nCritical review (Fable, docs/reviews/SW-9455-kernel-review.md, 475b9ab225): nothing against soundness; not to be merged yet. F1: a case on 2 * (2 * (… (a * a))) takes time exponential in the nest (depth 8: 4 s, 12: over 40 s; before: 1 s), and rep 14 (a * a) = rep2 14 (a * a), accepted before, is lost. To mend: read the head of a product through Walk, or keep its unfolding; 1 * x for a stuck x is x directly. Then F3 (nested machines on the Rust stack) and F4 (three places in docs/core.md), and a second look by the reviewer. Waits for a free lane (two at most).\n\nThe review's F1, F3, F4 mended (0e3cd18798, 50b7e7182b): reading a nest is linear in its depth in the kernel (a case at depth 16, 32, 64: 89, 169, 329 steps), rep 14 is accepted again. Second look by the reviewer under way, above all at comparing k * x with k * y by x and y alone. 41 min (est. 60).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
         "123119400d",
         "687c822a9d",
         "2cd7e84ebc",
-        "01832ad61c"
+        "01832ad61c",
+        "0e3cd18798",
+        "50b7e7182b"
       ]
     },
     {
@@ -104866,7 +104868,7 @@
     {
       "id": 9465,
       "title": "A fact that the proof doesn't need, too large to compute, refuses arithmetic, byFacts, xs.getLt 3 and cases",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -105136,7 +105138,7 @@
     {
       "id": 9481,
       "title": "Review what takes 'it failed with a resource error' as information (omega's turning_multiples, further.rs, only_to_say's callers and others): dropping such an error changes which way comes next",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
