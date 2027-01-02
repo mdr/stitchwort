@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
-   ╭─[ reject/counterexample-gave-up.sw:6:82 ]
+   ╭─[ reject/counterexample-gave-up.sw:7:83 ]
    │
- 6 │ theorem longLists (xs: List Nat) (h: List.length xs = 50): List.length xs = 0 := byComputing
-   │                                                                                  ─────┬─────  
-   │                                                                                       ╰─────── `xs.length` and `0` aren't equal
+ 7 │ theorem longLists (xs: List Nat) (h: List.length xs = 300): List.length xs = 0 := byComputing
+   │                                                                                   ─────┬─────  
+   │                                                                                        ╰─────── `xs.length` and `0` aren't equal
    │ 
    │ Note 1: the left side is stuck on `xs`: it can't compute further until `xs` is known; a `match` on `xs` (or `cases xs`) splits it
    │ 

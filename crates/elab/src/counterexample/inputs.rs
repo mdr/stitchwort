@@ -20,6 +20,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use self::narrow::Pattern;
+pub(super) use self::narrow::Stated;
 use crate::Elaborator;
 use crate::check::{Ctx, quote_internal};
 use stitchwort_core::collections::HashMap;
@@ -255,6 +256,8 @@ pub struct Inputs<'g> {
     /// The texts written in the program and the statement, listed and drawn
     /// among the values of `text` ([`Inputs::with_texts`]).
     texts: Vec<Term>,
+    /// Those that the program's own definitions write.
+    beginnings: Vec<Term>,
     /// The plan of the library's `Text`.
     text: Option<usize>,
     /// The characters written in the program and the statement, listed after
@@ -268,6 +271,9 @@ pub struct Inputs<'g> {
     /// fields were read for ([`Inputs::find_patterns`]): none where enough are
     /// made without.
     patterns: RefCell<HashMap<usize, Rc<Vec<Pattern>>>>,
+    /// The parts of the statement that inputs are made for, where
+    /// [`Inputs::falsify`] is to look for what it is false at.
+    stated: &'g [Stated],
 }
 
 /// One random number in this many is one of the statement's constants,
@@ -294,29 +300,50 @@ impl<'g> Inputs<'g> {
             tier_cap,
             constants: Vec::new(),
             texts: Vec::new(),
+            beginnings: Vec::new(),
             text: None,
             chars: Vec::new(),
             built: RefCell::default(),
             patterns: RefCell::default(),
+            stated: &[],
         }
+    }
+
+    /// These inputs, for a statement of the parts `stated`.
+    pub(super) fn with_statement(mut self, stated: &'g [Stated]) -> Self {
+        self.stated = stated;
+        self
+    }
+
+    /// A plan for a type that none was made for: it has no values.
+    pub(super) fn unplanned(&mut self) -> usize {
+        self.plans.push(Plan::Failed);
+        self.plans.len() - 1
     }
 
     /// These inputs, with `texts` among the values of `Text`: a `Currency`
     /// that is `"EUR"` or `"GBP"` has no others, and a program goes its own
     /// way for the texts it is written to look for.
-    pub fn with_texts(mut self, texts: &[String]) -> Self {
+    ///
+    /// A text of a statement is also tried with each of `own` as its beginning
+    /// ([`Inputs::falsify`]).
+    pub fn with_texts(mut self, texts: &[String], own: &[String]) -> Self {
         let registry = self.g.env.registry();
         if let (Some((text, _)), Some(list), Some(char_)) = (
             registry.loaded_ctor(Builtin::MkText),
             registry.data(Builtin::List),
             registry.data(Builtin::Char),
         ) {
-            self.texts = (texts.iter())
-                .map(|t| {
-                    let chars = t.chars().map(|c| char_term(char_, c)).collect();
-                    Term::ctor(text, 0, vec![list_term(list, chars)])
-                })
-                .collect();
+            let terms = |texts: &[String]| {
+                (texts.iter())
+                    .map(|t| {
+                        let chars = t.chars().map(|c| char_term(char_, c)).collect();
+                        Term::ctor(text, 0, vec![list_term(list, chars)])
+                    })
+                    .collect()
+            };
+            self.texts = terms(texts);
+            self.beginnings = terms(own);
         }
         self
     }

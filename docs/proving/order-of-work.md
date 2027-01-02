@@ -59,7 +59,7 @@ Part of the [proving guide](../proving-guide.md): each step in full, with the co
      the search found nothing (`examples/goals/counterexample-weak-evidence.sw`):
 
      ```
-       ~ shortIncreasing  none in 10000 cases (evidence, not a proof), but the hypotheses held only for inputs of up to 5 constructors of the 40 made: weak evidence, unless they allow no larger ones
+       ~ shortIncreasing  none in 10000 cases (evidence, not a proof), but the hypotheses held only for inputs of up to 4 constructors of the 40 made: weak evidence, unless they allow no larger ones
      ```
 
    - `-` **gave up** (the hypotheses held in under 1 case in 10),

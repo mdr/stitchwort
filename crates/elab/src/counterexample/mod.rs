@@ -43,6 +43,7 @@ mod functions;
 mod inputs;
 
 use std::cell::Cell;
+use std::collections::VecDeque;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -56,7 +57,7 @@ use stitchwort_core::{
 use crate::check::{Ctx, builtin_data, builtin_def};
 use crate::{Elaborator, shown};
 use functions::Instance;
-use inputs::{Inputs, Rng, Size};
+use inputs::{Inputs, Rng, Size, Stated};
 
 /// How much one search may do (§6.3): inputs tried (half enumerated, half
 /// random), evaluation steps, and wall time where there's a clock.
@@ -66,6 +67,10 @@ pub struct Budget {
     /// The reference evaluator's steps; one of the fast runtime's counts for
     /// more ([`FAST_STEP`]).
     pub steps: u64,
+    /// The most of those steps for running the statement on inputs not known yet
+    /// ([`Elaborator::narrow`]), once the inputs tried are all done: it gets what
+    /// they left. None for a statement that is proved.
+    pub narrow: u64,
     pub millis: u64,
 }
 
@@ -73,6 +78,7 @@ pub struct Budget {
 pub const ON_FAILURE: Budget = Budget {
     inputs: MAX_INPUTS,
     steps: STEPS,
+    narrow: STEPS / 5,
     millis: BACKSTOP_MS,
 };
 
@@ -88,6 +94,7 @@ pub const ON_REQUEST: Budget = Budget {
 pub const ON_AUDIT: Budget = Budget {
     inputs: 1500,
     steps: 4 * STEPS,
+    narrow: 0,
     millis: BACKSTOP_MS,
 };
 
@@ -340,6 +347,9 @@ pub enum Runner {
 pub enum Phase {
     Enumerated,
     Random,
+    /// By running the statement on inputs not known yet
+    /// ([`Elaborator::narrow`]).
+    Narrowed,
 }
 
 /// What one search did, for tests, measurements and
@@ -375,6 +385,8 @@ pub struct SearchLog {
     /// A type in an input that only few different values were found of, for the
     /// same reason, and how many: inputs made of those are much alike.
     pub few_values_of: Option<(String, usize)>,
+    /// The steps that [`Elaborator::narrow`] took.
+    pub narrow_steps: u64,
     /// The largest total size enumerated, and the size random inputs grew
     /// to.
     pub enumerated_size: usize,
@@ -492,8 +504,8 @@ impl Sources {
 }
 
 /// A binder of the statement that the checker's context has.
-#[derive(Clone, Copy)]
-enum Binder {
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Binder {
     /// Data parameter `i`.
     Data(usize),
     /// A hypothesis's proof.
@@ -540,6 +552,9 @@ struct Checker {
     /// from a hypothesis's left side (`derived`).
     generated: Vec<usize>,
     derived: Vec<Derived>,
+    /// Each hypothesis and the conclusion on its own, for
+    /// [`Elaborator::narrow`]; none where the search runs a computation.
+    stated: Vec<Stated>,
     /// The data parameters each hypothesis mentions.
     mentioned: Vec<Vec<usize>>,
     /// The numbers the statement and the program it reaches compare
@@ -547,6 +562,8 @@ struct Checker {
     constants: Vec<BigUint>,
     /// The texts written in the same places.
     texts: Vec<String>,
+    /// Those that the program's own definitions write ([`Elaborator::own_texts`]).
+    own_texts: Vec<String>,
     /// The characters.
     chars: Vec<char>,
     hypotheses: usize,
@@ -1413,6 +1430,8 @@ impl Elaborator {
         let mut hypotheses_so_far: Vec<Term> = Vec::new();
         let mut derived: Vec<Derived> = Vec::new();
         let mut mentioned: Vec<Vec<usize>> = Vec::new();
+        // Each hypothesis, what decides it, and the binders before it.
+        let mut parts: Vec<(Term, Option<Term>, Vec<Binder>)> = Vec::new();
         let mut type_params = Vec::new();
         let mut tried: Vec<Term> = Vec::new();
         let mut shown_hypotheses = Vec::new();
@@ -1487,6 +1506,7 @@ impl Elaborator {
                     .collect();
                 mentions.reverse();
                 mentioned.push(mentions);
+                parts.push((prop.clone(), decision.clone(), binders.clone()));
                 let step = match decision {
                     Some(decision) => Step::Hypothesis {
                         index,
@@ -1609,9 +1629,27 @@ impl Elaborator {
             Step::Data { ty, .. } => Some(ty),
             _ => None,
         });
-        let (constants, texts, chars) =
-            self.constants(hypotheses_so_far.iter().chain(subjects).chain(types));
+        let written = || (hypotheses_so_far.iter()).chain(subjects.iter().copied());
+        let own_texts = self.own_texts(written());
+        let (constants, texts, chars) = self.constants(written().chain(types));
+        let whole = about.is_none();
+        if whole {
+            parts.push((conclusion.clone(), Some(decided.clone()), binders.clone()));
+        }
         let term = assemble(&cx, steps, conclusion, decided, hypotheses).map_err(failed)?;
+        let says = |n: u32| under(1, &Term::Nat(Rc::new(BigUint::from(n))));
+        let stated = (parts.into_iter().enumerate())
+            .filter(|_| whole)
+            .map(|(at, (prop, decision, binders))| {
+                let nat = Term::Data(nat, Vec::new());
+                let decided = (decision)
+                    .map(|d| by_deciding(&cx, prop.clone(), nat, d, says(1), says(0)))
+                    .transpose()?;
+                Ok((at < hypotheses, prop, decided, binders))
+            })
+            .collect::<crate::check::Result<Vec<_>>>()
+            // Without them the search is only of inputs made blindly.
+            .unwrap_or_default();
         let claim = match &about {
             Some((computation, Sought::BadResult)) => {
                 let result = eval(g, &values, &computation.result).map_err(|e| e.to_string())?;
@@ -1636,6 +1674,18 @@ impl Elaborator {
         };
         drop(cx);
         let term = self.finish(&term, 0).map_err(failed)?;
+        let stated = (stated.into_iter())
+            .map(|(holds, prop, decision, binders)| {
+                let closed = |term: &Term| self.finish(&under(binders.len(), term), 0);
+                Ok(Stated {
+                    prop: closed(&prop)?,
+                    decision: decision.as_ref().map(closed).transpose()?,
+                    binders,
+                    holds,
+                })
+            })
+            .collect::<crate::check::Result<Vec<_>>>()
+            .unwrap_or_default();
         let claim = match (claim, &about) {
             (Some(fails), Some((computation, _))) => Some(Claim {
                 fails: self.finish(&fails, 0).map_err(failed)?,
@@ -1650,9 +1700,11 @@ impl Elaborator {
             term,
             generated,
             derived,
+            stated,
             mentioned,
             constants,
             texts,
+            own_texts,
             chars,
             params,
             hypotheses,
@@ -1680,10 +1732,13 @@ impl Elaborator {
         log.rejected_by = vec![0; checker.hypotheses];
         let mut inputs = Inputs::new(self, g, 4 * budget.inputs)
             .with_constants(checker.constants.clone())
-            .with_texts(&checker.texts)
-            .with_chars(&checker.chars);
+            .with_texts(&checker.texts, &checker.own_texts)
+            .with_chars(&checker.chars)
+            .with_statement(&checker.stated);
         let mut plans = Vec::new();
         let mut taken = Vec::new();
+        // Every parameter's, for running the statement on unknown ones.
+        let mut all = Vec::new();
         let making = Making::listing(self, budget);
         let drawing = Making::drawing(self, budget);
         let planned = making.run(|| {
@@ -1709,6 +1764,12 @@ impl Elaborator {
                     && let Some(plan) = inputs.plan(ty)
                 {
                     taken.push((p, plan));
+                }
+            }
+            if !checker.stated.is_empty() {
+                for (_, ty) in &checker.params {
+                    let plan = inputs.plan(ty);
+                    all.push(plan.unwrap_or_else(|| inputs.unplanned()));
                 }
             }
             true
@@ -1826,6 +1887,15 @@ impl Elaborator {
             }
             log.random = log.tried - before;
         }
+        log.no_values_of = inputs.without_values(&plans);
+        log.few_values_of = inputs.with_few_values(&plans).filter(|_| !exhaustive);
+        // Phase 3: what running the statement on inputs not known yet finds.
+        if found.is_none() && !exhaustive && !all.is_empty() {
+            let before = spent.steps();
+            found = (self.narrow(checker, &inputs, &all, spent))
+                .map(|input| (input, false, Phase::Narrowed));
+            log.narrow_steps = spent.steps() - before;
+        }
         // Nothing discarded: the hypotheses held for every input tried, so
         // for as large ones as were made (SW-903), if they were all run.
         if log.discarded == 0 && !log.cut_short && !checker.spent_all() {
@@ -1833,8 +1903,6 @@ impl Elaborator {
             log.held_shape = log.tried_shape;
         }
         log.results = checker.results.get();
-        log.no_values_of = inputs.without_values(&plans);
-        log.few_values_of = inputs.with_few_values(&plans).filter(|_| !exhaustive);
         let (mut input, mut fast, phase) = found?;
         log.found_by = Some(phase);
         // That there is such an input is all that is asked.
@@ -1906,6 +1974,56 @@ impl Elaborator {
         let (text, listed_side) = self.counterexample_text(checker, &input, &bindings);
         log.listed_side = listed_side;
         Some(text)
+    }
+
+    /// An input that the statement is false at, by running its hypotheses and its
+    /// conclusion on parameters not known yet, each of the plan in `plans`, and
+    /// taking apart what they wait for (docs/proposals/counterexample-values.md),
+    /// within [`Budget::narrow`]. It is for what the inputs made without looking
+    /// at the statement don't meet: a text that a parser accepts, a number just
+    /// past a bound.
+    fn narrow(
+        &self,
+        checker: &Checker,
+        inputs: &Inputs,
+        plans: &[usize],
+        spent: &Taken,
+    ) -> Option<Vec<Term>> {
+        let falsified = checker.hypotheses as u64 + 1;
+        let left = spent.budget.steps.saturating_sub(spent.steps());
+        let steps = spent.budget.narrow.min(left);
+        if steps == 0 {
+            return None;
+        }
+        let zero = || Term::Nat(Rc::new(BigUint::from(0u32)));
+        let mut found = None;
+        Making::within(self, steps).run(|| {
+            inputs.falsify(plans, steps, &mut |values| {
+                let mut input: Vec<Term> = Vec::new();
+                for p in &checker.generated {
+                    let Some(value) = &values[*p] else {
+                        return false;
+                    };
+                    input.push(value.clone());
+                }
+                input.extend((0..checker.choices()).map(|_| zero()));
+                let budget = &self.kernel.machine.budget;
+                let before = budget.steps_so_far();
+                let fails = match self.complete(checker, &input) {
+                    Ok(Completed::Full(full)) => {
+                        self.run_reference(checker, &full, REFERENCE_STEPS) == Ok(Some(falsified))
+                    }
+                    _ => false,
+                };
+                // Out of steps, the search ends at its next look.
+                let _ = budget.take_in(budget.steps_so_far() - before);
+                if fails {
+                    found = Some(input);
+                }
+                fails
+            })
+        });
+        found
     }
 
     /// Runs `checker` on each of `inputs`, on the fast runtime if it can,
@@ -2254,6 +2372,42 @@ impl Elaborator {
             }
         }
         (out, texts, chars)
+    }
+
+    /// The texts that `parts` and the definitions of the program they reach, not
+    /// the library's, write or match against, the nearest first: at most
+    /// [`MAX_CONSTANTS`] of up to [`MAX_TEXT_CHARS`] characters, from at most
+    /// [`MAX_CONSTANT_DEFS`] definitions.
+    fn own_texts<'t>(&self, parts: impl Iterator<Item = &'t Term>) -> Vec<String> {
+        let g = &self.ev();
+        let mut texts: Vec<String> = Vec::new();
+        let mut seen: Vec<DefId> = Vec::new();
+        let mut pending: VecDeque<Rc<Term>> = parts.map(|t| Rc::new(t.clone())).collect();
+        while let Some(term) = pending.pop_front() {
+            let mut add = |text: String| {
+                let fits = (1..=MAX_TEXT_CHARS).contains(&text.chars().count());
+                if fits && texts.len() < MAX_CONSTANTS && !texts.contains(&text) {
+                    texts.push(text);
+                }
+            };
+            matched_texts(g, &term, &mut add);
+            for (part, _) in term.subterms() {
+                match part {
+                    Term::Chars(chars) => add(chars.as_slice().iter().collect()),
+                    Term::Def(id) if seen.len() < MAX_CONSTANT_DEFS && !seen.contains(id) => {
+                        let def = g.def(*id);
+                        if !def.path().starts_with("Std.")
+                            && let Some(body) = def.computing_body()
+                        {
+                            seen.push(*id);
+                            pending.push_back(Rc::clone(body));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        texts
     }
 
     /// `checker` applied to `input` on the reference evaluator, within

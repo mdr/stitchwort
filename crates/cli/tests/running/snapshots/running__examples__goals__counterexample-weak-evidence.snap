@@ -3,12 +3,12 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [GOAL] Goal: in `shortIncreasing`
-    ╭─[ goals/counterexample-weak-evidence.sw:14:86 ]
+    ╭─[ goals/counterexample-weak-evidence.sw:16:87 ]
     │
- 14 │ theorem shortIncreasing ∀ (xs: List Nat) (h: increasing xs = True): xs.length < 6 := ?
-    │                                                                                      ┬  
-    │                                                                                      ╰── xs: List Nat
-    │                                                                                          h: increasing xs
-    │                                                                                          ⊢ xs.length < 6
-    │                                                                                            computes to xs.length ≤ 5
+ 16 │ theorem shortIncreasing ∀ (xs: List Nat) (h: increasing xs = True): xs.length < 30 := ?
+    │                                                                                       ┬  
+    │                                                                                       ╰── xs: List Nat
+    │                                                                                           h: increasing xs
+    │                                                                                           ⊢ xs.length < 30
+    │                                                                                             computes to xs.length ≤ 29
 ────╯

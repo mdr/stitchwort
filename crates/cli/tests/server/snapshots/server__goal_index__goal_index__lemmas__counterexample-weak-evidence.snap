@@ -4,4 +4,4 @@ expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.le
 ---
 1 lemmas, 0 goals without one
 
-counterexample-weak-evidence goal 1: theorem shortIncreasingGoal1 (xs: List Nat) (h: increasing xs): xs.length < 6 := ?
+counterexample-weak-evidence goal 1: theorem shortIncreasingGoal1 (xs: List Nat) (h: increasing xs): xs.length < 30 := ?

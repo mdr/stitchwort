@@ -481,8 +481,8 @@ theorem written (n: Nat): n = n := byComputing
 }
 
 /// SW-903: a false statement whose hypothesis only short lists satisfy
-/// (`[0, 1, 2, 3, 4, 5]` is a counterexample, but random lists that long are
-/// almost never increasing) has none found, and the verdict says the
+/// (the numbers from 0 to 29 are a counterexample, but random lists that long
+/// are almost never increasing) has none found, and the verdict says the
 /// hypotheses held only for inputs of a few constructors, far fewer than
 /// the inputs made: weak evidence. Its total size is no help: a list of
 /// one large number held, as large in total as anything made.
@@ -491,7 +491,7 @@ fn hypotheses_held_only_for_small_inputs_are_weak_evidence() {
     let log = only("goals/counterexample-weak-evidence.sw");
     assert!(log.found.is_none(), "{log:?}");
     assert!(log.discarded > 0, "{log:?}");
-    // Below 6, or the input would be a counterexample.
+    // Far below the 30 of a counterexample.
     assert!(log.held_shape <= 5, "{log:?}");
     assert!(log.tried_shape >= 4 * log.held_shape, "{log:?}");
     assert!(
@@ -1210,6 +1210,93 @@ fn proof_fields_say_which_values_fit() {
             "p = {{ code = {aaa}, weight = 2002, heavy = byComputing }}"
         )]
     );
+}
+
+/// The statement itself is run on unknown inputs, for what those made without
+/// looking at it don't meet (SW-9376): a text that a reader accepts, and a list
+/// whose elements are to be at least so much. Not for a proved theorem's audit.
+#[test]
+fn a_statement_is_run_on_inputs_not_known_yet() {
+    let text = "import Std (Bool, Char, List, Nat, Option, Text)\n\n\
+        def digit (c: Char): Bool := '0' ≤ c && c ≤ '9'\n\n\
+        def clock (line: Text): Option Nat := match line.toList with\n  \
+        | [a, b, ':', c, d, ':', e, f] => if [a, b, c, d, e, f].all digit \
+        then Some (a.toNat - '0'.toNat) else None\n  | _ => None\n\n\
+        theorem early ∀ (line: Text) (hour: Nat) (read: clock line = Some hour): hour = 7 := ?\n\n\
+        theorem short ∀ (days: List Nat) (many: 4 ≤ days.length)\n    \
+        (late: days.all (day => 30 ≤ day)): days = [] := ?\n";
+    let (_, log) = search_source("unknown", text.to_string(), true);
+    let of = |name: &str| (log.iter().find(|l| l.theorem == name)).expect("searched");
+    assert_eq!(found(of("early")), ["line = \"00:00:00\"", "hour = 0"]);
+    assert_eq!(found(of("short")), ["days = [30, 30, 30, 30]"]);
+    for log in &log {
+        assert_eq!(log.found_by, Some(Phase::Narrowed), "{log:?}");
+        assert!(log.narrow_steps <= ON_REQUEST.narrow, "{log:?}");
+    }
+    with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        let _ = session.load("unknown", text);
+        for searched in session.search_theorems(ON_AUDIT, &|_| true) {
+            assert_eq!(searched.log.narrow_steps, 0);
+        }
+    });
+}
+
+/// An input too long to show in full is shown without its proofs, so that every
+/// posting and its amount can be read (SW-9378).
+#[test]
+fn a_long_input_is_shown_without_its_proofs() {
+    let text = "import Std (Bool, List, Nat, Text)\n\n\
+        type Code = { text: Text, coded: text.length == 3 && text.toList.all .isAsciiUppercase }\n\n\
+        type Posting = { account: Code, amount: Nat, positive: 0 < amount }\n\n\
+        type Entry = { code: Code, postings: List Posting, several: 2 ≤ postings.length }\n\n\
+        theorem entered ∀ (e: Entry): e.postings.length = 0 := byComputing\n\n\
+        theorem coded ∀ (c: Code): c.text = \"\" := byComputing\n";
+    let (_, log) = search_source("long", text.to_string(), true);
+    let posting = "{ account = { text = \"AAA\", … }, amount = 1, … }";
+    assert_eq!(
+        found(&log[0]),
+        [format!(
+            "e = {{ code = {{ text = \"AAA\", … }}, postings = [{posting}, {posting}], … }}"
+        )],
+        "{log:?}"
+    );
+    assert_eq!(
+        found(&log[1]),
+        ["c = { text = \"AAA\", coded = Both byComputing byComputing }"]
+    );
+}
+
+/// Where only a few values of a type were found, the verdict says how many: that
+/// many inputs were made of them is no evidence (SW-9377).
+#[test]
+fn a_type_that_few_values_were_found_of_is_named() {
+    let text = "import Std (Nat, Text)\n\n\
+        type Currency = { code: Text, known: code == \"EUR\" || code == \"GBP\" }\n\n\
+        theorem three ∀ (c: Currency) (n: Nat): c.code.length + n = 3 + n := ?\n\n\
+        theorem dollar ∀ (c: Currency) (n: Nat) (is: c.code = \"USD\"): n = 0 := ?\n\n\
+        theorem plain ∀ (n: Nat): n + 0 = n := ?\n";
+    with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        let _ = session.load("few", text);
+        let searched = session.search_theorems(ON_REQUEST, &|_| true);
+        let lines: Vec<String> = searched.iter().map(|s| s.verdict().1).collect();
+        let few = "only 2 different values of `Currency` were found";
+        assert!(lines[0].starts_with("none in "), "{lines:?}");
+        assert!(
+            lines[0].ends_with(&format!(
+                " (evidence, not a proof), but {few}: weak evidence, unless it has no more"
+            )),
+            "{lines:?}"
+        );
+        assert!(
+            lines[1].ends_with(&format!(" cases, but {few}, so the cases are much alike")),
+            "{lines:?}"
+        );
+        assert!(!lines[2].contains("values of"), "{lines:?}");
+        let weak: Vec<bool> = searched.iter().map(|s| s.is_weak()).collect();
+        assert_eq!(weak, [true, true, false], "{lines:?}");
+    });
 }
 
 /// The characters that a program compares with or matches on are among the

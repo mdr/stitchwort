@@ -74,6 +74,35 @@ for making it blindly are limited, which used to take all there were.
 most about 300,000 of the 2,000,000 steps that listing inputs has, and trying out the
 numbers as many again.
 
+## The statement too (SW-9376)
+
+The same walk runs over a statement, its hypotheses to hold and its conclusion not to, with
+its parameters as the unknowns. It is for what the inputs made without looking at the
+statement don't meet: a text that a parser accepts, five days from 5 up, an entry with two
+currencies.
+
+- **When.** After the listed and the random inputs, where none of them is a counterexample
+  and they aren't all there are. So what was found before is found the same, and as small.
+- **What it takes.** At most a fifth of the search's steps (2,000,000 of 10,000,000), from
+  what the others left: the limit for the whole search is as it was. Not in an audit, where
+  every theorem is proved.
+- **Hypotheses first.** The conclusion is taken apart only once no hypothesis waits: they
+  say what its parameters are. An equation `f text = Ok number` gives `number`, as it does
+  for the inputs made blindly.
+- **Texts.** A text may also begin with one that the program's own definitions write, as a
+  parser that reads a word and then compares it asks for its characters one by one. A
+  character is tried as the ones it is compared with, then as others that the computation
+  names, then as a letter, a digit and a blank; where one test reads character after
+  character (a run of digits), those it has had least come first.
+- **What is shown** was run as a whole on the reference evaluator, as for any other input,
+  and is then shrunk.
+
+Measured on statements written for the purpose about four programs, 26 false and 13 true
+(ledger, rota, sheet, roguelike), as on a failing proof: the blind search finds 12 of the
+false ones, and this 8 more, each in under 1,600,000 steps. Of the six left, five need a
+longer text than the steps allow (a line with a date, say) and one is too large to be
+searched at all. A true statement takes up to the 2,000,000 more.
+
 ## What stays out
 
 - **For every value** (`∀`): nothing decides such a field, so no value can be tested either.
