@@ -103269,7 +103269,7 @@
     {
       "id": 9376,
       "title": "Counterexample search: run the statement's own hypotheses and conclusion on unknowns too, as proof fields are now, to find the inputs that break it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103287,7 +103287,7 @@
     {
       "id": 9377,
       "title": "'No counterexample in N cases' overstates the evidence for a type that few values fit: the values tried are alike (none in 6,631 cases of a false statement)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103305,7 +103305,7 @@
     {
       "id": 9378,
       "title": "A counterexample with a long input is shown as [..., ...], which says nothing",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103403,7 +103403,7 @@
     {
       "id": 9384,
       "title": "Trial 22: a folder of notes written in a small markup turned into web pages, by a newcomer: escaping, links, a table of contents, proofs that the pages are well formed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
