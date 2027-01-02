@@ -1,0 +1,20 @@
+-- Right programs refused on 2 Jan 2027 because a fact that the proof doesn't
+-- need is too large to compute. The error is passed on where the fact is read,
+-- not dropped, so `Budget::guess` (SW-9456) doesn't reach them.
+import Std (Bool, List, Nat)
+
+def spin: (rounds: Nat) → (n: Nat) → Nat
+  | Zero, n => n
+  | Succ rounds, n => spin rounds (n + 1)
+
+-- E-RESOURCE, from `omega::split::quote_fact`.
+theorem byArithmetic ∀ (k n: Nat) (h: spin 3000000000 k = 3) (small: n < 5): n < 6 := arithmetic
+
+-- E-RESOURCE, from `cases::ctor_side` under `facts::Search::take_equation_apart`.
+theorem byByFacts ∀ (k n: Nat) (h: spin 3000000000 k = 3) (small: n < 5): n < 5 := byFacts
+
+-- E-RESOURCE, from `quote_fact` again, for the proof that 3 is in range.
+def byGet (xs: List Nat) (k n: Nat) (h: spin 3000000000 k = 3) (long: 5 < xs.length): Nat := xs.getLt 3
+
+-- E-CASES-BUDGET, from `cases::Parts::find`.
+theorem besideInAnd ∀ (k n: Nat) (p: spin 3000000000 k = 3 ∧ n = 1): n = 1 := cases

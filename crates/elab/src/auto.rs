@@ -119,6 +119,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::case_path::CasePath;
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
+use crate::decided_form::Goal;
 use crate::false_part::Step;
 use crate::further::Check;
 use crate::interfaces::{self, Attempt};
@@ -1217,7 +1218,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             // Stuck, and what it asks about is a declaration that has an
             // error, known only by its type: this one waits for that error
             // to be fixed, and the report says so, not what didn't compute.
-            if let Some(failed) = mentioned_stand_in(cx, &goal)? {
+            if let Some(failed) = mentioned_failure(cx, &goal)? {
                 stitchwort_core::Shown::note_failed_mentioned(cx.e, failed);
             }
             let for_field = match &cx.auto_call {
@@ -2431,12 +2432,13 @@ fn settled_as_written(
     let decidable = decidable(cx)?;
     let mut refused = Vec::new();
     let what = |cx: &Ctx| format!("`{}`, as written", cx.show(prop));
+    let goal = Goal::new(prop);
     let found = crate::trace::decide_way(cx, what, |cx| {
         let mut others = crate::trace::Others::default();
         for &id in procedures {
             let found = crate::trace::decide_procedure(cx, id, &mut others, |cx| {
                 attempt(cx, |cx| {
-                    let Some(decision) = instantiate(cx, id, decidable, prop, depth, true)? else {
+                    let Some(decision) = instantiate(cx, id, decidable, &goal, depth, true)? else {
                         return Ok(None);
                     };
                     let Some(accept) = accept else {
@@ -2872,13 +2874,12 @@ const MAX_READS: usize = 64;
 /// work.
 const MAX_VISITED_FACTS: usize = 1024;
 
-/// The stand-in for a declaration with an error ([`Elaborator::stand_in`])
-/// that `goal`, as written, mentions, if any: the first, reading left to
-/// right.
-fn mentioned_stand_in(cx: &Ctx, goal: &Value) -> Result<Option<DefId>> {
+/// The declaration with an error ([`Elaborator::has_error`]) that `goal`, as
+/// written, mentions, if any: the first, reading left to right.
+fn mentioned_failure(cx: &Ctx, goal: &Value) -> Result<Option<DefId>> {
     let term = cx.quote_folded(goal)?;
     Ok(term.subterms().find_map(|(t, _)| match t {
-        Term::Def(d) if cx.e.is_error_stand_in(*d) => Some(*d),
+        Term::Def(d) if cx.e.has_error(*d) => Some(*d),
         _ => None,
     }))
 }
@@ -4160,10 +4161,11 @@ fn decide_unglued(
         return Ok(term);
     }
     if depth <= MAX_DEPTH {
+        let goal = Goal::new(prop);
         let mut others = crate::trace::Others::default();
         for id in decision_procedures(cx, decidable)? {
             let found = crate::trace::decide_procedure(cx, id, &mut others, |cx| {
-                attempt(cx, |cx| instantiate(cx, id, decidable, prop, depth, false))
+                attempt(cx, |cx| instantiate(cx, id, decidable, &goal, depth, false))
             })?;
             if let Some(term) = found {
                 return Ok(term);
@@ -4368,7 +4370,8 @@ pub(crate) fn deciders_before(e: &Elaborator, item: &str, below: usize) -> Vec<S
 /// own arguments found as `auto` finds them, if it fits.
 pub(crate) fn instance_for(cx: &mut Ctx, id: DefId, prop: &Value) -> Result<Option<Term>> {
     let decidable = decidable(cx)?;
-    attempt(cx, |cx| instantiate(cx, id, decidable, prop, 0, false))
+    let goal = Goal::new(prop);
+    attempt(cx, |cx| instantiate(cx, id, decidable, &goal, 0, false))
 }
 
 /// Whether definition `id` is one the current module can see, by the rule
@@ -4567,6 +4570,7 @@ fn unrelated_hints(
         return Ok(error);
     };
     let current = cx.e.unit.module.namespace.clone().unwrap_or_default();
+    let goal = Goal::new(prop);
     let mut error = error;
     let mut hints = 0;
     let namespaces: Vec<(String, std::ops::Range<usize>)> =
@@ -4591,7 +4595,7 @@ fn unrelated_hints(
             }
             let mut fits = false;
             attempt(cx, |cx| {
-                fits = instantiate(cx, id, decidable, prop, depth, false)?.is_some();
+                fits = instantiate(cx, id, decidable, &goal, depth, false)?.is_some();
                 Ok(None::<()>)
             })?;
             if fits {
@@ -4661,18 +4665,23 @@ fn result_head_unrecorded(cx: &Ctx, id: DefId) -> Result<Option<DataId>> {
 }
 
 /// Applies decision procedure `id` to fresh unknowns, unifies its result with
-/// `Decidable prop`, and fills in what's left: `Decidable` arguments by
-/// recursive search, auto arguments by proof search. `as_written`: a call in
-/// `prop` matches the same call in the procedure's result by its arguments,
-/// before either is computed.
+/// `Decidable goal`, and fills in what's left: `Decidable` arguments by
+/// recursive search, auto arguments by proof search. Nothing of that where the
+/// outer forms of the two tell that they differ (`decided_form.rs`).
+/// `as_written`: a call in `goal` matches the same call in the procedure's
+/// result by its arguments, before either is computed.
 fn instantiate(
     cx: &mut Ctx,
     id: DefId,
     decidable: DataId,
-    prop: &Value,
+    goal: &Goal<'_>,
     depth: usize,
     as_written: bool,
 ) -> Result<Option<Term>> {
+    if !goal.may_be_decided_by(cx, id)? {
+        return Ok(None);
+    }
+    let prop = goal.prop;
     let g = &cx.u();
     let mut ty = g.def(id).ty_value().clone();
     // Whether each parameter is mentioned by the ones after it or the
@@ -4797,6 +4806,10 @@ fn decide_under(
             // The variable's mark, as `bind_hidden` gives it, is the
             // lambda's too.
             let proof = cx.mark_of_type(&dom);
+            let every_value = !delayed && proof != ProofMark::Proof;
+            if every_value && cx.e.decl.no_quantified_tests.get() {
+                return Ok(None);
+            }
             let x = if delayed && binders.is_empty() {
                 let (unit, trivial) = crate::check::builtin_ctor(cx, Builtin::Trivial)?;
                 let value = Term::Ctor(unit, trivial, Vec::new());

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: a handler handles one ability
+    ╭─[ reject/handler-two-abilities.sw:17:9 ]
+    │
+ 17 │       | work n, resume => time => resume () (time + n)
+    │         ──┬─  
+    │           ╰─── this operation is of `Work`, and the clauses before it are of `Clock`
+    │ 
+    │ Note: write two handlers, one inside the other: a function that handles `Work` and leaves `Clock` in its type, `{Clock | e}`, and a `handle` with `Clock`'s clauses round a call of it. What both need, such as a clock's time, can be kept in `State`, handled round them
+────╯

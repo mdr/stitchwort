@@ -1720,9 +1720,9 @@ impl Session {
                     "nothing matched the pattern as written, so the same statement was \
                      searched written other ways: each side of a conjunction on its own (a \
                      lemma for each side proves it), an equation the other way round \
-                     (`Eq.flipped` turns it), and an equation premise on a hole dropped \
-                     with the hole replaced by the other side (rewriting with the premise \
-                     does it)"
+                     (`Eq.flipped` turns it), `b = False` as `¬(b = True)` and that as \
+                     `b = False`, and an equation premise on a hole dropped with the hole \
+                     replaced by the other side (rewriting with the premise does it)"
                         .to_string(),
                 );
                 return Found {

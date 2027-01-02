@@ -1839,9 +1839,9 @@ fn definition_named(cx: &mut Ctx, proof: &Expr) -> Result<Option<DefId>> {
     let Term::Def(d) = term.strip_loc() else {
         return Ok(None);
     };
-    // A declaration that failed stands in for its statement, which says
-    // nothing of what it computes to: what the rule needs is its own error.
-    if cx.e.is_error_stand_in(*d)
+    // Nothing says what a declaration that failed computes to: what the rule
+    // needs is for its own error to be mended.
+    if cx.e.has_error(*d)
         && let Expr::Var(name) = proof
     {
         return Err(crate::module::failed_name(name));

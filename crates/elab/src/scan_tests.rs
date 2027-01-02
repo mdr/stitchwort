@@ -358,7 +358,7 @@ const ALLOWED: &[Allowed] = &[
         file: "crates/elab/src/effects.rs",
         rule: Rule::Text,
         needle: "",
-        count: 4,
+        count: 3,
         reason: "rewords an ability error from the name in it, and removes a generic note by text; shaping",
     },
     Allowed {

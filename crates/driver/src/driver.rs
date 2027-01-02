@@ -2566,6 +2566,10 @@ pub struct TestResult {
     /// or `Abort` (D4044): "failed: line 3: expected a digit", cached with
     /// its outcome. The test fails (`outcome` is [`Outcome::Failed`]).
     pub stopped: Option<String>,
+    /// For a test that ran and relies on a gap ([`TestResult::assuming`]), the
+    /// evaluation steps it took on the reference evaluator, where it would
+    /// otherwise have run on the machine or natively; 0 for any other.
+    pub relying_steps: u64,
 }
 
 /// Why a test failed, as far as it can be told: the part of the test that is
@@ -3521,6 +3525,7 @@ impl Session {
                 unfinished: Some(why),
                 assuming: Vec::new(),
                 not_run: false,
+                relying_steps: 0,
                 stopped: None,
             };
             let span_of = |r: &TestResult| self.test_span(&r.namespace, &r.name).map(order);

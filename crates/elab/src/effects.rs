@@ -50,7 +50,7 @@ use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
 
-use stitchwort_syntax::{Diagnostic, Kind, PerformedAt, RefusedAbility, Span};
+use stitchwort_syntax::{Diagnostic, Kind, PerformedAt, RefusedAbility, RowClash, Span};
 
 use crate::Global;
 use crate::bound_names::{self, Known, ReadType, Stands};
@@ -61,6 +61,8 @@ use crate::check::{
 use crate::let_facts::Twin;
 use crate::rows::End;
 use crate::rows::RowMeta;
+
+pub(crate) mod refused_lambda;
 
 /// An ability declared with `ability`.
 pub struct AbilityInfo {
@@ -845,7 +847,7 @@ fn no_duplicates(cx: &Ctx, labels: &[Label]) -> Result<()> {
     for (i, label) in labels.iter().enumerate() {
         if label.ability != REC && labels[..i].iter().any(|l| l.ability == label.ability) {
             let ability = ability_name(cx, label);
-            return Err(cx
+            let mut error = cx
                 .error(
                     "E-DUPLICATE",
                     format!("`{ability}` appears twice in this row"),
@@ -862,7 +864,9 @@ fn no_duplicates(cx: &Ctx, labels: &[Label]) -> Result<()> {
                     "give that argument an ability of its own in place of `{ability}` and \
                      handle it round the call, or call a function whose argument may \
                      perform `{ability}`"
-                )));
+                ));
+            error.detail_mut().row_clash = Some(RowClash::Twice(ability));
+            return Err(error);
         }
     }
     Ok(())
@@ -1383,7 +1387,7 @@ pub(crate) fn not_allowed_in_test(mut d: Diagnostic) -> Diagnostic {
 }
 
 /// How [`not_allowed`]'s message reads around the ability's name, so
-/// [`passed_not_allowed`] can tell which ability it was.
+/// [`not_allowed_in_test`] and [`passed_not_allowed`] can tell which ability it was.
 const NOT_ALLOWED: (&str, &str) = ("this may perform `", "`, which isn't allowed here");
 
 /// The error for `label`, performed where nothing may be.
@@ -1445,11 +1449,13 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
             "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
         );
     }
+    error.detail_mut().row_clash = Some(RowClash::Lacks(name.clone()));
     error.detail_mut().refused_ability = Some(RefusedAbility {
         ability: order.path.clone(),
         name,
         advice: error.notes.len(),
         to_handle: !thrown_unsettled,
+        by_parameter: false,
     });
     match &cx.row_around {
         Some(around) if around.allows(cx, label.ability) => error.with_told_if_run(),
@@ -1581,60 +1587,24 @@ fn lambda_not_allowed(
     row: &Row,
     t: &Value,
 ) -> Result<Diagnostic> {
-    let Some(name) = e
-        .message
-        .strip_prefix(NOT_ALLOWED.0)
-        .and_then(|m| m.strip_suffix(NOT_ALLOWED.1))
-        .map(str::to_string)
-    else {
+    let mut e = e;
+    if (e.refused_ability()).is_some_and(|refused| refused.by_parameter) {
+        e.detail_mut().refused_ability = None;
         return Ok(e);
-    };
-    let Some(span) = e.primary_span() else {
-        return Ok(e);
-    };
-    let mut args: Vec<&Expr> = Vec::new();
-    let mut head = expr;
-    while let Expr::App(f, a) = head {
-        args.push(a);
-        head = f;
     }
-    args.reverse();
-    let inside = |arg: &&Expr| {
-        let mut lambda = arg_value(arg);
-        while let Expr::Bracketed(inner, _) = lambda {
-            lambda = inner;
-        }
-        let a = lambda.span();
-        matches!(lambda, Expr::Lam(..) | Expr::TypedLam(..))
-            && a.file == span.file
-            && a.start <= span.start
-            && span.end <= a.end
-    };
-    let Some(i) = args.iter().position(inside) else {
+    let Some(refused) = refused_lambda::find(cx, &e, expr)? else {
         return Ok(e);
     };
-    let param_types = call_param_types_at(cx, head, &args, 0)?.unwrap_or_default();
-    let Some(Some(param)) = param_types.get(i) else {
-        return Ok(e);
-    };
-    if !is_plain_function(cx, param.level, &param.ty)? {
-        let refused = cx.e.attempt.lambda_rows.borrow().refused.clone();
-        let Some(allowed) = closed_row_shown(cx, param, refused.as_deref())? else {
+    if !is_plain_function(cx, refused.param.level, &refused.param.ty)? {
+        let Some(mut told) = refused_lambda::closed_row_told(cx, &e, &refused)? else {
             return Ok(e);
         };
-        // Adding the ability to the enclosing function's type can't help,
-        // so that advice goes.
-        let mut e = e;
-        e.notes.clear();
-        e.detail_mut().refused_ability = None;
-        return Ok(e.with_note(format!(
-            "this is inside a lambda passed to a parameter that takes a function in \
-             `{allowed}`: the lambda may perform those and no others, whatever the enclosing \
-             function may; perform `{name}` before or after the call, or have the lambda \
-             return what to do"
-        )));
+        told.detail_mut().refused_ability = None;
+        return Ok(told);
     }
-    let map_works = list_traverse_as_map(cx, head, &args, row, t)?;
+    let map_works = list_traverse_as_map(cx, refused.head, &refused.args, row, t)?;
+    let first = refused_lambda::runs_before(refused.lambda, refused.at);
+    let (name, span) = (refused.name, refused.at);
     let d = Diagnostic::ability(format!(
         "this lambda may perform `{name}`, but its parameter is a plain function, \
          which can't use an ability"
@@ -1645,7 +1615,8 @@ fn lambda_not_allowed(
     );
     // What performs may be the value of another argument, which can't be
     // judged and would be run before the call (`in_places`).
-    let d = match cx.e.decl.further.met_unjudged() {
+    let waits = refused.operation && e.told_if_run();
+    let d = match waits || cx.e.decl.further.met_unjudged() {
         true => d.with_told_if_run(),
         false => d,
     };
@@ -1662,6 +1633,12 @@ fn lambda_not_allowed(
         format!(
             "use `map` instead of `traverse`: `List.map`'s function may use the caller's \
              abilities, `{name}` among them"
+        )
+    } else if first {
+        format!(
+            "what performs `{name}` here uses nothing of the lambda's: run it first, \
+             `let k := …`, and use `k` in the lambda. Adding `{name}` to the enclosing \
+             function's type doesn't help"
         )
     } else {
         format!(
@@ -9985,6 +9962,7 @@ fn application_failed(
     row: &Row,
 ) -> Result<Diagnostic> {
     let e = passed_not_allowed(cx, e, &parts.args, &parts.passed, &parts.param_types, row)?;
+    let e = refused_lambda::beside_the_handled(cx, e, &parts.head, &parts.args)?;
     // A positional call too: its computations also run first, so the
     // same diagnosis applies (§4.5 R5, last paragraph).
     if parts.bound.is_empty() {
@@ -12255,9 +12233,23 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                         Some(_) => d,
                     });
                 };
-                if ability.is_some_and(|b| b != a) {
+                if let Some(b) = ability.filter(|b| *b != a) {
+                    let name = |ability: usize| &cx.e.tables.abilities[ability].name;
+                    let (first, other) = (name(b), name(a));
                     return Err(Diagnostic::ability("a handler handles one ability")
-                        .with_label(op.span, "this operation is from a different ability"));
+                        .with_label(
+                            op.span,
+                            format!(
+                                "this operation is of `{other}`, and the clauses before it are of \
+                                 `{first}`"
+                            ),
+                        )
+                        .with_note(format!(
+                            "write two handlers, one inside the other: a function that handles \
+                             `{other}` and leaves `{first}` in its type, `{{{first} | e}}`, and a \
+                             `handle` with `{first}`'s clauses round a call of it. What both need, \
+                             such as a clock's time, can be kept in `State`, handled round them"
+                        )));
                 }
                 ability = Some(a);
             }

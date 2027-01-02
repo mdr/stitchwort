@@ -836,7 +836,7 @@ Alternatives nest, `| Inl (Inl same | Inr same) =>`, and with an or-pattern in e
 
 ## Decisions and facts
 
-`Bool` and statements are different things. `n == 0` is a `Bool`, a value computed at run time. `n = 0` is a statement, a type whose values are proofs. A statement that can be **decided** (equations on types with `==`, comparisons on numbers, and `¬`, `∧`, `∨` and `↔` of decidable statements) can be used as a condition, and then the branches know which way it went:
+`Bool` and statements are different things. `n == 0` is a `Bool`, a value computed at run time. `n = 0` is a statement, a type whose values are proofs. A statement that can be **decided** (equations on types with `==`, comparisons on numbers, `¬`, `∧`, `∨` and `↔` of decidable statements, and `∀ (x ∈ xs) => …` and `∃ (x ∈ xs) => …` of one over a list) can be used as a condition, and then the branches know which way it went:
 
 - `if n != 0 then a else b` makes the fact `n != 0` available in `a`, where an `auto` argument finds it: in `if n != 0 then Nat.modLt x n else …`, the lemma's `[auto ok: n ≠ 0]` is that fact ([chapter 2](02-values-and-definitions.md#dividing-by-zero)).
 - The right side of `a && b` knows `a`, and that of `a || b` knows `¬a`, for an `auto` argument and for a proof you write: `n <= 5 && small arithmetic` checks where `small` asks for `n ≤ 6`. The left side has to be a comparison or another statement, not a `Bool` such as `n == 5`, nor a membership such as `n ∈ xs`, which is a `Bool` here: name that in an `if` of its own, `if h: n ∈ xs then …`. When `arithmetic` or `byFacts` fails because of this, a note says what to write.
@@ -1712,6 +1712,42 @@ theorem answersEach ∀ (options: List Nat) (rest: Nat → {Choose} a):
 ```
 
 With a loop there is a step that doesn't compute. The handled program, which has nothing left to perform, was moved to other abilities on one side and not on the other, and that isn't printed. The library's `Effect.translateNoOp` says that such a program is its result wherever it is moved, and `byComputing` uses it when that is where the two sides differ. In the middle of a longer proof, where the goal isn't closed yet, `rewrite Effect.translateNoOp` does the same step by itself.
+
+The same laws take a longer function apart, a call at a time. `State.runThen first rest` says that running `first` and then `rest` is running `first`, and then `rest` from the state it left, with what it gave. Leave `rest` as `_`: it is all that the function does after the call, and is read off the goal, so the proof doesn't repeat the function's body.
+
+<!-- snippet: proofs.sw#law-per-call -->
+```stitchwort
+--| Takes `wanted` from the stock, one box at a time: how many there were.
+def take: (wanted: Nat) → {State Nat} Nat
+  | 0 => 0
+  | Succ wanted =>
+    match State.get () with
+      | 0 => 0
+      | Succ left =>
+        State.put left
+        take wanted + 1
+
+def order (first second: Nat): {State Nat} Nat :=
+  let big := take first
+  let small := take second
+  big + small
+
+theorem takeKeepsCount ∀ (stock wanted: Nat):
+    (State.run stock (() => take wanted)).fst + (State.run stock (() => take wanted)).snd = stock :=
+  match wanted, stock with
+    | 0, _ => byComputing
+    | Succ _, 0 => byComputing
+    | Succ wanted, Succ left =>
+      rewrite State.runThen (() => take wanted) (taken => taken + 1) left then arithmetic [takeKeepsCount left wanted]
+
+theorem orderKeepsCount ∀ (stock first second: Nat):
+    (State.run stock (() => order first second)).fst + (State.run stock (() => order first second)).snd = stock :=
+  let big := takeKeepsCount stock first
+  let small := takeKeepsCount (State.run stock (() => take first)).fst second
+  rewrite State.runThen (() => take first) _ stock, State.runThen (() => take second) _ _ then arithmetic
+```
+
+Each `let` in `order` became a step of its own, and the facts proved about `take` are about those steps. A law you proved about your own handler, for any `first` and any `rest`, works the same way. If the handled program is too large for `rewrite`, join the laws instead, each with its `_`: `(law … _).trans ((law … _).trans (law … _))`. Each then finds its `_` in what the one before it gave. In a `calc` whose lines are `_` too, nothing says which function is meant.
 
 ## Walking effectful code: `byWalking`
 

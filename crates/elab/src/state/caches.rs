@@ -55,6 +55,10 @@ pub(crate) struct Caches {
     /// definition, whose type, and everything it refers to, never changes;
     /// definitions are only ever added, so an entry never goes stale.
     pub(crate) result_heads: RefCell<Vec<Option<Option<DataId>>>>,
+    /// The outer form of what each final decision procedure decides
+    /// (`decided_form::Form`), once worked out: fixed once the definition
+    /// is, like `result_heads`.
+    pub(crate) decided_forms: RefCell<HashMap<DefId, Rc<crate::decided_form::Form>>>,
     /// The candidates `auto::decision_procedures` tries after the current
     /// module's own definitions, in order, once worked out, with what the
     /// order was worked out from (`auto::DecisionOrder`).
@@ -121,6 +125,7 @@ impl Caches {
             failed_receiver: _,
             cong_candidates,
             result_heads,
+            decided_forms,
             decision_order,
             performs,
             time_skips,
@@ -137,6 +142,7 @@ impl Caches {
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().clear();
+        decided_forms.get_mut().clear();
         unhashed.get_mut().clear();
         *decision_order.get_mut() = None;
         performs.get_mut().clear();
@@ -191,6 +197,7 @@ impl Caches {
             failed_receiver: _,
             cong_candidates,
             result_heads,
+            decided_forms,
             decision_order,
             performs,
             time_skips,
@@ -208,6 +215,7 @@ impl Caches {
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);
+        decided_forms.get_mut().retain(|id, _| id.0 < defs);
         // Data types' numbers aren't known here: theirs go.
         (unhashed.get_mut()).retain(|key, _| matches!(key, HashKey::Def(id) if id.0 < defs));
         time_skips.get_mut().retain(|(id, _), _| id.0 < defs);
