@@ -1113,9 +1113,9 @@ theorem List.memFilterMapElim ∀ (f: a → Option b) (y: b) (xs: List a)
             | Inr r => Inr (List.memFilterMapElim f y zs r)
 
 --| What `filterMap` keeps is exactly the `Some` results of the elements: `y` is in `xs.filterMap f`
---| just when some element `x` of `xs` has `f x = Some y`. This is [`List.memFilterMapIntro`] and
---| [`List.memFilterMapElim`] as one statement, to rewrite with. It holds for `filterMap (match some | …)`
---| as for any `f`.
+--| just when some element `x` of `xs` has `f x = Some y`. This is [`List.memFilterMapElim`] and
+--| [`List.memFilterMapIntro`] as one statement: `(List.memFilterMap f y xs).forward` gives the element,
+--| and `.backward` takes it. It holds for `filterMap (match some | …)` as for any `f`.
 theorem List.memFilterMap ∀ (f: a → Option b) (y: b) (xs: List a):
     (y ∈ List.filterMap xs f) ↔ (∃ (x ∈ xs) => (f x = Some y)) :=
   {
