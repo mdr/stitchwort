@@ -1,5 +1,5 @@
 {
-  "next": 9414,
+  "next": 9419,
   "tickets": [
     {
       "id": 47,
@@ -103858,7 +103858,7 @@
     {
       "id": 9410,
       "title": "An argument given to a law that is now an ↔ gets only 'takes 0 arguments, but is given 1': say .forward, or name its Intro and Elim",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103874,7 +103874,7 @@
     {
       "id": 9411,
       "title": "The docs of List.memFlatMap and memFilterMap say 'to rewrite with', but rewrite refuses an ↔",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103906,7 +103906,7 @@
     {
       "id": 9413,
       "title": "Trial 24: an ordinary program of a few hundred lines with proofs, written by a newcomer's route",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103914,7 +103914,90 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "After trials 22 and 23, 2 Jan 2027.",
+      "body": "After trials 22 and 23, 2 Jan 2027.\n\nNo wrong answer. All seven claims proved, and the whole tool there and back, 28 minutes after the build; no check over 10 s. Findings: SW-9414 to SW-9418. Model result: Opus, worked, 28 min after the build (est. 80).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": [
+        "234902f6e1"
+      ]
+    },
+    {
+      "id": 9414,
+      "title": "rewrite finds no left side behind two names of the program when its argument computes part of the way (pieces (joined (table (pieces old) new).items)), though the step is right",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Finding 1 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/BehindAName.sw. Near SW-9266 and SW-9407.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9415,
+      "title": "same x x = True for if x = y over any type with DecEq isn't closed by cases, byComputing or byFacts, nor same x y = True from x = y; no message or guide names DecEq.refl",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Finding 2 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/RefuteRefl.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9416,
+      "title": "Messages of trial 24: at as a variable after a rule that starts with an unknown function; an inner one-line match that takes the outer match induct's next case; a _ solved from the facts before the goal; no name suggested for xs.at, .symm, text.toSource, and xs.get? 0 read as a hole",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Findings 4, 5, 6 and 8 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/NamedAt.sw.txt, NestedMatch.sw.txt, PickedFromFacts.sw, Names.sw. Near SW-6762, SW-9399, SW-9359.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9417,
+      "title": "Show of a triple in a text writes (1, (\"a\", 2)) where eval writes (1, \"a\", 2); Show.toSource leaves invisible characters as they are, though a failed test escapes them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Finding 7 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/ShowTuple.sw, ShowHidden.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9418,
+      "title": "Files.read refuses a pipe, so a tool can't be called as diff <(a) <(b) or read /dev/stdin: on purpose, and written nowhere",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low",
+        "state:needs-decision"
+      ],
+      "epic": "effects-native",
+      "body": "Finding 3 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/ReadPipe.sw. First say it in the guide and in the function's doc; whether to read pipes is Matt's to choose.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
