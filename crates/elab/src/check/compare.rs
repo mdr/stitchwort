@@ -594,19 +594,10 @@ pub(super) fn inferred_against(
     } else {
         compare_named(cx, term, &found, expected, Some(named))
     };
-    match compared {
-        Ok(term) => Ok(term),
-        Err(e) => {
-            crate::unavoidable::note_another_type(cx, expr, &found, expected);
-            if crate::undo::fatal(&e) {
-                return Err(e);
-            }
-            Err(match crate::picked_early::note(cx, expr, expected)? {
-                Some(note) => e.with_note(note),
-                None => e,
-            })
-        }
+    if compared.is_err() {
+        crate::unavoidable::note_another_type(cx, expr, &found, expected);
     }
+    compared
 }
 
 /// Whether `found` unifies with the expected type as written, `named`,

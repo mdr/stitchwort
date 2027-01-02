@@ -754,6 +754,13 @@ fn shown_only_retried<T>(
             let (third, third_found) = shown_only(cx, &rules, missed, true, steps, &again);
             let took = crate::known_arms::steps(cx.e).saturating_sub(total);
             (cx.e.decl.further).tried(at, third_found, took);
+            if third_found {
+                // What was tried for them before, in their written order, failed
+                // for that order only: they aren't what is wrong.
+                for rule in &rules[..=missed] {
+                    (cx.e.decl.further).tried(*rule, true, 0);
+                }
+            }
             match third {
                 Ok(Some(done)) => return Ok(done),
                 Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => return Err(e),
