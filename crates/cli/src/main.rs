@@ -9833,8 +9833,11 @@ fn evaluate_parts(
             (session.elab.infer_expr_type_only(&parsed)).map_err(|d| session.naming_goals(d))?;
         return Ok((expr.to_string(), session.elab.show(&ty)));
     }
-    let (value, ty) = (session.elab.eval_expr(&parsed)).map_err(|d| session.naming_goals(d))?;
-    Ok((value.to_string(), ty.to_string()))
+    let evaluated = (session.elab.evaluate_expr(&parsed)).map_err(|d| session.naming_goals(d))?;
+    if let Some(part) = &evaluated.uncomputed {
+        eprintln!("note: this isn't a whole value: `{part}` can't be computed further");
+    }
+    Ok((evaluated.value, evaluated.ty))
 }
 
 /// How the REPL shows a result: plain, or with colour.
