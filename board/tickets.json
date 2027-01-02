@@ -1,5 +1,5 @@
 {
-  "next": 9410,
+  "next": 9414,
   "tickets": [
     {
       "id": 47,
@@ -103323,7 +103323,7 @@
     {
       "id": 9379,
       "title": "rename-library leaves doc links in library files as they are, and is then refused for them (Std.Emit: eight W-DOC-LINK)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103331,15 +103331,17 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-9363's lane, 2 Jan 2027. Likely cause, from reading: the navigation index records doc links only for the program's own files.",
+      "body": "From SW-9363's lane, 2 Jan 2027. Likely cause, from reading: the navigation index records doc links only for the program's own files.\n\nA rename follows every doc link that the check reads, in library files too, also names under the renamed one. Plain rename had the same fault. rename-library takes several names in one run (1073 s, 3.0 GB for four) and edits the apps under docs/reviews. Model result (three tickets): Opus, worked, 110 min, of it 50 on runs that my caps stopped.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "365dfb98bb"
+      ]
     },
     {
       "id": 9380,
       "title": "Local definitions are looked up by shown name in check/apply.rs and interfaces.rs (helper_keys): only words messages, but a clash could give a wrong note",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103347,10 +103349,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9375, 2 Jan 2027; both are among the guard's 11 exceptions.",
+      "body": "From SW-9375, 2 Jan 2027; both are among the guard's 11 exceptions.\n\nBoth lookups go by key; the exceptions in scan_tests are gone, so the scan guards against the kind. The signature note was missing for the library's own local definitions.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "c9a0038675"
+      ]
     },
     {
       "id": 9381,
@@ -103599,7 +103603,7 @@
     {
       "id": 9395,
       "title": "List.memFilter, memMap and memAppend are one-way while memFlatMap, memFilterMap and memSortOn are ↔: the bare name is the ↔ for all, with Intro and Elim beside it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103607,10 +103611,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Seen in trial 22 (finding 5) and by SW-9390's lane, 2 Jan 2027. The orchestrator's call: a name should say which one gets. Renamed with stitchwort dev rename-library, once SW-9379 is mended.",
+      "body": "Seen in trial 22 (finding 5) and by SW-9390's lane, 2 Jan 2027. The orchestrator's call: a name should say which one gets. Renamed with stitchwort dev rename-library, once SW-9379 is mended.\n\nList.memFilter, memAppend, memMap and NonEmptyList.memFilter are ↔; the one-way ones are memFilterElim, memAppendElim, memMapIntro. 429 places renamed, every hash as it was. Left: SW-9412.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "57e34b977b",
+        "fb4b128871"
+      ]
     },
     {
       "id": 9396,
@@ -103844,6 +103851,70 @@
       ],
       "epic": "std-library",
       "body": "Left by SW-9400, 2 Jan 2027.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9410,
+      "title": "An argument given to a law that is now an ↔ gets only 'takes 0 arguments, but is given 1': say .forward, or name its Intro and Elim",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Left by SW-9395, 2 Jan 2027: E-NOT-A-FUNCTION on List.memFilter xs p found.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9411,
+      "title": "The docs of List.memFlatMap and memFilterMap say 'to rewrite with', but rewrite refuses an ↔",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Left by SW-9395, 2 Jan 2027. Check every ↔ law's doc for the same words.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9412,
+      "title": "Membership laws that are still one way under the bare name: List.memConcatMap, memTake, memDrop, memSlice, memZip, memPairs and others",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Left by SW-9395, 2 Jan 2027: also memRangeFrom (List and Int; the arithmetic solver names them), memPerm, memCombinations, memWithIndexFromLe, Text.memTextsOf, List.memRemoveFirst, Set.memPopMinRest, Set.memRemoveOfMem; NonEmptyList.memMapElim has no Intro or ↔. Those that hold one way only keep their name.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9413,
+      "title": "Trial 24: an ordinary program of a few hundred lines with proofs, written by a newcomer's route",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "After trials 22 and 23, 2 Jan 2027.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
