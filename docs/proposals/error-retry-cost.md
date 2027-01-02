@@ -2087,3 +2087,26 @@ the names are bound. An error that mentions none of them, in a term whose types 
 to fail" says it today only where the arm left nothing but its error. That is the place to start: what the three
 places left, and whether it can be compared as the error is. Leaving the second way out by the error's kind alone
 could refuse proofs that are accepted today.
+
+## 34. A wrong step below two pattern `let`s, in a proof about a parser (2 January 2027)
+
+SW-9398, from trial 23 (`docs/reviews/SW-9394-probes/`): a step that states a parser with a call inside an
+expression, `Lit (Number (-item().toInt))`, where the parser names it by a `let`. It took 75 to 79 s to refuse, and
+the error was told two lines above the mistake. The place is mended (`undo::keep_found_too`); the time isn't.
+
+Cut down to one file without the project: 199 M steps and 18 s to refuse, 0.41 M when the step is right. With no
+pattern `let` above it, it takes 5 s.
+
+- **The body is checked in 16 passes**, each of about 12 M steps: the first, settling, variables, further and the
+  last check, each of them doubled by those after it, and in half of them as plain code and then run.
+- **In each pass the step is checked many times.** In all: `propagate_failed` 364, `holes_by_arguments` 290,
+  `unfold_path` 32, `match_named` 16, `pure_first` 8. None rescues anything. In the trial's own file `unfold_path`
+  is 140, `match_named` 54 and `propagate_failed` over 1,000.
+- **Where the time goes**, by a sampling profile, each with what it calls: comparing types 47%, making the errors
+  of comparisons that fail 31% (of it their words 21%), and looking for another law to suggest 17%
+  (`sibling_law`, run for each failure at the same call). The last two are made for errors that nobody reads, as
+  another way is tried after each.
+
+**What could be done.** Making the words of an error only once it is told would take away about a third, and
+so would not bring this to 15 s. The rest is the number of passes, as in sections 32 and 33, and no one retry
+stands out. So nothing is built for it here.

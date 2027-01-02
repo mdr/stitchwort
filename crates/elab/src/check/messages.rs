@@ -669,7 +669,8 @@ impl<'e> Ctx<'e> {
         }
         let thunk = (form.is_none())
             .then(|| self.thunk_note(expected, found, (&expected_shown, &found_shown)))
-            .flatten();
+            .flatten()
+            .or_else(|| crate::call_grouping::note(self, expected, found));
         let alike = expected_shown == found_shown;
         let showing = |also| match &form {
             Some(form) => (
@@ -2376,7 +2377,10 @@ fn sides_not_equal(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
         .then(|| cx.thunk_note(a, b, (&side_a, &side_b)))
     {
         Some(Some(note)) => error.with_note(note),
-        _ => error,
+        _ => match crate::call_grouping::note(cx, a, b) {
+            Some(note) => error.with_note(note),
+            None => error,
+        },
     };
     let error = error.with_generic_note(
         "`byComputing` proves `a = b` only when both sides compute to the same value",

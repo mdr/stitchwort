@@ -51,6 +51,9 @@ pub struct Options {
     /// How long comparing may take: then what was found so far is the answer,
     /// with a warning. `None`: until every declaration is compared.
     pub time: Option<std::time::Duration>,
+    /// Whether someone wrote the query, who may be told of another way to
+    /// write it. Not one that `doc` makes of the name it was given.
+    pub typed: bool,
 }
 
 impl Default for Options {
@@ -62,6 +65,7 @@ impl Default for Options {
             limit: 10,
             within: Vec::new(),
             time: None,
+            typed: true,
         }
     }
 }
@@ -1435,7 +1439,8 @@ impl Session {
         let tier = pattern.then_some(found.tier);
         // A dotted name on its own is searched as one a type mentions: if
         // none does, the reader may have meant a name to look for.
-        if found.hits.is_empty()
+        if options.typed
+            && found.hits.is_empty()
             && let [name] = &query.mentions[..]
             && query.names.is_empty()
             && !pattern

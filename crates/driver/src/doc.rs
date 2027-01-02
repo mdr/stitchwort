@@ -1421,6 +1421,7 @@ impl Session {
             },
             limit: usize::MAX,
             within: within.to_vec(),
+            typed: false,
             ..Options::default()
         };
         let (query, report) = match self.search(path, &options, scope) {
