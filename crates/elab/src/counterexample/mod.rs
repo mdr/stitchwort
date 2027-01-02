@@ -49,7 +49,9 @@ use stitchwort_core::ProofMark;
 
 use crate::check::quote_internal;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{apply, eval, expand_step, force, quote_at_most};
+use stitchwort_core::value::{
+    apply, eval, expand_step, force, quote_or_proofs_as_written_at_most, surely_too_large,
+};
 use stitchwort_core::{
     BigUint, DataId, DefId, Icit, Limits, Name, ResourceError, Sort, Term, Value,
 };
@@ -176,7 +178,7 @@ pub const STATEMENT_STEPS: u64 = 5_000_000;
 /// ([`stitchwort_core::budget::READ_WORDS`]).
 fn statement_part(cx: &Ctx, value: &Value) -> Result<Term, String> {
     let g = &cx.g();
-    let read = || quote_at_most(g, cx.level(), value, STATEMENT_NODES);
+    let read = || quote_or_proofs_as_written_at_most(g, cx.level(), value, STATEMENT_NODES);
     let words = stitchwort_core::budget::read_words();
     match g.machine.budget.limited_words(words, read) {
         Ok(Some(Some(term))) => Ok(term),
@@ -1453,6 +1455,28 @@ impl Elaborator {
             stitchwort_core::pretty::term_for_message_in(g, self, &names, &reduced)
         };
         let mut ty = force(g, g.def(def).ty_value().clone()).map_err(|e| e.to_string())?;
+        // An equation with nothing before it, one side of which is certain to be
+        // too large to read back in [`statement_part`], is read with its calls
+        // kept: a long proof in a value is then written as a field of the call
+        // that the value is of (SW-9408). No other statement is, since a search
+        // takes longer so.
+        let large = match &ty {
+            Value::Eq(_, a, b) => {
+                let large = |side: &Value| {
+                    let side = force(g, side.clone())?;
+                    Ok(surely_too_large(g, &side, STATEMENT_NODES))
+                };
+                let sides = large(a).and_then(|a| Ok(a || large(b)?));
+                sides.map_err(|e: ResourceError| e.to_string())?
+            }
+            _ => false,
+        };
+        let _glued = crate::state::ScopedCell::set(&g.machine.glue, large || g.machine.glue.get());
+        if large {
+            ty = crate::kernel::def_ty(g, def)
+                .and_then(|ty| force(g, ty))
+                .map_err(|e| e.to_string())?;
+        }
         let mut position = 0;
         while let Value::Pi(x, icit, dom, cod, _) = ty.clone() {
             // Past the binders written is what `Effect.Always` computes to.
