@@ -1,5 +1,5 @@
 {
-  "next": 9405,
+  "next": 9407,
   "tickets": [
     {
       "id": 47,
@@ -103355,7 +103355,7 @@
     {
       "id": 9381,
       "title": "known_arms.rs compares Ctx::fn_depth, which only a lint reads: it keeps known failures of a wrong proof apart for nothing",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103371,7 +103371,7 @@
     {
       "id": 9382,
       "title": "A wrong recursive theorem keeps no known failures at all (modes gives None), so every way checks it again: up to 94 % of searchDistinct's steps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103631,7 +103631,7 @@
     {
       "id": 9397,
       "title": "cases stops in a small finite split that it has the facts for: an equation between records leaves the goal with a variable that is known",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103639,15 +103639,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Finding 6 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; cases-loses-a-split.sw: by hand two arms and cases in each. Near SW-1264.",
+      "body": "Finding 6 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; cases-loses-a-split.sw: by hand two arms and cases in each. Near SW-1264.\n\nWhere a case would be left open, the equation of an earlier split (slot.kind = Numbers) replaces the variable it names: no retry, 0.2 % fewer steps over 130 examples. One accepted proof's hashes moved (cases-reads-whole). Model result (three tickets): Opus, worked, 63 min (est. 90).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "16b341f095"
+      ]
     },
     {
       "id": 9398,
       "title": "One wrong step in a parser proof takes 75 to 79 s to refuse, and the message blames the line before it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103655,15 +103657,17 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Finding 4 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; slow-refusal.sw.txt, in the project docs/reviews/SW-9394-tiny only. A wrong proof that waits for minutes counts as a bug.",
+      "body": "Finding 4 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; slow-refusal.sw.txt, in the project docs/reviews/SW-9394-tiny only. A wrong proof that waits for minutes counts as a bug.\n\nThe message is mended: an error found further on stays told when a third way stops early (three places in undo.rs). The time isn't: 16 passes of 12 M steps; SW-9405 for the third of it that is wording and search.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "4386c8cea1"
+      ]
     },
     {
       "id": 9399,
       "title": "Messages of trial 23: a call written inline and the same named by a let differ and nothing says so; a variable named at inside rewrite; run or check on a file of the current project says there's no namespace; doc warns about a search nobody made; fmt of a long or-pattern",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103671,10 +103675,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Findings 5, 7, 8 and 9 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; inline-call-differs.sw, at-as-a-name.sw.",
+      "body": "Findings 5, 7, 8 and 9 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; inline-call-differs.sw, at-as-a-name.sw.\n\nNotes for a call inside an expression against the same call named first, and for at after the last of several rules; E-FILE-MODE with the command to write for a project's file; no warning of a search from doc. The | of a long or-pattern stays at the line ends: one that starts a line starts an arm.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "750d7b7e37"
+      ]
     },
     {
       "id": 9400,
@@ -103752,6 +103758,38 @@
       ],
       "epic": "editor-playground",
       "body": "Left by SW-9385, 2 Jan 2027 (Elaborator::evaluate_expr gives it).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9405,
+      "title": "A wrong proof: an error is worded, and another law searched for, each time a comparison fails, though most are never told: about a third of the steps of trial 23's slow refusal (79 s)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-9398, 2 Jan 2027: docs/proposals/error-retry-cost.md section 34. 199 M steps in the one-file version: wording 21 %, search for another law 17 %. Word and search only once the error is going to be told.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9406,
+      "title": "body_reads_tests::bare_body_reads_are_pinned fails in main since SW-9317: unrun.rs reads a body and the pin doesn't list it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-9397's lane, 2 Jan 2027. The short check before a merge didn't run it: it does from now on.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
