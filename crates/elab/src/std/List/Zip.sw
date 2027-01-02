@@ -715,6 +715,17 @@ theorem List.appendCancel ∀ (a c b d: List x) (joined: a ++ b = c ++ d) (lengt
         List.appendCancel ps qs b d (Eq.cong (list => List.drop list 1) joined) (Eq.cong (n => n - 1) lengths)
       (List.consEqOfEq p q ps qs headSame restSame, tailSame)
 
+--| Lists that are equal after the same front are equal.
+theorem List.appendCancelLeft ∀ (front xs ys: List a) (same: front ++ xs = front ++ ys): xs = ys := match front with
+  | [] => same
+  | [x, ..rest] => List.appendCancelLeft rest xs ys (List.consInjective x _ _ same)
+
+--| Lists that are equal before the same end are equal.
+theorem List.appendCancelRight ∀ (xs ys end: List a) (same: xs ++ end = ys ++ end): xs = ys :=
+  let lengths: xs.length + end.length = ys.length + end.length :=
+    rewrite <- List.lengthAppend xs end, <- List.lengthAppend ys end, same
+  (List.appendCancel xs ys end end same arithmetic).left
+
 --| The head of a join with a non-empty front is the front's head.
 theorem List.headAppend ∀ (front back: List a) (filled: front ≠ []): (front ++ back).head = front.head :=
   match front, filled with

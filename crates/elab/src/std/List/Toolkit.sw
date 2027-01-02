@@ -1548,6 +1548,17 @@ theorem List.foldLeftKeepsMem ∀ [q: b → Prop] (f: b → a → b) (xs: List a
         (acc x later => keeps acc x (Inr later))
         (keeps z y (Inl byComputing) start)
 
+--| A fold that every element leaves where it started gives the start back.
+--| For a value that the fold keeps rather than returns unchanged, use
+--| [`List.foldLeftKeeps`].
+theorem List.foldLeftFixed ∀ (f: b → a → b) (start: b) (xs: List a)
+    (stays: ∀ (x ∈ xs) => f start x = start):
+    xs.foldLeft start f = start :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite stays x (Inl byComputing) then List.foldLeftFixed f start rest (y later => stays y (Inr later))
+
 --| A fold that gives its first component back unchanged each step is the fold
 --| without it: if `stepTrail` carries `first` along and does what `stepCopy`
 --| does to the rest, then folding `stepTrail` from `(first, found, unbounded)`

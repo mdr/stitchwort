@@ -1018,7 +1018,7 @@ pub struct Hit {
 
 /// A hit's sort key: see [`Hit::key`].
 pub type Key = (
-    (bool, bool),
+    (bool, bool, bool),
     Relation,
     Place,
     usize,
@@ -1033,12 +1033,13 @@ pub type Key = (
 );
 
 impl Hit {
-    /// The ranking (draft 3 §5.1, S1a): whether the candidate absorbed the
-    /// pattern whole (last, whatever its relation: an instance match that
-    /// absorbs is as good as none, D3765, SW-6474), whether it is
-    /// machinery nobody asked for ([`Hit::aside`]), then the relation,
-    /// where it matched (a left and a
-    /// right side alike), fewer abilities taken by the pattern's open rows
+    /// The ranking (draft 3 §5.1, S1a): whether it belongs to the library's
+    /// own tests, which come after everything written for use; whether the
+    /// candidate absorbed the pattern whole (last, whatever its relation: an
+    /// instance match that absorbs is as good as none, D3765, SW-6474),
+    /// whether it is machinery nobody asked for ([`Hit::aside`]), then the
+    /// relation, where it matched (a left and a right side alike), fewer
+    /// abilities taken by the pattern's open rows
     /// (docs/proposals/search-open-abilities.md), a declaration before a
     /// conjunct of one (SW-993),
     /// a written theorem before a generated equation (`f.eqK`,
@@ -1051,8 +1052,10 @@ impl Hit {
             Place::Right => Place::Left,
             p => p,
         };
+        let path = self.item.path(g);
+        let library_test = path.starts_with("Std.") && path.split('.').any(|part| part == "Tests");
         (
-            (self.absorbs, self.aside),
+            (library_test, self.absorbs, self.aside),
             self.relation,
             place,
             self.abilities,
@@ -1064,8 +1067,8 @@ impl Hit {
             self.size,
             self.open,
             match self.item.part() {
-                Some(part) => format!("{} {}", self.item.path(g), part.name(g)),
-                None => self.item.path(g),
+                Some(part) => format!("{path} {}", part.name(g)),
+                None => path,
             },
         )
     }

@@ -279,24 +279,15 @@ def allLinks: List Html → List Linked
 
 def Found.link (found: Found): Linked := { address = found.id.map (id => "#" ++ id), text = found.text }
 
-theorem sameCharacters ∀ (first second: Text) (same: first.toList = second.toList): first = second := calc first
-  _ = Text.fromList first.toList := (Text.fromToList first).flipped
-  _ = Text.fromList second.toList := rewrite same
-  _ = second := Text.fromToList second
-
-theorem appendNothing ∀ (text: Text): text ++ "" = text := sameCharacters _ _ (List.appendNil text.toList)
-
-theorem concatCons ∀ (first: Text) (rest: List Text): Text.concat [first, ..rest] = first ++ Text.concat rest :=
-  sameCharacters _ _ (rewrite Text.concatToList [first, ..rest], Text.concatToList rest)
-
 theorem wordsOfInline ∀ (part: Inline): part.html.words = part.shown := match part with
   | Plain _ => byComputing
-  | Emphasis text | Snippet text | Link text _ => appendNothing text
+  | Emphasis text | Snippet text | Link text _ => Text.appendEmpty text
 
 theorem wordsOfParts ∀ (parts: List Inline): Html.allWords (parts.map Inline.html) = Text.concat (parts.map .shown) :=
   match parts with
     | [] => byComputing
-    | [first, ..rest] => rewrite concatCons first.shown (rest.map .shown), <- wordsOfInline first, <- wordsOfParts rest
+    | [first, ..rest] =>
+      rewrite Text.concatCons first.shown (rest.map .shown), <- wordsOfInline first, <- wordsOfParts rest
 
 theorem noHeadingsInLine ∀ (parts: List Inline): allHeadings (parts.map Inline.html) = [] := match parts with
   | [] => byComputing
@@ -352,18 +343,10 @@ theorem linksOfEntries ∀ (entries: List Entry):
       = entries.map (entry => { address = Some ("#" ++ entry.id), text = entry.text }) :=
   match entries with
     | [] => byComputing
-    | [entry, ..rest] => rewrite appendNothing entry.text, linksOfEntries rest
+    | [entry, ..rest] => rewrite Text.appendEmpty entry.text, linksOfEntries rest
 
 theorem sectionIdsDiffer ∀ (first second: Nat) (same: sectionId first = sectionId second): first = second :=
-  let digits: Some first.toText = Some second.toText := calc Some first.toText
-    _ = (sectionId first).stripPrefix "section-" := (Text.stripPrefixAppend "section-" first.toText).flipped
-    _ = (sectionId second).stripPrefix "section-" := rewrite same
-    _ = Some second.toText := Text.stripPrefixAppend "section-" second.toText
-  let numbers: Some first = Some second := calc Some first
-    _ = first.toText.toNat := (Text.toNatToText first).flipped
-    _ = second.toText.toNat := rewrite Option.someInjective digits
-    _ = Some second := Text.toNatToText second
-  Option.someInjective numbers
+  Nat.toTextInjective first second (Text.appendCancelLeft "section-" _ _ same)
 
 theorem entryIsNumbered ∀ (blocks: List Block) (next: Nat) (id: Text)
     (isThere: id ∈ (entriesFrom next blocks).map .id):
@@ -628,12 +611,7 @@ theorem filesDiffer ∀ (notes: List Note) (clean: check notes = []): ((build no
     List.distinctCons "index.html" _ notIndex (List.distinctMap _ apart pageFile sameFileSameName)
 
 theorem sameFileSameName ∀ (first second: Text) (same: pageFile first = pageFile second): first = second :=
-  let names: Some first = Some second := calc Some first
-    _ = (pageFile first).stripSuffix ".html" :=
-      ((Text.stripSuffixSome (pageFile first) ".html" first).backward byComputing).flipped
-    _ = (pageFile second).stripSuffix ".html" := rewrite same
-    _ = Some second := (Text.stripSuffixSome (pageFile second) ".html" second).backward byComputing
-  Option.someInjective names
+  Text.appendCancelRight first second ".html" same
 
 -- (e) Nothing is lost.
 
@@ -722,10 +700,7 @@ theorem wordsAppend ∀ (first second: List Html):
     Html.allWords (first ++ second) = Html.allWords first ++ Html.allWords second :=
   match first with
     | [] => byComputing
-    | [html, ..rest] => rewrite wordsAppend rest second, textAppendAssoc html.words (Html.allWords rest) _
-
-theorem textAppendAssoc ∀ (first second third: Text): (first ++ second) ++ third = first ++ (second ++ third) :=
-  sameCharacters _ _ (List.appendAssoc first.toList second.toList third.toList)
+    | [html, ..rest] => rewrite wordsAppend rest second, Text.appendAssoc html.words (Html.allWords rest) _
 
 theorem linesAreShown ∀ (lines: List Line): Html.allWords (linesHtml lines) = (lines.map .shown).joinWith "\n" :=
   match lines with
