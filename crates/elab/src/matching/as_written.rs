@@ -543,10 +543,12 @@ pub(super) fn computed(
 
 /// [`computed`] where that is too large, or finds nothing: of the goal and
 /// the hypotheses as they are written, with the calls on the path to a
-/// scrutinee opened if none is shown. The hash of the very value that is split
-/// is such a goal (SW-8568): no part of what it computes to can be left out, and
-/// it needn't be computed. A copy may be missed, which a case that needs it is
-/// left open for.
+/// scrutinee opened if the goal shows none: one shown in a hypothesis alone
+/// (`h: s.free`, with `s.free` tested inside the goal's `s.line`) would leave
+/// the cases the goal as it was, still to be split on it (SW-9466). The hash of
+/// the very value that is split is such a goal (SW-8568): no part of what it
+/// computes to can be left out, and it needn't be computed. A copy may be
+/// missed, which a case that needs it is left open for.
 ///
 /// Another goal for the cases, so only where the definition fails without
 /// ([`crate::further::Checks::allowed_alone`]).
@@ -571,8 +573,13 @@ pub(super) fn opened(
         })?;
         if let Some(Ok(mut written)) = tried {
             written.outcome = Outcome::Unconfirmed;
-            found = Some(written);
-            break;
+            let in_goal = written.in_goal(base);
+            if in_goal || found.is_none() {
+                found = Some(written);
+            }
+            if in_goal {
+                break;
+            }
         }
     }
     let took = cx.g().machine.budget.total_work() - before;

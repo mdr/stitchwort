@@ -163,6 +163,23 @@ fn trace_resource() -> bool {
     *TRACE.get_or_init(|| std::env::var("STITCHWORT_TRACE_RESOURCE").is_ok_and(|v| v == "1"))
 }
 
+/// Says, when `STITCHWORT_TRACE_RESOURCE=1`, where a budget first ran out: an
+/// error that is dropped there (`.ok()`) is told only by a later step, whose
+/// error says nothing of it (SW-9456).
+#[cold]
+#[inline(never)]
+fn trace_first(what: &str, budget: &Budget) {
+    if trace_resource() {
+        let declaration = with_current_declaration(|name| name.unwrap_or("?").to_owned());
+        eprintln!(
+            "STITCHWORT_TRACE_RESOURCE: {what}, after {} of {} steps, in {declaration}\n{}",
+            budget.work.get(),
+            budget.limit.get(),
+            std::backtrace::Backtrace::force_capture()
+        );
+    }
+}
+
 /// The node count `STITCHWORT_BIG_READBACK` reports read-backs over, if it is
 /// set: read once, so that an unset variable costs one relaxed load.
 fn big_readback() -> Option<u64> {
@@ -633,6 +650,13 @@ pub struct Budget {
     work: Cell<u64>,
     /// Steps taken by operations that have ended, for [`Budget::total_work`].
     finished_work: Cell<u64>,
+    /// Where a [`Budget::guess`] ran out since the innermost way with a limit
+    /// of its own began, and the limit there was: that way still counts as run
+    /// out if it fails ([`Budget::limited`], [`Budget::tentative`]).
+    guess_ran_out: Cell<Option<(ResourceError, u64)>>,
+    /// Whether what runs is an [`Budget::attempt`], whose running out is its
+    /// answer, so that a guess in it gives nothing back.
+    attempting: Cell<bool>,
     /// Those of [`Budget::total_work`] taken [aside](Budget::aside).
     aside_work: Cell<u64>,
     /// Calls to [`Budget::nesting`], ever: see [`Budget::total_visits`].
@@ -728,6 +752,8 @@ impl Default for Budget {
         Budget {
             work: Cell::new(0),
             finished_work: Cell::new(0),
+            guess_ran_out: Cell::new(None),
+            attempting: Cell::new(false),
             aside_work: Cell::new(0),
             visits: Cell::new(0),
             work_limit: Cell::new(u64::MAX),
@@ -858,6 +884,8 @@ pub struct Saved {
     limits: Option<Limits>,
     exhausted: Option<ResourceError>,
     out_of_stack: bool,
+    guess_ran_out: Option<(ResourceError, u64)>,
+    attempting: bool,
 }
 
 /// A type that owns a [`Budget`] and knows what limits its own work runs with.
@@ -1016,6 +1044,7 @@ impl Budget {
     pub fn attempt(&self, limits: Limits) -> Operation<'_> {
         let floor = self.stack_floor.get();
         let saved = self.start(limits);
+        self.attempting.set(true);
         if floor != 0 {
             self.stack_floor.set(floor);
         }
@@ -1182,6 +1211,7 @@ impl Budget {
     pub fn start_attempt(&self, limits: Limits) -> Saved {
         let floor = self.stack_floor.get();
         let saved = self.start(limits);
+        self.attempting.set(true);
         if floor != 0 {
             self.stack_floor.set(floor);
         }
@@ -1256,6 +1286,8 @@ impl Budget {
             limits: self.limits.replace(Some(limits)),
             exhausted: self.exhausted.replace(None),
             out_of_stack: self.out_of_stack.replace(false),
+            guess_ran_out: self.guess_ran_out.take(),
+            attempting: self.attempting.replace(false),
         };
         self.entered.set(usize::MAX);
         self.entered_user.set(usize::MAX);
@@ -1333,6 +1365,8 @@ impl Budget {
         self.frame_limit.set(saved.frame_limit);
         self.limits.set(saved.limits);
         self.out_of_stack.set(saved.out_of_stack);
+        self.guess_ran_out.set(saved.guess_ran_out);
+        self.attempting.set(saved.attempting);
         let exhausted = if self.cancelled.get() {
             Some(ResourceError::Cancelled)
         } else {
@@ -1557,6 +1591,8 @@ impl Budget {
         self.limits.set(None);
         self.exhausted.set(None);
         self.out_of_stack.set(false);
+        self.guess_ran_out.set(None);
+        self.attempting.set(false);
         self.cancelled.set(false);
         self.arm();
     }
@@ -1608,13 +1644,26 @@ impl Budget {
         let cap = before.saturating_add(*remaining).min(outer);
         self.limit.set(cap);
         self.arm();
+        let guesses = self.guess_ran_out.take();
         let result = f();
+        let guess_ran_out = self.guess_ran_out_within(guesses, cap < outer, |(out, limit)| {
+            out == ResourceError::Work && limit == cap
+        });
         let used = self.work.get().saturating_sub(before);
         *remaining = remaining.saturating_sub(used);
         if cap < outer && self.exhausted.get() == Some(ResourceError::Work) && self.work.get() > cap
         {
             self.exhausted.set(None);
             self.ran_out_in.set(None);
+            self.limit.set(outer);
+            self.arm();
+            *remaining = 0;
+            return Ok(None);
+        }
+        // A guess ran out of these steps and was given some back. They were
+        // for finishing: a failure after that is still this running out, which
+        // the caller may have another way for.
+        if guess_ran_out && result.is_err() && self.exhausted.get().is_none() {
             self.limit.set(outer);
             self.arm();
             *remaining = 0;
@@ -1641,8 +1690,13 @@ impl Budget {
         }
         let outer = self.limit.get();
         let around = self.tightened.replace(None);
+        let guesses = self.guess_ran_out.take();
         let result = f();
-        let Some(cap) = self.tightened.replace(around) else {
+        let cap = self.tightened.replace(around);
+        let guess_ran_out = self.guess_ran_out_within(guesses, cap.is_some(), |(out, limit)| {
+            out == ResourceError::Depth || Some(limit) == cap
+        });
+        let Some(cap) = cap else {
             return result.map(Some);
         };
         let ran_out = match self.exhausted.get() {
@@ -1652,6 +1706,8 @@ impl Budget {
                 cap < outer && self.limit.get() == cap && self.work.get() > cap
             }
             Some(ResourceError::Depth) => true,
+            // As in [`Budget::limited`].
+            None => guess_ran_out && result.is_err(),
             _ => false,
         };
         self.limit.set(outer);
@@ -1665,6 +1721,91 @@ impl Budget {
             true => Ok(None),
             false => result.map(Some),
         }
+    }
+
+    /// Runs `f` as a guess: something evaluated only to be shown, or to choose
+    /// the better way, that the caller does without where it fails. Dropping the
+    /// error alone isn't enough, since the operation stays run out
+    /// ([`Budget::step`]), and the next step, which may be an innocent one,
+    /// fails in its place (SW-9443, SW-9456). Here it goes on instead.
+    ///
+    /// The error ends here, which is why this gives an `Option`. If it were
+    /// passed on with what ran out given back, no caller could tell any more
+    /// that it was its own limit that was reached: a try of `cases` would end
+    /// the whole proof where it should end that try.
+    ///
+    /// The steps `f` takes are the operation's, and nothing changes where `f`
+    /// runs out of nothing. Where it ran out of steps, half of what there was
+    /// before `f` is given back: however many guesses fail, all take at most
+    /// twice what the operation may. A way with a limit of its own
+    /// ([`Budget::limited`], [`Budget::tentative`]) in which that happened still
+    /// counts as run out if it fails, and nothing is given back in an
+    /// [`Budget::attempt`], whose running out is its answer. Running out of
+    /// stack, the deadline and a cancellation stay: those are the operation's.
+    pub fn guess<T, E>(&self, f: impl FnOnce() -> std::result::Result<T, E>) -> Option<T> {
+        self.guess_shown(|| f().ok())
+    }
+
+    /// [`Budget::guess`] for a printer, which shows `…` for what it can't read
+    /// and has no error to give. Not for an `f` whose result says that it failed.
+    pub(crate) fn guess_shown<T>(&self, f: impl FnOnce() -> T) -> T {
+        if self.exhausted.get().is_some() || self.attempting.get() {
+            return f();
+        }
+        let before = self.work.get();
+        let ran_out_in = self.ran_out_in.get();
+        let too_large = self.too_large.get();
+        let deepest = self.deepest.borrow().clone();
+        let result = f();
+        let Some(out @ (ResourceError::Work | ResourceError::Depth)) = self.exhausted.get() else {
+            return result;
+        };
+        // The words that a caller further out allows are its own to take back
+        // ([`Budget::limited_words`]).
+        if self.out_of_stack.get() || self.read_words_out.get() {
+            return result;
+        }
+        let (work, limit) = (self.work.get(), self.limit.get());
+        if work > limit {
+            let kept = limit - limit.saturating_sub(before) / 2;
+            self.work.set(kept);
+            (self.finished_work).set(self.finished_work.get().saturating_add(work - kept));
+        }
+        // Steps before depth: `limited` asks only for those.
+        if out == ResourceError::Work || self.guess_ran_out.get().is_none() {
+            self.guess_ran_out.set(Some((out, limit)));
+        }
+        self.exhausted.set(None);
+        self.ran_out_in.set(ran_out_in);
+        self.too_large.set(too_large);
+        self.set_deepest(deepest);
+        self.arm();
+        let what = match out {
+            ResourceError::Work => "steps",
+            _ => "depth",
+        };
+        trace_first(
+            &format!("a guess had run out ({what}), and the operation goes on"),
+            self,
+        );
+        result
+    }
+
+    /// At the end of a way with a limit of its own, if `limited`: whether a
+    /// guess in it ran out of what is the way's own (`owns`). What is further
+    /// out's is noted for it, beside the guesses `before` the way.
+    fn guess_ran_out_within(
+        &self,
+        before: Option<(ResourceError, u64)>,
+        limited: bool,
+        owns: impl FnOnce((ResourceError, u64)) -> bool,
+    ) -> bool {
+        let within = self.guess_ran_out.get();
+        let own = limited && within.is_some_and(owns);
+        let passed_on = if own { None } else { within };
+        let steps = |(out, _): &(ResourceError, u64)| *out == ResourceError::Work;
+        (self.guess_ran_out).set(before.filter(steps).or(passed_on).or(before));
+        own
     }
 
     /// Allows the [`Budget::tentative`] around this at most `steps` more
@@ -1821,6 +1962,7 @@ impl Budget {
         }
         self.read_words_out.set(true);
         self.note_ran_out();
+        trace_first("first ran out (words of big numbers)", self);
         self.exhausted.set(Some(ResourceError::Work));
         self.work_limit.set(0);
         ResourceError::Work
@@ -2103,6 +2245,9 @@ impl Budget {
     #[cold]
     pub fn too_much_pending(&self) -> ResourceError {
         self.note_ran_out();
+        if self.exhausted.get().is_none() {
+            trace_first("first ran out (frames)", self);
+        }
         let e = self.exhausted.get().unwrap_or(ResourceError::Depth);
         self.exhausted.set(Some(e));
         self.work_limit.set(0);
@@ -2144,6 +2289,9 @@ impl Budget {
     /// to report: the first one, if the operation had already run out.
     #[cold]
     pub fn too_deep(&self, pass: &'static str) -> ResourceError {
+        if self.exhausted.get().is_none() {
+            trace_first(&format!("first ran out (nesting, {pass})"), self);
+        }
         let e = self.exhausted.get().unwrap_or(ResourceError::Nesting(pass));
         self.exhausted.set(Some(e));
         self.work_limit.set(0);
@@ -2155,8 +2303,10 @@ impl Budget {
         self.note_ran_out();
         let e = self.exhausted.get().unwrap_or_else(|| {
             if work > self.limit.get() {
+                trace_first("first ran out (steps)", self);
                 ResourceError::Work
             } else {
+                trace_first("first ran out (stack)", self);
                 self.out_of_stack.set(true);
                 ResourceError::Depth
             }
@@ -2198,6 +2348,110 @@ mod tests {
         assert_eq!(take(100), Ok(()));
         assert_eq!(budget.tentative(|| take(1000)), Err(ResourceError::Work));
         assert_eq!(budget.exhausted(), Some(ResourceError::Work));
+    }
+
+    /// What a guess ran out of is given back, with half of the steps there
+    /// were, and the notes of it are gone; running out of stack isn't, nor what
+    /// had run out before. However many guesses fail, they end (SW-9456).
+    #[test]
+    fn a_guess_that_runs_out_is_given_back() {
+        let budget = Budget::default();
+        let limits = Limits {
+            work: 1000,
+            frames: 10,
+            ..Limits::default()
+        };
+        let take = |steps: u64| (0..steps).try_for_each(|_| budget.step());
+        {
+            let _op = budget.operation(limits);
+            assert_eq!(budget.guess(|| take(100)), Some(()));
+            assert_eq!(budget.work_left(), 900);
+            // Dropping the error alone leaves the operation run out.
+            assert_eq!(budget.frames(11).ok(), None);
+            assert_eq!(budget.step(), Err(ResourceError::Depth));
+        }
+        {
+            let _op = budget.operation(limits);
+            budget.enter_definition(7, false);
+            assert_eq!(budget.guess(|| budget.frames(11)), None);
+            assert_eq!((budget.take_ran_out_in(), take(100)), (None, Ok(())));
+            let total = budget.total_work();
+            assert_eq!(budget.guess(|| take(5000)), None);
+            assert_eq!(budget.total_work() - total, 901);
+            assert_eq!((budget.exhausted(), budget.work_left()), (None, 450));
+            let mut guesses = 0;
+            while take(1).is_ok() {
+                budget.guess(|| take(5000));
+                guesses += 1;
+            }
+            assert!(guesses < 10);
+            assert!(budget.total_work() - total < 2000);
+            assert_eq!(budget.guess(|| take(1)), None);
+            assert_eq!(budget.exhausted(), Some(ResourceError::Work));
+        }
+        let _op = budget.operation(Limits { stack: 0, ..limits });
+        assert_eq!(budget.guess(|| nest(&budget, 64)), None);
+        assert!(budget.exhausted().is_some());
+    }
+
+    /// A way with a limit of its own in which a guess ran out may still
+    /// succeed, but where it fails it has run out, as without the guess: its
+    /// caller has another way for that, and none for the failure. An attempt's
+    /// running out stays its answer (SW-9456).
+    #[test]
+    fn a_way_whose_guess_ran_out_and_that_fails_has_run_out() {
+        let budget = Budget::default();
+        let limits = Limits {
+            work: 1000,
+            ..Limits::default()
+        };
+        let take = |steps: u64| (0..steps).try_for_each(|_| budget.step());
+        let failed = || Err::<(), _>(ResourceError::Nesting("test"));
+        let _op = budget.operation(limits);
+        let way = |left: &mut u64, end: &dyn Fn() -> Result<()>| {
+            budget.limited(left, || {
+                assert_eq!(budget.guess(|| take(500)), None);
+                end()
+            })
+        };
+        let mut left = 100;
+        assert_eq!(way(&mut left, &|| take(10)), Ok(Some(())));
+        assert_eq!(
+            (way(&mut 100, &failed), budget.exhausted()),
+            (Ok(None), None)
+        );
+        // One that ran out of nothing fails as it does.
+        assert!(budget.limited(&mut 100, failed).is_err());
+        // A way inside another: each has what ran out in it.
+        let outer = budget.limited(&mut 300, || {
+            assert_eq!(way(&mut 100, &failed), Ok(None));
+            failed()
+        });
+        assert!(outer.is_err());
+        let outer = budget.limited(&mut 100, || way(&mut 1000, &failed));
+        assert_eq!(outer, Ok(None));
+        // Also where a guess ran out of depth before.
+        let outer = budget.limited(&mut 100, || {
+            assert_eq!(
+                budget.guess(|| Err::<(), _>(budget.too_much_pending())),
+                None
+            );
+            way(&mut 1000, &failed)
+        });
+        assert_eq!(outer, Ok(None));
+        let tentative = budget.tentative(|| {
+            budget.tighten(50);
+            assert_eq!(budget.guess(|| take(500)), None);
+            failed()
+        });
+        assert_eq!((tentative, budget.exhausted()), (Ok(None), None));
+        {
+            let _attempt = budget.attempt(Limits { work: 10, ..limits });
+            assert_eq!(budget.guess(|| take(500)), None);
+            assert_eq!(budget.exhausted(), Some(ResourceError::Work));
+        }
+        assert_eq!(budget.guess(|| take(5000)), None);
+        assert_eq!(take(1), Ok(()));
     }
 
     /// Between operations, the guard stops where a session's operation

@@ -412,6 +412,10 @@ fn order_sides(cx: &Ctx, value: &Value) -> Option<(Value, Value)> {
 /// A proposition read as `a = b`, `a <= b`, `a < b` or `a ↔ b` (`Succ a <=
 /// b` is read as `a < b`).
 fn reading(cx: &Ctx, prop: &Value) -> Option<(Rel, Value, Value)> {
+    (cx.g().machine.budget).guess(|| reading_of(cx, prop).ok_or(()))
+}
+
+fn reading_of(cx: &Ctx, prop: &Value) -> Option<(Rel, Value, Value)> {
     let prop = force(&cx.g(), prop.clone()).ok()?;
     if let Some((x, y)) = order_sides(cx, &prop) {
         let (k, base) = stitchwort_core::native::view(&cx.g(), &x).ok()?;

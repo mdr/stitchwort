@@ -1135,7 +1135,7 @@ fn certain_if_of_failed(cx: &Ctx, signed: Option<Box<Signed>>, e: Diagnostic) ->
 #[cold]
 #[inline(never)]
 pub(crate) fn note_of_failed(e: &crate::Elaborator, ty: &Value, error: Diagnostic) -> Diagnostic {
-    match stitchwort_core::value::force(&e.ev(), ty.clone()).ok() {
+    match crate::guess::force(&e.ev(), ty) {
         Some(Value::Neutral(Head::Def(id), _)) if e.has_error(id) => {
             e.note_of_error_in(id);
             error.with_of_failed()
@@ -6697,10 +6697,8 @@ impl ChosenGoal {
         let Ok(applied) = applied.shift(&g, by, 0) else {
             return Ok(());
         };
-        let Ok(value) = cx.eval(&applied) else {
-            return Ok(());
-        };
-        let Ok(chosen) = quote_internal(&g, level, &value) else {
+        let read = || -> Result<Term> { Ok(quote_internal(&g, level, &cx.eval(&applied)?)?) };
+        let Some(chosen) = cx.guess(read) else {
             return Ok(());
         };
         let names = cx.shown_names(false);
