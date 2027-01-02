@@ -2276,12 +2276,52 @@ pub(crate) fn read_note(cx: &Ctx, expected: &Value, found: &Value) -> Result<Opt
     let Some(prop) = reached else {
         return Ok(None);
     };
-    Ok(Some(format!(
+    let note = format!(
         "this is the test fact `{}`, which reads as `{}`: add `.read` to use it as that",
         cx.show(found),
         cx.show(&prop)
-    )))
+    );
+    Ok(Some(match match_made_a_test(cx) {
+        Some(name) => format!(
+            "{note}. It is a test, a `Bool`, if it is from a `match` in `{name}` where an arm is \
+             `True`: with `Unit` there, the proposition that always holds, the `match` is a \
+             proposition"
+        ),
+        None => note,
+    }))
 }
+
+/// The nearest definition that is the type of something in scope and holds a
+/// `match` that is a `Bool` for an arm that is `True`: with `_ => True` beside
+/// `Until last => Fits last` the proposition of the other arm became its test
+/// (SW-9431).
+fn match_made_a_test(cx: &Ctx) -> Option<String> {
+    let g = cx.g();
+    let truth = g.env.registry().ctor(Builtin::True)?;
+    let is_true = |t: &Term| matches!(t, Term::Ctor(d, c, _) if (*d, *c) == truth);
+    let made = |t: &Term| {
+        let Term::Eq(_, test, holds) = t else {
+            return false;
+        };
+        let Term::Def(helper) = test.spine().0 else {
+            return false;
+        };
+        let helper = g.def(*helper);
+        is_true(holds)
+            && crate::lift::is_match(helper.path())
+            && (helper.body()).is_some_and(|body| body.subterms().any(|(t, _)| is_true(t)))
+    };
+    cx.types.iter().rev().take(NEAREST).find_map(|ty| {
+        let (Value::Call(f, ..) | Value::Neutral(Head::Def(f), _)) = ty else {
+            return None;
+        };
+        let def = g.def(*f);
+        (def.body()?.subterms().any(|(t, _)| made(t))).then(|| cx.e.relative_to_root(def.name()))
+    })
+}
+
+/// How many of the things in scope [`match_made_a_test`] looks at.
+const NEAREST: usize = 16;
 
 /// The head of a proposition and its arguments, for matching up the parts
 /// of two propositions with the same head: `And`'s two propositions, or a

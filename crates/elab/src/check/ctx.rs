@@ -1362,6 +1362,26 @@ impl<'e> Ctx<'e> {
         Ok(quote_or_written(&self.g(), self.level(), value)?.0)
     }
 
+    /// [`Ctx::quote_or_written`], with calls left as written from `steps` steps
+    /// on, unless computing them costs less: for a part of a proof that is
+    /// written several times and that the kernel reads each time. A date's text
+    /// computes to half a million nodes of calendar where it is one call
+    /// (SW-9431).
+    pub(crate) fn quote_within(&self, steps: u64, value: &Value) -> Result<Term> {
+        let g = self.g();
+        let budget = &g.machine.budget;
+        if let Some(term) = budget.limited_work(steps, || self.quote_or_written(value))? {
+            return Ok(term);
+        }
+        let computed = || quote_unfolded(&g, self.level(), value).map(Some);
+        Ok(stitchwort_core::value::quote_as_written_or(
+            &g,
+            self.level(),
+            value,
+            computed,
+        )?)
+    }
+
     /// [`Ctx::quote_unfolded`] for a note in a message, or `None` past
     /// [`UNFOLD_NODES`] nodes: `Parse.exactly 2^128 p` unfolds 2^128 levels
     /// deep, and a note does without a side that big (SW-2580). `None` too
