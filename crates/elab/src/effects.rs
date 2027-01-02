@@ -3377,14 +3377,14 @@ pub fn unpin_goal(cx: &Ctx, goal: &Value, level: usize) -> Result<()> {
     Ok(())
 }
 
-/// The type of `value`, bound by `let`, of type `ty`: when `value` is a
-/// lambda whose result is a computation in a row still unknown (its body
-/// only calls effect-polymorphic functions with pure callbacks), the row
-/// is the empty one, so the function is pure and its calls are plain
+/// `term` and its type `ty`, elaborated from `value`, bound by `let`: when
+/// `value` is a lambda whose result is a computation in a row still unknown
+/// (its body only calls effect-polymorphic functions with pure callbacks), the
+/// row is the empty one, so the function is pure and its calls are plain
 /// calls, as a definition's would be.
-fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
+fn settle_let_lambda(cx: &Ctx, value: &Expr, term: Term, ty: Value) -> Result<(Term, Value)> {
     if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) {
-        return Ok(ty);
+        return Ok((term, ty));
     }
     let g = cx.g();
     let mut level = cx.level();
@@ -3394,15 +3394,49 @@ fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
         level += 1;
     }
     let Some((row, _)) = comp_parts_at(cx, level, &rest)? else {
-        return Ok(ty);
+        return proving_plainly(cx, term, ty);
     };
     if !unknown_bare(cx, &row)? {
-        return Ok(ty);
+        return Ok((term, ty));
     }
     // The row is made outside the parameters, so it's settled where the
     // lambda stands.
     crate::rows::settling_empty(cx, || settle_empty_at(cx, level, &rest))?;
-    cx.eval(&cx.quote_folded(&ty)?)
+    proving_plainly(cx, term, cx.eval(&cx.quote_folded(&ty)?)?)
+}
+
+/// `lambda` and its type `ty`, whose row is known to be empty: an inferred
+/// lambda is annotated with its type as it was before, and where the result
+/// there is `CompIn ?e P`, with `P` a proposition, or not known yet and so
+/// perhaps one, it is annotated with `ty` as it is now, whose result is `P`.
+/// The two are equal, but `CompIn` takes a `Type`, so the kernel refuses the
+/// first (`Elaborator::proved_at_empty_row` is the same for a `match`'s goal).
+fn proving_plainly(cx: &Ctx, lambda: Term, ty: Value) -> Result<(Term, Value)> {
+    let g = cx.g();
+    let (Some(comp_in), Term::Ann(inner, written)) =
+        (g.env.registry().def(Builtin::CompIn), lambda.strip_loc())
+    else {
+        return Ok((lambda, ty));
+    };
+    let mut result = written.strip_loc();
+    while let Term::Pi(_, _, _, cod, _) = result {
+        result = cod.strip_loc();
+    }
+    if !matches!(result.spine().0, Term::Def(id) if *id == comp_in) {
+        return Ok((lambda, ty));
+    }
+    let mut level = cx.level();
+    let mut rest = force(&g, ty.clone())?;
+    while let Value::Pi(_, _, dom, cod, _) = rest {
+        rest = force(&g, cod.apply(&g, cx.var_at(level, &dom))?)?;
+        level += 1;
+    }
+    let unknown = matches!(rest, Value::Neutral(Head::Meta(_), _));
+    if !unknown && !crate::rewrite::is_proof_type(cx, &rest)? {
+        return Ok((lambda, ty));
+    }
+    let plain = Term::Ann(inner.clone(), Rc::new(cx.quote_folded(&ty)?));
+    Ok((plain, ty))
 }
 
 /// The rows not known yet before `value`, a `let`'s with no type written, if
@@ -7537,7 +7571,7 @@ fn let_value(
                 plainly_or_run_branches(cx, value, crate::Elaborator::settled_let, |cx, value| {
                     comp_infer(cx, value, row)
                 })?;
-            let ty = settle_let_lambda(cx, value, ty)?;
+            let (term, ty) = settle_let_lambda(cx, value, term, ty)?;
             if ran {
                 (term, ty, true)
             } else if let Some((c, ty)) = run_computed_call(cx, value, row, &term, &ty, "let")? {
@@ -11980,7 +12014,7 @@ fn let_binds(
                 Ok(found) => found,
                 Err(e) => return Err(let_value_failed(cx, before, looked, value, e)?),
             };
-            let ty = settle_let_lambda(cx, value, ty)?;
+            let (term, ty) = settle_let_lambda(cx, value, term, ty)?;
             let written = crate::dot::written_of(cx, &term)?;
             let ty_term = cx.quote_folded(&ty)?;
             (term, ty, ty_term, written)
