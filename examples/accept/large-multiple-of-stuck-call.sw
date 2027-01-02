@@ -10,6 +10,11 @@ theorem oneMore ∀ (xs: List Nat): 2.pow 64 * (xs.length + 1) = 2.pow 64 * xs.l
 
 theorem atLeastOnce ∀ (xs: List Nat): 2.pow 64 * (xs.length + 1) ≥ 2.pow 64 := arithmetic
 
+-- So do a sum and a product of variables.
+theorem ofASum ∀ (x y: Nat): 1000000 * (x + y) = 1000000 * x + 1000000 * y := arithmetic
+
+theorem ofAProduct ∀ (x y: Nat): 1000000 * (x * y) + 1 > 1000000 * (x * y) := arithmetic
+
 -- It is still the sum that it stands for.
 theorem threeTimes ∀ (xs: List Nat): 3 * xs.length = xs.length + (xs.length + xs.length) := byComputing
 

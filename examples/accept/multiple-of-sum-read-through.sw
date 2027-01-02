@@ -15,6 +15,20 @@ def isThree (n: Nat): Nat := match n with
   | 7 => 11
   | _ => 20
 
+-- As values on open terms, which the differential test computes with both
+-- evaluators.
+def firstOf (a n: Nat): Nat := 1 + 3 * (a * a + two 0) + n
+
+def secondOf (a n: Nat): Nat := n + 3 * (a * a + two 0)
+
+def nestedOf (a: Nat): Nat := 2 * (3 * (a * a + two 0))
+
+def matchedOf (a: Nat): Nat := isThree (1 + 4 * (a * a + two 0))
+
+def largeOf (a: Nat): Nat := 2.pow 64 * (a * a + two 0)
+
+def numberOf (a: Nat): Nat := 5 * two a
+
 theorem matched ∀ (a: Nat): isThree (1 + 4 * (a * a + two 0)) = 20 := byComputing
 
 theorem alone ∀ (a: Nat): 3 * (a * a + two 0) = 6 + 3 * (a * a) := byComputing

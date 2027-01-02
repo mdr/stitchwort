@@ -9,9 +9,17 @@ expression: output
    │                                                                                                   ─────┬────  
    │                                                                                                        ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
    │ 
-   │ Note 1: facts: `xs.length * 1000000 = r` (is)
+   │ Note 1: this statement is false; a counterexample:
+   │           xs = [0]
+   │           r = 1000000
+   │         `1000000 * xs.length = r` holds
+   │         `xs.length * 1000001 = r` is false at those values:
+   │           left:  1000001
+   │           right: 1000000
    │ 
-   │ Note 2: atoms: `xs.length`, `r`
+   │ Note 2: facts: `xs.length * 1000000 = r` (is)
    │ 
-   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): xs.length = 1, r = 1000000
+   │ Note 3: atoms: `xs.length`, `r`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): xs.length = 1, r = 1000000
 ───╯

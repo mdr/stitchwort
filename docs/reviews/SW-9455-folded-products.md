@@ -34,6 +34,14 @@ argument for stuck after `force` alone (gap G9), never found it. Reading `x` by
 rule E before keeping the product leaves nothing hidden, so G9 is as wide as it
 was: `1 + (a * a + two 0) + n = 3 + (a * a + n)` is refused before and after.
 
+### What was tried against it
+
+Random equalities of sums, products by 0 to 4, `decreasing` calls and stuck
+calls, each side a rewriting of the other, bare or under a `match`, a
+subtraction or a further sum. Of 3,750, the compiler before the change and
+after it refuse the same 33; a build that read `x` only in the walk, and not at
+evaluation, lost 10 of the first 750. Of 898 false ones, both refuse all.
+
 ## Who meets a folded product
 
 | Where | What it does |
@@ -70,9 +78,15 @@ was: `1 + (a * a + two 0) + n = 3 + (a * a + n)` is refused before and after.
    it did for a variable.
 4. **Hashes.** A proof that holds a computed type now has `k * xs.length` where
    it had a sum. In the library these are mostly `arithmetic` proofs about a
-   number times a call: in Set/Time, List/SortTime, Map/Raw, Bag/Time,
-   Text/Time, NonEmptyList/Time, Cost/Cost, Mod/Sum, Nat/Bits and Nat/Digits.
-   Which ones move was not measured.
+   number times a call. Of nine files with such proofs, the size of the terms
+   changed in Map/Raw, Mod/Sum, Bag/Time, Set/Time and Text/Time, by 5% at
+   most and always down, and not in Cost/Cost, List/SortTime, Nat/Digits and
+   NonEmptyList/Time. The hashes themselves were not compared, nor other files.
+
+## Now accepted besides
+
+`arithmetic` takes `1000000 * (x + y)` and `1000000 * (x * y)`, which
+docs/syntax.md listed as refused.
 
 ## Still refused
 
