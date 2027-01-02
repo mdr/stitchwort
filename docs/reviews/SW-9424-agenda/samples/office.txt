@@ -1,0 +1,8 @@
+# An office's week.
+Standup | 2027-01-04 | 555 to 570 | every 1 weeks on Mon Tue Wed Thu Fri | until 2027-12-31 | except 2027-03-26 2027-03-29
+Planning | 2027-01-04 | 560 to 660 | every 2 weeks on Mon
+Board meeting | 2027-01-01 | 600 to 720 | every 3 months on last Fri
+Pay day | 2027-01-31 | 0 to 0 | every 1 months on day 31 | 12 times
+Dentist | 2027-01-12 | 840 to 900
+Backup | 2027-01-02 | 1380 to 1440 | every 3 days
+Yoga | 2027-01-05 | 1020 to 1080 | every 1 weeks on Tue Thu
