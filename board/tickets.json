@@ -1,5 +1,5 @@
 {
-  "next": 9465,
+  "next": 9467,
   "tickets": [
     {
       "id": 47,
@@ -104310,7 +104310,7 @@
     {
       "id": 9434,
       "title": "Finding a decision procedure reads the whole proposition again for each it tries: 12 M steps for two dates' texts before cases takes the goal apart",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104318,7 +104318,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9427's lane, 2 Jan 2027 (cases-builds-a-huge-term.sw). Also: messages print a date's year computed, as a long if … / 153 ≤ 9 ….",
+      "body": "Found by SW-9427's lane, 2 Jan 2027 (cases-builds-a-huge-term.sw). Also: messages print a date's year computed, as a long if … / 153 ≤ 9 ….\n\nLooked at again on 2 Jan 2027: the statement checks in 0.3 s, one with five dates too. Nothing to do.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
@@ -104378,7 +104378,7 @@
     {
       "id": 9438,
       "title": "byDecision can't prove of a literal text that it holds no blank: Text.wordsJoin's premise for \"every\"",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104609,7 +104609,7 @@
     {
       "id": 9451,
       "title": "∃ (x ∈ xs) => P isn't decided, where ∀ (x ∈ xs) => P now is",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104627,7 +104627,7 @@
     {
       "id": 9452,
       "title": "if h: (∀ (n ∈ [1, 2]) => n < 3) is refused in a test: the numbers' type isn't settled yet",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104645,7 +104645,7 @@
     {
       "id": 9453,
       "title": "A remembered match arm that had drafted helpers may not be counted as such by an outer check (read in known_arms.rs, not reproduced)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104695,7 +104695,7 @@
     {
       "id": 9456,
       "title": "What is evaluated only to be shown, or as a guess, needs a budget of its own: .ok() doesn't undo running out, and a later step fails instead",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104703,15 +104703,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9443's lane, 2 Jan 2027. Find the places; a trace line where the budget first runs out would have saved 15 minutes.",
+      "body": "From SW-9443's lane, 2 Jan 2027. Find the places; a trace line where the budget first runs out would have saved 15 minutes.\n\nBudget::guess gives back what a dropped failure used up (half the steps there were), used by undo::transaction, the printer and about 30 places; a scan holds a count of the evaluations whose error is dropped, 260 in 54 files not each judged. Two right programs refused before check now. Extends crates/core's budget, not evaluation. Programs still refused may take longer (one file of probes 49 s, 31 before). Model result: Opus, worked, 58 min after the build for four tickets (est. 75).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "36cdd63ba5"
+      ]
     },
     {
       "id": 9457,
       "title": "search: ?k ∉ ?m reads ?m as a list; Map.contains ?m ?k = False misses the law; List.find ?xs ?p = None ranks internal lemmas first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104719,15 +104721,17 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9442-probes/SearchNotIn.sh; left by SW-9448.",
+      "body": "From SW-9443's lane, 2 Jan 2027. docs/reviews/SW-9442-probes/SearchNotIn.sh; left by SW-9448.\n\nAll three find their law: a refused pattern is read again from its conclusion, b = False is also searched as ¬(b = True), and a type variable no longer becomes a proposition. List.findWithIndexFromNone isn't found by the third.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "5ea12e9de5"
+      ]
     },
     {
       "id": 9458,
       "title": "Other callers of is_error_stand_in may take a failed definition for a sound one, as E-NO-INDUCT did",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104735,15 +104739,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9443's lane, 2 Jan 2027. See has_error in crates/elab/src/assume.rs.",
+      "body": "From SW-9443's lane, 2 Jan 2027. See has_error in crates/elab/src/assume.rs.\n\nCallers ask has_error: rewrite repeatedly, a dot on a value of a failed type, record patterns, auto. Six errors became one in the new example.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "61c2c96aa5"
+      ]
     },
     {
       "id": 9459,
       "title": "When a lemma that a function's termination relies on is wrong, its tests run on the reference evaluator without a word: 50 times slower",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104759,7 +104765,7 @@
     {
       "id": 9460,
       "title": "'Ask isn't in the abilities of the enclosing function' where it is: Emit.toList takes Emit alone, and Emit.toListIn isn't named",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104775,7 +104781,7 @@
     {
       "id": 9461,
       "title": "The function given to Fail.recover can't fail again: the error points at the wrong argument and names no way round",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104791,7 +104797,7 @@
     {
       "id": 9462,
       "title": "'a handler handles one ability' doesn't say what to do instead; and a false second error, unknown name e, after a refused data type",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104823,7 +104829,7 @@
     {
       "id": 9464,
       "title": "A law that splits let x := call () off under a handler: 65 lines of trial 27 copy the runner's body for want of it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104832,6 +104838,38 @@
       ],
       "epic": "proof-automation",
       "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): onceOver to steps in Jobs/Proofs/Runner.sw. Look first at what Sql.Steps.mapThen does for Sql.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9465,
+      "title": "A fact that the proof doesn't need, too large to compute, refuses arithmetic, byFacts, xs.getLt 3 and cases",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/facts-not-needed.sw.txt: the error is passed on where the fact is read, so Budget::guess doesn't reach it.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9466,
+      "title": "cases refuses a small right proof about a record that holds two dates as too large to split, and proves the same over variables",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/case-of-a-record-with-dates.sw.txt.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
