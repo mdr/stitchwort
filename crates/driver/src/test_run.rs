@@ -614,6 +614,7 @@ impl Session {
                     unfinished,
                     assuming: Vec::new(),
                     not_run: false,
+                    relying_steps: 0,
                     stopped: None,
                 };
                 if let Some(why) = self.unfinished_message_if_unfinished(test) {
@@ -646,6 +647,7 @@ impl Session {
                         unfinished: None,
                         assuming: self.test_assuming(test),
                         not_run: false,
+                        relying_steps: 0,
                         stopped: message.map(failed_with),
                     };
                 }
@@ -660,6 +662,7 @@ impl Session {
                         unfinished: None,
                         assuming: Vec::new(),
                         not_run: true,
+                        relying_steps: 0,
                         stopped: None,
                     };
                 }
@@ -684,12 +687,19 @@ impl Session {
                             unfinished: None,
                             assuming: Vec::new(),
                             not_run: false,
+                            relying_steps: 0,
                             stopped: None,
                         };
                     }
                 };
                 if self.elab.relies_on_goal(test.def) {
-                    let (outcome, message) = match self.run_relying(test, partial, may_fail) {
+                    let before = g.machine.budget.total_work();
+                    let ran = self.run_relying(test, partial, may_fail);
+                    let relying_steps = match runner {
+                        Runner::Reference => 0,
+                        _ => g.machine.budget.total_work() - before,
+                    };
+                    let (outcome, message) = match ran {
                         Ok(ran) => ran,
                         Err(why) => {
                             let (unfinished, stopped) = match why {
@@ -706,6 +716,7 @@ impl Session {
                                 unfinished,
                                 assuming: Vec::new(),
                                 not_run: false,
+                                relying_steps: 0,
                                 stopped,
                             };
                         }
@@ -722,6 +733,7 @@ impl Session {
                         unfinished: None,
                         assuming: self.test_assuming(test),
                         not_run: false,
+                        relying_steps,
                         stopped: message.map(failed_with),
                     };
                 }
@@ -785,6 +797,7 @@ impl Session {
                     unfinished: None,
                     assuming: Vec::new(),
                     not_run: false,
+                    relying_steps: 0,
                     stopped: message.map(failed_with),
                 }
             })
