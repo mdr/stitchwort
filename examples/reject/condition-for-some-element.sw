@@ -1,5 +1,6 @@
 -- expect-error: E-AUTO-NONE
--- As for a `∀`: the test of an `∃` over a list is `xs.any`. (SW-9294)
-import Std (List, Nat)
+-- As for a `∀`: an `∃` over a list is decided only where what it says of an
+-- element is. The note gives the test, `xs.any` (SW-9294, SW-9451).
+import Std (List, Nat, Bool)
 
-def small (xs: List Nat): Bool := ∃ (x ∈ xs) => x < 10
+def among (fs: List (Nat → Nat)) (g: Nat → Nat): Bool := ∃ (f ∈ fs) => f = g
