@@ -213,6 +213,12 @@ fn the_json_contract() {
     let (_, three) = json(&["List.filterMap", "--theorems", "3"]);
     assert_eq!(three["theorems"]["shown"].as_array().unwrap().len(), 3);
     assert_eq!(three["theorems"]["total"].as_u64().unwrap(), total);
+    // None mention `List.groupBy`, which only calls `Map.groupBy` (SW-9448).
+    let (_, grouped) = json(&["List.groupBy"]);
+    assert_eq!(grouped["theorems"]["of"], "Std.Map.groupBy");
+    let shown = grouped["theorems"]["shown"].as_array().unwrap();
+    assert!(shown.iter().any(|t| t["name"] == "Std.Map.getGroupBy"));
+    assert!(theorems.get("of").is_none());
 }
 
 /// SW-1146: a built-in name has no declaration of its own, and is documented

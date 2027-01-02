@@ -1156,14 +1156,7 @@ fn lex_from(
                             .to_string(),
                     ));
                 }
-                _ => {
-                    return Err(error(
-                        file,
-                        start,
-                        i,
-                        format!("unexpected character {}", shown(c as char)),
-                    ));
-                }
+                _ => return Err(unicode_error(file, start, i, c as char)),
             }
         };
         tokens.push(Token {
@@ -1582,6 +1575,7 @@ const UNSUPPORTED: &[(char, &str)] = &[
     ),
     ('·', "write `*`"),
     ('÷', "write `/`"),
+    ('^', "write `a.pow b` for a power"),
 ];
 
 /// The error for a character the lexer doesn't know. For a symbol from
@@ -2626,6 +2620,9 @@ mod tests {
         assert!(failure("a\u{061C}b").notes[0].contains("text-direction control"));
         assert_eq!(failure("a λ b").message, "unexpected character `λ`");
         assert_eq!(failure("a # b").message, "unexpected character `#`");
+        assert!(failure("a # b").notes.is_empty());
+        assert_eq!(failure("2 ^ 64").message, "unexpected character `^`");
+        assert!(failure("2 ^ 64").notes[0].contains("`a.pow b`"));
     }
 
     // F9: a source over 4 GiB is refused, checked from its length so the
