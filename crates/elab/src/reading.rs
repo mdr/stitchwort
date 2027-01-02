@@ -2309,14 +2309,17 @@ fn match_made_a_test(cx: &Ctx) -> Option<String> {
         let helper = g.def(*helper);
         is_true(holds)
             && crate::lift::is_match(helper.path())
-            && (helper.body()).is_some_and(|body| body.subterms().any(|(t, _)| is_true(t)))
+            && helper
+                .computing_body()
+                .is_some_and(|body| body.subterms().any(|(t, _)| is_true(t)))
     };
     cx.types.iter().rev().take(NEAREST).find_map(|ty| {
         let (Value::Call(f, ..) | Value::Neutral(Head::Def(f), _)) = ty else {
             return None;
         };
         let def = g.def(*f);
-        (def.body()?.subterms().any(|(t, _)| made(t))).then(|| cx.e.relative_to_root(def.name()))
+        (def.computing_body()?.subterms().any(|(t, _)| made(t)))
+            .then(|| cx.e.relative_to_root(def.name()))
     })
 }
 

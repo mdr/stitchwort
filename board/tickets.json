@@ -1,5 +1,5 @@
 {
-  "next": 9437,
+  "next": 9443,
   "tickets": [
     {
       "id": 47,
@@ -102949,7 +102949,7 @@
     {
       "id": 9358,
       "title": "A wrong step in the middle of a proof takes 37 to 49 s to refuse, the right proof 4.5 s: measure again with SW-9341's mend",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102957,11 +102957,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 21, finding 5: docs/reviews/SW-9352-probes/slow-wrong-step.patch on docs/reviews/SW-9352-rota.\n\nMeasured on lane/SW-9354, with SW-9341's mend: 46.7 s, 415 M steps (right: the namespace in 13.6 s). 18 passes, and about 8 checks of the innermost arm in each, one for each pattern let on a proof. Where to start: docs/proposals/error-retry-cost.md section 33. Back to the backlog.",
+      "body": "Trial 21, finding 5: docs/reviews/SW-9352-probes/slow-wrong-step.patch on docs/reviews/SW-9352-rota.\n\nMeasured on lane/SW-9354, with SW-9341's mend: 46.7 s, 415 M steps (right: the namespace in 13.6 s). 18 passes, and about 8 checks of the innermost arm in each, one for each pattern let on a proof. Where to start: docs/proposals/error-retry-cost.md section 33. Back to the backlog.\n\nThe note was of a test fact built inside the failure; it is kept and left again, which pays only with SW-9426's carry-over. The rota's wrong step still takes 359 M steps (SW-9440 is the next).",
       "created": "2027-01-01",
       "updated": "2027-01-02",
       "commits": [
-        "988387bb85"
+        "988387bb85",
+        "330415a85c"
       ]
     },
     {
@@ -103910,7 +103911,7 @@
     {
       "id": 9412,
       "title": "Membership laws that are still one way under the bare name: List.memConcatMap, memTake, memDrop, memSlice, memZip, memPairs and others",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103918,10 +103919,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Left by SW-9395, 2 Jan 2027: also memRangeFrom (List and Int; the arithmetic solver names them), memPerm, memCombinations, memWithIndexFromLe, Text.memTextsOf, List.memRemoveFirst, Set.memPopMinRest, Set.memRemoveOfMem; NonEmptyList.memMapElim has no Intro or ↔. Those that hold one way only keep their name.",
+      "body": "Left by SW-9395, 2 Jan 2027: also memRangeFrom (List and Int; the arithmetic solver names them), memPerm, memCombinations, memWithIndexFromLe, Text.memTextsOf, List.memRemoveFirst, Set.memPopMinRest, Set.memRemoveOfMem; NonEmptyList.memMapElim has no Intro or ↔. Those that hold one way only keep their name.\n\nBoth ways under the bare name: List.memPerm, memCombinations, memRemoveFirst, Text.memTextsOf, Set.memRemove, memPopMinRest, NonEmptyList.memMap. memTake, memDrop, memSlice, memZip, memPairs and memWithIndexFromLe hold one way only. Left: List.memConcatMap, which derive_finite.rs names and whose Intro and Elim names are taken.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "827206a361",
+        "add6712d6e"
+      ]
     },
     {
       "id": 9413,
@@ -104106,7 +104110,7 @@
     {
       "id": 9423,
       "title": "task snap:hashes without NAME runs every fingerprint test: refuse, unless ALL=1",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104114,15 +104118,17 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "A lane passed EXAMPLES= in place of NAME= on 2 Jan 2027 and the load on the Mac reached 119. An unknown variable should be told too. Also: dev/hash-run fails with a PermissionError from its own os.nice under nice -n 19.",
+      "body": "A lane passed EXAMPLES= in place of NAME= on 2 Jan 2027 and the load on the Mac reached 119. An unknown variable should be told too. Also: dev/hash-run fails with a PermissionError from its own os.nice under nice -n 19.\n\nsnap:hashes and snap:examples refuse without NAME, PRELUDE=1, MOVED=1 or ALL=1; the niceness fault was in four scripts (dev/niceness.py). Also mended: lane-check with filters that name a binary.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "b0352e38e7"
+      ]
     },
     {
       "id": 9424,
       "title": "Trial 25: an agenda with repeating events, written and proved from the guide alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104140,7 +104146,7 @@
     {
       "id": 9425,
       "title": "cases on a map made by exactly 8 inserts runs out of steps, and with 7 takes 738 MB: read sides with long proofs as written, as rewrite does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104158,7 +104164,7 @@
     {
       "id": 9426,
       "title": "A wrong step is checked in 18 whole passes: skip settle_body and checked_further where they have nothing to do (111 of 162 M steps in trial 23)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104166,15 +104172,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "docs/proposals/error-retry-cost.md, section 36. First find out whether the bodies these passes rescue can be told apart. Also: in the rota's checkExact 705 failures aren't kept because they left a note.",
+      "body": "docs/proposals/error-retry-cost.md, section 36. First find out whether the bodies these passes rescue can be told apart. Also: in the rota's checkExact 705 failures aren't kept because they left a note.\n\nCounted: the passes that rescue a body can't be told beforehand from those that don't (checked_further rescued 295 of 328 in the examples), so none is skipped. Failures are carried over from the pass before instead. Trial 23's wrong step: 116 M steps, 172 before; the rota's 359 M, 415 before, with 569 MB at the peak, 322 before. Section 37 of docs/proposals/error-retry-cost.md. Model result: Opus, worked, 91 min for three tickets (est. 100).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "330415a85c"
+      ]
     },
     {
       "id": 9427,
       "title": "rewrite refuses a fact that a let names, where the lemma itself or the same fact as a parameter passes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104192,7 +104200,7 @@
     {
       "id": 9428,
       "title": "arithmetic loses Int.toNat's facts beside a comparison of two dates, or after a let that names part of the goal",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104210,7 +104218,7 @@
     {
       "id": 9429,
       "title": "arithmetic refuses False = (a <= c && c < b) and an equation of two such tests, which cases proves, and doesn't say so",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104229,7 +104237,7 @@
     {
       "id": 9430,
       "title": "A wrong suffix after a generated equation (grade.eq1.ifFalse, one too few or many) is told as 'Function has no field'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104247,7 +104255,7 @@
     {
       "id": 9431,
       "title": "A date's text in a goal is opened: cases builds ten million nodes (6.6 s, 3 ms over variables), and two wrong steps take 45 s to refuse",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104265,7 +104273,7 @@
     {
       "id": 9432,
       "title": "Laws trial 25 had to prove or missed: the characters of Date.text and Nat.toText, Text.words, List.sortOnSorted, Nat.maxComm, minComm, Pairwise kept by filter, filterMap and flatMap, List.stepRange rises",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104273,15 +104281,18 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): OrderProofs.sw in the project has the last two in general form.",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): OrderProofs.sw in the project has the last two in general form.\n\nPairwise of ++, filter, filterMap and flatMap, List.stepRangeRises, sortOnSorted, Nat.maxComm and minComm, no blanks in Nat.toText and Date.text, Text.wordsJoin. Trial 25's project is 129 lines shorter. Int has no max or min. Model result: Sonnet, worked, 40 min with SW-9412 (est. 50).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "add6712d6e",
+        "4c2c06d5ac"
+      ]
     },
     {
       "id": 9433,
       "title": "bound_performers::empty_branches_before_a_computed_call_take_even_steps fails on its first run after a new compiler: its first measurement loads the library",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104313,7 +104324,7 @@
     {
       "id": 9435,
       "title": "arithmetic doesn't prove a < b ↔ a + 1 <= b, nor the equation of two bare comparisons",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104329,7 +104340,7 @@
     {
       "id": 9436,
       "title": "The note for a _ taken from the facts after it, where what is expected says another value: written, but looked for at every retry of a wrong step",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104338,6 +104349,102 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9416, taken out of the set of 2 Jan 2027 before it reached main: it took a wrong last step of six from 40 M to 62 M steps (failed_arm_cost::a_wrong_last_step_costs_no_factor_for_each_step_before_it). It is in lane commit 8bbd4d389b (crates/elab/src/picked_early.rs, examples hole-taken-from-facts, hole-not-from-facts); scratch copy in keep-9436. Look for it once, when the error is told, not where it is met: remembering it between tries needs a place in Decl and a word in known_arms.rs.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9437,
+      "title": "In a lambda's body a negated test (c => ¬c.isWhitespace) stays a Bool where a Prop is expected, even with : Prop written; under ∀ it is accepted",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-9432's lane, 2 Jan 2027, with List.All (c => …).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9438,
+      "title": "byDecision can't prove of a literal text that it holds no blank: Text.wordsJoin's premise for \"every\"",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9432's lane, 2 Jan 2027: ∀ (c ∈ \"every\".toList) => ¬c.isWhitespace. docs/reviews/SW-9424-agenda/src/Agenda/Spec/PrintProofs.sw works round it with List.All.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9439,
+      "title": "rename-library refuses after 11 minutes for a new W-DOC-LINK without naming the link: look at doc links first, and name it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "List/Toolkit.sw:1437, SW-9412's lane, 2 Jan 2027: a second run of 635 s.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9440,
+      "title": "Carry failures over into the propositions_body passes too: 99 of the 359 M steps of the rota's wrong step",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9426, 2 Jan 2027; section 37 of docs/proposals/error-retry-cost.md. Nested blocks also each pay to keep the same failure, 2 to 4 M steps a pass.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9441,
+      "title": "Std.Sql.Table.insertOrChange takes over 250 M steps to check with the library (InsertOrChange.sw:88:19)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Seen by SW-9426's lane, 2 Jan 2027, from ways of checking that fail. Performance: waits for Matt.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9442,
+      "title": "Trial 26: a build tool (a graph of rules, order, cycles, what is stale), written and proved from the guide alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "Maps, sets, graphs and recursion with a measure, which trials 19 to 25 hardly used. Report: docs/reviews/SW-9442-trial-26-build.md.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
