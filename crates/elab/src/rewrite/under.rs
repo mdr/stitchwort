@@ -456,7 +456,7 @@ fn by_lemma(
 
 /// The key of `lhs` as written, calls as calls.
 pub(super) fn written_key(cx: &Ctx, lhs: &Value) -> Option<Key> {
-    key(&cx.quote_folded(lhs).ok()?, 0)
+    key(&cx.guess(|| cx.quote_folded(lhs)).ok()?, 0)
 }
 
 fn note(skipped: &mut Skipped, g: &Ev, f: DefId, lemma: String, why: Option<String>) {

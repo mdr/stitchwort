@@ -551,7 +551,7 @@ impl Quoter {
         let t_folded: std::cell::OnceCell<Option<Term>> = std::cell::OnceCell::new();
         let t_unfolded = std::cell::OnceCell::new();
         let same_as_t = |x: &Value| -> Result<bool> {
-            if let Ok(x_folded) = crate::check::quote_folded(&g, level, x) {
+            if let Ok(x_folded) = cx.guess(|| crate::check::quote_folded(&g, level, x)) {
                 let size = x_folded.subterms().count() as u64;
                 // The cap is generous: it only has to be one an equal term
                 // is under, whatever a node counts as in the read-back.

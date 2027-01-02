@@ -6694,10 +6694,8 @@ impl ChosenGoal {
         let Ok(applied) = applied.shift(&g, by, 0) else {
             return Ok(());
         };
-        let Ok(value) = cx.eval(&applied) else {
-            return Ok(());
-        };
-        let Ok(chosen) = quote_internal(&g, level, &value) else {
+        let read = || -> Result<Term> { Ok(quote_internal(&g, level, &cx.eval(&applied)?)?) };
+        let Ok(chosen) = cx.guess(read) else {
             return Ok(());
         };
         let names = cx.shown_names(false);
