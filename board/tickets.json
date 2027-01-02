@@ -1,5 +1,5 @@
 {
-  "next": 9436,
+  "next": 9437,
   "tickets": [
     {
       "id": 47,
@@ -103990,7 +103990,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Findings 4, 5, 6 and 8 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/NamedAt.sw.txt, NestedMatch.sw.txt, PickedFromFacts.sw, Names.sw. Near SW-6762, SW-9399, SW-9359.",
+      "body": "Findings 4, 5, 6 and 8 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/NamedAt.sw.txt, NestedMatch.sw.txt, PickedFromFacts.sw, Names.sw. Near SW-6762, SW-9399, SW-9359.\n\nFive of its messages: the one for a _ taken from facts is SW-9436.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
@@ -104322,6 +104322,22 @@
       ],
       "epic": "proof-automation",
       "body": "Found by SW-9427's lane, 2 Jan 2027; two tests joined by && or given as Bool are proved since SW-9429.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9436,
+      "title": "The note for a _ taken from the facts after it, where what is expected says another value: written, but looked for at every retry of a wrong step",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9416, taken out of the set of 2 Jan 2027 before it reached main: it took a wrong last step of six from 40 M to 62 M steps (failed_arm_cost::a_wrong_last_step_costs_no_factor_for_each_step_before_it). It is in lane commit 8bbd4d389b (crates/elab/src/picked_early.rs, examples hole-taken-from-facts, hole-not-from-facts); scratch copy in keep-9436. Look for it once, when the error is told, not where it is met: remembering it between tries needs a place in Decl and a word in known_arms.rs.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
