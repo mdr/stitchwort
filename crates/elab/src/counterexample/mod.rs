@@ -537,6 +537,8 @@ struct Checker {
     constants: Vec<BigUint>,
     /// The texts written in the same places.
     texts: Vec<String>,
+    /// The characters.
+    chars: Vec<char>,
     hypotheses: usize,
     /// The hypotheses as shown, `b <= a`.
     shown_hypotheses: Vec<String>,
@@ -1597,7 +1599,7 @@ impl Elaborator {
             Step::Data { ty, .. } => Some(ty),
             _ => None,
         });
-        let (constants, texts) =
+        let (constants, texts, chars) =
             self.constants(hypotheses_so_far.iter().chain(subjects).chain(types));
         let term = assemble(&cx, steps, conclusion, decided, hypotheses).map_err(failed)?;
         let claim = match &about {
@@ -1641,6 +1643,7 @@ impl Elaborator {
             mentioned,
             constants,
             texts,
+            chars,
             params,
             hypotheses,
             shown_hypotheses,
@@ -1667,7 +1670,8 @@ impl Elaborator {
         log.rejected_by = vec![0; checker.hypotheses];
         let mut inputs = Inputs::new(self, g, 4 * budget.inputs)
             .with_constants(checker.constants.clone())
-            .with_texts(&checker.texts);
+            .with_texts(&checker.texts)
+            .with_chars(&checker.chars);
         let mut plans = Vec::new();
         let mut taken = Vec::new();
         let making = Making::listing(self, budget);
@@ -1714,7 +1718,15 @@ impl Elaborator {
         let first = self.run_batch(
             checker,
             &enumerated,
-            &|i| inputs.size_tuple(&plans, &enumerated[i]),
+            // One made of a pattern can have a number far above the sizes listed,
+            // which says nothing of how far the search went.
+            &|i| {
+                let size = inputs.size_tuple(&plans, &enumerated[i]);
+                Size {
+                    total: size.total.min(largest),
+                    ..size
+                }
+            },
             (spent, 2),
             true,
             log,
@@ -2125,11 +2137,21 @@ impl Elaborator {
     /// The numbers over [`RANDOM_SIZE`] written in `parts`, in the bodies of
     /// the program's definitions they reach and in the fields of its types (not
     /// the library's), each with the number before and after it; and the texts
-    /// of up to [`MAX_TEXT_CHARS`] characters. At most [`MAX_CONSTANTS`] of
-    /// each, from at most [`MAX_CONSTANT_DEFS`] definitions and types, the
-    /// statement's own first.
-    fn constants<'t>(&self, parts: impl Iterator<Item = &'t Term>) -> (Vec<BigUint>, Vec<String>) {
+    /// of up to [`MAX_TEXT_CHARS`] characters, and the characters, written or
+    /// matched against alone. At most [`MAX_CONSTANTS`] of each, from at most
+    /// [`MAX_CONSTANT_DEFS`] definitions and types, the statement's own first.
+    fn constants<'t>(
+        &self,
+        parts: impl Iterator<Item = &'t Term>,
+    ) -> (Vec<BigUint>, Vec<String>, Vec<char>) {
         let g = &self.ev();
+        let char_ = g.env.registry().data(Builtin::Char);
+        let mut chars: Vec<char> = Vec::new();
+        let mut char = |c: char| {
+            if chars.len() < MAX_CONSTANTS && !chars.contains(&c) {
+                chars.push(c);
+            }
+        };
         let floor = BigUint::from(RANDOM_SIZE);
         let mut found: Vec<BigUint> = Vec::new();
         let mut texts: Vec<String> = Vec::new();
@@ -2146,15 +2168,43 @@ impl Elaborator {
             }
         };
         while let Some(term) = pending.pop() {
-            matched_texts(g, &term, &mut text);
+            matched_texts(g, &term, &mut |matched| {
+                let mut alone = matched.chars();
+                if let (Some(c), None) = (alone.next(), alone.next()) {
+                    char(c);
+                }
+                text(matched);
+            });
             for (t, _) in term.subterms() {
                 let mut number = |n: &BigUint| {
                     if *n > floor && found.len() < MAX_CONSTANTS && !found.contains(n) {
                         found.push(n.clone());
                     }
                 };
+                let mut code = |term: &Term| {
+                    if let Term::Nat(code) = term.strip_loc()
+                        && let Some(c) = u32::try_from(&**code).ok().and_then(char::from_u32)
+                    {
+                        char(c);
+                    }
+                };
+                let code_of_one =
+                    |t: &Term| matches!(t.strip_loc(), Term::Proj(d, 0, _) if Some(*d) == char_);
                 match t {
                     Term::Nat(n) => number(n),
+                    Term::Ctor(d, _, fields) if Some(*d) == char_ => {
+                        fields.iter().take(1).for_each(|f| code(f));
+                    }
+                    // `c == '|'` compares the characters' codes.
+                    Term::App(first, b, _) => {
+                        if let Term::App(_, a, _) = first.strip_loc() {
+                            if code_of_one(a) {
+                                code(b);
+                            } else if code_of_one(b) {
+                                code(a);
+                            }
+                        }
+                    }
                     Term::NumCase(_, arms, _) => arms.iter().for_each(|arm| number(&arm.value)),
                     Term::Chars(chars) => text(chars.as_slice().iter().collect()),
                     Term::Data(id, _)
@@ -2191,7 +2241,7 @@ impl Elaborator {
                 }
             }
         }
-        (out, texts)
+        (out, texts, chars)
     }
 
     /// `checker` applied to `input` on the reference evaluator, within

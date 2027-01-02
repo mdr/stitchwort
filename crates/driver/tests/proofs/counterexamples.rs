@@ -1167,6 +1167,65 @@ fn texts_in_the_program_are_inputs() {
     assert_eq!(of("wordless"), ["s = \"hello there\""]);
 }
 
+/// The values that fit a type's proof fields are found by running those on
+/// unknown fields, where hardly any made without looking at them fits (SW-9325):
+/// by a check of each character, and for an entry by several at once, one a
+/// function of the program's over records. `sent` needs a number far past those
+/// listed, and then larger ones too.
+#[test]
+fn proof_fields_say_which_values_fit() {
+    let text = "import Std (Bool, List, Nat, Text)\n\n\
+        type Code = { text: Text, coded: text.length == 3 && text.toList.all .isAsciiUppercase }\n\n\
+        type Posting = { amount: Nat, out: Bool }\n\n\
+        def balanced (ps: List Posting): Bool :=\n  \
+        ps.sumBy (p => if p.out then p.amount else 0)\n    \
+        == ps.sumBy (p => if p.out then 0 else p.amount)\n\n\
+        type Entry = {\n  code: Code,\n  postings: List Posting,\n  \
+        several: 2 ≤ postings.length,\n  even: balanced postings,\n  \
+        some: 0 < postings.sumBy .amount\n}\n\n\
+        type Parcel = { code: Code, weight: Nat, heavy: 2000 ≤ weight }\n\n\
+        theorem coded ∀ (c: Code): c.text = \"\" := byComputing\n\n\
+        theorem two ∀ (a b: Code): a.text = b.text := byComputing\n\n\
+        theorem entered ∀ (e: Entry): e.postings = [] := byComputing\n\n\
+        theorem sent ∀ (p: Parcel): p.weight ≤ 2001 := byComputing\n";
+    let (_, log) = search_source("fitting", text.to_string(), true);
+    let of = |name: &str| {
+        let searched = log.iter().find(|l| l.theorem == name);
+        found(searched.expect("searched"))
+    };
+    let aaa = "{ text = \"AAA\", coded = Both byComputing byComputing }";
+    assert_eq!(of("coded"), [format!("c = {aaa}")]);
+    assert_eq!(of("two")[0], format!("a = {aaa}"));
+    assert_eq!(
+        of("entered"),
+        [format!(
+            "e = {{ code = {aaa}, postings = [{{ amount = 1, out = True }}, \
+             {{ amount = 1, out = False }}], several = byComputing, even = byComputing, \
+             some = byComputing }}"
+        )]
+    );
+    assert_eq!(
+        of("sent"),
+        [format!(
+            "p = {{ code = {aaa}, weight = 2002, heavy = byComputing }}"
+        )]
+    );
+}
+
+/// The characters that a program compares with or matches on are among the
+/// inputs, in texts too (SW-9325).
+#[test]
+fn characters_in_the_program_are_inputs() {
+    let text = "import Std (Char, Nat, Text)\n\n\
+        def arrows (line: Text): Nat := line.toList.count (c => c == '→')\n\n\
+        def level (c: Char): Nat := match c with\n  | '‡' => 2\n  | '†' => 1\n  | _ => 0\n\n\
+        theorem plain ∀ (line: Text): arrows line = 0 := byComputing\n\n\
+        theorem unmarked ∀ (c: Char): level c ≤ 1 := byComputing\n";
+    let (_, log) = search_source("characters", text.to_string(), true);
+    assert_eq!(found(&log[0]), ["line = \"→\""]);
+    assert_eq!(found(&log[1]), ["c = '‡'"]);
+}
+
 /// Where no value was found of a type, the verdict says so, and isn't a count of
 /// the inputs without one (SW-9324).
 #[test]

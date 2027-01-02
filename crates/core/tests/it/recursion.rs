@@ -103,7 +103,6 @@ const ALLOWED: &[&str] = &[
     "crates/elab/src/counterexample/inputs.rs:shown",
     "crates/elab/src/counterexample/inputs.rs:shrink",
     "crates/elab/src/counterexample/inputs.rs:size",
-    "crates/elab/src/counterexample/inputs.rs:tier",
     "crates/elab/src/decreasing.rs:leaf_lambda",
     "crates/elab/src/decreasing/plain.rs:mark_tree",
     "crates/elab/src/decreasing/plain.rs:rebuild",
@@ -467,14 +466,7 @@ const GROUPED: &[(&str, &[&str])] = &[
     ),
     (
         "crates/elab/src/counterexample/inputs.rs",
-        &[
-            "data_plan",
-            "map_plan",
-            "plan",
-            "products",
-            "tier",
-            "vec_plan",
-        ],
+        &["data_plan", "map_plan", "plan", "vec_plan"],
     ),
     (
         "crates/elab/src/derive_induct.rs",
