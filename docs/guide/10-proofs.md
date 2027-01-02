@@ -1767,6 +1767,59 @@ theorem pageRangeReadsBack ∀ (first last: Nat): Parse.run (written first last)
 
 `Parse.runsOnThen` takes the lemma for the next call, then the one for everything after it, and `Parse.runsOnMap` is for the value built at the end. Each lemma says what it needs of the input that follows: `nat` takes all the digits there are, so what comes after a number mustn't start with one. Here that is a `-` after the first number, which computes, and the premise `stops` after the second. So `pageRangeRuns` is stated for any `rest`, and a parser that has a page range inside it can use it as one piece. `written` has its brackets the way the text groups them, and `List.appendAssoc` moves them to where the chain takes the first number off the front. `Parse.runsRun` then gives the statement about the whole input, where nothing follows.
 
+For a program that reads in two passes ([Lex, then parse](08-abilities.md#lex-then-parse)), `Parse.runsTokensLexer` is that statement about `Parse.tokens` with a `Parse.lexer`. You say how the text splits, in steps: each token's characters, the blanks after them, and the token's value. It then asks for what each pass needs:
+
+<!-- snippet: proofs.sw#lexer-reads-back -->
+```stitchwort
+def side(): {Parse (Parse.Located Nat)} Nat := Parse.one "a number" (token => Some token.value)
+
+def size(): {Parse (Parse.Located Nat)} (Nat, Nat) :=
+  let width := side()
+  let height := side()
+  (width, height)
+
+def readSize (input: Text): {Fail} (Nat, Nat) := Parse.tokens input (() => Parse.lexer Parse.spaces Parse.nat) size
+
+def sizeText (width height: Nat): Text := "${width} ${height}"
+
+theorem numberNotSpace ∀ (number: Nat) (rest: List Char): (number.toText.toList ++ rest).takeWhile Parse.isSpace = [] :=
+  let digits := Nat.toTextAllDigits number
+  let some := Nat.toTextNotEmpty number
+  match written: number.toText.toList with
+    | [] => cases
+    | [digit, ..more] =>
+      let isDigit: digit.isAsciiDigit := cases
+      let notSpace: Parse.isSpace digit = False := byFacts
+      rewrite notSpace
+
+theorem sizeReadsBack ∀ (width height: Nat):
+    Fail.toResult (() => readSize (sizeText width height)) = Ok (width, height) :=
+  Parse.runsTokensLexer
+    (sizeText width height)
+    Parse.spaces
+    Parse.nat
+    size
+    []
+    [(width.toText.toList, [' '], width), (height.toText.toList, [], height)]
+    (width, height)
+    (rewrite List.appendNil height.toText.toList)
+    (Parse.runsSpaces [] _ byComputing (numberNotSpace width _))
+    (
+      Nat.toTextNotEmpty width,
+      Parse.runsNatText width _ byComputing,
+      Parse.runsSpaces [' '] _ byComputing (numberNotSpace height _),
+      Nat.toTextNotEmpty height,
+      Parse.runsNatText height _ byComputing,
+      Parse.runsSpaces [] _ byComputing byComputing,
+      Parse.declinesNat [] byComputing
+    )
+    (Parse.runsOnThen
+      (Parse.runsOne "a number" _ _ width _ byComputing)
+      (Parse.runsOnMap (height => (width, height)) (Parse.runsOne "a number" _ _ height [] byComputing)))
+```
+
+After the steps and the value come four proofs: that the text is what the steps read, that the blanks at the start are read (none here), that each token and the blanks after it are (with `Parse.declinesNat`, that no token is read at the end), and that the parser reads the tokens. For a text of any number of tokens, the steps and the third proof are written by recursion on them, and `Parse.lexedStepsValues` says that the tokens' values are the steps', wherever each token is.
+
 ## The goal at any point, from the command line
 
 To see what a step of a finished proof has to prove, without editing it, ask for the goal at a line and column (counted from 1):

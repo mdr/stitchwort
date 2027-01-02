@@ -179,7 +179,7 @@ theorem holdsWithin ∀ (before part: List Instr): Holds (before ++ part).toArra
   | [instr, ..rest] =>
     let further := holdsWithin (before ++ [instr]) rest
     Both
-      (Std.Bytes.getAfterLength before rest instr)
+      (List.getAfterLength before rest instr)
       (rewrite List.appendAssoc before [instr] rest, List.lengthAppend before [instr] at further then further)
 
 theorem holdsAll ∀ (part: List Instr): Holds part.toArray 0 part := holdsWithin [] part

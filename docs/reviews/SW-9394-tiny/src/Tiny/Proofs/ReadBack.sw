@@ -5,22 +5,6 @@ import Std.Parse.Associativity (LeftAssociative)
 import Tiny (..)
 import Tiny.Spec (..)
 
-theorem mapSplit ∀ (f: a → b) (read: List a) (xs ys: List b)
-    (h: read.map f = xs ++ ys):
-    ∃ (front back: List a) => read = front ++ back ∧ front.map f = xs ∧ back.map f = ys :=
-  match xs with
-    | [] => ([], read, byComputing, byComputing, h)
-    | [x, ..more] =>
-      match read with
-        | [item, ..rest] =>
-          let first: f item = x := cases
-          let others: rest.map f = more ++ ys := cases
-          let (front, back, whole, frontIs, backIs) := mapSplit f rest more ys others
-          ([item, ..front], back, (rewrite whole), (rewrite first, frontIs), backIs)
-
-theorem mapOne ∀ (f: a → b) (read: List a) (x: b) (h: read.map f = [x]): ∃ (item: a) => read = [item] ∧ f item = x :=
-  match read with | [item] => (item, byComputing, cases)
-
 def Written (read: List (Located Token)) (tokens: List Token): Prop := read.map .value = tokens
 
 --| A nested expression is read where it is written and no operator follows.
@@ -88,7 +72,7 @@ theorem valueRuns ∀ (self: () → {Parse (Located Token)} Expr) (v: Value) (re
     Parse.Runs (() => atom self) read rest (Lit v) :=
   match v with
     | Truth True =>
-      let (item, only, is) := mapOne .value read (Key "true") written
+      let (item, only, is) := List.mapEqSingle read .value (Key "true") written
       rewrite only then
         simpleRuns self
           (Lit (Truth True))
@@ -96,7 +80,7 @@ theorem valueRuns ∀ (self: () → {Parse (Located Token)} Expr) (v: Value) (re
           rest
           (match item with | { value, .. } => rewrite (is: value = Key "true"))
     | Truth False =>
-      let (item, only, is) := mapOne .value read (Key "false") written
+      let (item, only, is) := List.mapEqSingle read .value (Key "false") written
       rewrite only then
         simpleRuns self
           (Lit (Truth False))
@@ -106,7 +90,7 @@ theorem valueRuns ∀ (self: () → {Parse (Located Token)} Expr) (v: Value) (re
     | Number n =>
       match below: n < 0 with
         | False =>
-          let (item, only, is) := mapOne .value read (Num n.natAbs) written
+          let (item, only, is) := List.mapEqSingle read .value (Num n.natAbs) written
           let same: n.natAbs.toInt = n := arithmetic
           rewrite only then
             simpleRuns self
@@ -118,7 +102,7 @@ theorem valueRuns ∀ (self: () → {Parse (Located Token)} Expr) (v: Value) (re
           match read with
             | [minus, ..others] =>
               let isMinus: minus.value = Key "-" := cases
-              let (item, only, is) := mapOne .value others (Num n.natAbs) cases
+              let (item, only, is) := List.mapEqSingle others .value (Num n.natAbs) cases
               let same: -n.natAbs.toInt = n := arithmetic
               rewrite only then
                 Parse.runsOneOfNext
@@ -164,8 +148,8 @@ theorem bracketsRun ∀ (self: () → {Parse (Located Token)} Expr) (e: Expr) (r
   match read with
     | [open, ..others] =>
       let isOpen: open.value = Key "(" := cases
-      let (inner, last, split, innerIs, lastIs) := mapSplit .value others e.tokens [Key ")"] cases
-      let (close, only, isClose) := mapOne .value last (Key ")") lastIs
+      let (inner, last, split, innerIs, lastIs) := List.mapEqAppend others .value e.tokens [Key ")"] cases
+      let (close, only, isClose) := List.mapEqSingle last .value (Key ")") lastIs
       let shorter: inner.length < [open, ..others].length :=
         rewrite split then arithmetic [List.lengthAppend inner last]
       let run: Parse.Runs (() => brackets self) [open, ..inner ++ [close]] rest e :=
@@ -200,7 +184,7 @@ theorem atomRuns ∀ (self: () → {Parse (Located Token)} Expr) (e: Expr) (read
   match e with
     | Lit v => valueRuns self v read rest written
     | Var name =>
-      let (item, only, is) := mapOne .value read (Name name) written
+      let (item, only, is) := List.mapEqSingle read .value (Name name) written
       rewrite only then
         simpleRuns self (Var name) item rest (match item with | { value, .. } => rewrite (is: value = Name name))
     | _ => bracketsRun self _ read rest written nested
@@ -226,7 +210,7 @@ theorem operatorsOfTwo ∀ (self: () → {Parse (Located Token)} Expr) (l r: Exp
     (nested: NestedRuns self read.length)
     (ends: Parse.operatorAhead levels 0 rest = False):
     Parse.Runs (() => Parse.operators "an operator" levels (() => operand self)) read rest (combine l r) :=
-  let (readL, more, split, isL, moreIs) := mapSplit .value read _ _ written
+  let (readL, more, split, isL, moreIs) := List.mapEqAppend read .value _ _ written
   match more with
     | [item, ..readR] =>
       let isItem: item.value = Key symbol := cases
@@ -344,29 +328,19 @@ theorem tokensPlain ∀ (e: Expr) (inner: Bool) (named: e.named = True): List.Al
   | OrElse l r =>
     wrapPlain inner _ (bothPlain _ _ (Key "or") (tokensPlain l True cases) byComputing (tokensPlain r True cases))
 
---| The lexer gives the printed tokens back (`scanRuns`), and `expression`
+--| The lexer gives the printed tokens back (`spacedLexes`), and `expression`
 --| reads them as the expression they print.
 theorem printedExpressionIsReadBack: PrintedExpressionIsReadBack := expr named =>
   let steps := spacedSteps expr.tokens
   let plain := tokensPlain expr False named
-  let lexes := spacedLexes expr.tokens plain
-  let tokens := lexedAt 0 steps
-  let written: tokens.map .value = expr.tokens := rewrite lexedValues steps 0, stepsValues expr.tokens
-  let runs: Parse.Runs expression tokens [] expr :=
-    Parse.runsRecursive _ Expected
-      (self read rest e good nested => operatorsRun self read rest e good nested)
-      tokens
+  let written: (Parse.lexedSteps 0 steps).map .value = expr.tokens :=
+    rewrite Parse.lexedStepsValues 0 steps, stepsValues expr.tokens
+  Parse.runsTokensLexer expr.text blanks token expression [] steps expr
+    (spacedReads expr.tokens)
+    (blanksEnd _ (spacedClear expr.tokens plain))
+    (spacedLexes expr.tokens plain)
+    (Parse.runsRecursive _ Expected
+      (self read rest e good nested => operatorsRun self read rest e good nested) _
       []
       expr
-      (Both written byComputing)
-  Parse.runsTokens expr.text scan expression tokens expr
-    (Parse.runsFromAll expr.text scan expr.text.toList [] tokens
-      (rewrite List.appendNil expr.text.toList)
-      byComputing
-      (scanRuns
-        (Parse.State.start expr.text.toList)
-        expr.text.toList
-        steps
-        (blanksEnd expr.text.toList (textClear expr.tokens plain))
-        lexes))
-    runs
+      (Both written byComputing))

@@ -17,12 +17,6 @@ theorem Bytes.encodeUtf8Append ∀ (a b: List Char):
 theorem Bytes.utf8Append ∀ (a b: Text): (a ++ b).utf8 = a.utf8.append b.utf8 :=
   Bytes.toListInjective _ _ (Bytes.encodeUtf8Append a.toList b.toList)
 
---| The element right after a list's own is at the list's length.
-theorem Bytes.getAfterLength ∀ (before after: List a) (x: a): (before ++ [x, ..after]).get before.length = Some x :=
-  match before with
-    | [] => byComputing
-    | [_, ..rest] => Bytes.getAfterLength rest after x
-
 --| Counting on from `before`, the run of bytes that pass ends at the first
 --| that doesn't.
 theorem Bytes.countWhileRun ∀ (passes: Byte → Bool) (before run after: List Byte) (stop: Byte) (fuel: Nat)
@@ -32,10 +26,10 @@ theorem Bytes.countWhileRun ∀ (passes: Byte → Bool) (before run after: List 
     Bytes.countWhile { toList = before ++ (run ++ [stop, ..after]) } passes before.length fuel
       = before.length + run.length :=
   match run, fuel with
-    | [], Succ less => rewrite Bytes.getAfterLength before after stop, stops
+    | [], Succ less => rewrite List.getAfterLength before after stop, stops
     | [byte, ..rest], Succ less =>
       let next := Bytes.countWhileRun passes (before ++ [byte]) rest after stop less all.right stops arithmetic
-      rewrite Bytes.getAfterLength before (rest ++ [stop, ..after]) byte, all.left then
+      rewrite List.getAfterLength before (rest ++ [stop, ..after]) byte, all.left then
         (rewrite List.lengthAppend before [byte], List.appendAssoc before [byte] (rest ++ [stop, ..after]) at next then
           Eq.trans next arithmetic)
 

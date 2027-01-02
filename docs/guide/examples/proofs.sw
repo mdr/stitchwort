@@ -771,3 +771,51 @@ theorem pageRangeRuns ∀ (first last: Nat) (rest: List Char)
 theorem pageRangeReadsBack ∀ (first last: Nat): Parse.run (written first last) pageRange = Ok (first, last) :=
   Parse.runsRun _ _ _ (pageRangeRuns first last [] byComputing)
 -- end reads-back
+
+-- begin lexer-reads-back
+def side(): {Parse (Parse.Located Nat)} Nat := Parse.one "a number" (token => Some token.value)
+
+def size(): {Parse (Parse.Located Nat)} (Nat, Nat) :=
+  let width := side()
+  let height := side()
+  (width, height)
+
+def readSize (input: Text): {Fail} (Nat, Nat) := Parse.tokens input (() => Parse.lexer Parse.spaces Parse.nat) size
+
+def sizeText (width height: Nat): Text := "${width} ${height}"
+
+theorem numberNotSpace ∀ (number: Nat) (rest: List Char): (number.toText.toList ++ rest).takeWhile Parse.isSpace = [] :=
+  let digits := Nat.toTextAllDigits number
+  let some := Nat.toTextNotEmpty number
+  match written: number.toText.toList with
+    | [] => cases
+    | [digit, ..more] =>
+      let isDigit: digit.isAsciiDigit := cases
+      let notSpace: Parse.isSpace digit = False := byFacts
+      rewrite notSpace
+
+theorem sizeReadsBack ∀ (width height: Nat):
+    Fail.toResult (() => readSize (sizeText width height)) = Ok (width, height) :=
+  Parse.runsTokensLexer
+    (sizeText width height)
+    Parse.spaces
+    Parse.nat
+    size
+    []
+    [(width.toText.toList, [' '], width), (height.toText.toList, [], height)]
+    (width, height)
+    (rewrite List.appendNil height.toText.toList)
+    (Parse.runsSpaces [] _ byComputing (numberNotSpace width _))
+    (
+      Nat.toTextNotEmpty width,
+      Parse.runsNatText width _ byComputing,
+      Parse.runsSpaces [' '] _ byComputing (numberNotSpace height _),
+      Nat.toTextNotEmpty height,
+      Parse.runsNatText height _ byComputing,
+      Parse.runsSpaces [] _ byComputing byComputing,
+      Parse.declinesNat [] byComputing
+    )
+    (Parse.runsOnThen
+      (Parse.runsOne "a number" _ _ width _ byComputing)
+      (Parse.runsOnMap (height => (width, height)) (Parse.runsOne "a number" _ _ height [] byComputing)))
+-- end lexer-reads-back

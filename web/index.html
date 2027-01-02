@@ -3362,6 +3362,7 @@ export def area: Shape -> Nat
         answer.replaceChildren(result.ok
           ? el("div", { className: "result" }, result.value, el("span", { className: "type" }, ": " + result.type))
           : el("pre", { className: "errors" }, result.errors));
+        if (result.note) answer.append(el("p", { className: "hint" }, "Note: " + result.note));
       };
       form.addEventListener("submit", (e) => { e.preventDefault(); evaluate(); });
       output.append(imported, form, answer);
