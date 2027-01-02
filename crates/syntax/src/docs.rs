@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::{Decl, Import, Module};
-use crate::lexer::{Comment, Tok, Trivia, lex_recovering_with_trivia};
+use crate::lexer::{Comment, Tok, Trivia, lex_recovering, lex_recovering_with_trivia};
 use crate::parser::{decl_ranges, parse_module_recovering, parse_namespace_line};
 use crate::{FileId, Span};
 
@@ -108,6 +108,12 @@ pub fn bar_links(text: &str, bars: &[Span]) -> Vec<DocLink> {
     bars.iter()
         .flat_map(|s| comment_links(&text[s.start as usize..s.end as usize], *s))
         .collect()
+}
+
+/// The links in all the `--|` comments of a file, whatever each is above: those
+/// that are checked once the file is.
+pub fn links(file: FileId, text: &str) -> Vec<DocLink> {
+    bar_links(text, &lex_recovering(file, text).bars)
 }
 
 /// The names a doc link `name` may mean, in the order they are tried after
