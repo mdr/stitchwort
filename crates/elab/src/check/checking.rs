@@ -3581,6 +3581,12 @@ fn refl_by_decision(
 ) -> Result<Option<Term>> {
     let decide = |cx: &mut Ctx| match crate::auto::decide(cx, expected, 0) {
         Err(e) if !crate::undo::fatal(&e) => Ok(None),
+        // A side too large to write into the decision, such as a map with the
+        // proofs in it: the message can still say how the two differ.
+        Err(e) if crate::undo::recoverable(cx, &e) => {
+            crate::undo::recovered(cx);
+            Ok(None)
+        }
         decision => decision.map(Some),
     };
     if sealed {

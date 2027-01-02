@@ -1,76 +1,7 @@
 namespace Tiny.Proofs
 import Std (Char, List, Nat, Parse, Text)
-import Std.Parse (Located)
 import Tiny (..)
 import Tiny.Spec (..)
-
-def andBlanks (value: Located Token): {Parse Char} Located Token :=
-  blanks()
-  value
-
---| One round of the lexer: a token and the blanks after it.
-def lexOne (): {Parse Char} Located Token :=
-  let found := Parse.located token
-  blanks()
-  found
-
---| A token's characters, the blanks after them, and the token, one after
---| another to the end of the source.
-def Lexes: (steps: List (List Char, List Char, Token)) → (source: List Char) → Prop
-  | [], source => source = []
-  | [(word, space, found), ..more], source =>
-    ∃ (rest: List Char) => source = word ++ space ++ rest
-      ∧ word ≠ []
-      ∧ Parse.Runs token word (space ++ rest) found
-      ∧ Parse.Runs blanks space rest ()
-      ∧ Lexes more rest
-
---| The tokens of some steps, the first read at `offset`.
-def lexedAt (offset: Nat): (steps: List (List Char, List Char, Token)) → List (Located Token)
-  | [] => []
-  | [(word, space, found), ..more] =>
-    [{ value = found, offset, length = word.length }, ..lexedAt (offset + (word ++ space).length) more]
-
-theorem lexedValues ∀ (steps: List (List Char, List Char, Token)) (offset: Nat):
-    (lexedAt offset steps).map .value = steps.map (step => step.snd.snd) :=
-  match steps with
-    | [] => byComputing
-    | [(word, space, found), ..more] => rewrite lexedValues more (offset + (word ++ space).length)
-
-theorem stepsShort ∀ (steps: List (List Char, List Char, Token)) (source: List Char)
-    (lexes: Lexes steps source):
-    steps.length ≤ source.length :=
-  match steps with
-    | [] => arithmetic
-    | [(word, space, found), ..more] =>
-      let (rest, whole, some, _, _, later) := lexes
-      match word with
-        | [] => cases
-        | [_, ..others] =>
-          rewrite whole then
-            arithmetic [
-              stepsShort more rest later,
-              List.lengthAppend others (space ++ rest),
-              List.lengthAppend space rest
-            ]
-
-theorem lexOneRuns ∀ (state: Parse.State Char) (word space rest: List Char) (found: Token)
-    (reads: Parse.Runs token word (space ++ rest) found)
-    (skips: Parse.Runs blanks space rest ()):
-    Parse.RunsFrom state lexOne (word ++ space) rest {
-      value = found,
-      offset = state.at.offset,
-      length = word.length
-    } :=
-  Parse.runsFromBindAt state
-    (() => Parse.located token)
-    andBlanks
-    word
-    space _ _ _ _
-    byComputing
-    (Parse.runsFromLocated state token word (space ++ rest) found reads)
-    (middle restIs leftIs offsetIs =>
-      Parse.runsOnMap (_ => { value = found, offset = state.at.offset, length = word.length }) skips middle)
 
 theorem tokenEnds: Parse.Declines token [] :=
   Parse.declinesOneOf [() => Num Parse.nat(), word, () => Key (Parse.pickBy symbols (symbol => symbol))] [] (
@@ -87,91 +18,6 @@ theorem tokenEnds: Parse.Declines token [] :=
       (Parse.declinesPickedByOf symbols (symbol => symbol) [] cases),
     byComputing
   )
-
-theorem lexOneEnds: Parse.Declines lexOne [] :=
-  Parse.declinesBind
-    (() => Parse.located token)
-    andBlanks
-    []
-    (Parse.declinesMark
-      (before =>
-        let value := token()
-        let after := Parse.mark()
-        { value, offset = before.offset, length = after.offset - before.offset })
-      []
-      (before is => Parse.declinesBind token _ [] tokenEnds))
-
-theorem roundsRun ∀ (steps: List (List Char, List Char, Token)) (source: List Char) (fuel: Nat)
-    (found: List (Located Token)) (state: Parse.State Char)
-    (enough: steps.length < fuel)
-    (lexes: Lexes steps source):
-    Parse.RunsFrom state
-      (() => Parse.manyFrom fuel lexOne found state.at)
-      source
-      []
-      (found.reverse ++ lexedAt state.at.offset steps) :=
-  match steps with
-    | [] =>
-      let none: source = [] := lexes
-      rewrite none then Parse.runsManyFrom lexOne [] [] fuel found enough lexOneEnds state
-    | [(word, space, one), ..more] =>
-      match fuel with
-        | Succ less =>
-          let (rest, whole, some, reads, skips, later) := lexes
-          let first: Located Token := { value = one, offset = state.at.offset, length = word.length }
-          Parse.runsFromBindAt state
-            (() => Parse.optional lexOne)
-            (Parse.manyRound less lexOne found state.at)
-            (word ++ space)
-            rest
-            source
-            []
-            (Some first) _
-            (rewrite whole, List.appendAssoc word space rest)
-            (Parse.runsFromOptionalOf state lexOne
-              (word ++ space) _
-              first
-              (lexOneRuns state word space _ one
-                (rewrite List.appendNil rest then reads)
-                (rewrite List.appendNil rest then skips)))
-            (middle restIs leftIs offsetIs =>
-              Parse.runsFromManyRound state.at less lexOne found first middle rest [] _
-                (match word with
-                  | [] => cases
-                  | [_, ..others] => rewrite offsetIs then arithmetic)
-                (rewrite <- offsetIs,
-                    <- List.appendAssoc found.reverse [first] (lexedAt middle.at.offset more),
-                    <- List.reverseCons first found then
-                  roundsRun more rest less [first, ..found] middle arithmetic later))
-
-theorem lexerRuns ∀ (steps: List (List Char, List Char, Token)) (source: List Char) (state: Parse.State Char)
-    (lexes: Lexes steps source):
-    Parse.RunsFrom state (() => Parse.many lexOne) source [] (lexedAt state.at.offset steps) :=
-  restIs leftIs =>
-    roundsRun steps source
-      (Succ state.at.left)
-      []
-      state
-      (rewrite leftIs, restIs, List.appendNil source then arithmetic [stepsShort steps source lexes])
-      lexes
-      restIs
-      leftIs
-
-theorem scanRuns ∀ (state: Parse.State Char) (source: List Char) (steps: List (List Char, List Char, Token))
-    (starts: Parse.Runs blanks [] source ())
-    (lexes: Lexes steps source):
-    Parse.RunsFrom state scan source [] (lexedAt state.at.offset steps) :=
-  Parse.runsFromBind state blanks
-    (_ => Parse.many lexOne)
-    []
-    source
-    source
-    []
-    () _
-    byComputing
-    (rewrite List.appendNil source then starts)
-    (middle restIs leftIs offsetIs =>
-      rewrite <- (offsetIs: middle.at.offset = state.at.offset) then lexerRuns steps source middle lexes)
 
 --| What is left doesn't start with a blank or a comment.
 def Clear (rest: List Char): Prop := match rest with
@@ -512,43 +358,36 @@ theorem stepsValues ∀ (tokens: List Token): (spacedSteps tokens).map (step => 
     | [] | [_] => byComputing
     | [one, two, ..more] => rewrite stepsValues [two, ..more]
 
-theorem joinClear ∀ (one: Token) (more: List Token)
-    (plain: Plain one):
-    Clear (Text.joinWith [one.text, ..more.map .text] " ").toList :=
-  match more with
-    | [] => rewrite <- List.appendNil one.text.toList then (tokenClear one [] plain).right
-    | [two, ..others] => (tokenClear one [' ', ..(Text.joinWith [two.text, ..others.map .text] " ").toList] plain).right
-
-theorem textClear ∀ (tokens: List Token)
-    (plain: List.All Plain tokens):
-    Clear (tokens.map .text |> .joinWith " ").toList :=
+--| The steps read the tokens' text.
+theorem spacedReads ∀ (tokens: List Token):
+    (tokens.map .text |> .joinWith " ").toList = Parse.lexerReads (spacedSteps tokens) :=
   match tokens with
     | [] => byComputing
-    | [one, ..more] => joinClear one more plain.left
+    | [one] => rewrite Text.joinWithSingle one.text " ", List.appendNil one.text.toList
+    | [one, two, ..more] => rewrite <- spacedReads [two, ..more]
+
+theorem spacedClear ∀ (tokens: List Token)
+    (plain: List.All Plain tokens):
+    Clear (Parse.lexerReads (spacedSteps tokens)) :=
+  match tokens with
+    | [] => byComputing
+    | [one] => (tokenClear one [] plain.left).right
+    | [one, two, ..more] => (tokenClear one [' ', ..Parse.lexerReads (spacedSteps [two, ..more])] plain.left).right
 
 theorem spacedLexes ∀ (tokens: List Token)
     (plain: List.All Plain tokens):
-    Lexes (spacedSteps tokens) (tokens.map .text |> .joinWith " ").toList :=
+    Parse.LexerRuns blanks token (spacedSteps tokens) :=
   match tokens with
-    | [] => byComputing
+    | [] => tokenEnds
     | [one] =>
       let (first, _) := plain
-      (
-        [],
-        (rewrite Text.joinWithSingle one.text " ", List.appendNil one.text.toList),
-        (tokenClear one [] first).left,
-        tokenRuns one [] first byComputing,
-        blanksEnd [] byComputing,
-        byComputing
-      )
+      ((tokenClear one [] first).left, tokenRuns one [] first byComputing, blanksEnd [] byComputing, tokenEnds)
     | [one, two, ..more] =>
-      let (first, second, others) := plain
-      let rest := (Text.joinWith [two.text, ..more.map .text] " ").toList
+      let (first, others) := plain
+      let rest := Parse.lexerReads (spacedSteps [two, ..more])
       (
-        rest,
-        byComputing,
         (tokenClear one [] first).left,
         tokenRuns one [' ', ..rest] first byComputing,
-        blanksOne rest (joinClear two more second),
-        spacedLexes [two, ..more] (second, others)
+        blanksOne rest (spacedClear [two, ..more] others),
+        spacedLexes [two, ..more] others
       )
