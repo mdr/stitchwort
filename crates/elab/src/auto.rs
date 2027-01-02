@@ -1217,7 +1217,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             // Stuck, and what it asks about is a declaration that has an
             // error, known only by its type: this one waits for that error
             // to be fixed, and the report says so, not what didn't compute.
-            if let Some(failed) = mentioned_stand_in(cx, &goal)? {
+            if let Some(failed) = mentioned_failure(cx, &goal)? {
                 stitchwort_core::Shown::note_failed_mentioned(cx.e, failed);
             }
             let for_field = match &cx.auto_call {
@@ -2872,13 +2872,12 @@ const MAX_READS: usize = 64;
 /// work.
 const MAX_VISITED_FACTS: usize = 1024;
 
-/// The stand-in for a declaration with an error ([`Elaborator::stand_in`])
-/// that `goal`, as written, mentions, if any: the first, reading left to
-/// right.
-fn mentioned_stand_in(cx: &Ctx, goal: &Value) -> Result<Option<DefId>> {
+/// The declaration with an error ([`Elaborator::has_error`]) that `goal`, as
+/// written, mentions, if any: the first, reading left to right.
+fn mentioned_failure(cx: &Ctx, goal: &Value) -> Result<Option<DefId>> {
     let term = cx.quote_folded(goal)?;
     Ok(term.subterms().find_map(|(t, _)| match t {
-        Term::Def(d) if cx.e.is_error_stand_in(*d) => Some(*d),
+        Term::Def(d) if cx.e.has_error(*d) => Some(*d),
         _ => None,
     }))
 }

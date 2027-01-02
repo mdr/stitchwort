@@ -165,22 +165,21 @@ impl Signed {
         })
     }
 
-    /// The failed definition that its type is a call of, if it is one: by its
-    /// stand-in ([`Elaborator::is_error_stand_in`]), which computes to nothing.
+    /// The failed definition that its type is a call of, if it is one
+    /// ([`Elaborator::has_error`]): the call computes to nothing.
     ///
-    /// That it failed is final. A stand-in is made once the check of the
-    /// definition, and of all that it is mutually recursive with, has ended
-    /// with an error, every retry included (`stand_in_for_failed`, at the end
-    /// of a component's check). Until then the definitions of a group name
-    /// each other by what they were declared as, which no attempt at a body
-    /// makes a stand-in. One without a stand-in (a type, an opaque definition)
-    /// isn't found here: its users are refused at its name.
+    /// That it failed is final. It is said, and a stand-in made, once the
+    /// check of the definition, and of all that it is mutually recursive with,
+    /// has ended with an error, every retry included (`stand_in_for_failed`,
+    /// at the end of a component's check). Until then the definitions of a
+    /// group name each other by what they were declared as, which no attempt
+    /// at a body makes failed.
     ///
-    /// [`Elaborator::is_error_stand_in`]: crate::Elaborator::is_error_stand_in
+    /// [`Elaborator::has_error`]: crate::Elaborator::has_error
     pub(crate) fn failed(&self, cx: &Ctx) -> Option<DefId> {
         use stitchwort_core::value::Head;
         self.aside(cx, |ty| match force(&cx.g(), ty).ok()? {
-            Value::Neutral(Head::Def(id), _) if cx.e.is_error_stand_in(id) => Some(id),
+            Value::Neutral(Head::Def(id), _) if cx.e.has_error(id) => Some(id),
             _ => None,
         })
     }

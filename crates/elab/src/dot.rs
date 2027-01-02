@@ -2362,6 +2362,11 @@ fn ambiguous_extension(cx: &Ctx, recv: &Expr, field: &AstName, keys: &[String]) 
 /// The view reached a definition that can't be unfolded further.
 fn blocked(cx: &Ctx, recv: &Expr, field: &AstName, tried: &[TyHead]) -> Diagnostic {
     let last = tried.last().expect("a head was tried");
+    if let TyHead::Def(id) = last
+        && cx.e.has_error(*id)
+    {
+        cx.e.note_of_error_in(*id);
+    }
     cx.error(
         "E-NO-NAMESPACE",
         format!(
