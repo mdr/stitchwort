@@ -1,5 +1,5 @@
 {
-  "next": 9433,
+  "next": 9436,
   "tickets": [
     {
       "id": 47,
@@ -103910,7 +103910,7 @@
     {
       "id": 9412,
       "title": "Membership laws that are still one way under the bare name: List.memConcatMap, memTake, memDrop, memSlice, memZip, memPairs and others",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104140,7 +104140,7 @@
     {
       "id": 9425,
       "title": "cases on a map made by exactly 8 inserts runs out of steps, and with 7 takes 738 MB: read sides with long proofs as written, as rewrite does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104148,10 +104148,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-9421, 2 Jan 2027. Lowering the size limit mends 8 (64 M steps, 1 GB) but could refuse accepted programs; not that way.",
+      "body": "Left by SW-9421, 2 Jan 2027. Lowering the size limit mends 8 (64 M steps, 1 GB) but could refuse accepted programs; not that way.\n\nMended by SW-9431's change: 8 inserts are accepted (68.5 M steps, 5.5 s, 1 GB), 7 take 388 MB, 757 before.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "4a1e186222"
+      ]
     },
     {
       "id": 9426,
@@ -104172,7 +104174,7 @@
     {
       "id": 9427,
       "title": "rewrite refuses a fact that a let names, where the lemma itself or the same fact as a parameter passes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104180,15 +104182,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): rewrite-by-a-let-named-fact.sw.",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): rewrite-by-a-let-named-fact.sw.\n\nAn [auto] proof in the let's type, not yet found, left the rule's left side no term of the goal; such proofs are now proved where a rule is read. Not SW-9422's family. Model result: Opus, worked, 37 min for six tickets (est. 100).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "cd8df86a07"
+      ]
     },
     {
       "id": 9428,
       "title": "arithmetic loses Int.toNat's facts beside a comparison of two dates, or after a let that names part of the goal",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104196,15 +104200,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): arithmetic-toNat-beside-let.sw.",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): arithmetic-toNat-beside-let.sw.\n\nWhat arithmetic knows of toNat waits for a second check that must be for nothing else; a date order in scope, or a let of (b - c).toNat, left a note that spoilt it. Dates are tried first and noted only if they help. Still refused: two proofs in one body, the earlier needing dates and the later toNat.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "df8ad96157"
+      ]
     },
     {
       "id": 9429,
       "title": "arithmetic refuses False = (a <= c && c < b) and an equation of two such tests, which cases proves, and doesn't say so",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104215,12 +104221,15 @@
       "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): arithmetic-on-bool-tests.sw.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "68df0e322b",
+        "3bd4905376"
+      ]
     },
     {
       "id": 9430,
       "title": "A wrong suffix after a generated equation (grade.eq1.ifFalse, one too few or many) is told as 'Function has no field'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104231,12 +104240,14 @@
       "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): equation-name-gone.sw.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "2def7fcefd"
+      ]
     },
     {
       "id": 9431,
       "title": "A date's text in a goal is opened: cases builds ten million nodes (6.6 s, 3 ms over variables), and two wrong steps take 45 s to refuse",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104244,15 +104255,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): cases-builds-a-huge-term.sw, rewrite-finds-nothing-slowly.sw, true-arm-makes-a-bool.sw (an arm _ => True makes the match a Bool, and the message never says Unit).",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): cases-builds-a-huge-term.sw, rewrite-finds-nothing-slowly.sw, true-arm-makes-a-bool.sw (an arm _ => True makes the match a Bool, and the message never says Unit).\n\ncases wrote each side of a field's equation computed, several times; from 20,000 steps on the calls stay calls. Two dates' texts: 2.2 M steps, 78.9 M before. rewrite-finds-nothing-slowly.sw: 0.5 s now.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "4a1e186222"
+      ]
     },
     {
       "id": 9432,
       "title": "Laws trial 25 had to prove or missed: the characters of Date.text and Nat.toText, Text.words, List.sortOnSorted, Nat.maxComm, minComm, Pairwise kept by filter, filterMap and flatMap, List.stepRange rises",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104261,6 +104274,54 @@
       ],
       "epic": "std-library",
       "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): OrderProofs.sw in the project has the last two in general form.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9433,
+      "title": "bound_performers::empty_branches_before_a_computed_call_take_even_steps fails on its first run after a new compiler: its first measurement loads the library",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "268,457 steps against 80,677 warm. One load before measuring mends it (as failed_arm_cost's cost does). Found by SW-9427's lane, 2 Jan 2027.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9434,
+      "title": "Finding a decision procedure reads the whole proposition again for each it tries: 12 M steps for two dates' texts before cases takes the goal apart",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9427's lane, 2 Jan 2027 (cases-builds-a-huge-term.sw). Also: messages print a date's year computed, as a long if … / 153 ≤ 9 ….",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9435,
+      "title": "arithmetic doesn't prove a < b ↔ a + 1 <= b, nor the equation of two bare comparisons",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-9427's lane, 2 Jan 2027; two tests joined by && or given as Bool are proved since SW-9429.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
