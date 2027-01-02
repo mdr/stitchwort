@@ -848,7 +848,8 @@ fn with_step_bodies(g: &Ev, level: usize, term: &Term) -> Option<Term> {
         if !def.name().ends_with(".%step") {
             return None;
         }
-        let body = def.body()?;
+        // A theorem's step is its proof, which isn't shown.
+        let body = def.computing_body()?;
         let mut inner: &Term = body.strip_loc();
         for _ in &args {
             let Term::Lam(_, _, rest, _) = inner else {
