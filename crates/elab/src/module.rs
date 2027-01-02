@@ -1307,14 +1307,18 @@ impl Elaborator {
     }
 
     /// The failed `(..)` import (the namespace it names, and where) that an
-    /// undotted `E-UNKNOWN-NAME` in a file that has one is put down to: it
+    /// `E-UNKNOWN-NAME` in a file that has one is put down to: it
     /// may be a name that import would have brought, or a real typo; the
-    /// import is the error reported.
+    /// import is the error reported. Not for a function of something the file
+    /// already has, or the library: `List.lenth`.
     fn lost_to_a_failed_wildcard(&self, d: &Diagnostic) -> Option<(String, Span)> {
-        if d.unknown_name_data().is_none_or(|name| name.contains('.')) {
+        let name = d.unknown_name_data()?;
+        let at = d.labels.first()?.span.file;
+        if let Some((first, _)) = name.split_once('.')
+            && (self.file_has(at, first) || self.scope.is_namespace(&format!("Std.{first}")))
+        {
             return None;
         }
-        let at = d.labels.first()?.span.file;
         self.scope
             .wildcard_failed
             .iter()

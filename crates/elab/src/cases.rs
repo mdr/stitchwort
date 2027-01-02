@@ -639,8 +639,8 @@ pub(crate) struct Run {
     injected: RefCell<Vec<Name>>,
     /// The facts [`substitute`] has used on the way to this case (used
     /// again, the variable left would be replaced back), each with how
-    /// `E-CASES` shows it ("`y` is replaced by `x`: …").
-    substituted: RefCell<Vec<(Name, String)>>,
+    /// `E-CASES` shows it ("`y` is replaced by `x`: …"), if it needs to.
+    substituted: RefCell<Vec<(Name, Option<String>)>>,
     /// Whether each data type is splittable, and its constructor count.
     splittable: RefCell<HashMap<DataId, Option<usize>>>,
     /// The second try, after the first ran out of cases ([`cases_goal`]):
@@ -3431,7 +3431,9 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     // After the closers and `t`: a case they close at this node keeps its
     // proof. One closed deeper (after a split, an implication or `arithmetic`)
     // now goes through the substitution first, so its term changes.
-    if let Some(term) = case_phase(&g, "substitute", || substitute(cx, run, goal))? {
+    if let Some(term) = case_phase(&g, "substitute", || {
+        substitute(cx, run, goal, Equations::Facts)
+    })? {
         return Ok(Closers::Closed(term));
     }
     if let Some(term) = case_phase(&g, "apply guarded", || apply_guarded(cx, run, goal))? {
@@ -3628,6 +3630,14 @@ fn node_choice(
     };
     if let Some(atom) = under_split {
         return Ok(Choice::On(Box::new(atom)));
+    }
+    // What a split before says that a variable is (SW-9397). Here, where the
+    // case would otherwise be open, since most cases close without it, and
+    // copying the hypotheses at each costs more than it saves.
+    if let Some(term) = case_phase(&g, "substitute by a split", || {
+        substitute(cx, run, goal, Equations::Splits)
+    })? {
+        return Ok(Choice::Closed(term));
     }
     // Only where the case would otherwise fail (docs/proposals/cases-closing.md
     // §4.1, step 3): so every case closed before keeps its proof, and a
@@ -4973,7 +4983,12 @@ fn open_case(
     for note in unused_fact_notes(cx, run, goal) {
         d = d.with_note(note);
     }
-    for (_, shown) in run.substituted.borrow().iter() {
+    for shown in run
+        .substituted
+        .borrow()
+        .iter()
+        .filter_map(|(_, s)| s.as_ref())
+    {
         d = d.with_note(shown.clone());
     }
     let shown = cx.show(goal);
@@ -6701,6 +6716,17 @@ pub(crate) fn field_equations(
     Ok(Some(out))
 }
 
+/// Which equations [`substitute`] may use.
+#[derive(Clone, Copy, PartialEq)]
+enum Equations {
+    /// Those of [`take_apart`], and in some tries those the proof wrote.
+    Facts,
+    /// Those of the splits before: one of a field, `slot.kind = Numbers`, says
+    /// what a variable is once `slot` itself is split, and nothing else does,
+    /// as that variable counts as known and isn't split.
+    Splits,
+}
+
 /// A fact [`take_apart`] added, `x = t` or `t = x` with `x` a variable that
 /// something else in scope mentions, eliminates `x` (SW-3344): `t` is put in
 /// its place in the goal and in every hypothesis that mentions it, and the
@@ -6715,7 +6741,7 @@ pub(crate) fn field_equations(
 /// if no fact fits: `t` mentions `x`, or a hypothesis `t` mentions would
 /// have to be copied, or nothing but the fact mentions `x`, or the goal or a
 /// copy mentions the fact.
-fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>> {
+fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value, from: Equations) -> Result<Option<Term>> {
     let g = cx.g();
     let n = cx.level();
     let injected = run.injected.borrow().clone();
@@ -6726,7 +6752,7 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     // so its proofs keep their terms, and there whatever the other side is.
     let any = run.last == Last::Written;
     let written = any || !run.targets.is_empty();
-    if injected.is_empty() && !written {
+    if from == Equations::Facts && injected.is_empty() && !written {
         return Ok(None);
     }
     let substituted: Vec<Name> = run
@@ -6741,7 +6767,12 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
         if substituted.contains(&cx.names[l]) {
             continue;
         }
-        if injected.contains(&cx.names[l]) || written && written_fact(cx, l, any)? {
+        if match from {
+            Equations::Facts => {
+                injected.contains(&cx.names[l]) || written && written_fact(cx, l, any)?
+            }
+            Equations::Splits => is_equation(cx, l) && variable_is_form(cx, l, false)?,
+        } {
             facts.push(l);
         }
     }
@@ -6924,16 +6955,18 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
     let motive = motive?;
 
     let shown = match cx.name_of_level(fact) {
-        Some(name) if !injected.contains(&cx.names[fact]) => format!(
+        // The case's own list of splits says it.
+        _ if is_equation(cx, fact) => None,
+        Some(name) if !injected.contains(&cx.names[fact]) => Some(format!(
             "`{}` is replaced by `{}`: `{name}` says they are equal",
             cx.show(&Value::var_unmarked(x)),
             cx.show(&t),
-        ),
-        _ => format!(
+        )),
+        _ => Some(format!(
             "`{}` is replaced by `{}`: an equation `cases` took apart says they are equal",
             cx.show(&Value::var_unmarked(x)),
             cx.show(&t),
-        ),
+        )),
     };
     // The base, `d… => cases`, with the copies in scope.
     let base = (|| -> Result<Term> {
@@ -7028,9 +7061,11 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
 /// constructor form, or with `any` between a variable and anything: what
 /// [`substitute`] may use as written.
 fn written_fact(cx: &Ctx, level: usize, any: bool) -> Result<bool> {
-    if is_equation(cx, level) {
-        return Ok(false);
-    }
+    Ok(!is_equation(cx, level) && variable_is_form(cx, level, any)?)
+}
+
+/// Whether the type of the hypothesis at `level` is such an equation.
+fn variable_is_form(cx: &Ctx, level: usize, any: bool) -> Result<bool> {
     let g = cx.g();
     let Value::Eq(_, l, r) = force(&g, cx.types[level].clone())? else {
         return Ok(false);

@@ -10,9 +10,9 @@ expression: output
     │                             ╰──── this has the `found` type below
     │ 
     │ Note 1: expected: rule { boxes = [box, ..boxes✝], most = most✝, locked = True }
-    │            found: rule { boxes = boxes✝, most = most✝, locked = locked✝ }
+    │            found: rule { boxes = boxes✝, most = most✝, locked = True }
     │ 
-    │ Note 2: in the case isFull shelf = False, locked✝ = True, shelf = { boxes = boxes✝, most = most✝, locked = locked✝ } (fallback), this is what the term after `then` gave
+    │ Note 2: in the case isFull shelf = False, shelf = { boxes = boxes✝, most = most✝, locked = True } (fallback), this is what the term after `then` gave
     │ 
     │ Note 3: 2 other cases couldn't be closed either
     │ 

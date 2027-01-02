@@ -2828,6 +2828,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 limit,
                 within,
                 time: Some(time),
+                typed: true,
             };
             search(
                 &query,
