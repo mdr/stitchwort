@@ -487,7 +487,8 @@ theorem Network.wokenKeepsQueued ∀ [auto ordV: Ord v] [auto ordD: Ord d] (netw
     queued
 
 theorem popMinKeepsExample: 2 ∈ (Set.fromList [1, 2]).remove 1 :=
-  Set.memPopMinRest (Set.fromList [1, 2]) ((Set.fromList [1, 2]).remove 1) 1 2 byComputing byComputing (same => cases)
+  Set.memPopMinRestIntro (Set.fromList [1, 2]) ((Set.fromList [1, 2]).remove 1) 1 2 byComputing byComputing (same =>
+    cases)
 
 --| A propagator queued when propagation starts runs, and succeeds, before propagation ends well:
 --| on a well-formed store with the starting store's variables, and the store its prunings leave
@@ -518,7 +519,7 @@ theorem Network.propagateRan ∀ [auto ordV: Ord v] [auto ordD: Ord d] (network:
     | Some (first, queue) =>
       let rest: Aoc.Common.Propagation.Agenda v := { queue, changed = agenda.changed.remove first }
       let shorter := Set.sizePopMin agenda.queue first queue popped
-      let stays: key ≠ first → key ∈ rest.queue := Set.memPopMinRest agenda.queue queue first key popped queued
+      let stays: key ≠ first → key ∈ rest.queue := Set.memPopMinRestIntro agenda.queue queue first key popped queued
       match isEntry: network.propagators.get first with
         | None =>
           let other: key ≠ first := same => Option.someNotNone _ (Eq.trans found.flipped (rewrite same then isEntry))

@@ -122,7 +122,7 @@ theorem litDrawn ∀ (wiring: Segment → Segment) (entry: Entry)
         _ = entry.patterns.count (.has wire)
         _ = entry.patterns.count (pattern => lights (shown wiring pattern)) := List.countCongMem _ _ _ (pattern m =>
           let listed :=
-            List.memPerm
+            List.memPermElim
               (entry.patterns.map (shown wiring))
               (digits.map Some)
               perm

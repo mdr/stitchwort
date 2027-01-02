@@ -44,8 +44,8 @@ def readDay: Text → Option Date.Weekday := match some
   | "Sat" => Saturday
   | "Sun" => Sunday
 
---| The words of a field. Not `Text.words`, which the library proves nothing of.
-def wordsOf (field: Text): List Text := (field.split ' ').toList.filter (!= "")
+--| The words of a field.
+def wordsOf (field: Text): List Text := field.words
 
 def dateOf (word: Text): Result Date Text := (Date.read word).toResult "'${word}' is not a date such as 2027-01-31"
 

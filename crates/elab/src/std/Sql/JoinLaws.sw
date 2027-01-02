@@ -173,7 +173,7 @@ theorem Sql.Ordered.allowedFrom ∀ [auto eq: DecEq row] (ordered: Sql.Ordered d
   match allowed with
     | Witness whole (Both isWhole cut) =>
       match ordered.cutFrom whole shown (rewrite <- cut then given) with
-        | (r, inWhole, same) => (r, List.memPerm whole (ordered.rows state) isWhole.left r inWhole, same)
+        | (r, inWhole, same) => (r, List.memPermElim whole (ordered.rows state) isWhole.left r inWhole, same)
 
 --| Adding a row to the groups adds one row to them.
 theorem Sql.Members.addLength ∀ [auto eq: DecEq k] (get: row → k) (new: row) (groups: List (Sql.Members k row)):
@@ -584,7 +584,7 @@ theorem Sql.Ordered.allowedAll ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db
     ordered.shown r ∈ answer :=
   match allowed with
     | Witness whole (Both isWhole cut) =>
-      let inWhole := List.memPerm _ whole (List.permSym whole _ isWhole.left) r found
+      let inWhole := List.memPermElim _ whole (List.permSym whole _ isWhole.left) r found
       let all: answer = whole.map ordered.shown := rewrite unlimited at cut then cut
       rewrite all then List.memMapIntro whole r inWhole ordered.shown
 
@@ -606,7 +606,7 @@ theorem Sql.Rows.allowedFrom ∀ [auto eq: DecEq row] (rows: Sql.Rows db row) (s
     (allowed: rows.Allows state answer) (r: row)
     (given: r ∈ answer):
     r ∈ rows.rows state :=
-  List.memPerm answer (rows.rows state) allowed r given
+  List.memPermElim answer (rows.rows state) allowed r given
 
 --| Every answer a database may give a select holds every one of its
 --| rows.
@@ -614,21 +614,21 @@ theorem Sql.Rows.allowedAll ∀ [auto eq: DecEq row] (rows: Sql.Rows db row) (st
     (allowed: rows.Allows state answer) (r: row)
     (found: r ∈ rows.rows state):
     r ∈ answer :=
-  List.memPerm (rows.rows state) answer (List.permSym answer (rows.rows state) allowed) r found
+  List.memPermElim (rows.rows state) answer (List.permSym answer (rows.rows state) allowed) r found
 
 --| Every row of an answer a database may give a join is one of its rows.
 theorem Sql.From.allowedFrom ∀ [auto eq: DecEq row] (from: Sql.From db row) (state: db) (answer: List row)
     (allowed: from.Allows state answer) (r: row)
     (given: r ∈ answer):
     r ∈ from.rows state :=
-  List.memPerm answer (from.rows state) allowed r given
+  List.memPermElim answer (from.rows state) allowed r given
 
 --| Every answer a database may give a join holds every one of its rows.
 theorem Sql.From.allowedAll ∀ [auto eq: DecEq row] (from: Sql.From db row) (state: db) (answer: List row)
     (allowed: from.Allows state answer) (r: row)
     (found: r ∈ from.rows state):
     r ∈ answer :=
-  List.memPerm (from.rows state) answer (List.permSym answer (from.rows state) allowed) r found
+  List.memPermElim (from.rows state) answer (List.permSym answer (from.rows state) allowed) r found
 
 --| Two rows that go together on a pair of columns hold the same value
 --| there: for a link, `Sql.matchesSound (.reader) (.id) loan reader

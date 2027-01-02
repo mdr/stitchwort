@@ -345,7 +345,7 @@ theorem memOrder ∀ (points: List Point) (a b: Nat)
     (ab: a < b)
     (bn: b < points.length):
     (a, b) ∈ connectionOrder points :=
-  List.memPerm
+  List.memPermElim
     (allPairs points.length)
     (connectionOrder points)
     (List.permSym _ _ (List.sortOnPerm (allPairs points.length) (connectionKey points)))

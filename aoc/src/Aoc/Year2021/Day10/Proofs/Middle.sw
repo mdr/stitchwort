@@ -47,7 +47,7 @@ theorem middleIsMiddle ∀ (scores: List Nat) (some: scores ≠ []): Middle scor
   let inRange: k < sorted.length := arithmetic
   let isSorted := List.sortSortedNat scores
   let m := sorted.getOr k 0
-  let member: m ∈ scores := List.memPerm sorted scores (List.sortPerm scores) m (List.getOrMem sorted k 0 inRange)
+  let member: m ∈ scores := List.memPermElim sorted scores (List.sortPerm scores) m (List.getOrMem sorted k 0 inRange)
   let below := countBelowSorted sorted isSorted k inRange
   let above := countAboveSorted sorted isSorted k inRange
   let belowSame := List.countPerm sorted scores (List.sortPerm scores) (score => score < m)

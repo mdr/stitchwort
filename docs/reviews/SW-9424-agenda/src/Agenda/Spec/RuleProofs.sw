@@ -134,18 +134,17 @@ def chosenDay (on: List Date.Weekday) (week: Int): (Nat, Date.Weekday) → Optio
   | (index, weekday) if on.contains weekday => dayOfWeek week index
 
 theorem weekRises ∀ (on: List Date.Weekday) (week: Int): Rising ((Weekly 1 on).datesIn week) :=
-  pairwiseFilterMap
-    (a b => a < b)
-    (chosenDay on week)
-    (a b => a.fst < b.fst)
-    weekdays.withIndex
-    (byFacts)
-    (a b order u v fromA fromB =>
-      match on.contains a.snd, on.contains b.snd with
-        | True, True =>
-          let uIs: dayOfWeek week a.fst = u := Option.someInjective fromA
-          let vIs: dayOfWeek week b.fst = v := Option.someInjective fromB
-          arithmetic)
+  (List.pairwiseFilterMap _ (chosenDay on week) weekdays.withIndex).backward
+    (List.pairwiseImplies
+      (a b => a.fst < b.fst) _
+      weekdays.withIndex
+      (a _ b _ order u v fromA fromB =>
+        match on.contains a.snd, on.contains b.snd with
+          | True, True =>
+            let uIs: dayOfWeek week a.fst = u := Option.someInjective fromA
+            let vIs: dayOfWeek week b.fst = v := Option.someInjective fromB
+            arithmetic)
+      (byFacts))
 
 theorem weeklyPeriodic ∀ (every: Nat) (on: List Date.Weekday):
     Periodic (Weekly every on) (date => on.contains date.weekday) :=
@@ -186,16 +185,16 @@ theorem weeklyPeriodic ∀ (every: Nat) (on: List Date.Weekday):
 theorem datesRise ∀ (rule: Rule) (fits: Date → Bool)
     (periodic: Periodic rule fits) (first from to: Date):
     Rising (rule.dates first from to) :=
-  pairwiseFilter _ _ _
-    (pairwiseFlatMap
-      (a b => a < b)
-      (offset => rule.datesIn (rule.periodOf first + offset.toInt))
-      (a b => a < b) _
-      (stepRangeRises _ _ _)
-      (offset => periodic.rising _)
-      (x y order u inX v inY =>
-        let (unitU, _) := (periodic.members _ u).forward inX
-        let (unitV, _) := (periodic.members _ v).forward inY
-        if u < v then auto
-        let back: rule.periodOf v ≤ rule.periodOf u := periodic.later v u arithmetic
-        arithmetic))
+  List.pairwiseFilter _ _ _
+    ((List.pairwiseFlatMap _ (offset => rule.datesIn (rule.periodOf first + offset.toInt)) _).backward (
+      List.allOfMem _ _ (offset _ => periodic.rising _),
+      List.pairwiseImplies
+        (a b => a < b) _ _
+        (x _ y _ order u inX v inY =>
+          let (unitU, _) := (periodic.members _ u).forward inX
+          let (unitV, _) := (periodic.members _ v).forward inY
+          if u < v then auto
+          let back: rule.periodOf v ≤ rule.periodOf u := periodic.later v u arithmetic
+          arithmetic)
+        (List.stepRangeRises _ _ _)
+    ))

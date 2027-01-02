@@ -27,7 +27,7 @@ theorem remotePinsKept ∀ (local remote: Trip) (pin: Pin)
         (remote.pins.map (p => (p, locate remote.legs p.start)))
         (e => e.fst.id))
       (List.memMapIntro remote.pins pin m (p => (p, locate remote.legs p.start)))
-  List.memPerm
+  List.memPermElim
     (placedPins local remote legs)
     (mergePins local remote legs)
     (List.permSym

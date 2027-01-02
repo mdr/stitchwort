@@ -93,7 +93,7 @@ theorem freshStep ∀ (shapes: Map Position Shape) (start at next: Position) (le
               (turns (stepSame next at leaving.opposite onward backStep (rewrite same at onwardStep then onwardStep)))
           | Inr notAt =>
             match c: unvisited.contains other with
-              | True => Set.memRemoveOfMem unvisited next other notNext c
+              | True => Set.memRemoveIntro unvisited next other notNext c
               | False =>
                 let link :=
                   linkedOfStep shapes other next onward.opposite otherShape shape
@@ -119,7 +119,7 @@ theorem freshStep ∀ (shapes: Map Position Shape) (start at next: Position) (le
                 | Inr out => Inl (Set.notMemRemove unvisited next at out)
           | Inr forward => (notOnward (rewrite forward at linkStep then linkStep)).impossible),
       behind = (position other out notNext notStart' link =>
-        let wasOut: position ∉ unvisited := held => out (Set.memRemoveOfMem unvisited next position notNext held)
+        let wasOut: position ∉ unvisited := held => out (Set.memRemoveIntro unvisited next position notNext held)
         let lift := (result: other ∉ unvisited ∨ other = start) =>
           match result with
             | Inl gone => Inl (Set.notMemRemove unvisited next other gone)

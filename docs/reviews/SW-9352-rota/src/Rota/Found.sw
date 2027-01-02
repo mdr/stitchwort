@@ -138,7 +138,7 @@ theorem teamFinds ∀ (problem: Problem) (target: Rota)
           ((free problem.rules rota shift person).backward clear)
       let perm := List.permRemoveFirst wanted person chosen
       let (gone, still) := List.distinctPerm _ _ perm different
-      let back: wanted.removeFirst person ⊆ wanted := other member => List.memPerm _ _ perm other (Inr member)
+      let back: wanted.removeFirst person ⊆ wanted := other member => List.memPermElim _ _ perm other (Inr member)
       let (result, found, done) :=
         teamFinds problem target ok shift less later
           (wanted.removeFirst person)

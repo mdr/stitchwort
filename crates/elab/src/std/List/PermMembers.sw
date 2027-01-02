@@ -1,5 +1,5 @@
 --| Lemmas about `List.Perm` and the members of lists without repeats: a
---| permutation has the same elements ([`List.memPerm`]), two lists without
+--| permutation has the same elements ([`List.memPermElim`]), two lists without
 --| repeats and with the same members are permutations of each other
 --| ([`List.permOfSameMembers`]), and `List.NumberWith`, the number of values
 --| a test is true of. Also counting a test apart from one value
@@ -9,11 +9,17 @@
 --| `List/Membership.sw`, and a program that counts shouldn't load either.
 
 --| Permutations have the same elements.
-theorem List.memPerm ∀ [auto eq: DecEq a] (xs ys: List a) (h: List.Perm xs ys) (x: a) (m: x ∈ xs): x ∈ ys :=
+theorem List.memPermElim ∀ [auto eq: DecEq a] (xs ys: List a) (h: List.Perm xs ys) (x: a) (m: x ∈ xs): x ∈ ys :=
   let inXs: xs.any (y => y == x) := Witness x (Both m (DecEq.refl x))
   let found: ys.any (y => y == x) := Eq.trans (Eq.flipped (List.anyPerm xs ys h (y => y == x))) inXs
   let Witness y (Both inYs e) := found
   rewrite <- e.read then inYs
+
+--| Two permutations have the same elements: [`List.memPermElim`] both ways.
+theorem List.memPerm ∀ [auto eq: DecEq a] [xs ys: List a] [x: a] (h: List.Perm xs ys): x ∈ xs ↔ x ∈ ys := {
+  forward = member => List.memPermElim xs ys h x member,
+  backward = member => List.memPermElim ys xs (List.permSym xs ys h) x member
+}
 
 --| Counting with a test that passes wherever another does, on the list's
 --| elements, counts at least as many.

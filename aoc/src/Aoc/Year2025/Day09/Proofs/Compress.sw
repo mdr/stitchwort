@@ -168,7 +168,7 @@ theorem keyLinesHas ∀ (values: List Nat) (v: Nat) (m: (v ∈ values) ∨ (v �
     | Inr r => List.anyAppendRight (w => w = v) values (List.map values Succ) r
   List.memDedupAdjacentIntro v
     (List.sort all)
-    (List.memPerm all (List.sort all) (List.permSym (List.sort all) all (List.sortPerm all)) v inAll)
+    (List.memPermElim all (List.sort all) (List.permSym (List.sort all) all (List.sortPerm all)) v inAll)
 
 --| On a sorted list holding u and v, the elements at their positions, the
 --| lower position first, are the smaller and the larger of them.

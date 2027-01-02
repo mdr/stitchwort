@@ -4,55 +4,25 @@ import Agenda (..)
 import Std (Bool, Char, Date, Eq, Json, List, Nat, NonEmptyList, Option, Result, Text, Void, byDecision)
 import Std.Date.Weekday (..)
 
---| Neither of the two separators.
-def Clean (c: Char): Prop := c ≠ ' ' ∧ c ≠ '|'
-
-theorem digitClean ∀ (c: Char) (h: c.isAsciiDigit): Clean c :=
-  (same => (rewrite same at h then cases), same => (rewrite same at h then cases))
-theorem digitsClean ∀ (cs: List Char) (h: cs.all .isAsciiDigit): List.All Clean cs :=
-  List.allOfMem _ _ (c member => digitClean c (List.allMember _ cs h c member))
-
-theorem numberClean ∀ (n: Nat): List.All Clean n.toText.toList :=
-  rewrite Char.toTextMap n then digitsClean _ (Json.Reader.allDigits _ (Nat.digitsDigits n))
-
-theorem dateShape ∀ (year month day: Nat)
-    (h: year ≤ 9999):
-    (Date.civilText year.toInt month day).toList
-      = (Date.twoDigits (year / 100) ++ Date.twoDigits (year % 100))
-        ++ ['-', ..Date.twoDigits month]
-        ++ ['-', ..Date.twoDigits day] :=
-  match order: year <= 9999 with | True => byComputing
-
-theorem twoClean ∀ (n: Nat): List.All Clean (Date.twoDigits n) := digitsClean _ (Date.twoDigitsAllDigits n)
-
-theorem dashClean ∀ (n: Nat): List.All Clean ['-', ..Date.twoDigits n] := Both (byDecision, byDecision) (twoClean n)
-
-theorem dateClean ∀ (date: Date) (h: 1 ≤ date.year ∧ date.year ≤ 9999): List.All Clean date.text.toList :=
-  match civil: date.civil with
-    | (year, month, day) =>
-      let (low, high) := h
-      let whole: year = year.toNat.toInt := arithmetic
-      let small: year.toNat ≤ 9999 := arithmetic
-      rewrite whole, dateShape year.toNat month day small then
-        List.allAppend _ _ _
-          (List.allAppend _ _ _ (List.allAppend _ _ _ (twoClean _) (twoClean _)) (dashClean month))
-          (dashClean day)
-
---| What the printer writes between two separators.
-def Word (word: Text): Prop := word ≠ "" ∧ List.All Clean word.toList
+--| What the printer writes between two separators: no blank and no `|`.
+def Word (word: Text): Prop := word.toList ≠ [] ∧ List.All (c => c.isWhitespace = False ∧ c ≠ '|') word.toList
 
 theorem numberWord ∀ (n: Nat): Word n.toText := (
-  same =>
-    let back := Text.toNatToText n
-    (rewrite same at back then cases),
-  numberClean n
+  Nat.toTextNotEmpty n,
+  List.allOfMem _ _ (c member =>
+    (
+      Bool.falseOfNotTrue _ (Nat.toTextNoWhitespace n c member),
+      same => Nat.notMemToText n '|' byDecision (rewrite <- same then member)
+    ))
 )
 
-theorem dateWord ∀ (date: Date) (h: 1 ≤ date.year ∧ date.year ≤ 9999): Word date.text := (
-  same =>
-    let back := Date.readText date h
-    (rewrite same at back then cases),
-  dateClean date h
+theorem dateWord ∀ (date: Date): Word date.text := (
+  Date.textNotEmpty date,
+  List.allOfMem _ _ (c member =>
+    (
+      Bool.falseOfNotTrue _ (Date.textNoWhitespace date c member),
+      same => Date.notMemText date '|' byDecision byDecision (rewrite <- same then member)
+    ))
 )
 
 theorem dayWordWord ∀ (day: Date.Weekday): Word (dayWord day) := cases then byDecision
@@ -76,16 +46,12 @@ theorem isFilled ∀ (text: Text) (h: text ≠ ""): (text == "") = False := matc
   | False => byComputing
   | True => (h same.read).impossible
 
-theorem wordsBack ∀ (words: List Text) (some: words ≠ []) (each: List.All Word words): wordsOf (joined words) = words :=
-  let split := splitBack words ' ' some (word member =>
-    absentFrom ' ' _ (List.allImplies _ _ (c clean => clean.left) _ (List.memOfAll _ _ each word member).right))
-  let kept: words.filter (!= "") = words := List.filterAll _ _ (word member =>
-    let filled: word ≠ "" := (List.memOfAll _ _ each word member).left
-    rewrite isFilled word filled)
+theorem wordsBack ∀ (words: List Text) (each: List.All Word words): wordsOf (joined words) = words :=
   calc wordsOf (joined words)
-    _ = ((Text.join words ' ').split ' ').toList.filter (!= "") := rewrite <- Text.joinWithChar words ' '
-    _ = words.filter (!= "") := rewrite split
-    _ = words := kept
+    _ = (Text.join words ' ').words := rewrite <- Text.joinWithChar words ' '
+    _ = words := Text.wordsJoin words (word member =>
+      let (filled, solid) := List.memOfAll _ _ each word member
+      (filled, c inWord blank => (rewrite (List.memOfAll _ _ solid c inWord).left at blank then cases)))
 
 theorem joinedHasNoBar ∀ (words: List Text)
     (each: List.All Word words):
@@ -107,7 +73,7 @@ theorem fieldsBack ∀ (fields: List (List Text))
     (fields.map joined).map wordsOf = fields :=
   match fields with
     | [] => byComputing
-    | [field, ..rest] => rewrite wordsBack field each.left.left each.left.right, fieldsBack rest each.right
+    | [field, ..rest] => rewrite wordsBack field each.left.right, fieldsBack rest each.right
 
 theorem numberBack ∀ (n: Nat): numberOf n.toText = Ok n := rewrite Text.toNatToText n
 
@@ -208,7 +174,7 @@ theorem wordsOfDays ∀ (on: List Date.Weekday): List.All Word (on.map dayWord) 
 theorem wordsOfDates ∀ (dates: List Date) (each: List.All DateFits dates): List.All Word (dates.map .text) :=
   match dates with
     | [] => ()
-    | [date, ..rest] => Both (dateWord date each.left) (wordsOfDates rest each.right)
+    | [date, ..rest] => Both (dateWord date) (wordsOfDates rest each.right)
 
 theorem ruleFields ∀ (rule: Rule): Field rule.fields := match rule with
   | Daily every => (cases, byDecision, numberWord every, byDecision, ())
@@ -234,16 +200,14 @@ theorem repetitionFields ∀ (repetition: Repetition) (h: RepetitionFits repetit
   match repetition with
     | { rule, ending = Forever, except } => Both (ruleFields rule) (exceptIsFields except h.right.right)
     | { rule, ending = Until last, except } =>
-      Both
-        (ruleFields rule)
-        (Both (cases, byDecision, dateWord last h.right.left, ()) (exceptIsFields except h.right.right))
+      Both (ruleFields rule) (Both (cases, byDecision, dateWord last, ()) (exceptIsFields except h.right.right))
     | { rule, ending = Times count, except } =>
       Both (ruleFields rule) (Both (cases, numberWord count, byDecision, ()) (exceptIsFields except h.right.right))
 
 theorem eventFields ∀ (event: Event) (h: EventFits event): List.All Field event.fields :=
   let time: Field [event.time.start.toText, "to", event.time.stop.toText] :=
     (cases, numberWord event.time.start, byDecision, numberWord event.time.stop, ())
-  let first: Field [event.first.text] := (cases, dateWord event.first h.right.left, ())
+  let first: Field [event.first.text] := (cases, dateWord event.first, ())
   let (_, _, _, repeats) := h
   match event with
     | { title, first = date, time = hours, repeats = None } => Both first (Both time ())
@@ -290,9 +254,9 @@ theorem repeatsBack ∀ (repeats: Option Repetition)
 
 theorem eventBack ∀ (event: Event) (h: EventFits event): Event.read event.line = Ok event :=
   let (title, date, times, more) := h
-  let day: wordsOf (joined [event.first.text]) = [event.first.text] := wordsBack _ cases (dateWord event.first date, ())
+  let day: wordsOf (joined [event.first.text]) = [event.first.text] := wordsBack _ (dateWord event.first, ())
   let time: timeOf (wordsOf (joined [event.time.start.toText, "to", event.time.stop.toText])) = Ok event.time :=
-    rewrite wordsBack [event.time.start.toText, "to", event.time.stop.toText] cases (
+    rewrite wordsBack [event.time.start.toText, "to", event.time.stop.toText] (
           numberWord event.time.start,
           byDecision,
           numberWord event.time.stop,

@@ -728,7 +728,7 @@ theorem List.mergeRunsMem ∀ (le: a → a → Bool) (x: a) (acc: List a) (c: Li
 
 --| A list and the list sorted have the same elements, whatever `le` is. No
 --| `DecEq` is needed, unlike going through [`List.sortWithPerm`] and
---| [`List.memPerm`]. So what is true of every row of a filtered list is true
+--| [`List.memPermElim`]. So what is true of every row of a filtered list is true
 --| of every row once it is sorted:
 --| `(List.memFilterElim xs p ((List.memSortWith x (xs.filter p) le).forward found)).right`.
 theorem List.memSortWith ∀ (x: a) (xs: List a) (le: a → a → Bool): x ∈ List.sortWith xs le ↔ x ∈ xs := {
@@ -883,6 +883,145 @@ theorem List.pairwiseAppendAcross ∀ (rel: a → a → Prop):
     rewrite <- e then List.allMem (w => rel z w) y ys (List.allAppendRight (w => rel z w) zs ys a) my
   | [z, ..zs], ys, Both a h, x, Inr mx, y, my => List.pairwiseAppendAcross rel zs ys h x mx y my
 
+--| What is left of a `Pairwise` join without its front.
+theorem List.pairwiseAppendRight ∀ (rel: a → a → Prop) (xs ys: List a)
+    (joined: List.Pairwise rel (xs ++ ys)):
+    List.Pairwise rel ys :=
+  match xs with
+    | [] => joined
+    | [_, ..rest] => List.pairwiseAppendRight rel rest ys joined.right
+
+--| Two lists in order join into one when everything in the first is related to
+--| everything in the second.
+theorem List.pairwiseAppendIntro ∀ (rel: a → a → Prop) (xs ys: List a)
+    (front: List.Pairwise rel xs)
+    (back: List.Pairwise rel ys) (across: ∀ (x ∈ xs) (y ∈ ys) => rel x y):
+    List.Pairwise rel (xs ++ ys) :=
+  match xs with
+    | [] => back
+    | [x, ..rest] =>
+      Both
+        (List.allAppend _ rest ys front.left (List.allOfMem _ ys (y member => across x (Inl byComputing) y member)))
+        (List.pairwiseAppendIntro rel rest ys front.right back (z inRest y member => across z (Inr inRest) y member))
+
+--| A join is in order just when both lists are and everything in the first is
+--| related to everything in the second.
+theorem List.pairwiseAppend ∀ (rel: a → a → Prop) (xs ys: List a):
+    List.Pairwise rel (xs ++ ys) ↔ List.Pairwise rel xs ∧ List.Pairwise rel ys ∧ (∀ (x ∈ xs) (y ∈ ys) => rel x y) :=
+  {
+    forward = joined =>
+      (
+        List.pairwiseAppendLeft rel xs ys joined,
+        List.pairwiseAppendRight rel xs ys joined,
+        (x inXs y inYs => List.pairwiseAppendAcross rel xs ys joined x inXs y inYs)
+      ),
+    backward = parts =>
+      let (front, back, across) := parts
+      List.pairwiseAppendIntro rel xs ys front back across
+  }
+
+--| A list in order for one relation is in order for any that it gives on its
+--| own elements.
+theorem List.pairwiseImplies ∀ (rel other: a → a → Prop) (xs: List a) (gives: ∀ (x y ∈ xs) => rel x y → other x y)
+    (holds: List.Pairwise rel xs):
+    List.Pairwise other xs :=
+  match xs with
+    | [] => ()
+    | [x, ..rest] =>
+      Both
+        (List.allOfMem _ rest (y member =>
+          gives x (Inl byComputing) y (Inr member) (List.memOfAll _ rest holds.left y member)))
+        (List.pairwiseImplies rel other rest (u inU v inV => gives u (Inr inU) v (Inr inV)) holds.right)
+
+--| Filtering a list in order leaves it in order.
+theorem List.pairwiseFilter ∀ (rel: a → a → Prop) (keep: a → Bool) (xs: List a)
+    (holds: List.Pairwise rel xs):
+    List.Pairwise rel (xs.filter keep) :=
+  match xs with
+    | [] => ()
+    | [x, ..rest] =>
+      let more := List.pairwiseFilter rel keep rest holds.right
+      match keep x with
+        | True =>
+          Both
+            (List.allOfMem _ _ (y member => List.memOfAll _ rest holds.left y (List.memFilter.forward member).left))
+            more
+        | False => more
+
+--| What `filterMap` gives is in order just when, of any two elements of the
+--| list, what the earlier one gives is related to what the later one gives.
+--|
+--| By recursion on the list; each side moves between a later result and the
+--| element that gave it by `List.memFilterMap`.
+theorem List.pairwiseFilterMap ∀ (rel: b → b → Prop) (f: a → Option b) (xs: List a):
+    List.Pairwise rel (xs.filterMap f)
+      ↔ List.Pairwise (x y => ∀ (u v: b) => f x = Some u → f y = Some v → rel u v) xs :=
+  match xs with
+    | [] => { forward = _ => (), backward = _ => () }
+    | [x, ..rest] =>
+      let more := List.pairwiseFilterMap rel f rest
+      match here: f x with
+        | None => {
+          forward = holds =>
+            Both
+              (List.allOfMem _ rest (_ _ u _ first => Void.impossible (Option.noneNotSome u first)))
+              (more.forward holds),
+          backward = holds => more.backward holds.right
+        }
+        | Some made => {
+          forward = holds =>
+            Both
+              (List.allOfMem _ rest (y member u v first second =>
+                let same: made = u := Option.someInjective first
+                rewrite <- same then
+                  List.memOfAll
+                    (w => rel made w) _
+                    holds.left
+                    v
+                    ((List.memFilterMap f v rest).backward (y, member, second))))
+              (more.forward holds.right),
+          backward = holds =>
+            Both
+              (List.allOfMem (v => rel made v) _ (v member =>
+                let (y, inRest, second) := (List.memFilterMap f v rest).forward member
+                List.memOfAll _ rest holds.left y inRest made v here second))
+              (more.backward holds.right)
+        }
+
+--| What `flatMap` gives is in order just when each inner list is, and
+--| everything from an earlier element is related to everything from a later one.
+--|
+--| By recursion on the list, each step being `List.pairwiseAppend`.
+theorem List.pairwiseFlatMap ∀ (rel: b → b → Prop) (f: a → List b) (xs: List a):
+    List.Pairwise rel (xs.flatMap f)
+      ↔ List.All (x => List.Pairwise rel (f x)) xs ∧ List.Pairwise (x y => ∀ (u ∈ f x) (v ∈ f y) => rel u v) xs :=
+  match xs with
+    | [] => { forward = _ => ((), ()), backward = _ => () }
+    | [x, ..rest] =>
+      let more := List.pairwiseFlatMap rel f rest
+      {
+        forward = holds =>
+          let (here, later, across) := (List.pairwiseAppend rel (f x) (rest.flatMap f)).forward holds
+          let (inner, outer) := more.forward later
+          (
+            (here, inner),
+            (
+              List.allOfMem _ rest (y member u inFirst v inLater =>
+                across u inFirst v (List.memFlatMap.backward (y, member, inLater))),
+              outer
+            )
+          ),
+        backward = parts =>
+          let ((here, inner), (first, outer)) := parts
+          (List.pairwiseAppend rel (f x) (rest.flatMap f)).backward (
+            here,
+            more.backward (inner, outer),
+            (u inFirst v member =>
+              let (y, inRest, inLater) := List.memFlatMap.forward member
+              List.memOfAll _ rest first y inRest u inFirst v inLater)
+          )
+      }
+
 --| Merging, when everything in the first list may come before everything in
 --| the second, joins the lists.
 theorem List.mergeAppend ∀ (le: a → a → Bool) (xs ys: List a)
@@ -1020,10 +1159,10 @@ theorem List.sortedPermEq ∀ [auto eq: DecEq a] (le: a → a → Bool)
     | [x, ..xs], [], sx, sy => Void.impossible (Nat.succNotZero (List.length xs) (List.permLength [x, ..xs] [] p))
     | [x, ..xs], [y, ..ys], Both hx sx, Both hy sy =>
       let same: x = y :=
-        match List.memPerm [y, ..ys] [x, ..xs] (List.permSym [x, ..xs] [y, ..ys] p) y (Inl byComputing) with
+        match List.memPermElim [y, ..ys] [x, ..xs] (List.permSym [x, ..xs] [y, ..ys] p) y (Inl byComputing) with
           | Inl e => e
           | Inr my =>
-            match List.memPerm [x, ..xs] [y, ..ys] p x (Inl byComputing) with
+            match List.memPermElim [x, ..xs] [y, ..ys] p x (Inl byComputing) with
               | Inl e => e.flipped
               | Inr mx =>
                 antisymm x y
@@ -1156,7 +1295,7 @@ theorem List.permRemoveFirstOfCons ∀ [auto eq: DecEq a] (x: a) (xs ys: List a)
         _ = List.occurrences [x, ..xs] p := (List.occurrencesCons xs x p).flipped
         _ = List.occurrences ys p := same p
         _ = Bool.toNat (p x) + List.occurrences (ys.removeFirst x) p :=
-          List.occurrencesRemoveFirst ys x (List.memPerm [x, ..xs] ys same x (Inl byComputing)) p)
+          List.occurrencesRemoveFirst ys x (List.memPermElim [x, ..xs] ys same x (Inl byComputing)) p)
 
 theorem List.sumByRemoveFirst [auto eq: DecEq a] [auto add: Add b]:
     ∀ (ys: List a) (x ∈ ys) => ∀ (f: a → b) => List.sumBy ys f = f x + List.sumBy (ys.removeFirst x) f
@@ -1180,7 +1319,7 @@ theorem List.sumByPerm [auto eq: DecEq a] [auto add: Add b]:
   | [], [], same, f => byComputing
   | [], [y, ..ys], same, f => Void.impossible (Nat.zeroNotSucc (List.length ys) (List.permLength [] [y, ..ys] same))
   | [x, ..xs], ys, same, f =>
-    let found: x ∈ ys := List.memPerm [x, ..xs] ys same x (Inl byComputing)
+    let found: x ∈ ys := List.memPermElim [x, ..xs] ys same x (Inl byComputing)
     rewrite List.sumByCons xs x f,
         List.sumByPerm xs (ys.removeFirst x) (List.permRemoveFirstOfCons x xs ys same) f,
         List.sumByRemoveFirst ys x found f
@@ -1226,7 +1365,7 @@ theorem List.productPerm ∀ [auto eq: DecEq a] [auto mul: Mul a]
     | [], [], same => byComputing
     | [], [y, ..ys], same => Void.impossible (Nat.zeroNotSucc (List.length ys) (List.permLength [] [y, ..ys] same))
     | [x, ..xs], ys, same =>
-      let found: x ∈ ys := List.memPerm [x, ..xs] ys same x (Inl byComputing)
+      let found: x ∈ ys := List.memPermElim [x, ..xs] ys same x (Inl byComputing)
       rewrite List.productCons x xs,
           List.productPerm comm xs (ys.removeFirst x) (List.permRemoveFirstOfCons x xs ys same),
           List.productRemoveFirst comm ys x found
@@ -1365,6 +1504,11 @@ theorem List.sortOnDescendingSorted ∀ [auto ord: Ord k] (xs: List a) (key: a �
     List.Sorted (x y => Ordering.isLessEq (Ord.compare (key y) (key x))) (List.sortOnDescending xs key) :=
   List.sortBySorted (x y => Ord.compare (key y) (key x)) (x y => Ord.leTotal (key y) (key x)) xs
 
+--| Sorted by key: each key is at most the next.
+theorem List.sortOnSorted ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
+    List.Sorted (x y => Ordering.isLessEq (Ord.compare (key x) (key y))) (List.sortOn xs key) :=
+  List.sortBySorted (x y => Ord.compare (key x) (key y)) (x y => Ord.leTotal (key x) (key y)) xs
+
 --| The keys of the sorted list are the sorted keys.
 theorem List.sortOnMap ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
     List.map (List.sortOn xs key) key = List.sort (List.map xs key) :=
@@ -1446,7 +1590,7 @@ theorem List.sumByRangeSucc ∀ [auto add: Add c] (f: Nat → c) (n: Nat):
 
 --| Removing one element keeps the rest: everything left in
 --| `ys.removeFirst x` was in `ys`.
-theorem List.memOfRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a) (member: y ∈ ys.removeFirst x): y ∈ ys :=
+theorem List.memRemoveFirstElim ∀ [auto eq: DecEq a] (ys: List a) (x y: a) (member: y ∈ ys.removeFirst x): y ∈ ys :=
   match ys with
     | [first, ..ys] =>
       match DecEq.split first x with
@@ -1455,11 +1599,11 @@ theorem List.memOfRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a) (memb
           rewrite DecEq.ifNe apart _ _ at member then
             match member with
               | Inl same => Inl same
-              | Inr later => Inr (List.memOfRemoveFirst ys x y later)
+              | Inr later => Inr (List.memRemoveFirstElim ys x y later)
 
 --| `removeFirst x` loses only `x`: an element different from `x` that was in
 --| the list is still there.
-theorem List.memRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a)
+theorem List.memRemoveFirstIntro ∀ [auto eq: DecEq a] (ys: List a) (x y: a)
     (apart: y ≠ x)
     (member: y ∈ ys):
     y ∈ ys.removeFirst x :=
@@ -1475,7 +1619,16 @@ theorem List.memRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a)
           rewrite DecEq.ifNe different _ _ then
             match member with
               | Inl same => Inl same
-              | Inr later => Inr (List.memRemoveFirst ys x y apart later)
+              | Inr later => Inr (List.memRemoveFirstIntro ys x y apart later)
+
+--| Removing `x` leaves every other element as it was:
+--| [`List.memRemoveFirstElim`] and [`List.memRemoveFirstIntro`] as one
+--| statement, for an element that isn't `x`.
+theorem List.memRemoveFirst ∀ [auto eq: DecEq a] [ys: List a] [x y: a] (apart: y ≠ x): y ∈ ys.removeFirst x ↔ y ∈ ys :=
+  {
+    forward = member => List.memRemoveFirstElim ys x y member,
+    backward = member => List.memRemoveFirstIntro ys x y apart member
+  }
 
 --| Removing an element from a list without repeats leaves a list without
 --| repeats that no longer holds the element.
@@ -1490,7 +1643,7 @@ theorem List.distinctRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a) (h: 
           rewrite DecEq.ifNe apart _ _ then
             match List.distinctRemoveFirst ys x distinct with
               | Both restDistinct absent =>
-                Both (Both (member => fresh (List.memOfRemoveFirst ys x first member)) restDistinct) (match
+                Both (Both (member => fresh (List.memRemoveFirstElim ys x first member)) restDistinct) (match
                   | Inl same => (apart same).impossible
                   | Inr later => absent later)
 
@@ -1500,7 +1653,9 @@ theorem List.sumByDistinctNonzeroThere ∀ [auto eq: DecEq a] [auto add: Add c] 
     (there: ∀ (y: a) => f y ≠ Add.zero → y ∈ [x, ..rest] → y ∈ ys):
     (∀ (y: a) => f y ≠ Add.zero → y ∈ rest → y ∈ ys.removeFirst x) :=
   y nonzero member =>
-    List.memRemoveFirst ys x y (same => fresh (Eq.subst (z => z ∈ rest) same member)) (there y nonzero (Inr member))
+    List.memRemoveFirstIntro ys x y
+      (same => fresh (Eq.subst (z => z ∈ rest) same member))
+      (there y nonzero (Inr member))
 
 --| The terms where `f` is not zero that `rest` has are in `ys`, once `x` is taken from both.
 theorem List.sumByDistinctNonzeroBack ∀ [auto eq: DecEq a] [auto add: Add c] (f: a → c) (x: a) (rest ys: List a)
@@ -1508,7 +1663,7 @@ theorem List.sumByDistinctNonzeroBack ∀ [auto eq: DecEq a] [auto add: Add c] (
     (back: ∀ (y: a) => f y ≠ Add.zero → y ∈ ys → y ∈ [x, ..rest]):
     (∀ (y: a) => f y ≠ Add.zero → y ∈ ys.removeFirst x → y ∈ rest) :=
   y nonzero member =>
-    match back y nonzero (List.memOfRemoveFirst ys x y member) with
+    match back y nonzero (List.memRemoveFirstElim ys x y member) with
       | Inl same => Void.impossible (absent (Eq.subst (z => z ∈ ys.removeFirst x) same.flipped member))
       | Inr later => later
 

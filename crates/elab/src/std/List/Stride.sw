@@ -299,3 +299,25 @@ theorem List.everyNthRange ∀ (a b p: Nat): List.everyNth (List.range a b) p = 
 test "List.everyNthRange" :=
   List.everyNth (List.range 2 11) 4 == List.stepRange 2 11 4
     ∧ List.everyNth (List.range 2 11) 0 == List.stepRange 2 11 0
+
+--| A stepped range with a step other than 0 rises.
+theorem List.stepRangeFromRises ∀ (count start step: Nat)
+    (positive: step ≠ 0):
+    List.Pairwise (a b => a < b) (List.stepRangeFrom count start step) :=
+  match count with
+    | Zero => ()
+    | Succ n =>
+      Both
+        (List.allOfMem _ _ (x member =>
+          let (i, _, same) := (List.memStepRangeFrom x n (start + step) step).forward member
+          arithmetic))
+        (List.stepRangeFromRises n (start + step) step positive)
+
+--| The numbers of a stepped range come in rising order, each once, whatever the
+--| step: with step 0 there is at most one of them.
+theorem List.stepRangeRises ∀ (from until step: Nat): List.Pairwise (a b => a < b) (List.stepRange from until step) :=
+  if none: step = 0 then
+    rewrite none then
+      if some: from < until then rewrite List.stepRangeZero from until some then ((), ())
+      else rewrite List.stepRangeZeroEmpty from until arithmetic then ()
+  else List.stepRangeFromRises _ from step none
