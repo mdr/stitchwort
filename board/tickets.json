@@ -1,5 +1,5 @@
 {
-  "next": 9385,
+  "next": 9393,
   "tickets": [
     {
       "id": 47,
@@ -102857,7 +102857,7 @@
     {
       "id": 9353,
       "title": "A wrong last proof step: keep known failures between the whole-body passes (up to 24), by comparing all that they differ in; also check::pure_first asks the same goal twice, as written and unfolded, and unify::calls::afresh reads a stuck program back in full, a factor of 3 per step from 10 steps",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103144,7 +103144,7 @@
     {
       "id": 9369,
       "title": "Kept parts of proofs, stage 0: for a failing proof, count per pass the steps in parts that succeeded, in the one that failed and in the code that joins them (docs/proposals/refusal-cost-design.md 5.5)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103390,7 +103390,7 @@
     {
       "id": 9384,
       "title": "Trial 22: a folder of notes written in a small markup turned into web pages, by a newcomer: escaping, links, a table of contents, proofs that the pages are well formed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103398,7 +103398,138 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "An ordinary program written from the guide alone, to find what is wrong or missing.",
+      "body": "An ordinary program written from the guide alone, to find what is wrong or missing.\n\nDone: program in 6 min, five proofs in 9, no wrong answer on 55 odd inputs in four runners. Findings: SW-9385 to SW-9392. Model result: Opus, worked, 30 min (est. 75).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": [
+        "fef1b48c8c"
+      ]
+    },
+    {
+      "id": 9385,
+      "title": "eval and the REPL give back a call of a function with decreasing uncomputed, with exit 0: halvings 1000 prints Probe.halvings 1000",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "editor-playground",
+      "body": "Finding 1 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; docs/reviews/SW-9384-probes/eval-stops.sw. run gives 9, and so does eval of the call in a text. Near SW-9317 (done).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9386,
+      "title": "cases and byFacts don't see that '<' ∉ ['<', ..xs] can't hold, as cases does for a number",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Finding 3 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; contradiction-in-membership.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9387,
+      "title": "No f.induct where a pattern names three or more characters or a text's beginning: the kernel refuses the generated proof (E-TERMINATION)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Finding 4 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; induct-refused.sw. Third of the kind after SW-9108 and SW-9281: look at how the generated proof is made, not at the next literal (D4265).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9388,
+      "title": "A let that needs its type written is told as E-MATCH-MOTIVE with universe mismatch, where no match is written",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Finding 6 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027: in filesDiffer of SW-9384-pages/src/Pages/Spec.sw write let notIndex := isThere => without its type. Near SW-5603, SW-3562.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9389,
+      "title": "Small messages of trial 22: a proposition in a text (${a < b}) doesn't say to write (a < b: Bool); rewrite doesn't prove [b, ..rest] ≠ [] for a rule's premise; the guide doesn't say that a byte order mark stays",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Finding 9 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; proposition-in-text.sw, rewrite-premise-cons.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9390,
+      "title": "Library: t ++ \"\" = t, Text.concat of a cons, Nat.toText is injective; search for _ ++ \"\" = (_: Text) lists equations of the library's own tests first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Finding 5 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; text-lemmas.sw. Near SW-4603 (search's first pass).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9391,
+      "title": "JavaScript takes much more memory than native on one very long text: 1,502 MB against 492 MB at 1.2 million characters",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Finding 2 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; long-line.sw, js-memory.sw. Performance: waits until Matt asks.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9392,
+      "title": "A program can't make a folder: a program that writes a site fails where its output folder isn't there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium",
+        "state:needs-decision"
+      ],
+      "epic": "std-library",
+      "body": "Finding 8 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027. Left out on purpose in docs/proposals/file-io-and-text.md (line 245 or so): Matt's to choose.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
