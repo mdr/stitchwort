@@ -234,6 +234,12 @@ impl Elaborator {
         self.session.project.is_prefix(first)
     }
 
+    /// Whether the project has a namespace of the full name `name`, loaded or
+    /// not.
+    pub fn is_project_namespace(&self, name: &str) -> bool {
+        self.session.project.is_namespace(name)
+    }
+
     /// Tells the elaborator which namespaces the project has (call before
     /// the pre-pass and before checking).
     pub fn set_project_namespaces(&mut self, names: impl IntoIterator<Item = String>) {

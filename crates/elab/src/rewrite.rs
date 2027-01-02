@@ -314,19 +314,20 @@ pub(super) fn noting_at_keyword(target: &Expr, d: Diagnostic) -> Diagnostic {
 }
 
 /// The note for a `rewrite R at h` that found nothing to rewrite in `h`, when
-/// the author may have meant `at` as an argument of `R`: `h` is a bare word,
-/// a variable named `at` is in scope, and `R` is still a function whose next
+/// the author may have meant `at` as an argument of `R`: a variable named `at`
+/// is in scope, and `R` is still a function whose next
 /// argument is of `at`'s type. `None` otherwise, where the reading as the
 /// keyword is the only one that fits. `rewrite repeatedly` shares it: a rule
 /// that finds nothing is skipped there, so the note goes on the error the
 /// unchanged target gives when it doesn't fit the goal.
 pub(super) fn at_argument_note(cx: &mut Ctx, rule: &RewriteRule, target: &Expr) -> Option<String> {
-    let Expr::Var(word) = target else {
-        return None;
+    let written = match target {
+        Expr::Num(n, _) => Some(n.to_string()),
+        _ => plain_call(target),
     };
     let at = Expr::Var(AstName {
         text: "at".into(),
-        span: word.span,
+        span: target.span(),
     });
     let fits = crate::undo::only_to_say(cx, |cx| {
         let Ok((_, at_ty)) = infer(cx, &at) else {
@@ -342,12 +343,15 @@ pub(super) fn at_argument_note(cx: &mut Ctx, rule: &RewriteRule, target: &Expr) 
             _ => false,
         }
     });
+    let (is_read, with) = match written {
+        Some(target) => (format!("`{target}` after it is"), format!("`at {target}`")),
+        None => ("what follows it is".into(), "`at` and what follows".into()),
+    };
     fits.then(|| {
         format!(
-            "`at` is the rewrite keyword, so `{0}` after it is read as the hypothesis to rewrite, \
+            "`at` is the rewrite keyword, so {is_read} read as the hypothesis to rewrite, \
              not as an argument of the rule, which could take the variable `at` as its next \
-             argument. To pass it, bracket the rule together with `at {0}`, or rename the variable",
-            word.text
+             argument. To pass it, bracket the rule together with {with}, or rename the variable"
         )
     })
 }
@@ -456,9 +460,12 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
                 }
             }
             Err(e) => {
-                let note = match e.did_not_apply == Some(DidNotApply::RewriteNothing) {
-                    true => at_argument_note(cx, rule, target),
-                    false => None,
+                // `at` follows the last rule, whichever found nothing.
+                let note = match rules.last() {
+                    Some(last) if e.did_not_apply == Some(DidNotApply::RewriteNothing) => {
+                        at_argument_note(cx, last, target)
+                    }
+                    _ => None,
                 };
                 outcome = Err(match note {
                     Some(note) => e.with_note(note),

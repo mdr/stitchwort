@@ -50,6 +50,7 @@ pub use builtin_docs::is_builtin;
 pub use module::declaration_being_checked;
 pub mod cache;
 mod calc;
+mod call_grouping;
 mod carry;
 mod cases_followed;
 mod chain;

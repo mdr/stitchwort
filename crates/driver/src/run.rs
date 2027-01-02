@@ -449,7 +449,9 @@ impl Session {
                 "E-RUN-UNKNOWN",
                 format!("there's no `{name}` in project {project}/"),
             );
-            if let Some((_, near)) = nearest {
+            if self.elab.is_project_namespace(name) {
+                d = d.with_note(crate::project::name_a_function(name));
+            } else if let Some((_, near)) = nearest {
                 d = d.with_note(format!("did you mean `{near}`?"));
             }
             return Err(d);
