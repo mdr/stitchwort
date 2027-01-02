@@ -2150,9 +2150,9 @@ many steps each check of the body took (`docs/testing.md`, "To see whether a pro
 
 - **A `match` still to be lifted.** In `let (inner, last, …) := mapSplit .value others e.tokens [Key ")"] cases` the
   `cases` makes a `match` of its own, to show that the tails of two equal lists are equal. Until the body is checked
-  and the `match` lifted, a frozen unknown stands for it, and it is in what the `let` takes apart. All 144 failures
-  of the first pass over `below_lets.sw` were refused for that one unknown, and all 189 of the first pass of
-  `last_check`. It is now compared by what it stands for (`cases_failed::ToLift`): unification never solves it, and a
+  and the `match` lifted, a frozen unknown stands for it, and it is in what the `let` takes apart. In
+  `below_lets.sw` 333 failures were refused for that, in the first pass and the first of `last_check`, and 144 with
+  `decreasing`. It is now compared by what it stands for (`cases_failed::ToLift`): unification never solves it, and a
   check reads only its body, its goal and what it passes. A `match` that gives a proposition is still refused, since
   a test may be decided by its arms, in their context.
 - **A note of a lambda's row.** In the project 1,864 failures were not kept since they had noted what the row of a
@@ -2168,15 +2168,15 @@ many steps each check of the body took (`docs/testing.md`, "To see whether a pro
 
 The others of section 35's table don't move: a wrong step put into `Rota.Checked.checkExact`, `Sheet.Proofs.visitProgress`
 or `Aoc.Common.Proofs.searchDistinct` takes the same steps as before (577,691,064, 482,124 and 1,820,255; each is a
-mistake of its own, not section 35's, which weren't kept). No context of theirs is refused for an unknown. In
-`checkExact` 706 failures aren't kept for having left a note, and 192 for having left more than their error.
+mistake of its own, not section 35's, which weren't kept). In
+`checkExact` no context is refused for an unknown; 705 failures aren't kept for having left a note, and 192 for having
+left more than their error.
 
 **Of what SW-9405 added**, numbering unknowns in more forms of terms matters now: without it all 333 contexts of
 `below_lets.sw` are refused again, and it takes 172,696,216 steps. Asking whether one of a question's own unknowns is
 watched, and not whether any is, changed nothing in any of these, so it is taken out.
 
-**What is left** is the whole passes. Trial 23's body is checked 18 times, and each time only once through: about 44
-failures are known in each, and the last ways, whose error is told, are checked in full.
+**What is left** is the whole passes. Trial 23's body is checked 18 times, with 29 to 50 failures known in each.
 
 | Pass over the body | steps, first as it is, then with the looks of `last_check` |
 |---|---|
@@ -2193,9 +2193,9 @@ failures are known in each, and the last ways, whose error is told, are checked 
 No comparing helps with these: failures are forgotten between passes, since each follows other rules or has helpers
 the one before had not. What would help is to know before a pass that its rule asks for nothing in this body, as
 `propositions_retried` does (SW-8883): where `settle_body` has nothing to settle that the first pass hadn't, and
-`checked_further` no tactic that had more to try, the pass can only fail again. Here each of the four passes with
-`settle_body` and each of the four inside `checked_further` ended with the error of the one before. Whether the
-bodies that these two do rescue can all be told from such a one isn't known.
+`checked_further` no tactic that had more to try, the pass can only fail again. Here every pass of
+these two kinds ended with the error of the one before it, and together they take 111 M of the 162 M steps. Whether
+the bodies that they do rescue can all be told from such a one isn't known.
 
 **The two tickets beside it.** With `decreasing`, the mistake was told as a bare "type mismatch" two lines too early
 (SW-9420). The error found further on had survived every retry, but a group with `decreasing` reported the raw
