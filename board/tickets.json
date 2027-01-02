@@ -1,5 +1,5 @@
 {
-  "next": 9422,
+  "next": 9424,
   "tickets": [
     {
       "id": 47,
@@ -103872,7 +103872,7 @@
     {
       "id": 9410,
       "title": "An argument given to a law that is now an ↔ gets only 'takes 0 arguments, but is given 1': say .forward, or name its Intro and Elim",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103883,12 +103883,14 @@
       "body": "Left by SW-9395, 2 Jan 2027: E-NOT-A-FUNCTION on List.memFilter xs p found.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "52ec996f82"
+      ]
     },
     {
       "id": 9411,
       "title": "The docs of List.memFlatMap and memFilterMap say 'to rewrite with', but rewrite refuses an ↔",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103899,7 +103901,9 @@
       "body": "Left by SW-9395, 2 Jan 2027. Check every ↔ law's doc for the same words.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "51f0db4b29"
+      ]
     },
     {
       "id": 9412,
@@ -103938,7 +103942,7 @@
     {
       "id": 9414,
       "title": "rewrite finds no left side behind two names of the program when its argument computes part of the way (pieces (joined (table (pieces old) new).items)), though the step is right",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103946,15 +103950,18 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Finding 1 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/BehindAName.sw. Near SW-9266 and SW-9407.",
+      "body": "Finding 1 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/BehindAName.sw. Near SW-9266 and SW-9407.\n\nOpens the goal's names as few deep as will show the left side, and the rule's side up to 4 steps (rewrite/behind_names.rs), only where all other searches found nothing and the definition fails without. Root cause: the rule and the goal write one term at different levels of unfolding. Third of its kind after SW-9266 and SW-9298: SW-9422 is the design question. 100 accepted rewrite examples take the same steps. Model result: Opus, worked, 99 min for five tickets (est. 75).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "36caa74a14",
+        "a3326d28c0"
+      ]
     },
     {
       "id": 9415,
       "title": "same x x = True for if x = y over any type with DecEq isn't closed by cases, byComputing or byFacts, nor same x y = True from x = y; no message or guide names DecEq.refl",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103962,15 +103969,18 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Finding 2 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/RefuteRefl.sw.",
+      "body": "Finding 2 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/RefuteRefl.sw.\n\ncases closes a test's no-case of x = x, and a test against a hypothesis, by what the test reads as. Still open: x in xs beside the same hypothesis, (x == x) = True := cases, x <= x over Ord, byFacts on any of these.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "e144546abb",
+        "000b619e0d"
+      ]
     },
     {
       "id": 9416,
       "title": "Messages of trial 24: at as a variable after a rule that starts with an unknown function; an inner one-line match that takes the outer match induct's next case; a _ solved from the facts before the goal; no name suggested for xs.at, .symm, text.toSource, and xs.get? 0 read as a hole",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103981,7 +103991,9 @@
       "body": "Findings 4, 5, 6 and 8 of docs/reviews/SW-9413-trial-24-patch.md, 2 Jan 2027; docs/reviews/SW-9413-probes/NamedAt.sw.txt, NestedMatch.sw.txt, PickedFromFacts.sw, Names.sw. Near SW-6762, SW-9399, SW-9359.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "8bbd4d389b"
+      ]
     },
     {
       "id": 9417,
@@ -104062,6 +104074,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Left by SW-9407, 2 Jan 2027; 7 inserts take 737 MB and 5 s. Not traced. A test over sizes 1 to 12 would catch the kind.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9422,
+      "title": "rewrite has three late searches for a left side written at another level of unfolding than the goal: one design on paper before a fourth",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-9266, SW-9298 and SW-9414 each added one. Paper first: what one search over the goal's readings would look like, its cost, and what each of the three finds that it would miss.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9423,
+      "title": "task snap:hashes without NAME runs every fingerprint test: refuse, unless ALL=1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "A lane passed EXAMPLES= in place of NAME= on 2 Jan 2027 and the load on the Mac reached 119. An unknown variable should be told too. Also: dev/hash-run fails with a PermissionError from its own os.nice under nice -n 19.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
