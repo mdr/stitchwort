@@ -1,5 +1,5 @@
 {
-  "next": 9467,
+  "next": 9469,
   "tickets": [
     {
       "id": 47,
@@ -104645,7 +104645,7 @@
     {
       "id": 9453,
       "title": "A remembered match arm that had drafted helpers may not be counted as such by an outer check (read in known_arms.rs, not reproduced)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104653,10 +104653,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9449's lane, 2 Jan 2027. Also: below seven ifs, 421 failures still aren't remembered (an automatic argument can't be compared; perhaps the limit of 16 waiting arguments).",
+      "body": "From SW-9449's lane, 2 Jan 2027. Also: below seven ifs, 421 failures still aren't remembered (an automatic argument can't be compared; perhaps the limit of 16 waiting arguments).\n\nTrue: an arm remembered always said it had left no helper. It now says what its check left. Reproduced as a unit test only; the 421 failures below seven ifs weren't looked at.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "022a4856fc"
+      ]
     },
     {
       "id": 9454,
@@ -104679,7 +104681,7 @@
     {
       "id": 9455,
       "title": "The kernel keeps k * x folded for any x that is stuck, not only for a variable: one rule for SW-321, SW-9265 and SW-9443",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104829,7 +104831,7 @@
     {
       "id": 9464,
       "title": "A law that splits let x := call () off under a handler: 65 lines of trial 27 copy the runner's body for want of it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104837,15 +104839,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): onceOver to steps in Jobs/Proofs/Runner.sw. Look first at what Sql.Steps.mapThen does for Sql.",
+      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): onceOver to steps in Jobs/Proofs/Runner.sw. Look first at what Sql.Steps.mapThen does for Sql.\n\nThe way exists: the handler's own law with _ for the rest, joined by .trans. The trial's proof is 29 lines shorter that way, and the guide's proofs chapter has a section with an example. No lemma for std: each handler needs its own.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "c94dcfd89d"
+      ]
     },
     {
       "id": 9465,
       "title": "A fact that the proof doesn't need, too large to compute, refuses arithmetic, byFacts, xs.getLt 3 and cases",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104853,23 +104857,59 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/facts-not-needed.sw.txt: the error is passed on where the fact is read, so Budget::guess doesn't reach it.",
+      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/facts-not-needed.sw.txt: the error is passed on where the fact is read, so Budget::guess doesn't reach it.\n\nFacts in scope are read through one function (crates/elab/src/unread.rs): a reading may take 1/64 of the steps, then the fact is left out, remembered, and named if the proof fails; in the second check it is read in full, so nothing accepted is refused. A fact named in arithmetic [h] is always read. The four proofs check, 22 to 43 M steps. Model result: Opus, worked, 42 min after the build for four tickets (est. 80).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": [
+        "0cc40fab82"
+      ]
+    },
+    {
+      "id": 9466,
+      "title": "cases refuses a small right proof about a record that holds two dates as too large to split, and proves the same over variables",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/case-of-a-record-with-dates.sw.txt.\n\nThe test was found in a hypothesis only, so the goal stayed as it was and the dates were taken apart. Now the calls are opened where the goal shows it too. 9.3 M steps, refused at 18.0 M before.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": [
+        "c8df78d036"
+      ]
+    },
+    {
+      "id": 9467,
+      "title": "cases can't split by a part of a fact it leaves out as too costly: p: spin … = 3 ∧ b = True with the goal (if b then 1 else 2) = 1",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9465's lane, 2 Jan 2027. Closing a case by such a part works since SW-9465.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
     },
     {
-      "id": 9466,
-      "title": "cases refuses a small right proof about a record that holds two dates as too large to split, and proves the same over variables",
-      "status": "doing",
+      "id": 9468,
+      "title": "In a calc whose lines are _, E-CALC-STEP could say to join the laws with .trans; rewrite with a handler's law ends in E-REWRITE-BUDGET on a large handled program, where .trans takes under a second",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
-        "kind:bug",
-        "impact:medium"
+        "kind:improvement",
+        "impact:low"
       ],
-      "epic": "proof-automation",
-      "body": "From SW-9456's lane, 2 Jan 2027. docs/reviews/SW-9456-probes/case-of-a-record-with-dates.sw.txt.",
+      "epic": "diagnostics",
+      "body": "From SW-9465's lane, 2 Jan 2027. docs/reviews/SW-9454-jobs, Jobs/Proofs/Runner.sw.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
