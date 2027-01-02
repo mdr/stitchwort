@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/instance-of-a-type-named-as-the-librarys.sw:11:3 ]
+    │
+ 11 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `use [Date] [order 0] date` and `use [Date] [(Ord instance of Date)] date` aren't equal
+    │ 
+    │ Note 1: the two sides differ only in arguments the compiler fills in, shown here in `[brackets]` (an implicit or instance argument; proofs are never compared)
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯

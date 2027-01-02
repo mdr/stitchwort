@@ -505,7 +505,7 @@ impl Session {
             }
             diagnostics.extend(found);
         }
-        self.elab.tell_library_syntax_errors_once(&mut diagnostics);
+        self.elab.tell_library_errors_once(&mut diagnostics);
         // The syntax errors come first: they are what to fix.
         diagnostics.sort_by_key(|d| d.code != PARSE_ERROR);
         if let Some(summary) = hidden_summary(&broken, &hidden) {

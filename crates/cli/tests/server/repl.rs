@@ -243,3 +243,38 @@ fn a_one_line_error_is_a_caret_without_a_box() {
         "    ^^^ not in scope\nerror[E-UNKNOWN-NAME]: unknown name `foo`\n"
     );
 }
+
+/// A declaration sees the session's imports, and leaves them for what is typed
+/// after it (SW-9373).
+#[test]
+fn declarations_and_what_follows_them_see_the_imports() {
+    let (out, err) = printed(
+        "import Std (BiMap, Map)\n\
+         import Std.Map (size)\n\
+         def n: Nat := 1\n\
+         size (Map.empty [k := Nat] [v := Nat])\n\
+         def a: BiMap Nat Text := BiMap.empty\n\
+         def m: Map Nat Nat := Map.empty\n\
+         def keys: List Nat := m.keys\n\
+         def bad: Nat := True\n\
+         import Std (Set)\n\
+         def size: Nat := 7\n\
+         size\n\
+         def s: Set Nat := Set.empty\n",
+    );
+    let lines: Vec<&str> = out.lines().collect();
+    for line in [
+        "n: Nat",
+        "0: Nat",
+        "a: BiMap Nat Text [ordKey := Nat.instOrd] [ordValue := Text.instOrd]",
+        "m: Map Nat Nat [ord := Nat.instOrd]",
+        "keys: List Nat",
+        "7: Nat",
+        "s: Set Nat [ord := Nat.instOrd]",
+    ] {
+        assert!(lines.contains(&line), "no `{line}` in:\n{out}\n{err}");
+    }
+    assert_eq!(err.matches("error[").count(), 1, "{err}");
+    // `def size` is meant to take the name over from the import.
+    assert!(!format!("{out}{err}").contains("L-IMPORT-SHADOW"), "{err}");
+}

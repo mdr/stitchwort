@@ -1665,6 +1665,85 @@ def same (point: Point) (wide: Nat): (Prop, Nat) := (point.x = wide, 1)
     });
 }
 
+/// A rename says where `.size` is left as it is, as an error keeps what it names
+/// from being known, and only there: not where it is another type's, nor in a
+/// text, a comment or an attribute (SW-9363).
+#[test]
+fn a_rename_tells_the_places_it_cant_know() {
+    const SOURCE: &str = "\
+namespace Unsure
+
+type Shape = | Disc (side: Nat) | Flat
+
+def Shape.size (shape: Shape): Nat := match shape with | Disc side => side | Flat => 0
+
+@[json]
+type Box = { @[json.size \"n\"] size: Nat }
+
+def known (shape: Shape) (box: Box): Nat := shape.size + box.size -- shape.size
+
+def argument (shape: Shape): Nat := missing shape.size
+
+def arm (shape: Shape): Nat := match shape with | Round side => shape.size | Flat => shape.size
+
+def signature (shape: Missing): Text := \"shape.size ${shape.size}\"
+
+def extra (shape: Shape): Nat := Nat.add 1 2 3 shape.size
+";
+    run(|| {
+        let (_, plan) = planned_alone(SOURCE, "Unsure.Shape.size", "extent");
+        let edits: Vec<u32> = plan.edits.iter().map(|edit| edit.range[0] + 1).collect();
+        assert_eq!(edits, [5, 10]);
+        assert_eq!(
+            plan.notes,
+            [
+                "`.size` is left as it is at src/one.sw:12:51, src/one.sw:14:71, src/one.sw:14:92, \
+                 src/one.sw:16:61, src/one.sw:18:54, in code with an error, where what it names isn't \
+                 known: where it is `Unsure.Shape.size`, rename it by hand"
+            ]
+        );
+        // The `.read` of a proof is no declaration's, and has no reference either.
+        const PROOF: &str = "\
+namespace Sure
+
+type Shape = | Disc (side: Nat) | Flat
+
+def Shape.read (shape: Shape): Nat := match shape with | Disc side => side | Flat => 0
+
+theorem same ∀ (a: Nat) (b: Nat) (equal: (a == b) = True): a = b := equal.read
+";
+        let (_, plan) = planned_alone(PROOF, "Sure.Shape.read", "side");
+        assert!(plan.notes.is_empty(), "{:?}", plan.notes);
+        let (_, plan) = planned_alone(SOURCE, "Unsure.known", "seen");
+        assert!(plan.notes.is_empty(), "{:?}", plan.notes);
+    });
+}
+
+/// A test's name may begin as a type's members do: it is a text, and keeps
+/// none of them from being renamed (SW-9363).
+#[test]
+fn a_type_named_in_a_tests_name_is_renamed() {
+    const SOURCE: &str = "\
+namespace Titled
+
+type Shape = | Disc (side: Nat) | Flat
+
+def Shape.size (shape: Shape): Nat := match shape with | Disc side => side | Flat => 0
+
+test \"Shape.size of a flat one\" := Shape.size Flat == 0
+";
+    run(|| {
+        let text = renames_alone(SOURCE, "Titled.Shape", "Form");
+        let title = "\"Form.size of";
+        assert_eq!(
+            text,
+            SOURCE
+                .replace("Shape", "Form")
+                .replace(title, "\"Shape.size of")
+        );
+    });
+}
+
 /// The types of a partial definition's requests and answers are named after
 /// it, and a type's name is in its hash (SW-9335). So is which comes first of
 /// two definitions that call each other and are otherwise the same, which

@@ -897,7 +897,9 @@ on another.
 - *Proof fields are decided by computing them* where that gives equations, and only else by
   the decision search §5.4 describes:
   `rfl` is a proof exactly when the sides are convertible, so this is sound by construction,
-  and it covers `<=`, `<`, `=` on data and conjunctions of them.
+  and it covers `<=`, `<`, `=` on data and conjunctions of them. Where few values fit a
+  type's proof fields, they are run on unknown fields to find the ones that do
+  ([counterexample-values.md](counterexample-values.md), SW-9325).
 - *`Float`s enumerated* are `0.0`, then `1.0` and `-1.0`, then `0.5`, `2.0`, `-0.5`, `-2.0`.
 - *`Vec` up to length 64*, and found by name (above).
 - *The LSP* still runs the search inside the namespace's check (stage 1's difference); stage 2

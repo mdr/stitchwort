@@ -4258,19 +4258,17 @@ fn check_unused_imports(
 ) -> Result<(), bool> {
     let mut result = Ok(());
     // Not in the files' own session, which their index is written from. One
-    // for them all, so that what several need is checked once, until one has
-    // errors: a session tells of those only once.
+    // for them all, so that what several need is checked once.
     let mut checking = None;
     for (library_file, file) in session.unchecked_imports(files) {
         let path = &session.sources.get(file).name;
-        let mut session = checking.take().unwrap_or_else(|| {
+        let session = checking.get_or_insert_with(|| {
             let mut session = new_session(navigation);
             use_cache(&mut session, cache, base);
             session
         });
         let name = [library_file];
         let Err(errors) = session.elab.check_library_targets(&name) else {
-            checking = Some(session);
             continue;
         };
         report(&session.sources, &errors);
@@ -8688,8 +8686,7 @@ fn in_library(session: &Session, root: &str) -> bool {
 }
 
 /// Whether the library has each of `roots` that is of it, asked before all of
-/// it is loaded for the others, which takes minutes. The error is printed: what
-/// is wrong with a library file is told only the first time it is loaded.
+/// it is loaded for the others, which takes minutes. The error is printed.
 fn all_in_library(session: &mut Session, roots: &[String]) -> Result<(), ExitCode> {
     for root in roots.iter().filter(|root| is_std_target(root)) {
         if let Err(diagnostics) = session.elab.load_libraries_under(root) {

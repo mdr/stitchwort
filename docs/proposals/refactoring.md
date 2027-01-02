@@ -420,6 +420,12 @@ name ([row-order-control-first.md](row-order-control-first.md)), and the order
 is in the terms and their hashes. A new name that sorts elsewhere means the
 same, so the trial checks the edited project with each renamed ability sorted by
 its old name, compares those hashes, and then checks it again in its own order.
+`rename-library` does both for the library and each project.
+
+**Places that can't be known.** What a name after a dot is, only the types say. In
+a declaration with an error, a `.size` that checking never reached (an argument of
+an unknown function, an arm of an unknown constructor) has no reference. The
+rename leaves it, and a note lists each such place.
 
 **References added.** The elaborator didn't note two uses: a `new` type's
 name (a type and its constructor of the same name resolve as an ambiguity,

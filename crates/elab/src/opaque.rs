@@ -747,12 +747,12 @@ pub(crate) fn opaque_notes(e: &Elaborator, ids: &[DefId]) -> Vec<String> {
         let equations: Vec<String> = unfolded
             .iter()
             .filter_map(|id| {
-                let name = format!("{}.unfold", g.def(*id).name());
+                let path = format!("{}.unfold", g.def(*id).path());
                 g.env
                     .defs()
                     .iter()
-                    .any(|d| d.theorem() && d.name().as_ref() == name.as_str())
-                    .then(|| format!("`{name}`"))
+                    .any(|d| d.theorem() && d.path().as_ref() == path.as_str())
+                    .then(|| format!("`{}.unfold`", g.def(*id).name()))
             })
             .collect();
         // A transparent `def` can't have the clause (`E-UNFOLDING-TRANSPARENT`).

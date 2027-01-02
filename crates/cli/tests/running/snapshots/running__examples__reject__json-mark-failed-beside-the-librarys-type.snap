@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Path` is marked `@[json]`, and its field `f` of `Late` holds a `Nat → Nat`, which has no `Json.Codec`
+   ╭─[ reject/json-mark-failed-beside-the-librarys-type.sw:8:32 ]
+   │
+ 8 │ type Path = | Early | Late (f: Nat → Nat)
+   │                                ────┬────  
+   │                                    ╰────── `Nat → Nat` doesn't convert
+   │ 
+   │ Note: a function can't be written out: keep it out of the type, or give the type its conversion by hand
+───╯
+[E-INSTANCE-NONE] Error: no `Json.Codec` instance for `Std.Path`
+    ╭─[ reject/json-mark-failed-beside-the-librarys-type.sw:12:36 ]
+    │
+ 12 │ def other (path: Std.Path): Nat := ask path
+    │                                    ────┬───  
+    │                                        ╰───── this needs `Json.Codec Std.Path`
+────╯

@@ -19,14 +19,14 @@
 //! locate). Callers with a force mode (`--anyway`, "Rename anyway") write
 //! the edits regardless and list the caveats.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_syntax::tree::{Element, NodeKind};
-use stitchwort_syntax::{SourceMap, Tok, keywords, lex};
+use stitchwort_syntax::{Severity, SourceMap, Tok, keywords, lex, lex_recovering};
 
 use crate::live::{
     Answers, Edit, FileAnswers, LiveProject, Loc, MemberRename, NameMap, Place, Progress, Promise,
-    Scope, equation_segment_renamed, outline_of_library_text,
+    Scope, equation_segment_renamed, lsp_range, outline_of_library_text,
 };
 use crate::nav::Range;
 use crate::rewind::Cancelled;
@@ -536,7 +536,11 @@ pub fn plan_rename(
         }
         if class == Class::Type {
             for item in &file.outline {
-                if item.parent.is_none() && item.name.starts_with(&generated_prefix) {
+                // A test's name is a text, which may begin as the type's does.
+                if item.parent.is_none()
+                    && item.kind != "test"
+                    && item.name.starts_with(&generated_prefix)
+                {
                     under.push((path.clone(), item.name.clone(), item.range));
                 }
             }
@@ -859,6 +863,19 @@ pub fn plan_rename(
             "a derived `Show` prints `{new}` where it printed `{old}`"
         ));
     }
+    if matches!(class, Class::Def | Class::Field) {
+        let places = places_not_known(answers, text, &old);
+        if !places.is_empty() {
+            let places: Vec<String> = (places.iter())
+                .map(|(path, range)| format!("{path}:{}:{}", range[0] + 1, range[1] + 1))
+                .collect();
+            notes.push(format!(
+                "`.{old}` is left as it is at {}, in code with an error, where what it names isn't \
+                 known: where it is `{name}`, rename it by hand",
+                places.join(", ")
+            ));
+        }
+    }
     Ok(RenamePlan {
         old,
         new: new.to_string(),
@@ -871,6 +888,73 @@ pub fn plan_rename(
         notes,
         moves: Vec::new(),
     })
+}
+
+/// Where a declaration with an error writes `.name` and no reference says what
+/// it is. Only the types say what a name after a dot is, so that is so where
+/// checking never got: an argument of an unknown function, an arm of an unknown
+/// constructor. In a declaration without an error it is so only of a name that is
+/// no declaration's, as the `.read` of a proof.
+fn places_not_known(
+    answers: &Answers,
+    text: &dyn Fn(&str) -> Option<String>,
+    name: &str,
+) -> Vec<(String, Range)> {
+    let mut found = Vec::new();
+    for (place, file) in answers {
+        // A file without references is outside what was checked for the rename.
+        let (Place::Program(path), false) = (place, file.refs.is_empty()) else {
+            continue;
+        };
+        // The declaration a place is in, by how many begin before it: one whose
+        // body doesn't parse has a range that ends before the body.
+        let declaration = |range: &Range| {
+            (file.outline.iter())
+                .filter(|item| item.parent.is_none())
+                .filter(|item| (item.full_range[0], item.full_range[1]) <= (range[0], range[1]))
+                .count()
+        };
+        let with_errors: BTreeSet<usize> = (file.diagnostics.iter())
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| declaration(&d.range))
+            .collect();
+        if with_errors.is_empty() {
+            continue;
+        }
+        let Some(source) = text(path).filter(|source| source.contains(name)) else {
+            continue;
+        };
+        let id = SourceMap::new().add(String::new(), source.clone());
+        let tokens = lex_recovering(id, &source).tokens;
+        // `@[json.name "…"]` names no declaration.
+        let mut in_attribute = false;
+        for (i, token) in tokens.iter().enumerate() {
+            match &token.tok {
+                Tok::At => in_attribute = true,
+                Tok::RBracket => in_attribute = false,
+                Tok::Lower(written)
+                    if written == name
+                        && !in_attribute
+                        && i > 0
+                        && matches!(tokens[i - 1].tok, Tok::Dot) =>
+                {
+                    let span = token.span.range();
+                    let range = lsp_range(&source, span.start, span.end);
+                    let covers = |r: &Range| {
+                        (r[0], r[1]) <= (range[0], range[1]) && (range[2], range[3]) <= (r[2], r[3])
+                    };
+                    if with_errors.contains(&declaration(&range))
+                        && !file.refs.iter().any(|r| covers(&r.range))
+                        && !file.outline.iter().any(|item| covers(&item.range))
+                    {
+                        found.push((path.clone(), range));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    found
 }
 
 /// The namespace `target` names, if it names one and no declaration: a

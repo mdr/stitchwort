@@ -400,14 +400,15 @@ impl Elaborator {
         }
     }
 
-    /// Drops from the diagnostics of a whole run each repeat of a syntax
-    /// error of the library, which every namespace that misses a name of that
-    /// file has.
-    pub fn tell_library_syntax_errors_once(&self, diagnostics: &mut Vec<Diagnostic>) {
-        let Some(index) = self.library_index() else {
+    /// Drops from the diagnostics of a whole run each repeat of an error of the
+    /// library, which every namespace that needs that file, or misses a name of
+    /// it, has.
+    pub fn tell_library_errors_once(&self, diagnostics: &mut Vec<Diagnostic>) {
+        let Some(library) = &self.session.library else {
             return;
         };
-        for error in index.files.iter().flat_map(|file| &file.parse_errors) {
+        let parsing = library.index.files.iter().flat_map(|f| &f.parse_errors);
+        for error in parsing.chain(library.failed.values().flatten()) {
             let mut told = false;
             diagnostics.retain(|d| d != error || !std::mem::replace(&mut told, true));
         }

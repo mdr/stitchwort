@@ -58,7 +58,8 @@ pub struct Options {
     /// The names that abilities sort by in a row, by the full names they have,
     /// where the two differ: a rename's trial puts the renamed ones where they
     /// were, to compare the rows with those of before
-    /// ([`crate::Elaborator::reordered_by`]). A namespace's keys hold this.
+    /// ([`crate::Elaborator::reordered_by`]). A namespace's keys hold this, and
+    /// a library file's hold the library's abilities of it.
     pub row_names: BTreeMap<String, String>,
     /// Whether `decide` also decides from the unfolded proposition
     /// (`STITCHWORT_DECIDE_BOTH=1`), and says on standard error where the
@@ -199,6 +200,8 @@ impl Options {
             build,
             // Not a library file's: `namespace_modes` has it.
             no_equations: _,
+            // A rename's trial changes it between marks, which compare this
+            // key: `modes_tagged` and `namespace_modes` have it.
             row_names: _,
             decide_both,
             // The core's entry keeps the lints it gave under `library_lints`.

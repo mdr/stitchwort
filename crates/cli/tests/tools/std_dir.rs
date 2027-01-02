@@ -476,6 +476,9 @@ fn a_library_file_with_errors_is_told_of_by_every_check_that_builds_on_it() {
             assert!(stderr.contains(wanted), "{target:?}, {wanted}:\n{stderr}");
         }
         assert!(!stderr.contains("checked "), "{target:?}:\n{stderr}");
+        // Once in a run, however many of its namespaces need the file.
+        let told = stderr.matches("[ std/Vec/Grid.sw:").count();
+        assert_eq!(told, 1, "{target:?}:\n{stderr}");
     }
     for (folder, target) in [(".", "other.sw"), ("idle", "Idle.B")] {
         let (status, stderr) = check(folder, &[target]);
