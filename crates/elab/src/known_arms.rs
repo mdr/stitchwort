@@ -80,9 +80,11 @@
 //! the next is the same without a rule: type arguments given from what a call is
 //! expected to be (`Elaborator::settle_retried`), or its variables checked first
 //! (`Elaborator::variables_retried`). Then a failure is still known if the rule
-//! had nothing to do in it ([`AskedRules`]), and the attempt begins as the last
-//! one did ([`BeginsWith`]). The mistake of a proof with such a call was found
-//! afresh eight times over (SW-9426).
+//! had nothing to do in it, or in one arm of it that failed ([`AskedRules`]),
+//! and the attempt begins as the last one did ([`BeginsWith`]). The mistake of a
+//! proof with such a call was found afresh eight times over (SW-9426). Where the
+//! rule had nothing to do in any failure, the attempt without it isn't made
+//! ([`KnownArms::fails_without`]).
 //!
 //! **Lambdas and receivers** ([`failing_once`], SW-8841) are kept too, for a
 //! smaller price, and so is code that may perform operations, whole: as a value
@@ -188,9 +190,13 @@ pub(crate) struct KnownArms {
     /// one before ([`not_plain_once`]).
     plain_tries: Cell<usize>,
     asked_rules: Cell<AskedRules>,
+    walk: Cell<Walk>,
     /// What the attempt at the body began with, and whether the next one may
     /// keep what it found ([`KnownArms::begin_attempt`]).
     began_with: RefCell<Option<BeginsWith>>,
+    /// How many attempts at the body took so many of [`WHOLE_STEPS`] that a try
+    /// of `cases` may have been cut short.
+    cut: Cell<usize>,
     keeps: Cell<bool>,
     /// The rules of `rewrite`s that found nothing in this attempt.
     pub(crate) not_found: RefCell<Vec<crate::rewrite::NotFound>>,
@@ -390,7 +396,9 @@ struct FailedArm {
 /// How often two rules that a body is checked once more without
 /// (`Elaborator::settle_retried`, `Elaborator::variables_retried`) had
 /// something to do. It only grows while a declaration is checked, also in what
-/// is undone: a check in which it stays the same would be the same without them.
+/// is undone, but where it made no difference to a `match` that failed
+/// ([`walk_ended`]): a check in which it stays the same would be the same
+/// without them, or fail as well.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct AskedRules {
     /// The calls given type arguments from their expected types.
@@ -406,6 +414,82 @@ impl AskedRules {
             planned: self.planned - before.planned,
         }
     }
+}
+
+/// The cases of one `match` being checked, for telling what their failure hangs
+/// on ([`walk_ended`]).
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Walk {
+    began: AskedRules,
+    metas: usize,
+    trail: usize,
+    /// What the arms checked so far asked of the rules.
+    in_arms: AskedRules,
+    /// Whether one failed that asked nothing of them, nor comes after an arm
+    /// that solved an unknown from outside.
+    fails_anyway: bool,
+}
+
+/// The cases of a `match` begin to be checked. The `match` around them has its
+/// own, for [`walk_ended`] to put back.
+pub(crate) fn walk_began(cx: &Ctx) -> Walk {
+    let arms = &cx.e.decl.known_arms;
+    let mark = cx.e.attempt.mark();
+    arms.walk.replace(Walk {
+        began: arms.asked_rules.get(),
+        metas: mark.metas(),
+        trail: mark.trail(),
+        ..Walk::default()
+    })
+}
+
+/// An arm has been checked, or its failure was known. `may_pass`: the `match`
+/// may be accepted though it failed, as an `if` around a guarded arm is tried
+/// another way, and a first arm that gives the type is checked against none.
+pub(crate) fn walked(cx: &Ctx, began: &Began, failed: bool, may_pass: bool) {
+    let arms = &cx.e.decl.known_arms;
+    let asked = arms.asked_rules.get().since(began.asked_rules);
+    let mut walk = arms.walk.get();
+    walk.in_arms.settled += asked.settled;
+    walk.in_arms.planned += asked.planned;
+    if failed && !may_pass && asked == AskedRules::default() && !walk.fails_anyway {
+        let trail = cx.e.attempt.store.meta_trail.borrow();
+        let before = trail.get(walk.trail..began.trail).unwrap_or_default();
+        walk.fails_anyway = before.iter().all(|(m, _)| *m >= walk.metas);
+    }
+    arms.walk.set(walk);
+}
+
+/// The cases are checked. Where an arm failed that had asked nothing of the rules
+/// that the body is checked once more without, they all fail without those too,
+/// whatever the other arms asked: so they count as having asked nothing. Where
+/// that is so of all that the body failed for, it isn't checked without them
+/// ([`KnownArms::fails_without`]): a wrong arm beside a right one with a
+/// call given type arguments was found afresh in each of those checks, with all
+/// that leads to it (SW-9470).
+pub(crate) fn walk_ended(cx: &Ctx, outer: Walk, failed: bool) {
+    let arms = &cx.e.decl.known_arms;
+    let walk = arms.walk.replace(outer);
+    let asked = arms.asked_rules.get().since(walk.began);
+    if failed && walk.fails_anyway && asked == walk.in_arms {
+        arms.asked_rules.set(walk.began);
+    }
+}
+
+/// A rule that [`AskedRules`] counts.
+#[derive(Clone, Copy)]
+pub(crate) enum Rule {
+    Settling,
+    Variables,
+}
+
+/// What there was before a body was checked by such a rule
+/// ([`KnownArms::before_rules`]).
+pub(crate) struct BeforeRules {
+    with: BeginsWith,
+    met_unjudged: bool,
+    asked: AskedRules,
+    cut: usize,
 }
 
 /// What an attempt at a body begins with besides the rules, as far as attempts
@@ -512,9 +596,7 @@ impl KnownArms {
     pub(crate) fn begin_attempt(&self, with: BeginsWith, met_unjudged: bool) {
         let keeps = self.keeps.take();
         let before = self.began_with.take();
-        let taken = (self.resting().into_iter()).fold(self.whole.get(), u64::max);
-        let none_cut = taken <= whole_steps() / 2;
-        if keeps && none_cut && before.as_ref() == Some(&with) {
+        if keeps && self.none_cut() && before.as_ref() == Some(&with) {
             (self.failed.borrow_mut()).retain(|arm| {
                 // Expressions go by their addresses there, and those made for
                 // the last attempt are gone.
@@ -525,12 +607,56 @@ impl KnownArms {
         }
         self.began_with.replace(Some(with));
         self.not_found.borrow_mut().clear();
+        if !self.none_cut() {
+            self.cut.set(self.cut.get() + 1);
+        }
         self.steps_afresh();
     }
 
     fn steps_afresh(&self) {
         self.whole.set(0);
         self.resting.iter().for_each(|resting| resting.set(0));
+    }
+
+    /// What there is before a body is checked by rules that it is checked once
+    /// more without, for [`KnownArms::fails_without`].
+    pub(crate) fn before_rules(&self, with: BeginsWith, met_unjudged: bool) -> BeforeRules {
+        BeforeRules {
+            with,
+            met_unjudged,
+            asked: self.asked_rules.get(),
+            cut: self.cut.get(),
+        }
+    }
+
+    /// Whether the body, which has failed in each attempt since `before`, would
+    /// fail as well without `rule`, where the next attempt would begin `with`
+    /// this: the rule had nothing to do in what made them fail, and nothing else
+    /// is another.
+    pub(crate) fn fails_without(
+        &self,
+        rule: Rule,
+        before: &BeforeRules,
+        with: &BeginsWith,
+        met_unjudged: bool,
+    ) -> bool {
+        let asked = self.asked_rules.get().since(before.asked);
+        let asked = match rule {
+            Rule::Settling => asked.settled,
+            Rule::Variables => asked.planned,
+        };
+        asked == 0
+            && self.none_cut()
+            && self.cut.get() == before.cut
+            && met_unjudged == before.met_unjudged
+            && *with == before.with
+    }
+
+    /// Whether no try of `cases` in this attempt may have been cut short for the
+    /// steps that those before it took ([`WHOLE_STEPS`]).
+    fn none_cut(&self) -> bool {
+        let taken = (self.resting().into_iter()).fold(self.whole.get(), u64::max);
+        taken <= whole_steps() / 2
     }
 
     /// The next attempt at the body is the last one without a rule that

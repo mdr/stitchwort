@@ -79,6 +79,34 @@ const OTHERS_MISTAKE: [&str; 2] = ["| Err _ => some", "| Err _ => before"];
 /// case it was.
 const OTHERS_LIMIT: u64 = 22_000_000;
 
+/// A rule with the same change, and three rows more read after the test.
+const BELOW_TEST: &str = include_str!("failed_arm_cost/below_test.sw");
+
+/// The most steps that change may add there: 13 M after SW-9470, 22 M before.
+const BELOW_TEST_LIMIT: u64 = 17_000_000;
+
+/// A mistake in the first arm of that rule, above all its `match`es, and what
+/// was meant.
+const FIRST_ARM_MISTAKE: [&str; 2] = [
+    "| None => some\n      | Some row",
+    "| None => before\n      | Some row",
+];
+
+/// The most steps that mistake may add: 2.4 M after SW-9470, 19 M before.
+const FIRST_ARM_LIMIT: u64 = 6_000_000;
+
+/// The same mistake in the last of the arms that fail, below all the `match`es.
+const LAST_ARM_MISTAKE: [&str; 2] = ["| Err _ => some", "| Err _ => before"];
+
+/// The first arm with a call in it that is given a type argument from its goal.
+const GIVEN_A_TYPE: &str = "| None =>
+        let same: Same Nat id := sameAs id id
+        before
+      | Some row";
+
+/// The most steps that mistake may add then: 7.8 M after SW-9470, 16 M before.
+const LAST_ARM_LIMIT: u64 = 10_000_000;
+
 /// A `cases` stuck on a call that throws.
 const STUCK: &str = include_str!("../../../../examples/reject/cases-stuck-in-helper.sw");
 
@@ -198,6 +226,51 @@ fn naming_the_case_of_a_wrong_arm_costs_little() {
     assert!(
         added < OTHERS_LIMIT,
         "the mistake adds {added} steps to {right}, over {OTHERS_LIMIT} (37 M before SW-8910)"
+    );
+}
+
+/// Every arm below the changed test fails, and each `match` there is checked in
+/// two ways or more that are undone. Each of those went through all of its
+/// arms, and so through every `match` below it (SW-9470).
+#[test]
+fn a_changed_test_above_other_matches_costs_no_factor_for_each() {
+    let (right, added, errors) = cost(BELOW_TEST, STALE_TEST);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        added < BELOW_TEST_LIMIT,
+        "the change adds {added} steps to {right}, over {BELOW_TEST_LIMIT}"
+    );
+}
+
+/// The right arms beside a wrong one were checked in each of the ways in which
+/// the `match` around them failed (SW-9470).
+#[test]
+fn right_arms_beside_a_wrong_one_are_not_checked_in_a_way_that_is_undone() {
+    let [mistake, meant] = FIRST_ARM_MISTAKE;
+    let program = BELOW_TEST.replace(STALE_TEST[0], STALE_TEST[1]);
+    let (right, added, errors) = cost(&program.replace(meant, mistake), FIRST_ARM_MISTAKE);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        added < FIRST_ARM_LIMIT,
+        "the mistake adds {added} steps to {right}, over {FIRST_ARM_LIMIT}"
+    );
+}
+
+/// A wrong arm that asked nothing of type arguments fails without them too,
+/// whatever a right one asked: the body isn't checked once more without them
+/// (SW-9470).
+#[test]
+fn a_type_argument_in_a_right_arm_is_no_reason_to_check_a_wrong_one_again() {
+    let [mistake, meant] = LAST_ARM_MISTAKE;
+    let program = (BELOW_TEST.replace(STALE_TEST[0], STALE_TEST[1]))
+        .replace(FIRST_ARM_MISTAKE[1], GIVEN_A_TYPE)
+        .replace(meant, mistake);
+    assert!(program.contains(GIVEN_A_TYPE), "the first arm has changed");
+    let (right, added, errors) = cost(&program, LAST_ARM_MISTAKE);
+    assert_eq!(errors, ["E-TYPE-MISMATCH: type mismatch"]);
+    assert!(
+        added < LAST_ARM_LIMIT,
+        "the mistake adds {added} steps to {right}, over {LAST_ARM_LIMIT}"
     );
 }
 
