@@ -118,7 +118,7 @@ theorem wellFormedInputs ∀ (bits x y: Nat) (gates: List Gate)
     (Both (List.distinctMapAppend .fst xPairs yPairs xDistinct yDistinct disjoint) (gate member named =>
       let notInput := notInputs.read gate member
       let input: (gate.output.xBit.isSome ∨ gate.output.yBit.isSome) = True :=
-        match List.memAppend gate.output
+        match List.memAppendElim gate.output
           (xPairs.map .fst)
           (yPairs.map .fst)
           (rewrite <- List.mapAppend xPairs yPairs .fst then named) with

@@ -59,7 +59,7 @@ theorem holdersHolding ∀ (list: FoodList) (holders: List Ingredient)
               allergen
               ((memAllergens list allergen).backward (Witness food (Both inFoods listed)))
           let could :=
-            And.right (List.memFilter list.ingredients (ingredient => list.couldHold ingredient allergen) candidate)
+            And.right (List.memFilterElim list.ingredients (ingredient => list.couldHold ingredient allergen) candidate)
           (couldHoldIff list _ allergen).forward could food inFoods listed)
 
 --| Part 2: if the program gives an answer, it is the spec's canonical

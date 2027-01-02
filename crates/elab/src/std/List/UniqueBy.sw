@@ -54,7 +54,7 @@ theorem List.minUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
         (List.memAppendRight y pre [y] (Inl byComputing))
         (Both
           (z member =>
-            match List.memAppend z pre [y] member with
+            match List.memAppendElim z pre [y] member with
               | Inl inPrefix => Ord.lessLe (f y) (f z) (belowAll z inPrefix)
               | Inr (Inl same) => rewrite Eq.flipped same then Ord.leRefl (f y)
               | Inr (Inr gone) => gone.impossible)
@@ -74,7 +74,7 @@ theorem List.minUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
         (List.memAppendLeft state.fst pre [y] inPre)
         (Both
           (z member =>
-            match List.memAppend z pre [y] member with
+            match List.memAppendElim z pre [y] member with
               | Inl inPrefix => least z inPrefix
               | Inr (Inl same) => rewrite Eq.flipped same then bLe
               | Inr (Inr gone) => gone.impossible)
@@ -97,7 +97,7 @@ theorem List.minUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
         (List.memAppendLeft state.fst pre [y] inPre)
         (Both
           (z member =>
-            match List.memAppend z pre [y] member with
+            match List.memAppendElim z pre [y] member with
               | Inl inPrefix => least z inPrefix
               | Inr (Inl same) => rewrite Eq.flipped same then Ord.lessLe (f state.fst) (f y) above
               | Inr (Inr gone) => gone.impossible)
@@ -214,7 +214,7 @@ theorem List.maxUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
         (List.memAppendRight y pre [y] (Inl byComputing))
         (Both
           (z member =>
-            match List.memAppend z pre [y] member with
+            match List.memAppendElim z pre [y] member with
               | Inl inPrefix => Ord.lessLe (f z) (f y) (belowAll z inPrefix)
               | Inr (Inl same) => rewrite Eq.flipped same then Ord.leRefl (f y)
               | Inr (Inr gone) => gone.impossible)
@@ -234,7 +234,7 @@ theorem List.maxUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
         (List.memAppendLeft state.fst pre [y] inPre)
         (Both
           (z member =>
-            match List.memAppend z pre [y] member with
+            match List.memAppendElim z pre [y] member with
               | Inl inPrefix => least z inPrefix
               | Inr (Inl same) => rewrite Eq.flipped same then yLe
               | Inr (Inr gone) => gone.impossible)
@@ -258,7 +258,7 @@ theorem List.maxUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
         (List.memAppendLeft state.fst pre [y] inPre)
         (Both
           (z member =>
-            match List.memAppend z pre [y] member with
+            match List.memAppendElim z pre [y] member with
               | Inl inPrefix => least z inPrefix
               | Inr (Inl same) => rewrite Eq.flipped same then Ord.lessLe (f y) (f state.fst) below
               | Inr (Inr gone) => gone.impossible)

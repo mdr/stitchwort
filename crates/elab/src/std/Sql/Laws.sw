@@ -120,7 +120,7 @@ theorem Sql.Condition.orHolds ∀ (left right: Sql.Condition row) (r: row):
 theorem Sql.Query.whereSound ∀ (query: Sql.Query db row) (condition: Sql.Condition row) (state: db) (r: row)
     (found: r ∈ (query.whereThat condition).rows state):
     (r ∈ query.rows state) ∧ (condition.holds r = True) :=
-  List.memFilter (query.rows state) condition.holds found
+  List.memFilterElim (query.rows state) condition.holds found
 
 --| Adding a condition only narrows: the filtered query has no more rows.
 theorem Sql.Query.whereNarrows ∀ (query: Sql.Query db row) (condition: Sql.Condition row) (state: db):
@@ -819,7 +819,7 @@ theorem Sql.Table.setStays ∀ [state after: db] [changes: List (Sql.Change row)
     (there: r ∈ table.rows state):
     (if (check.on of).holds r then Sql.Change.all changes r else r) ∈ table.rows after :=
   rewrite (table.setSaved state after changes (check.on of) saved).left, table.stored state _ then
-    List.memMap _ r there (r => if (check.on of).holds r then Sql.Change.all changes r else r)
+    List.memMapIntro _ r there (r => if (check.on of).holds r then Sql.Change.all changes r else r)
 
 --| A rule of the kind "at least one row …" after a saved `set`: a row there was,
 --| and there still is one, if the changes undo it for none (`keeps`).
@@ -870,7 +870,7 @@ theorem Sql.Table.changeStays ∀ [state after: db] [r new: row] (table: Sql.Tab
     (there: r ∈ table.rows state):
     (if table.key.clash r new then new else r) ∈ table.rows after :=
   rewrite (table.changeSaved state after new saved).left, table.stored state _ then
-    List.memMap _ r there (r => if table.key.clash r new then new else r)
+    List.memMapIntro _ r there (r => if table.key.clash r new then new else r)
 
 --| A saved `change` leaves the rest of the model as it was: `other` is
 --| any part the table's rows aren't in, which `apart` says (`rows =>
@@ -892,7 +892,7 @@ theorem Sql.Table.deleteRow ∀ (table: Sql.Table db row) (state after: db) (con
       table.stored state ((table.rows state).filter keep)
   {
     forward = given =>
-      match List.memFilter (table.rows state) keep (rewrite <- isAfter then given) with
+      match List.memFilterElim (table.rows state) keep (rewrite <- isAfter then given) with
         | Both member kept => Both member (Bool.notTrue (condition.holds r) kept),
     backward = was =>
       rewrite isAfter then

@@ -226,7 +226,7 @@ theorem fewestSome ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) 
     (found: fewestOf store pending = Some chosen):
     chosen ∈ pending ∧ (searchChoices store chosen > 1) = True :=
   let (filtered, _) := List.minBySome _ (Store.pick.choices store) chosen found
-  let (inList, several) := List.memFilter pending.toList _ filtered
+  let (inList, several) := List.memFilterElim pending.toList _ filtered
   ((Set.memToList pending chosen).forward inList, several)
 
 theorem fewestNone ∀ [auto ordV: Ord v] [auto ordD: Ord d] (store: Store v d) (pending: Set v)
@@ -575,7 +575,7 @@ theorem searchAll ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constraint
                     | Some child =>
                       let wfChild := Store.applyWellFormed narrowed child _ wfNarrowed applied
                       (b inBoth =>
-                        match List.memAppend b sofar _ inBoth with
+                        match List.memAppendElim b sofar _ inBoth with
                           | Inl earlier => before b earlier
                           | Inr deeper =>
                             searchAll problem network _ later
@@ -691,7 +691,7 @@ theorem foldDistinct ∀ [auto ordV: Ord v] [auto ordD: Ord d] (problem: Constra
             distinctRest
             (List.distinctAppend sofar more distinctSofar distinctMore disjoint)
             (b w inBoth inRest got =>
-              match List.memAppend b sofar more inBoth with
+              match List.memAppendElim b sofar more inBoth with
                 | Inl inSofar => apart b w inSofar (Inr inRest) got
                 | Inr inMore =>
                   let same: value = w := Option.someInjective (Eq.trans (atValue b inMore).flipped got)

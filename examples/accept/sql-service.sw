@@ -367,7 +367,7 @@ theorem topIsHeaviest ∀ (depot: Depot) (way: Sql.Way) (answer: List Top)
   let meant: Ok (heaviest.means 1 way depot) = Ok answer := answered
   let inMeaning: top ∈ heaviest.means 1 way depot := rewrite Result.okInjective meant then given
   let Witness first (Both kept made) := List.memMapElim _ top _ inMeaning
-  let (Both _ alone) := List.memFilter _ _ kept
+  let (Both _ alone) := List.memFilterElim _ _ kept
   let theirOwner: parcel.owner = first.owner := rewrite <- made at same then same
   rewrite <- made then
     Nat.leOfNotLt first.grams parcel.grams (heavier =>

@@ -27,7 +27,7 @@ theorem matchesIff ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge):
         (Both member
           (Both different.read.read
             (Witness otherEdge.pixels
-              (Both (List.memMap _ otherEdge onEdge (.pixels)) ((fitsIff edge otherEdge).forward fits))))),
+              (Both (List.memMapIntro _ otherEdge onEdge (.pixels)) ((fitsIff edge otherEdge).forward fits))))),
     backward = match
       | Witness other (Both member (Both different (Witness pixels (Both onEdge fit)))) =>
         let differentTrue: ((other.id != tile.id): Bool) = True := different

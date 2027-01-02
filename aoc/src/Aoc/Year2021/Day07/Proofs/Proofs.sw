@@ -47,7 +47,7 @@ theorem programLeast ∀ (fuel: Nat → Nat)
         (Nat.leLessSucc (leftmost crabs) (rightmost crabs) (leftmostLeRightmost crabs))))
   match List.minimumExists totals
     (fuelAt fuel crabs (leftmost crabs))
-    (List.memMap scan (leftmost crabs) first (fuelAt fuel crabs)) with
+    (List.memMapIntro scan (leftmost crabs) first (fuelAt fuel crabs)) with
     | Witness least found =>
       rewrite leastFuelIs fuel crabs least found then
         match List.minimumSome totals least found with
@@ -61,7 +61,7 @@ theorem programLeast ∀ (fuel: Nat → Nat)
                     Nat.leTrans least
                       (fuelAt fuel crabs s)
                       (fuelAt fuel crabs position)
-                      (lowest (fuelAt fuel crabs s) (List.memMap scan s scanned (fuelAt fuel crabs)))
+                      (lowest (fuelAt fuel crabs s) (List.memMapIntro scan s scanned (fuelAt fuel crabs)))
                       noWorse)
 
 --| The program's answer is the least of the scan's totals.

@@ -273,7 +273,7 @@ theorem NonEmptyList.lastMem ∀ (xs: NonEmptyList a): xs.last ∈ xs := NonEmpt
 
 theorem NonEmptyList.mapMem ∀ (xs: NonEmptyList a) (f: a → b) (x: a) (m: x ∈ xs): f x ∈ xs.map f := match m with
   | Inl same => Inl (Eq.cong f same)
-  | Inr inTail => Inr (List.memMap xs.tail x inTail f)
+  | Inr inTail => Inr (List.memMapIntro xs.tail x inTail f)
 
 theorem NonEmptyList.maximumMem ∀ [auto ord: Ord a] (xs: NonEmptyList a): xs.maximum ∈ xs :=
   match List.foldMaxMember xs.tail xs.head with
@@ -528,7 +528,7 @@ theorem NonEmptyList.memAppend ∀ (x: a) (xs ys: NonEmptyList a): x ∈ xs.appe
   forward = match
     | Inl same => Inl (Inl same)
     | Inr inTail =>
-      match List.memAppend x xs.tail ys.toList inTail with
+      match List.memAppendElim x xs.tail ys.toList inTail with
         | Inl left => Inl (Inr left)
         | Inr right => Inr right,
   backward = match
@@ -544,7 +544,7 @@ theorem NonEmptyList.memAppendList ∀ (x: a) (xs: NonEmptyList a) (ys: List a):
     forward = match
       | Inl same => Inl (Inl same)
       | Inr inTail =>
-        match List.memAppend x xs.tail ys inTail with
+        match List.memAppendElim x xs.tail ys inTail with
           | Inl left => Inl (Inr left)
           | Inr right => Inr right,
     backward = match
@@ -592,16 +592,18 @@ theorem NonEmptyList.memReverse ∀ (x: a) (xs: NonEmptyList a): x ∈ xs.revers
 }
 
 --| A member of a filtered list is a member of the original that passes the test.
-theorem NonEmptyList.memFilter ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a) (m: x ∈ xs.filter p): x ∈ xs ∧ p x = True :=
+theorem NonEmptyList.memFilterElim ∀ (xs: NonEmptyList a) (p: a → Bool) (x: a)
+    (m: x ∈ xs.filter p):
+    x ∈ xs ∧ p x = True :=
   match first: p xs.head with
     | True =>
       match m with
         | Inl same => (Inl same, rewrite <- same then first)
         | Inr inTail =>
-          let (member, holds) := List.memFilter xs.tail p inTail
+          let (member, holds) := List.memFilterElim xs.tail p inTail
           (Inr member, holds)
     | False =>
-      let (member, holds) := List.memFilter xs.tail p m
+      let (member, holds) := List.memFilterElim xs.tail p m
       (Inr member, holds)
 
 --| A member that passes the test is in the filtered list.

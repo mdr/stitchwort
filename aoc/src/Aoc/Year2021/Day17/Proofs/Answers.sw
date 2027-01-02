@@ -40,7 +40,7 @@ theorem hitsCandidate ∀ (target: Target)
     velocity
     (0 ..< Int.toNat target.right)
     iIn
-    (rewrite same at (List.memMap (0 ..< steps target) j jIn (aimed target i)))
+    (rewrite same at (List.memMapIntro (0 ..< steps target) j jIn (aimed target i)))
 
 --| The velocities that hit, over every velocity: the program's list.
 theorem hittingCorrect ∀ (target: Target)
@@ -60,7 +60,7 @@ theorem hittingCorrect ∀ (target: Target)
           (hitsCandidate target right below velocity n inside)
           (hitsWithinComplete target (steps target) n (launch velocity) (arithmetic) inside),
     backward = member =>
-      let both := List.memFilter (candidates target) (v => hitsWithin target (steps target) (launch v)) member
+      let both := List.memFilterElim (candidates target) (v => hitsWithin target (steps target) (launch v)) member
       match hitsWithinSound target (steps target) (launch velocity) both.right with
         | Witness n (Both early inside) => Witness n (rewrite <- flightIsAfter n velocity then withinOf target _ inside)
   }
@@ -110,7 +110,7 @@ theorem part1Correct ∀ (target: Target)
               (rewrite <- flightIsAfter (Int.toNat velocity.y) velocity, <- made then peakReached velocity)))
   Both reached (velocity n hits =>
     let member := (hittingCorrect target right below velocity).forward hits
-    let peakBelow := most.right (peak velocity) (List.memMap (hitting target) velocity member peak)
+    let peakBelow := most.right (peak velocity) (List.memMapIntro (hitting target) velocity member peak)
     rewrite <- flightIsAfter n velocity then arithmetic [peakAbove velocity n])
 
 --| ... and none does when the program finds none.
@@ -124,4 +124,4 @@ theorem part1None ∀ (target: Target)
       (List.map (hitting target) peak)
       found
       (peak velocity)
-      (List.memMap (hitting target) velocity ((hittingCorrect target right below velocity).forward hits) peak)
+      (List.memMapIntro (hitting target) velocity ((hittingCorrect target right below velocity).forward hits) peak)

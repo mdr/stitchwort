@@ -30,8 +30,8 @@ theorem Sql.Table.alikeByIs ∀ [auto stored: Sql.Stored a] [auto eq: DecEq a] (
     Sql.Table.Alike row (rows.filter ((Sql.is x).on of).holds) (Sql.field of) :=
   {
     alike = a inA b inB =>
-      let (_, isA) := List.memFilter _ _ inA
-      let (_, isB) := List.memFilter _ _ inB
+      let (_, isA) := List.memFilterElim _ _ inA
+      let (_, isB) := List.memFilterElim _ _ inB
       let same: of.get a = of.get b := Eq.trans (Sql.isSound of x a isA) (Sql.isSound of x b isB).flipped
       (Sql.isPresent of x a isA, Eq.cong stored.write same)
   }
@@ -43,7 +43,7 @@ instance Sql.Table.decAlikeBefore [rows: List row] [keep: row → Bool] [field: 
   {
     holds = True,
     sound = yes =>
-      { alike = a inA b inB => before.alike a (List.memFilter _ _ inA).left b (List.memFilter _ _ inB).left },
+      { alike = a inA b inB => before.alike a (List.memFilterElim _ _ inA).left b (List.memFilterElim _ _ inB).left },
     complete = given => byComputing
   }
 
@@ -57,9 +57,9 @@ instance Sql.Table.decAlikeBeforeTwo [rows: List row] [keep more: row → Bool] 
     sound = yes =>
       {
         alike = a inA b inB =>
-          let (keptA, _) := List.memFilter _ _ inA
-          let (keptB, _) := List.memFilter _ _ inB
-          before.alike a (List.memFilter _ _ keptA).left b (List.memFilter _ _ keptB).left
+          let (keptA, _) := List.memFilterElim _ _ inA
+          let (keptB, _) := List.memFilterElim _ _ inB
+          before.alike a (List.memFilterElim _ _ keptA).left b (List.memFilterElim _ _ keptB).left
       },
     complete = given => byComputing
   }
@@ -136,7 +136,7 @@ instance Sql.Table.decAmongKept [all rows: List row] [keep: row → Bool]
     Decidable (Sql.Table.Among row all (rows.filter keep)) :=
   {
     holds = True,
-    sound = yes => { among = r found => before.among r (List.memFilter _ _ found).left },
+    sound = yes => { among = r found => before.among r (List.memFilterElim _ _ found).left },
     complete = given => byComputing
   }
 

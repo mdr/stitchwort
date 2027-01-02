@@ -32,7 +32,7 @@ theorem edgesIff ∀ (network: Network) (one other: Computer):
                 (Both both.left (Inr (rewrite startIs, endIs then DecEq.refl { one = other, other = one })))),
     backward = joined =>
       let Witness pair (Both listed matches) := joined
-      let mapped := List.memMap network.connections pair listed (c => (c.one, c.other))
+      let mapped := List.memMapIntro network.connections pair listed (c => (c.one, c.other))
       match matches with
         | Inl same => Inl (rewrite same.read at mapped)
         | Inr swapped => Inr (rewrite swapped.read at mapped)

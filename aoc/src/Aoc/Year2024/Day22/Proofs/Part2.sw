@@ -36,7 +36,7 @@ theorem bestTotalAtMost ∀ (possible: List Changes)
               (possible.map (bananas count buyers))
               (bananas count buyers key)
               0
-              (List.memMap possible key
+              (List.memMapIntro possible key
                 (totalsKeysIn possible contains count buyers key value found)
                 (bananas count buyers))
           arithmetic)
@@ -59,7 +59,7 @@ theorem bestTotalAtLeast ∀ (possible: List Changes) (count: Nat) (buyers: List
             | Some value =>
               let bound :=
                 List.leFoldMax totals.values value 0
-                  (List.memMap totals.toList
+                  (List.memMapIntro totals.toList
                     (sequence, value)
                     ((Map.memToList totals sequence value).backward found)
                     Pair.snd)

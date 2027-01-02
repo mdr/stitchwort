@@ -70,7 +70,7 @@ theorem keptWhereOwned ∀ (own: Nat → Option Nat) (album: Album) (id: Nat)
     match both with
       | Both inPhotos e =>
         rewrite <- e then
-          List.memMap
+          List.memMapIntro
             (keepOwned own album).photos
             photo
             (List.memFilterIntro album.photos
@@ -108,7 +108,7 @@ theorem keptFromCombined ∀ (local remote: Trip) (legs: List Leg) (id: Nat)
                 (keepOwned own (entry.fst.startAt (settle legs entry.snd)))
                 id
                 (mergeAlbums local remote legs)
-                (List.memMap (albumEntries local remote) entry inEntries (x =>
+                (List.memMapIntro (albumEntries local remote) entry inEntries (x =>
                   keepOwned own (x.fst.startAt (settle legs x.snd))))
                 (rewrite e then keptWhereOwned own album id o h)))
 
@@ -144,14 +144,14 @@ theorem inCombined ∀ (local remote: Trip)
             (withPhotosOf remote.albums album)
             id
             combined
-            (List.memMap
+            (List.memMapIntro
               (albumEntries local remote)
               (withPhotosOf remote.albums album, locate local.legs album.start)
               (List.memAppendLeft
                 (withPhotosOf remote.albums album, locate local.legs album.start)
                 fromLocal
                 (List.differenceBy fromRemote fromLocal (entry => entry.fst.id))
-                (List.memMap local.albums album inAlbums (a =>
+                (List.memMapIntro local.albums album inAlbums (a =>
                   (withPhotosOf remote.albums a, locate local.legs a.start))))
               (entry => entry.fst))
             (withPhotosOfKeeps remote.albums album id inAlbum))
@@ -173,14 +173,14 @@ theorem inCombined ∀ (local remote: Trip)
                     (withPhotosOf remote.albums mine)
                     id
                     combined
-                    (List.memMap
+                    (List.memMapIntro
                       (albumEntries local remote)
                       (withPhotosOf remote.albums mine, locate local.legs mine.start)
                       (List.memAppendLeft
                         (withPhotosOf remote.albums mine, locate local.legs mine.start)
                         fromLocal
                         (List.differenceBy fromRemote fromLocal (entry => entry.fst.id))
-                        (List.memMap local.albums mine inMine (a =>
+                        (List.memMapIntro local.albums mine inMine (a =>
                           (withPhotosOf remote.albums a, locate local.legs a.start))))
                       (entry => entry.fst))
                     (rewrite found then
@@ -201,7 +201,7 @@ theorem inCombined ∀ (local remote: Trip)
               album
               id
               combined
-              (List.memMap
+              (List.memMapIntro
                 (albumEntries local remote)
                 (album, locate remote.legs album.start)
                 (List.memAppendRight
@@ -210,7 +210,9 @@ theorem inCombined ∀ (local remote: Trip)
                   (List.differenceBy fromRemote fromLocal (entry => entry.fst.id))
                   ((List.memDifferenceBy (album, locate remote.legs album.start) fromRemote fromLocal (entry =>
                     entry.fst.id)).backward
-                    (Both (List.memMap remote.albums album inAlbums (a => (a, locate remote.legs a.start))) freshKey)))
+                    (Both
+                      (List.memMapIntro remote.albums album inAlbums (a => (a, locate remote.legs a.start)))
+                      freshKey)))
                 (entry => entry.fst))
               inAlbum)
 

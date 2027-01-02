@@ -188,7 +188,7 @@ theorem part1Sound ∀ (entries: List Nat) (answer: Nat)
     | Some (a, b) =>
       let sound := findPairSound 2020 entries a b pair
       rewrite <- Option.someInjective found then
-        List.memMap _ (a, b) (List.memFilterIntro _ _ sound.left (rewrite sound.right)) ((a, b) => a * b)
+        List.memMapIntro _ (a, b) (List.memFilterIntro _ _ sound.left (rewrite sound.right)) ((a, b) => a * b)
 
 --| Part 1 has an answer whenever the puzzle has one.
 theorem part1Complete ∀ (entries: List Nat) (answer: Nat)
@@ -196,7 +196,7 @@ theorem part1Complete ∀ (entries: List Nat) (answer: Nat)
     solvePart1 entries ≠ None :=
   match List.memMapElim ((a, b) => a * b) answer _ isAnswer with
     | Witness (a, b) (Both chosen made) =>
-      let kept := List.memFilter _ _ chosen
+      let kept := List.memFilterElim _ _ chosen
       none =>
         match pair: findPair 2020 entries with
           | None => findPairComplete 2020 entries a b kept.left kept.right.read pair
@@ -223,7 +223,7 @@ theorem part2Sound ∀ (entries: List Nat) (answer: Nat)
     | Some (a, b, c) =>
       let sound := findTripleSound 2020 entries a b c triple
       rewrite <- Option.someInjective found, <- product3 a b c then
-        List.memMap _ [a, b, c] (List.memFilterIntro _ _ sound.left (rewrite sum3 a b c, sound.right)) .product
+        List.memMapIntro _ [a, b, c] (List.memFilterIntro _ _ sound.left (rewrite sum3 a b c, sound.right)) .product
 
 --| Part 2 has an answer whenever the puzzle has one.
 theorem part2Complete ∀ (entries: List Nat) (answer: Nat)
@@ -231,7 +231,7 @@ theorem part2Complete ∀ (entries: List Nat) (answer: Nat)
     solvePart2 entries ≠ None :=
   match List.memMapElim (.product) answer _ isAnswer with
     | Witness choice (Both chosen made) =>
-      let kept := List.memFilter _ _ chosen
+      let kept := List.memFilterElim _ _ chosen
       let length := (List.memCombinations entries 3 choice kept.left).left
       match choice, length with
         | [a, b, c], threeLong => none =>

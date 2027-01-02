@@ -750,7 +750,7 @@ theorem InfiniteGraph.aStarStartState ∀ [auto ord: Ord v] (graph: InfiniteGrap
           Both sameKey (rewrite sameCost, <- zero, <- sameVertex then sourcesReach source inSources)),
     (source member =>
       InfiniteGraph.aStarRelaxCovers costs heuristic 0 starts Set.empty costs.empty source 0
-        (List.memMap sources source member (source => (source, 0)))),
+        (List.memMapIntro sources source member (source => (source, 0)))),
     (vertex cost got =>
       match InfiniteGraph.aStarRelaxBest costs heuristic 0 starts Set.empty costs.empty vertex cost got with
         | Inl none => (Option.noneNotSome cost (Eq.trans (costs.getEmpty vertex).flipped none)).impossible

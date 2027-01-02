@@ -52,7 +52,7 @@ theorem escapeAllIsSafe ∀ (mark: Char) (dangerous: mark ∈ ['<', '>', '"']) (
   match chars with
     | [] => none => none
     | [c, ..rest] => found =>
-      match List.memAppend mark (escapeChar c) (escapeAll rest) found with
+      match List.memAppendElim mark (escapeChar c) (escapeAll rest) found with
         | Inl here =>
           let (noLess, noGreater, noQuote) := escapeCharIsSafe c
           match dangerous with
@@ -412,7 +412,7 @@ theorem linkedNoteIsThere ∀ (notes: List Note)
     | False =>
       let kept := List.memFilterIntro note.links (link => link.snd ∉ names) linked (rewrite known)
       let report := (link: (Nat, Text)) => ({ file = note.file, line = link.fst, what = NoSuchNote link.snd }: Problem)
-      Void.impossible (cleanMeansNoDeadLink notes clean note isThere _ (List.memMap _ (number, name) kept report))
+      Void.impossible (cleanMeansNoDeadLink notes clean note isThere _ (List.memMapIntro _ (number, name) kept report))
 
 --| If `check` finds nothing, a page is built for every note that a note links to.
 theorem linkedNotesAreBuilt ∀ (notes: List Note)
@@ -424,7 +424,7 @@ theorem linkedNotesAreBuilt ∀ (notes: List Note)
   let (other, otherIsThere, same) :=
     List.memMapElim .name name notes (linkedNoteIsThere notes clean note isThere number name linked)
   let built :=
-    List.memMap notes other otherIsThere (note => ({ file = pageFile note.name, html = notePage note }: Page))
+    List.memMapIntro notes other otherIsThere (note => ({ file = pageFile note.name, html = notePage note }: Page))
   (_, Inr built, rewrite same)
 
 def Line.targets (line: Line): List Target := line.parts.filterMap (match some | Link _ target => target)
@@ -540,7 +540,8 @@ theorem targetIsLink ∀ (note: Note) (name: Text)
   let (line, hasLine, inLine) := List.memFlatMap.forward inBlock
   let (part, hasPart, leads) := (List.memFilterMap _ (ToNote name) line.parts).forward inLine
   let toNote: Inline.linked part = Some name := cases part
-  let named: Some name ∈ line.parts.map Inline.linked := rewrite <- toNote then List.memMap line.parts part hasPart _
+  let named: Some name ∈ line.parts.map Inline.linked :=
+    rewrite <- toNote then List.memMapIntro line.parts part hasPart _
   (
     line.number,
     List.memFlatMapIntro _ block _ note.blocks hasBlock
@@ -557,7 +558,7 @@ theorem everyLinkLeadsSomewhere ∀ (notes: List Note)
     (∃ (url: Text) => Address url ∈ note.targets ∧ link.address = Some url)
       ∨ (∃ (page ∈ build notes) => link.address = Some (besideAddress page.file)) :=
   let found: link.address ∈ given note.targets :=
-    rewrite <- addressesOfBlocks note.blocks 1 then List.memMap (links (article note)) link inPage .address
+    rewrite <- addressesOfBlocks note.blocks 1 then List.memMapIntro (links (article note)) link inPage .address
   let (target, given, same) := List.memMapElim _ link.address note.targets found
   match target with
     | Address url => Inl (url, given, same.flipped)

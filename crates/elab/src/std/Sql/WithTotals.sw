@@ -223,7 +223,7 @@ theorem Sql.WithTotals.found ∀ (soFar: Sql.WithTotals db row t t)
   {
     forward = found => List.memMapElim (soFar.value state) made (soFar.rows.rows state) found,
     backward = match
-      | (r, member, is) => rewrite <- is then List.memMap (soFar.rows.rows state) r member (soFar.value state)
+      | (r, member, is) => rewrite <- is then List.memMapIntro (soFar.rows.rows state) r member (soFar.value state)
   }
 
 --| The query's own rows come back, each as often as it was there and in the

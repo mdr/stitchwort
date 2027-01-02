@@ -84,6 +84,6 @@ theorem countNeighbours ∀ (cube other: Cube):
                   (coordinates => False)
                   (coordinates member =>
                     match same: coordinates == there with
-                      | True => Void.impossible (DecEq.neTrue (List.memFilter _ _ member).right same.read)
+                      | True => Void.impossible (DecEq.neTrue (List.memFilterElim _ _ member).right same.read)
                       | False => byComputing))
                 (List.countFalse _)

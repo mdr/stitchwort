@@ -20,7 +20,7 @@ theorem combinationsComplete ∀ (operators chosen: List Operator)
         [operator, ..rest]
         operators
         (allowed operator (Inl byComputing))
-        (List.memMap
+        (List.memMapIntro
           (combinations operators rest.length)
           rest
           (combinationsComplete operators rest (other has => allowed other (Inr has)))

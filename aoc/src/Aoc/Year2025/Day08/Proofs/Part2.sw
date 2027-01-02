@@ -328,7 +328,7 @@ theorem memPairs ∀ (a b: Nat)
               (y => y = (s, b))
               (List.map (List.rangeFrom c (Succ s)) (y => (s, y)))
               (List.pairs (List.rangeFrom c (Succ s)))
-              (List.memMap
+              (List.memMapIntro
                 (List.rangeFrom c (Succ s))
                 b
                 (List.memRangeFromIntro b c (Succ s) (rewrite e.read then ab) h3)

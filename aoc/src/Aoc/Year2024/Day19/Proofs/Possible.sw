@@ -54,7 +54,7 @@ theorem inTowelLists ∀ (patterns: List Pattern) (count: Nat) (towels: List Pat
           [first, ..rest]
           patterns
           firstMember
-          (List.memMap
+          (List.memMapIntro
             (towelLists patterns count)
             rest
             (inTowelLists patterns count rest restFrom (arithmetic))
@@ -93,7 +93,10 @@ theorem possibleIff ∀ (patterns: List Pattern) (design: Design):
       Exists.map
         (towels member =>
           let filtered :=
-            List.memFilter (towelLists patterns design.stripes.length) (towels => laid towels == design.stripes) member
+            List.memFilterElim
+              (towelLists patterns design.stripes.length)
+              (towels => laid towels == design.stripes)
+              member
           Both (fromTowelLists patterns design.stripes.length towels filtered.left).left filtered.right.read)
         (someMember (arrangements patterns design) found),
     backward = made =>

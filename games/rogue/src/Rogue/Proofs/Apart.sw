@@ -191,6 +191,6 @@ theorem monsterAtOwnCell ∀ (found: Monster) (monsters: List Monster)
     | [monster, ..others], Both notMem rest, Inl same => rewrite same, DecEq.refl found.position
     | [monster, ..others], Both notMem rest, Inr later =>
       let elsewhere: monster.position ≠ found.position := same =>
-        notMem (rewrite same then List.memMap others found later .position)
+        notMem (rewrite same then List.memMapIntro others found later .position)
       rewrite Decidable.holdsFalse (DecEq.decide monster.position found.position) elsewhere then
         monsterAtOwnCell found others rest later

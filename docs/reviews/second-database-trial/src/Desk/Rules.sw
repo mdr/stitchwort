@@ -131,9 +131,9 @@ theorem cancelKept ∀ (building after: Building) (id: Nat)
     Promise after :=
   rewrite (cancel id).savedIs building after done then
     {
-      ordered = b member => before.ordered b (List.memFilter _ _ member).left,
-      apart = a inA b inB => before.apart a (List.memFilter _ _ inA).left b (List.memFilter _ _ inB).left,
-      numbered = a inA b inB => before.numbered a (List.memFilter _ _ inA).left b (List.memFilter _ _ inB).left
+      ordered = b member => before.ordered b (List.memFilterElim _ _ member).left,
+      apart = a inA b inB => before.apart a (List.memFilterElim _ _ inA).left b (List.memFilterElim _ _ inB).left,
+      numbered = a inA b inB => before.numbered a (List.memFilterElim _ _ inA).left b (List.memFilterElim _ _ inB).left
     }
 
 --| A booking after a move is the one that moved, at its new times, or another
@@ -251,7 +251,7 @@ theorem movedKeeps ∀ (building: Building) (way: Sql.Way) (now: Instant) (id: N
                       | Err _ => before
                       | Ok after =>
                         let (member, isIt) :=
-                          List.memFilter _ _ (Sql.Query.firstFrom (bookingById id) way building booking its)
+                          List.memFilterElim _ _ (Sql.Query.firstFrom (bookingById id) way building booking its)
                         moveKept building after id times.starts times.ends booking before ordered.read member
                           (Sql.isSound (.id) id booking isIt)
                           (Sql.Query.firstNone

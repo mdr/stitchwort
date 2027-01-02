@@ -90,7 +90,7 @@ theorem totalOfHolds ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Fiel
     match got: a.get x with
       | Some y => (y, byComputing)
       | None =>
-        let named: x ∈ equation.terms.keys := List.memMap equation.terms.toList (x, c) member Pair.fst
+        let named: x ∈ equation.terms.keys := List.memMapIntro equation.terms.toList (x, c) member Pair.fst
         Void.impossible
           (Bool.falseNotTrue (Eq.trans (LinearEquation.holdsMissing equation a x named got).flipped holds))
   let summed: Some (total a equation.terms) = Some equation.constant :=
@@ -245,7 +245,8 @@ theorem givenFoldTotal ∀ [auto ordV: Ord v] [auto field: Field k] [auto space:
         | None =>
           let next: LinearEquation v k d := { acc | terms = acc.terms.insert x c }
           let freshNext: ∀ (x': v) (c': k) => (x', c') ∈ rest → next.terms.get x' = None := x' c' member =>
-            let apart: x' ≠ x := same => distinct.left (rewrite <- same then List.memMap rest (x', c') member Pair.fst)
+            let apart: x' ≠ x := same =>
+              distinct.left (rewrite <- same then List.memMapIntro rest (x', c') member Pair.fst)
             Eq.trans (Map.getInsertOther acc.terms x c x' apart) (freshRest x' c' member)
           let result := Map.Spec.foldLeft (givenStep known) next rest
           let before: total a result.terms + acc.constant
@@ -362,7 +363,7 @@ theorem termsTotalFilter ∀ [auto ordV: Ord v] [auto field: Field k] [auto spac
 theorem coversFilter ∀ [auto ordV: Ord v] (a: Map v d) (entries: List (v, k)) (p: (v, k) → Bool)
     (covers: Covers a entries):
     Covers a (entries.filter p) :=
-  x c member => covers x c (List.memFilter entries p member).left
+  x c member => covers x c (List.memFilterElim entries p member).left
 
 --| `LinearEquation.minus`'s step, inserting one of `other`'s terms.
 def minusStep [auto field: Field k] (factor: k) [auto ordV: Ord v] (acc: Map v k) (variable: v) (coefficient: k):

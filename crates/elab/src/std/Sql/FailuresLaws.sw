@@ -64,7 +64,7 @@ theorem Sql.Attempts.Mixture.afterSound ∀ (mixture: Sql.Attempts.Mixture reque
     | Over answer => (
       ruled,
       (one member =>
-        match List.memAppend _ (mixture.open.take place) _ member with
+        match List.memAppendElim _ (mixture.open.take place) _ member with
           | Inl early => waiting one (List.memTake _ _ _ early)
           | Inr late => waiting one (List.memDrop _ _ _ late)),
       landing,
@@ -76,7 +76,7 @@ theorem Sql.Attempts.Mixture.afterSound ∀ (mixture: Sql.Attempts.Mixture reque
     | Onwards rest => (
       ruled,
       (one member =>
-        match List.memAppend _ (mixture.open.take place) _ member with
+        match List.memAppendElim _ (mixture.open.take place) _ member with
           | Inl early => waiting one (List.memTake _ _ _ early)
           | Inr (Inl new) => rewrite <- new then kept
           | Inr (Inr late) => waiting one (List.memDrop _ _ _ late)),
@@ -104,7 +104,7 @@ theorem Sql.Attempts.Mixture.turnSound ∀ (mixture: Sql.Attempts.Mixture reques
     | Arrives asked way => (
       ruled,
       (one member =>
-        match List.memAppend _ mixture.open _ member with
+        match List.memAppendElim _ mixture.open _ member with
           | Inl old => waiting one old
           | Inr (Inl new) => rewrite <- new then each asked way
           | Inr (Inr none) => Void.impossible none),
@@ -114,7 +114,7 @@ theorem Sql.Attempts.Mixture.turnSound ∀ (mixture: Sql.Attempts.Mixture reques
     | Stops place => (
       ruled,
       (one member =>
-        match List.memAppend _ (mixture.open.take place) _ member with
+        match List.memAppendElim _ (mixture.open.take place) _ member with
           | Inl early => waiting one (List.memTake _ _ _ early)
           | Inr late => waiting one (List.memDrop _ _ _ late)),
       landing,
@@ -182,7 +182,7 @@ theorem Sql.Attempts.Mixture.turnSound ∀ (mixture: Sql.Attempts.Mixture reques
           landing piece (List.memDrop mixture.lost _ place (rewrite at then Inl byComputing)) mixture.now "" ruled,
           waiting,
           (one member =>
-            match List.memAppend _ (mixture.lost.take place) _ member with
+            match List.memAppendElim _ (mixture.lost.take place) _ member with
               | Inl early => landing one (List.memTake _ _ _ early)
               | Inr late => landing one (List.memDrop _ _ _ late)),
           answered

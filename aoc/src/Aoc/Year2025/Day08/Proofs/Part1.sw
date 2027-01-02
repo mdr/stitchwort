@@ -108,7 +108,7 @@ theorem circuitSizesCongRange ∀ (n: Nat) (same1 same2: Nat → Nat → Bool)
     (agree: ∀ (a b: Nat) => a < n → b < n → same1 a b = same2 a b):
     circuitSizes n same1 = circuitSizes n same2 :=
   let below: ∀ (x: Nat) => List.Mem x (0 ..< n) → x < n := x m => (List.memRangeFrom x n 0 m).right
-  rewrite agree, agree _ _ _ (below _ (And.left (List.memFilter (0 ..< n) _ _)))
+  rewrite agree, agree _ _ _ (below _ (And.left (List.memFilterElim (0 ..< n) _ _)))
 
 --| Two tests that tell agree.
 theorem tellersAgree ∀ (n: Nat) (connections: List (Nat, Nat)) (same1 same2: Nat → Nat → Bool)

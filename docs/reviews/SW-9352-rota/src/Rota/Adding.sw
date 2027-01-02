@@ -35,10 +35,11 @@ theorem memShiftsOf ∀ (rota: Rota) (person: Person) (shift: Shift):
   {
     forward = member =>
       let (duty, kept, same) := List.memMapElim _ _ _ member
-      let (here, who) := List.memFilter _ _ kept
+      let (here, who) := List.memFilterElim _ _ kept
       (duty, here, who.read, same),
     backward = (duty, here, who, same) =>
-      rewrite <- same then List.memMap _ _ (List.memFilterIntro _ (duty => duty.person == person) here who) (.shift)
+      rewrite <- same then
+        List.memMapIntro _ _ (List.memFilterIntro _ (duty => duty.person == person) here who) (.shift)
   }
 
 theorem worksNightIff ∀ (rota: Rota) (person: Person) (day: Nat):
@@ -46,10 +47,10 @@ theorem worksNightIff ∀ (rota: Rota) (person: Person) (day: Nat):
   {
     forward = (duty, here, who, night, same) =>
       let shift := (memShiftsOf rota person duty.shift).backward (duty, here, who, byComputing)
-      rewrite <- same then List.memMap _ _ (List.memFilterIntro _ .isNight shift night) (shift => shift.day.index),
+      rewrite <- same then List.memMapIntro _ _ (List.memFilterIntro _ .isNight shift night) (shift => shift.day.index),
     backward = member =>
       let (shift, kept, same) := List.memMapElim _ _ _ member
-      let (own, night) := List.memFilter _ _ kept
+      let (own, night) := List.memFilterElim _ _ kept
       let (duty, here, who, is) := (memShiftsOf rota person shift).forward own
       (duty, here, who, (rewrite is then night), (rewrite is then same))
   }

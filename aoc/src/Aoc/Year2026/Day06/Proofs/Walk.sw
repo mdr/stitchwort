@@ -71,9 +71,9 @@ theorem nextAlongTop ∀ (wiring: Wiring) (side: Nat) (light: Position → Light
         nextOnBorder)
       nextNotBehind)
     (other member =>
-      let (inCandidates, notBehind) := List.memFilter candidates (!= light (behindOnTop column)) member
+      let (inCandidates, notBehind) := List.memFilterElim candidates (!= light (behindOnTop column)) member
       let (near, fewer) :=
-        List.memFilter
+        List.memFilterElim
           (wiring.neighbours (light here)).toList
           (other => wiring.degree other < interiorDegree)
           inCandidates

@@ -32,7 +32,7 @@ theorem Sql.Mixture.turnSound ∀ (mixture: Sql.Mixture request db a) (rule: db 
     | Arrives asked way => (
       ruled,
       (one member =>
-        match List.memAppend _ mixture.open _ member with
+        match List.memAppendElim _ mixture.open _ member with
           | Inl old => waiting one old
           | Inr (Inl new) => rewrite <- new then each asked way
           | Inr (Inr none) => Void.impossible none),
@@ -41,7 +41,7 @@ theorem Sql.Mixture.turnSound ∀ (mixture: Sql.Mixture request db a) (rule: db 
     | Stops place => (
       ruled,
       (one member =>
-        match List.memAppend _ (mixture.open.take place) _ member with
+        match List.memAppendElim _ (mixture.open.take place) _ member with
           | Inl early => waiting one (List.memTake _ _ _ early)
           | Inr late => waiting one (List.memDrop _ _ _ late)),
       answered
@@ -63,7 +63,7 @@ theorem Sql.Mixture.turnSound ∀ (mixture: Sql.Mixture request db a) (rule: db 
             | Last left answer => (
               within asked left answer kept,
               (one member =>
-                match List.memAppend _ (mixture.open.take place) _ member with
+                match List.memAppendElim _ (mixture.open.take place) _ member with
                   | Inl early => inEarlier one early
                   | Inr late => waiting one (inLater one late)),
               (one member =>
@@ -76,7 +76,7 @@ theorem Sql.Mixture.turnSound ∀ (mixture: Sql.Mixture request db a) (rule: db 
               (
                 after,
                 (one member =>
-                  match List.memAppend _ (mixture.open.take place) _ member with
+                  match List.memAppendElim _ (mixture.open.take place) _ member with
                     | Inl early => inEarlier one early
                     | Inr (Inl new) => rewrite <- new then goesOn
                     | Inr (Inr late) => waiting one (inLater one late)),

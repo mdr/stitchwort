@@ -90,7 +90,7 @@ theorem Spelling.Open.backOfApart ∀ [word: a → Text] [known: List a] [auto s
       let kept: x ∈ known.filter (x => !(Spelling.Open.isApart word known x)) :=
         List.memFilterIntro known _ member (rewrite fine)
       let listed: Spelling.Open.fault (word x) ∈ Spelling.Open.faults word known :=
-        List.memMap _ x kept (Spelling.Open.fault ∘ word)
+        List.memMapIntro _ x kept (Spelling.Open.fault ∘ word)
       (rewrite apart at listed then listed).impossible
 
 --| The spelling of the values `known`, each written as `word` of it, and of

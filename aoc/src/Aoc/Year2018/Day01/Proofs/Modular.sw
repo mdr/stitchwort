@@ -55,7 +55,7 @@ theorem firstPassHas ∀ (changes: NonEmptyList Int) (k: Nat)
         rewrite NonEmptyList.takeToList changes k then List.getScanLeft (+) changes.toList 0 k arithmetic
       _ = Some (frequencyAfter changes k) := rewrite frequencyWithin changes k arithmetic
   let indexed := (List.memWithIndex (frequencies.take changes.length) k (frequencyAfter changes k)).backward got
-  List.memMap _ _ indexed ((position, frequency) => { position, frequency })
+  List.memMapIntro _ _ indexed ((position, frequency) => { position, frequency })
 
 --| A moment in `Moment.firstPass` is in the first pass, at the frequency there.
 --| It comes from an indexed element of the running sums cut to one pass, so
@@ -93,7 +93,7 @@ theorem firstPlacesHave ∀ (changes: NonEmptyList Int) (moment: Moment)
     placeOf (Pass.ofChanges changes).net moment.frequency ∈ firstPlaces changes :=
   let place := placeOf (Pass.ofChanges changes).net moment.frequency
   (Set.containsFromListIff (placesOf changes) place).backward
-    (List.memMap (Moment.firstPass changes) moment member (moment =>
+    (List.memMapIntro (Moment.firstPass changes) moment member (moment =>
       placeOf (Pass.ofChanges changes).net moment.frequency))
 
 --| Each of the first pass's places is a first-pass moment's.

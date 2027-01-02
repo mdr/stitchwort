@@ -43,7 +43,7 @@ theorem List.findKeyDistinct ∀ [auto eq: DecEq k] (key: a → k):
   | [z, ..zs], Both notMem d, x, Inl e => rewrite e, DecEq.refl (key x)
   | [z, ..zs], Both notMem d, x, Inr m =>
     match c: key z == key x with
-      | True => Void.impossible (notMem (rewrite c.read then List.memMap zs x m key))
+      | True => Void.impossible (notMem (rewrite c.read then List.memMapIntro zs x m key))
       | False => List.findKeyDistinct key zs d x m
 
 theorem List.findKeyDistinctExample: List.find [(1, "a"), (2, "b")] (y => y.fst == 2) = Some (2, "b") :=
@@ -63,7 +63,7 @@ theorem List.memMapOfSub ∀ (key: a → k) (s xs: List a)
     (m: z ∈ List.map s key):
     z ∈ List.map xs key :=
   List.anyElim (y => key y = z) (z ∈ List.map xs key) s (List.memMapAny s key z m) (y inS e =>
-    rewrite <- e then List.memMap xs y (sub y inS) key)
+    rewrite <- e then List.memMapIntro xs y (sub y inS) key)
 
 --| Keeping some elements keeps their keys distinct.
 theorem List.distinctMapFilter ∀ (xs: List a) (key: a → k) (p: a → Bool)
@@ -80,7 +80,7 @@ theorem List.distinctMapFilter ∀ (xs: List a) (key: a → k) (p: a → Bool)
                 (List.memMapOfSub key
                   (List.filter xs p)
                   xs
-                  (y inFiltered => match List.memFilter xs p inFiltered with | Both inXs py => inXs)
+                  (y inFiltered => match List.memFilterElim xs p inFiltered with | Both inXs py => inXs)
                   (key x)
                   m))
             (List.distinctMapFilter xs key p d)
@@ -119,7 +119,7 @@ theorem List.maxAllByCount ∀ [auto ord: Ord b] [auto eq: DecEq a] (xs: List a)
     List.count (List.maxAllBy xs f) (== x) = List.count xs (== x) :=
   match found: List.maxBy xs f with
     | Some best =>
-      let (_, keepX) := List.memFilter xs (z => List.maxAllByKeep f best z) kept
+      let (_, keepX) := List.memFilterElim xs (z => List.maxAllByKeep f best z) kept
       List.countFilter xs (== x) (z => List.maxAllByKeep f best z) (z same => rewrite DecEq.sound same then keepX)
 
 --| `List.maxAllBy` is empty exactly when the list is.
@@ -209,7 +209,7 @@ theorem List.minAllByCount ∀ [auto ord: Ord b] [auto eq: DecEq a] (xs: List a)
     List.count (List.minAllBy xs f) (== x) = List.count xs (== x) :=
   match found: List.minBy xs f with
     | Some best =>
-      let (_, keepX) := List.memFilter xs (z => List.minAllByKeep f best z) kept
+      let (_, keepX) := List.memFilterElim xs (z => List.minAllByKeep f best z) kept
       List.countFilter xs (== x) (z => List.minAllByKeep f best z) (z same => rewrite DecEq.sound same then keepX)
 
 --| `List.minAllBy` is empty exactly when the list is.
@@ -290,7 +290,7 @@ theorem List.distinctFilter ∀ (xs: List a) (p: a → Bool) (h: List.Distinct x
     | [], d => Trivial
     | [x, ..xs], Both notMem d =>
       match e: p x with
-        | True => Both (m => notMem (List.memFilter xs p m).left) (List.distinctFilter xs p d)
+        | True => Both (m => notMem (List.memFilterElim xs p m).left) (List.distinctFilter xs p d)
         | False => List.distinctFilter xs p d
 
 --| A key of a `filterMap`'s result is the key of an element it came from,
@@ -898,7 +898,7 @@ theorem List.filterOfMap ∀ (xs: List a) (q: b → Bool) (g: a → b):
 --| A pair in `List.pairs xs` is two elements of `xs`.
 theorem List.memPairs ∀ (p: (a, a)) (xs: List a) (m: p ∈ List.pairs xs): (p.fst ∈ xs) ∧ (p.snd ∈ xs) := match xs with
   | [x, ..xs] =>
-    match List.memAppend p (List.map xs (y => (x, y))) (List.pairs xs) m with
+    match List.memAppendElim p (List.map xs (y => (x, y))) (List.pairs xs) m with
       | Inl first =>
         List.anyElim
           (y => (x, y) = p)
@@ -915,7 +915,7 @@ theorem List.memMapPair ∀ (c u: a) (v: b) (xs: List b): ((u, v) ∈ List.map x
   forward = m =>
     Exists.elim (List.memMapElim (y => (c, y)) (u, v) xs m) (y both =>
       Both (Pair.mkInjectiveFst both.right).flipped (rewrite <- Pair.mkInjectiveSnd both.right then And.left both)),
-  backward = both => rewrite And.left both then List.memMap xs v both.right (y => (c, y))
+  backward = both => rewrite And.left both then List.memMapIntro xs v both.right (y => (c, y))
 }
 
 --| Taking apart a pair of `List.pairs (Cons x rest)`: `x` with a later element, or a pair of `rest`.
@@ -924,7 +924,7 @@ theorem List.memPairsCons ∀ (u v x: a) (rest: List a):
     ((u, v) ∈ List.pairs [x, ..rest]) ↔ (((u = x) ∧ (v ∈ rest)) ∨ ((u, v) ∈ List.pairs rest)) :=
   {
     forward = m =>
-      match List.memAppend (u, v) (List.map rest (y => (x, y))) (List.pairs rest) m with
+      match List.memAppendElim (u, v) (List.map rest (y => (x, y))) (List.pairs rest) m with
         | Inl inMap => Inl ((List.memMapPair x u v rest).forward inMap)
         | Inr inRest => Inr inRest,
     backward = match
@@ -1331,10 +1331,10 @@ theorem List.distinctFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a
           (List.distinctFilter (g x) (p x) (distinctEach x inXs))
           (z1 z2 in1 in2 same =>
             injective x inXs z1 z2
-              (List.memFilter (g x) (p x) in1).left
-              (List.memFilter (g x) (p x) in2).left
-              (List.memFilter (g x) (p x) in1).right
-              (List.memFilter (g x) (p x) in2).right
+              (List.memFilterElim (g x) (p x) in1).left
+              (List.memFilterElim (g x) (p x) in2).left
+              (List.memFilterElim (g x) (p x) in1).right
+              (List.memFilterElim (g x) (p x) in2).right
               same))
     (x inXs y fromX =>
       match (List.memFilterMapIf (g x) (p x) (f x) y).forward fromX with
@@ -1519,7 +1519,7 @@ theorem List.distinctOfMap ∀ (key: a → k) (xs: List a) (h: List.Distinct (xs
   match xs, h with
     | [], distinct => Trivial
     | [x, ..rest], Both fresh distinct =>
-      Both (member => fresh (List.memMap rest x member key)) (List.distinctOfMap key rest distinct)
+      Both (member => fresh (List.memMapIntro rest x member key)) (List.distinctOfMap key rest distinct)
 
 --| Putting an element not in a list with no repeats at its end leaves no
 --| repeats. (`List.uniqueSnoc` is about the function `List.unique`.)
@@ -1529,7 +1529,7 @@ theorem List.distinctSnoc ∀ (xs: List a) (y: a) (out: y ∉ xs) (h: List.Disti
     | [x, ..xs], Both xOut distinct =>
       Both
         (m =>
-          match List.memAppend x xs [y] m with
+          match List.memAppendElim x xs [y] m with
             | Inl inRest => xOut inRest
             | Inr (Inl same) => out (Inl same.flipped)
             | Inr (Inr none) => none)
@@ -1546,7 +1546,7 @@ theorem List.distinctSwapMiddle ∀ (x y: a) (after before: List a)
     | [], Both notMem rest => Both fresh rest
     | [first, ..others], Both notMem rest =>
       let away: first ∉ others ++ [y, ..after] := inside =>
-        match List.memAppend first others [y, ..after] inside with
+        match List.memAppendElim first others [y, ..after] inside with
           | Inl early => notMem (List.memAppendLeft first others [x, ..after] early)
           | Inr (Inl same) => fresh (Inl same.flipped)
           | Inr (Inr late) => notMem (List.memAppendRight first others [x, ..after] (Inr late))

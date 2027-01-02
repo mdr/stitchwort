@@ -542,7 +542,7 @@ theorem givenLift ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k
         let none := fresh x c ((Map.memToList (e.given known).terms x c).forward member)
         rewrite Map.getUnion known x w, none)
     givenBack e known a agree
-      (Eq.trans same (balanced (e.given known) (List.memMap equations e member (.given known)))))
+      (Eq.trans same (balanced (e.given known) (List.memMapIntro equations e member (.given known)))))
 
 theorem Linear.givenSolveConsistent ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: Field k]
     [auto space: VectorSpace d k] (equations: List (LinearEquation v k d)) (known values: Map v d)

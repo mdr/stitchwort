@@ -127,7 +127,7 @@ theorem litDrawn ∀ (wiring: Segment → Segment) (entry: Entry)
               (digits.map Some)
               perm
               (shown wiring pattern)
-              (List.memMap entry.patterns pattern m (shown wiring))
+              (List.memMapIntro entry.patterns pattern m (shown wiring))
           match List.memMapElim Some (shown wiring pattern) digits listed with
             | Witness digit (Both _ isShown) =>
               match List.findRangeSome (d => Shows wiring pattern d) 10 digit isShown.flipped with

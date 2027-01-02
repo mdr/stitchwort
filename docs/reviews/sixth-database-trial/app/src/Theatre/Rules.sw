@@ -312,7 +312,7 @@ theorem cancelSound ∀ (theatre after: Theatre) (id: Nat)
     rewrite isAfter, isMiddle then
       {
         placed = ticket member =>
-          let (old, stays) := List.memFilter theatre.tickets _ member
+          let (old, stays) := List.memFilterElim theatre.tickets _ member
           let (order, there, isIts, rest) := before.placed ticket old
           let isAnother: (((Sql.is id).on .id).holds order).not = True :=
             match passes: ((Sql.is id).on .id).holds order with
@@ -322,7 +322,7 @@ theorem cancelSound ∀ (theatre after: Theatre) (id: Nat)
                 Void.impossible (Bool.falseNotTrue (rewrite Sql.isFinds .order ticket itsNumber at stays then stays))
           (order, List.memFilterIntro theatre.orders _ there isAnother, isIts, rest),
         within = order member =>
-          let (old, _) := List.memFilter theatre.orders _ member
+          let (old, _) := List.memFilterElim theatre.orders _ member
           let (show, there, isIts, atMost) := before.within order old
           (show, there, isIts, Nat.leTrans _ _ _ (fewer _ _ theatre.tickets) atMost),
         shows = before.shows,

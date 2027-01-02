@@ -371,7 +371,7 @@ theorem boxOnEdge ∀ (box: Box f) (coords: Coords f):
 
 --| The places listed as the box's edge are those on a side.
 theorem boxMemEdge ∀ (box: Box f) (coords: Coords f): coords ∈ box.edge ↔ box.onEdge coords = True := {
-  forward = mem => (List.memFilter box.locations box.onEdge mem).right,
+  forward = mem => (List.memFilterElim box.locations box.onEdge mem).right,
   backward = holds =>
     List.memFilterIntro box.locations box.onEdge
       ((boxMemLocations box coords).backward ((boxOnEdge box coords).forward holds).left)

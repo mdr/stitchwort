@@ -118,7 +118,7 @@ theorem placedUnion ∀ (light: Position → LightId) (side row: Nat) (placed: S
                 (rewrite listed,
                     <- at,
                     positionExt position { row = Succ row, column = position.column } arithmetic byComputing then
-                  List.memMap
+                  List.memMapIntro
                     (List.rangeFrom side 0)
                     position.column
                     (List.memRangeFromIntro position.column side 0 arithmetic columnIn)

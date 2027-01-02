@@ -22,13 +22,14 @@ theorem List.notNilIffExists ∀ (xs: List a): (xs ≠ []) ↔ (∃ (x: a) => x 
 }
 
 --| An element of two lists joined is in one of them.
-theorem List.memAppend ∀ (x: a) (xs ys: List a) (h1: x ∈ List.append xs ys): (x ∈ xs) ∨ (x ∈ ys) := match xs, h1 with
-  | [], h => Inr h
-  | [z, ..zs], Inl h => Inl (Inl h)
-  | [z, ..zs], Inr h =>
-    match List.memAppend x zs ys h with
-      | Inl m => Inl (Inr m)
-      | Inr m => Inr m
+theorem List.memAppendElim ∀ (x: a) (xs ys: List a) (h1: x ∈ List.append xs ys): (x ∈ xs) ∨ (x ∈ ys) :=
+  match xs, h1 with
+    | [], h => Inr h
+    | [z, ..zs], Inl h => Inl (Inl h)
+    | [z, ..zs], Inr h =>
+      match List.memAppendElim x zs ys h with
+        | Inl m => Inl (Inr m)
+        | Inr m => Inr m
 
 -- And back, `List.memAppendLeft` and `List.memAppendRight`, are in the core
 -- (core/Finite.sw): derived `Finite` instances use them.
@@ -39,7 +40,7 @@ theorem List.memAppendExample: 3 ∈ List.append [1, 2] [3] := List.memAppendRig
 --| one added.
 theorem List.memSnoc ∀ (x: a) (xs: List a) (last: a): x ∈ xs ++ [last] ↔ x ∈ xs ∨ x = last := {
   forward = member =>
-    match List.memAppend x xs [last] member with
+    match List.memAppendElim x xs [last] member with
       | Inl old => Inl old
       | Inr (Inl same) => Inr same.flipped
       | Inr (Inr none) => none.impossible,
@@ -74,10 +75,10 @@ theorem List.memMapInjective ∀ (f: a → b)
     | [z, ..zs], Inr h => Inr (List.memMapInjective f inj x zs h)
 
 --| If `x` is in `xs`, `f x` is in `List.map xs f`.
-theorem List.memMap: ∀ (xs: List a) (x ∈ xs) => ∀ (f: a → b) => f x ∈ List.map xs f
+theorem List.memMapIntro: ∀ (xs: List a) (x ∈ xs) => ∀ (f: a → b) => f x ∈ List.map xs f
   | [], x, h, f => h
   | [z, ..zs], x, Inl h, f => Inl (Eq.cong f h)
-  | [z, ..zs], x, Inr h, f => Inr (List.memMap zs x h f)
+  | [z, ..zs], x, Inr h, f => Inr (List.memMapIntro zs x h f)
 
 --| Use "some element satisfies `p`": take that element, know it is in the
 --| list, and carry on to the goal. (The library has no `Exists`.)
@@ -152,10 +153,10 @@ theorem List.someMapIf ∀ [xs: List a] [holds: a → Prop] (which: a → Bool) 
   let still: holds (if which x then change x else x) := match which x with
     | True => keeps x there its
     | False => its
-  (_, List.memMap xs x there (x => if which x then change x else x), still)
+  (_, List.memMapIntro xs x there (x => if which x then change x else x), still)
 
 --| What `(.filter p)` keeps was in the list, and passes `p`.
-theorem List.memFilter ∀ (xs: List a) (p: a → Bool) [x: a] (h: x ∈ List.filter xs p): (x ∈ xs) ∧ (p x = True) :=
+theorem List.memFilterElim ∀ (xs: List a) (p: a → Bool) [x: a] (h: x ∈ List.filter xs p): (x ∈ xs) ∧ (p x = True) :=
   match xs with
     | [y, ..ys] =>
       match e: p y with
@@ -163,10 +164,10 @@ theorem List.memFilter ∀ (xs: List a) (p: a → Bool) [x: a] (h: x ∈ List.fi
           match h with
             | Inl q => Both (Inl q) (rewrite q at e)
             | Inr m =>
-              match List.memFilter ys p m with
+              match List.memFilterElim ys p m with
                 | Both inYs px => Both (Inr inYs) px
         | False =>
-          match List.memFilter ys p h with
+          match List.memFilterElim ys p h with
             | Both inYs px => Both (Inr inYs) px
 
 --| What passes the test is kept.
@@ -254,7 +255,7 @@ theorem List.memFlatMapElim ∀ (f: a → List b) (y: b) (xs: List a)
     List.Any (x => y ∈ f x) xs :=
   match xs with
     | [z, ..zs] =>
-      match List.memAppend y (f z) (List.flatMap zs f) h with
+      match List.memAppendElim y (f z) (List.flatMap zs f) h with
         | Inl m => Inl m
         | Inr m => Inr (List.memFlatMapElim f y zs m)
 
@@ -279,7 +280,7 @@ theorem List.memFlatMapMap ∀ (xs: List a) (g: a → List b) (f: a → b → c)
       Exists.elim found (x rest =>
         Exists.elim rest (z all =>
           List.memFlatMap.backward
-            (Witness x (Both all.left (rewrite all.right.right then List.memMap (g x) z all.right.left (f x))))))
+            (Witness x (Both all.left (rewrite all.right.right then List.memMapIntro (g x) z all.right.left (f x))))))
   }
 
 --| [`List.memFlatMapIntro`] for the spelling `concat (map xs f)`.
@@ -329,7 +330,7 @@ theorem List.distinctAppend ∀ (xs ys: List a)
     | [x, ..xs], Both hx dx, Both hj dj =>
       Both
         (m =>
-          match List.memAppend x xs ys m with
+          match List.memAppendElim x xs ys m with
             | Inl inXs => hx inXs
             | Inr inYs => hj inYs)
         (List.distinctAppend xs ys dx dy dj)
@@ -1388,7 +1389,7 @@ theorem List.memMaxAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
       let (Both bestIn bestMax) := List.maxBySome xs f best found
       {
         forward = m =>
-          let (Both inXs keep) := List.memFilter xs (z => List.maxAllByKeep f best z) m
+          let (Both inXs keep) := List.memFilterElim xs (z => List.maxAllByKeep f best z) m
           Both inXs (y yIn => Ord.leTrans (f y) (f best) (f x) (bestMax y yIn) (List.maxAllByKeepTo f best x keep)),
         backward = (Both inXs allLe) =>
           List.memFilterIntro xs
@@ -1451,7 +1452,7 @@ theorem List.memMinAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
       let (Both bestIn bestMin) := List.minBySome xs f best found
       {
         forward = m =>
-          let (Both inXs keep) := List.memFilter xs (z => List.minAllByKeep f best z) m
+          let (Both inXs keep) := List.memFilterElim xs (z => List.minAllByKeep f best z) m
           Both inXs (y yIn => Ord.leTrans (f x) (f best) (f y) (List.minAllByKeepTo f best x keep) (bestMin y yIn)),
         backward = (Both inXs allLe) =>
           List.memFilterIntro xs

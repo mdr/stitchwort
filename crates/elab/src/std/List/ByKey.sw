@@ -44,7 +44,7 @@ theorem List.memDifferenceBy ∀ [auto eq: DecEq k] (x: a) (xs ys: List a) (key:
     x ∈ List.differenceBy xs ys key ↔ x ∈ xs ∧ key x ∉ List.map ys key :=
   {
     forward = m =>
-      match List.memFilter xs (y => key y ∉ List.map ys key) m with
+      match List.memFilterElim xs (y => key y ∉ List.map ys key) m with
         | Both inXs keep => Both inXs (List.notMemOfNotIn (key x) (List.map ys key) keep),
     backward = match
       | Both inXs out =>
@@ -57,7 +57,7 @@ theorem List.memAppendNewBy ∀ [auto eq: DecEq k] (x: a) (xs ys: List a) (key: 
     x ∈ List.appendNewBy xs ys key ↔ x ∈ xs ∨ (x ∈ ys ∧ key x ∉ List.map xs key) :=
   {
     forward = m =>
-      match List.memAppend x xs (List.differenceBy ys xs key) m with
+      match List.memAppendElim x xs (List.differenceBy ys xs key) m with
         | Inl inXs => Inl inXs
         | Inr inNew => Inr ((List.memDifferenceBy x ys xs key).forward inNew),
     backward = match
@@ -94,7 +94,7 @@ theorem List.distinctKeysAppendNewBy ∀ [auto eq: DecEq k] (xs ys: List a) (key
 theorem List.keyMemAppendNewByLeft ∀ [auto eq: DecEq k] (key: a → k) (xs ys: List a) (x: a)
     (m: x ∈ xs):
     key x ∈ List.map (List.appendNewBy xs ys key) key :=
-  List.memMap (List.appendNewBy xs ys key) x (List.memAppendLeft x xs (List.differenceBy ys xs key) m) key
+  List.memMapIntro (List.appendNewBy xs ys key) x (List.memAppendLeft x xs (List.differenceBy ys xs key) m) key
 
 theorem List.keyMemAppendNewByRight ∀ [auto eq: DecEq k] (key: a → k) (xs ys: List a) (y: a)
     (m: y ∈ ys):
@@ -103,7 +103,7 @@ theorem List.keyMemAppendNewByRight ∀ [auto eq: DecEq k] (key: a → k) (xs ys
     rewrite List.mapAppend xs (List.differenceBy ys xs key) key then
       List.memAppendLeft (key y) (List.map xs key) (List.map (List.differenceBy ys xs key) key) h
   else
-    List.memMap
+    List.memMapIntro
       (List.appendNewBy xs ys key)
       y
       (List.memAppendRight y xs (List.differenceBy ys xs key) ((List.memDifferenceBy y ys xs key).backward (Both m h)))
@@ -131,7 +131,7 @@ theorem List.appendNewByCovered ∀ [auto eq: DecEq k] (xs ys: List a) (key: a �
 --| `appendNewBy` is idempotent: a list merged with itself is itself, whatever
 --| its keys.
 theorem List.appendNewBySelf ∀ [auto eq: DecEq k] (xs: List a) (key: a → k): List.appendNewBy xs xs key = xs :=
-  List.appendNewByCovered xs xs key (x m => List.memMap xs x m key)
+  List.appendNewByCovered xs xs key (x m => List.memMapIntro xs x m key)
 
 theorem List.differenceByExample: List.differenceBy [1, 12, 5] [22] (n => n % 10) = [1, 5] := byComputing
 

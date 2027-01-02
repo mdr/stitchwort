@@ -242,7 +242,7 @@ theorem locateDeduced ∀ (instructions: List Instruction) (location: LocationNa
 theorem locationsLawful ∀ (instructions: List Instruction): (locationsProblem instructions).Lawful :=
   let equations := instructions.map (.equation)
   Constraint.lawfulOfProblem (locationsProblem instructions) (c member =>
-    match List.memAppend c (equations.map Constraint.linear) [Constraint.linearSystem equations] member with
+    match List.memAppendElim c (equations.map Constraint.linear) [Constraint.linearSystem equations] member with
       | Inl single =>
         let (equation, inEquations, made) := List.memMapElim Constraint.linear c equations single
         rewrite <- made then Constraint.linearLawful equation
@@ -268,13 +268,13 @@ theorem locationsSolution ∀ (instructions: List Instruction)
       (Set.containsFromListIff _ name).backward
         (List.memFlatMap.backward (
           instruction.equation,
-          List.memMap instructions instruction inInstructions (.equation),
+          List.memMapIntro instructions instruction inInstructions (.equation),
           inKeys
         ))
     rewrite <- made then
       (Instruction.equationHolds instruction placement names covers).backward (obeys instruction inInstructions)
   let holdsAll: ∀ (c ∈ problem.constraints) => c.holds a := c member =>
-    match List.memAppend c (equations.map Constraint.linear) [Constraint.linearSystem equations] member with
+    match List.memAppendElim c (equations.map Constraint.linear) [Constraint.linearSystem equations] member with
       | Inl single =>
         let (equation, inEquations, made) := List.memMapElim Constraint.linear c equations single
         rewrite <- made, holdsEach equation inEquations
@@ -401,7 +401,11 @@ theorem balancedObeys ∀ (instructions: List Instruction) (a: Map LocationName 
     let equation := instruction.equation
     let covers: equation.terms.keys ⊆ names := name inKeys =>
       (Set.containsFromListIff _ name).backward
-        (List.memFlatMap.backward (equation, List.memMap instructions instruction inInstructions (.equation), inKeys))
+        (List.memFlatMap.backward (
+          equation,
+          List.memMapIntro instructions instruction inInstructions (.equation),
+          inKeys
+        ))
     let inNames: ∀ (name: LocationName) (c: Rat) => (name, c) ∈ equation.terms.toList → name ∈ names := name c member =>
       covers name
         (Map.memKeysOfContains equation.terms name
@@ -409,7 +413,7 @@ theorem balancedObeys ∀ (instructions: List Instruction) (a: Map LocationName 
     let coversOn: Covers (placement.on names) equation.terms.toList := name c member =>
       (placement name, Placement.onGet placement names name (inNames name c member))
     let balancedHere: Balanced a equation :=
-      balanced equation (List.memMap instructions instruction inInstructions (.equation))
+      balanced equation (List.memMapIntro instructions instruction inInstructions (.equation))
     let totalOn: total (placement.on names) equation.terms = equation.constant :=
       calc total (placement.on names) equation.terms
         _ = total a equation.terms :=

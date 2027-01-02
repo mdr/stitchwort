@@ -147,7 +147,8 @@ theorem InfiniteGraph.walkFromNeighbours ∀ (neighbours: v → List v) (vertex 
       let sameNext: neighbour = next := Eq.cong Pair.fst same
       let sameWeight: 1 = weight := Eq.cong Pair.snd same
       Both (rewrite <- sameNext then member) (rewrite <- sameWeight),
-    backward = (Both member isOne) => rewrite isOne then List.memMap (neighbours vertex) next member (next => (next, 1))
+    backward = (Both member isOne) =>
+      rewrite isOne then List.memMapIntro (neighbours vertex) next member (next => (next, 1))
   }
 
 --| A walk within some number of steps is a walk within any more.
@@ -247,7 +248,9 @@ theorem InfiniteGraph.walkOfLabels ∀ (labels: List e) (follow: e → v → v) 
         InfiniteGraph.walkOfLabels labels follow next rest (other member => inLabels other (Inr member))
       let edge :=
         (InfiniteGraph.walkFromNeighbours neighbours start next 1).backward
-          (Both (List.memMap labels label (inLabels label (Inl byComputing)) (label => follow label start)) byComputing)
+          (Both
+            (List.memMapIntro labels label (inLabels label (Inl byComputing)) (label => follow label start))
+            byComputing)
       ([(next, 1), ..path], (rewrite length), Both edge walked)
 
 --| In the graph with one edge out of each vertex per label, to `follow label

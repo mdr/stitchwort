@@ -33,7 +33,8 @@ theorem List.occurrencesKeyAbsent ∀ [auto eq: DecEq k] (xs: List a) (key: a �
       let found: xs.any (y => key y == kk) := rewrite List.anyOccurrences xs (y => key y == kk), n
       let Witness y (Both inXs py) := found
       Void.impossible
-        (notMem (Eq.subst (z => z ∈ List.map xs key) (Eq.trans py.read t.read.flipped) (List.memMap xs y inXs key)))
+        (notMem
+          (Eq.subst (z => z ∈ List.map xs key) (Eq.trans py.read t.read.flipped) (List.memMapIntro xs y inXs key)))
 
 --| Distinct keys: at most one element has any key.
 theorem List.occurrencesKeyDistinct ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (kk: k)

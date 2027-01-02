@@ -91,7 +91,8 @@ theorem List.combinationsMemLength ∀ (xs ys: List a)
         (List.map (List.combinations xs (List.length ys)) (zs => [x, ..zs]))
         (List.combinations xs (Succ (List.length ys)))
         (rewrite e then
-          List.memMap (List.combinations xs (List.length ys)) ys (List.combinationsMemLength xs ys h) (zs => [x, ..zs]))
+          List.memMapIntro (List.combinations xs (List.length ys)) ys (List.combinationsMemLength xs ys h) (zs =>
+            [x, ..zs]))
     | [x, ..xs], [y, ..ys], Inr h =>
       List.memAppendRight
         [y, ..ys]
@@ -115,7 +116,7 @@ theorem List.memCombinations ∀ (xs: List a) (k: Nat) (ys: List a)
     | xs, Zero, Inr m => m.impossible
     | [], Succ k, m => m.impossible
     | [x, ..xs], Succ k, m =>
-      match List.memAppend ys
+      match List.memAppendElim ys
         (List.map (List.combinations xs k) (zs => [x, ..zs]))
         (List.combinations xs (Succ k))
         m with
@@ -133,7 +134,7 @@ theorem List.memCombinationsCons ∀ (y: a) (zs: List a) (x: a) (rest: List a) (
       ↔ (((y = x) ∧ (zs ∈ List.combinations rest k)) ∨ ([y, ..zs] ∈ List.combinations rest (Succ k))) :=
   {
     forward = m =>
-      match List.memAppend
+      match List.memAppendElim
         [y, ..zs]
         (List.map (List.combinations rest k) (ws => [x, ..ws]))
         (List.combinations rest (Succ k))
@@ -151,7 +152,7 @@ theorem List.memCombinationsCons ∀ (y: a) (zs: List a) (x: a) (rest: List a) (
           [y, ..zs]
           (List.map (List.combinations rest k) (ws => [x, ..ws]))
           (List.combinations rest (Succ k))
-          (rewrite And.left both then List.memMap (List.combinations rest k) zs both.right (ws => [x, ..ws]))
+          (rewrite And.left both then List.memMapIntro (List.combinations rest k) zs both.right (ws => [x, ..ws]))
       | Inr inRest =>
         List.memAppendRight
           [y, ..zs]
