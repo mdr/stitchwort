@@ -1500,6 +1500,8 @@ impl Session {
             && let Some(called) = target.and_then(|id| only_calls(g, id))
         {
             let called = g.def(called).path().to_string();
+            // Depth: each call is about a definition declared before the last
+            // (`only_calls`), and such a chain is as long as a program writes it.
             let (mut theorems, warnings) =
                 self.theorems_about(decls, (&called, None), within, scope, cap, command_extra)?;
             if theorems.total > 0 {
@@ -1773,8 +1775,8 @@ fn def_named(g: &Ev, path: &str) -> Option<DefId> {
         .find(|id| &**g.def(*id).path() == path)
 }
 
-/// The definition that the body of `id` is a call of, with nothing but
-/// variables for its arguments.
+/// The definition declared before `id` that the body of `id` is a call of, with
+/// nothing but variables for its arguments.
 fn only_calls(g: &Ev, id: DefId) -> Option<DefId> {
     let mut body = g.def(id).body()?.strip_loc();
     while let Term::Lam(_, _, inner, _) = body {
@@ -1783,7 +1785,7 @@ fn only_calls(g: &Ev, id: DefId) -> Option<DefId> {
     let (head, args) = body.spine();
     match head.strip_loc() {
         Term::Def(called)
-            if *called != id && args.iter().all(|a| matches!(a.strip_loc(), Term::Var(_))) =>
+            if called.0 < id.0 && args.iter().all(|a| matches!(a.strip_loc(), Term::Var(_))) =>
         {
             Some(*called)
         }
