@@ -102949,7 +102949,7 @@
     {
       "id": 9358,
       "title": "A wrong step in the middle of a proof takes 37 to 49 s to refuse, the right proof 4.5 s: measure again with SW-9341's mend",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -103911,7 +103911,7 @@
     {
       "id": 9412,
       "title": "Membership laws that are still one way under the bare name: List.memConcatMap, memTake, memDrop, memSlice, memZip, memPairs and others",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104110,7 +104110,7 @@
     {
       "id": 9423,
       "title": "task snap:hashes without NAME runs every fingerprint test: refuse, unless ALL=1",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104128,7 +104128,7 @@
     {
       "id": 9424,
       "title": "Trial 25: an agenda with repeating events, written and proved from the guide alone",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104146,7 +104146,7 @@
     {
       "id": 9425,
       "title": "cases on a map made by exactly 8 inserts runs out of steps, and with 7 takes 738 MB: read sides with long proofs as written, as rewrite does",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104164,7 +104164,7 @@
     {
       "id": 9426,
       "title": "A wrong step is checked in 18 whole passes: skip settle_body and checked_further where they have nothing to do (111 of 162 M steps in trial 23)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104182,7 +104182,7 @@
     {
       "id": 9427,
       "title": "rewrite refuses a fact that a let names, where the lemma itself or the same fact as a parameter passes",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104200,7 +104200,7 @@
     {
       "id": 9428,
       "title": "arithmetic loses Int.toNat's facts beside a comparison of two dates, or after a let that names part of the goal",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104218,7 +104218,7 @@
     {
       "id": 9429,
       "title": "arithmetic refuses False = (a <= c && c < b) and an equation of two such tests, which cases proves, and doesn't say so",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104237,7 +104237,7 @@
     {
       "id": 9430,
       "title": "A wrong suffix after a generated equation (grade.eq1.ifFalse, one too few or many) is told as 'Function has no field'",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104255,7 +104255,7 @@
     {
       "id": 9431,
       "title": "A date's text in a goal is opened: cases builds ten million nodes (6.6 s, 3 ms over variables), and two wrong steps take 45 s to refuse",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -104273,7 +104273,7 @@
     {
       "id": 9432,
       "title": "Laws trial 25 had to prove or missed: the characters of Date.text and Nat.toText, Text.words, List.sortOnSorted, Nat.maxComm, minComm, Pairwise kept by filter, filterMap and flatMap, List.stepRange rises",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
