@@ -1,5 +1,5 @@
 {
-  "next": 9402,
+  "next": 9405,
   "tickets": [
     {
       "id": 47,
@@ -103421,7 +103421,7 @@
     {
       "id": 9385,
       "title": "eval and the REPL give back a call of a function with decreasing uncomputed, with exit 0: halvings 1000 prints Probe.halvings 1000",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103429,15 +103429,17 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Finding 1 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; docs/reviews/SW-9384-probes/eval-stops.sw. run gives 9, and so does eval of the call in a text. Near SW-9317 (done).",
+      "body": "Finding 1 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; docs/reviews/SW-9384-probes/eval-stops.sw. run gives 9, and so does eval of the call in a text. Near SW-9317 (done).\n\neval and the REPL compute every part of a value that is data, calls with decreasing and opaque ones too (crates/elab/src/evaluated.rs); the kernel's evaluation is as it was. What stays uncomputed is said in a note. Model result (five tickets): Opus, worked, 122 min (est. 90).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "d1465a6341"
+      ]
     },
     {
       "id": 9386,
       "title": "cases and byFacts don't see that '<' ∉ ['<', ..xs] can't hold, as cases does for a number",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103445,15 +103447,18 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Finding 3 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; contradiction-in-membership.sw.",
+      "body": "Finding 3 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; contradiction-in-membership.sw.\n\nA hypothesis that denies what holds by its shape closes any goal, for every type (crates/elab/src/denied.rs).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "a2f88fe13b",
+        "1aa130fe76"
+      ]
     },
     {
       "id": 9387,
       "title": "No f.induct where a pattern names three or more characters or a text's beginning: the kernel refuses the generated proof (E-TERMINATION)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103461,15 +103466,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Finding 4 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; induct-refused.sw. Third of the kind after SW-9108 and SW-9281: look at how the generated proof is made, not at the next literal (D4265).",
+      "body": "Finding 4 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; induct-refused.sw. Third of the kind after SW-9108 and SW-9281: look at how the generated proof is made, not at the next literal (D4265).\n\nThe proof's calls name the variable that f's own call names, chosen from the built tree: so for any pattern the checker accepts. Left: SW-9402.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "b1631fd488"
+      ]
     },
     {
       "id": 9388,
       "title": "A let that needs its type written is told as E-MATCH-MOTIVE with universe mismatch, where no match is written",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103477,15 +103484,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Finding 6 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027: in filesDiffer of SW-9384-pages/src/Pages/Spec.sw write let notIndex := isThere => without its type. Near SW-5603, SW-3562.",
+      "body": "Finding 6 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027: in filesDiffer of SW-9384-pages/src/Pages/Spec.sw write let notIndex := isThere => without its type. Near SW-5603, SW-3562.\n\nAccepted now: a let lambda with no type whose result is a proposition.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "d76c1b1f05"
+      ]
     },
     {
       "id": 9389,
       "title": "Small messages of trial 22: a proposition in a text (${a < b}) doesn't say to write (a < b: Bool); rewrite doesn't prove [b, ..rest] ≠ [] for a rule's premise; the guide doesn't say that a byte order mark stays",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103493,10 +103502,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Finding 9 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; proposition-in-text.sw, rewrite-premise-cons.sw.",
+      "body": "Finding 9 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027; proposition-in-text.sw, rewrite-premise-cons.sw.\n\nNotes for ${a < b}, .toText and IO.print of a comparison; a rule's premise is also proved by computing and by different constructors; the byte order mark is in the guide.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "6a02dc2e9b"
+      ]
     },
     {
       "id": 9390,
@@ -103604,7 +103615,7 @@
     {
       "id": 9396,
       "title": "eval says that a map with one entry is too large to write out after nine inserts: what is written grows with each insert",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103668,7 +103679,7 @@
     {
       "id": 9400,
       "title": "Library: a law for Parse.lexer (about 160 lines in trial 23, mostly general), splitting xs.map f = ys ++ zs, and getAfterLength, a fact about lists, out of Std.Bytes",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103693,6 +103704,54 @@
       ],
       "epic": "performance",
       "body": "Finding 1 of docs/reviews/SW-9394-trial-23-tiny.md, 2 Jan 2027; deep-brackets-js.sw. With one oneOf it is linear. Performance: waits until Matt asks.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9402,
+      "title": "No .induct for mutual functions, nor for decreasing functions with several literals in an arm (an arm has no one right side)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9387, 2 Jan 2027.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9403,
+      "title": "x ∉ s.insert x isn't seen as false by cases and byFacts, for sets and maps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-9386, 2 Jan 2027: needs library lemmas and a way to find them by what they state.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9404,
+      "title": "The Playground's REPL doesn't show eval's note that a value isn't whole",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Left by SW-9385, 2 Jan 2027 (Elaborator::evaluate_expr gives it).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
