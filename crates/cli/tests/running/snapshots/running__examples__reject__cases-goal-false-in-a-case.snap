@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits (List.decMem shift.skill person.skills).holds = True, person.away = [], rota = []
+    ╭─[ reject/cases-goal-false-in-a-case.sw:26:3 ]
+    │
+ 26 │   cases
+    │   ──┬──  
+    │     ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           rota = []
+    │           shift = { day = 0, start = 0, skill = "" }
+    │           person = { name = "", skills = [""], away = [] }
+    │         `(objections rota shift person).isEmpty` holds
+    │         `shift.day ∈ person.away` is false
+    │ 
+    │ Note 2: goal: Void
+    │ 
+    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
+    │ 
+    │ Note 4: the goal's decision procedure says it is false
+    │ 
+    │ Note 5: 1 other case was closed (1 by contradiction)
+────╯

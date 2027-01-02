@@ -5,6 +5,8 @@
 //! can change with a few steps more or fewer. What the reader is told mustn't,
 //! so it goes by what the failures say. The order of preference:
 //!
+//! 0. A case left open that shows that the goal is false
+//!    ([`crate::cases`]'s `refuted`): no try is made after it.
 //! 1. A part of the goal that nothing can prove, whatever is split next
 //!    ([`CasesFailure::Unprovable`], found by [`settled`]). Of several, the
 //!    first try's, which follows the goal as it is written. The notes that a
@@ -44,17 +46,37 @@ pub(crate) struct Failures {
     ran_out_open: RefCell<Option<Diagnostic>>,
     /// What the near try left open, as the message of a note.
     near: RefCell<Option<Diagnostic>>,
+    /// The error about a case that shows that the goal is false.
+    refuted: RefCell<Option<Diagnostic>>,
 }
 
 impl Failures {
-    /// A try failed with `error`.
-    pub(crate) fn note(&self, error: &Diagnostic) {
+    /// A try failed with `error`, about a case that shows that the goal is false
+    /// if `refuted`.
+    pub(crate) fn note(&self, error: &Diagnostic, refuted: bool) {
+        if refuted {
+            (self.refuted.borrow_mut()).get_or_insert_with(|| error.clone());
+        }
         let first = match error.cases_failure() {
             Some(CasesFailure::Unprovable) => &self.unprovable,
             Some(CasesFailure::RanOutOpen) => &self.ran_out_open,
             _ => return,
         };
         first.borrow_mut().get_or_insert_with(|| error.clone());
+    }
+
+    /// The error that every further try would come to, where a case showed that
+    /// the goal is false.
+    pub(crate) fn refuted(&self) -> Option<Diagnostic> {
+        self.refuted.borrow().clone()
+    }
+
+    /// Takes [`Failures::refuted`] over from `tried`, those of a try whose other
+    /// errors aren't reported.
+    pub(crate) fn take_refuted(&self, tried: &Failures) {
+        if let Some(error) = tried.refuted() {
+            self.note(&error, true);
+        }
     }
 
     /// The near try failed with `error`: where it left a case open, that is a
@@ -67,7 +89,13 @@ impl Failures {
 
     /// The error to report where the tries came to `error`.
     pub(crate) fn report(&self, error: Diagnostic) -> Diagnostic {
-        if crate::undo::fatal(&error) || error.cases_failure().is_none() {
+        if crate::undo::fatal(&error) {
+            return error;
+        }
+        if let Some(refuted) = self.refuted() {
+            return refuted;
+        }
+        if error.cases_failure().is_none() {
             return error;
         }
         let says_little = matches!(
@@ -600,7 +628,7 @@ mod tests {
     /// What is reported where the tries failed with `noted` and came to `last`.
     fn reported(noted: &[&Diagnostic], last: Diagnostic) -> (String, Kind) {
         let said = Failures::default();
-        noted.iter().for_each(|error| said.note(error));
+        noted.iter().for_each(|error| said.note(error, false));
         let error = said.report(last);
         (error.message.clone(), error.kind)
     }

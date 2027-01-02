@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-CASES-BUDGET] Error: `cases` made more than 64 cases without closing them all
-    ╭─[ reject/cases-near-goal-open.sw:24:3 ]
+    ╭─[ reject/cases-near-goal-open.sw:27:3 ]
     │
- 24 │   cases
+ 27 │   cases
     │   ──┬──  
     │     ╰──── this `cases`
     │ 

@@ -15,7 +15,7 @@ expression: output
     │ 
     │ Note 2: goal: K0 = pick True ∨ K1 = pick True ∨ Void
     │ 
-    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
     │ 
     │ Note 4: the goal's decision procedure says it is false
     │ 

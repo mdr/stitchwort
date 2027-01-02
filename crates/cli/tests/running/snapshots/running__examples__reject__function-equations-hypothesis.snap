@@ -19,7 +19,7 @@ expression: output
     │ 
     │ Note 3: goal: Void
     │ 
-    │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
     │ 
     │ Note 5: the goal's decision procedure says it is false
 ────╯

@@ -25,7 +25,5 @@ expression: output
    │ 
    │ Note 4: goal: 0 = 5
    │ 
-   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
-   │ 
-   │ Note 6: 1 other case couldn't be closed either
+   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
 ───╯
