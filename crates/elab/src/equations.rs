@@ -2383,6 +2383,21 @@ fn skip<T>(why: impl Into<String>) -> R<T> {
     Err(Stop::Skip(why.into()))
 }
 
+/// `proof` with `b` for each `J M b Refl`, which is `b` by computing. The
+/// kernel has no type for a bare `Refl` there, so it would refuse the proof:
+/// one comes from an arm whose literal is what it is compared with (SW-9387).
+fn without_idle_transports(g: &Ev, proof: Term) -> stitchwort_core::budget::Result<Term> {
+    let idle =
+        |t: &Term| matches!(t, Term::J(_, _, along, _) if matches!(along.strip_loc(), Term::Refl));
+    if !proof.subterms().any(|(t, _)| idle(t)) {
+        return Ok(proof);
+    }
+    proof.rewrite_up(g, &mut |t| match t {
+        Term::J(_, base, _, _) if idle(t) => Ok(Some((**base).clone())),
+        _ => Ok(None),
+    })
+}
+
 /// Why a kernel error on a generated proof skips it: its code and message,
 /// with its first label's message when that isn't empty.
 pub(crate) fn kernel_refusal(e: &Diagnostic) -> String {
@@ -4025,6 +4040,7 @@ impl Elaborator {
             }
             stitchwort_core::check::set_unfolding(&mut self.kernel, id, &all);
         }
+        let proof = without_idle_transports(&self.ev(), proof)?;
         kernel::define_group(&mut self.kernel, &self.tables, &[(id, proof)])?;
         if let Some(item) = self.unit.module.item {
             self.unit.module.note_def(id, item);

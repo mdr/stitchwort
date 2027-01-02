@@ -1578,6 +1578,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         settle_off: _,
         // Only a message reads it.
         let_rows: _,
+        given_props: _,
         row_joins: _,
         preadmitted: _,
         owner: _,

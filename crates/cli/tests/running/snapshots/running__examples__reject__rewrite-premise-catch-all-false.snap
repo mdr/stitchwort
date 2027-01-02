@@ -9,7 +9,7 @@ expression: output
    │                         ─────┬─────  
    │                              ╰─────── this rule matched, but nothing proves its premise `h: 2 ≤ n`
    │ 
-   │ Note 1: a premise left as `_`, or left off the end, is proved by a hypothesis in scope of exactly its type, or else by `arithmetic`; neither did
+   │ Note 1: a premise left as `_`, or left off the end, is proved by a hypothesis in scope of exactly its type, or else by `arithmetic` or by computing it; none of them did
    │ 
    │ Note 2: give the proof in the rule instead, in that argument's place
 ───╯

@@ -328,6 +328,34 @@ pub(crate) fn global_namespace(cx: &Ctx, global: Global) -> Option<String> {
     }
 }
 
+/// For `(a < b).toText`, where `a < b` is a proposition that can be decided and
+/// `Bool` has the method: how to call it.
+fn of_bool_note(cx: &Ctx, recv: &Expr, field: &AstName) -> Option<String> {
+    use stitchwort_core::registry::Builtin;
+    let bool = crate::check::builtin_data(cx, Builtin::Bool).ok()?;
+    let key = format!("{}.{}", namespace(cx, TyHead::Data(bool)), field.text);
+    let Some((Global::Def(_), _)) = cx.e.scope.get(&key) else {
+        return None;
+    };
+    let mut kept = cx.kept().open(cx.e, recv.span());
+    let (term, ty) = crate::undo::for_a_hint(&mut kept, |cx| {
+        Ok(crate::undo::only_to_say(cx, |cx| {
+            crate::check::infer(cx, recv).ok()
+        }))
+    })
+    .ok()
+    .flatten()
+    .flatten()?;
+    let proposition = matches!(ty, Value::Sort(stitchwort_core::Sort::Prop));
+    (proposition && crate::interfaces::decided(cx, &term)).then(|| {
+        format!(
+            "a comparison is a proposition unless a `Bool` is asked for, and `.{0}` is the \
+             `Bool`'s: write it with its type, as in `(a < b: Bool).{0}`",
+            field.text
+        )
+    })
+}
+
 fn namespace(cx: &Ctx, h: TyHead) -> String {
     match h {
         TyHead::Data(d) => cx.e.data_key(d),
@@ -1768,7 +1796,7 @@ fn find_in_view(
                 return Err(no_update_lemma(cx, recv, field, &owner));
             }
             Step::Nothing(what) => {
-                return Err(cx
+                let error = cx
                     .error(
                         "E-NO-NAMESPACE",
                         format!(
@@ -1782,7 +1810,11 @@ fn find_in_view(
                         "dot notation finds a function by the type of the value before the \
                          `.`: a data type, a record, a definition of a type, an equality, or \
                          a function",
-                    ));
+                    );
+                return Err(match of_bool_note(cx, recv, field) {
+                    Some(note) => error.with_note(note),
+                    None => error,
+                });
             }
             Step::Head(h, at) => {
                 if tried.contains(&h) {

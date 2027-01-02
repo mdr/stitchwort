@@ -242,6 +242,7 @@ impl Snapshot {
 pub(crate) struct LeftForRetries {
     settled: usize,
     let_rows: usize,
+    given_props: usize,
     holes_retry_skipped: bool,
     variable_plans: usize,
     proposition_waited: bool,
@@ -265,6 +266,7 @@ impl LeftForRetries {
         LeftForRetries {
             settled: decl.settled.borrow().len(),
             let_rows: decl.let_rows.borrow().len(),
+            given_props: decl.given_props.borrow().len(),
             holes_retry_skipped: decl.holes_retry_skipped.get(),
             variable_plans: decl.variable_plans.get(),
             proposition_waited: decl.proposition_waited.get(),
@@ -289,6 +291,7 @@ impl LeftForRetries {
         let decl = &cx.e.decl;
         decl.settled.borrow_mut().truncate(self.settled);
         decl.let_rows.borrow_mut().truncate(self.let_rows);
+        decl.given_props.borrow_mut().truncate(self.given_props);
         decl.holes_retry_skipped.set(self.holes_retry_skipped);
         decl.variable_plans.set(self.variable_plans);
         decl.proposition_waited.set(self.proposition_waited);

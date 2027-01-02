@@ -3,7 +3,7 @@
 -- proof is `Decidable.refute d byComputing held`. None of these facts is an
 -- equation of different constructors, an `∨` or a part another closer
 -- reads, and as goals, `¬held`, `byDecision` proves each. With a variable
--- in place of `0`, `closedCall` isn't decided
+-- in place of `0`, a fact isn't decided
 -- (reject/cases-decided-false-variable.sw).
 type Dir = | Up | Down | Left | Right
 
