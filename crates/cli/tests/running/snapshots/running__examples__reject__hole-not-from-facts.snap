@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/hole-not-from-facts.sw:7:49 ]
+   │
+ 7 │ theorem wrong ∀ (n: Nat) (one: n = 0): n = 1 := kept (k => k = 0) _ one
+   │                                                 ───────────┬───────────  
+   │                                                            ╰───────────── expected `n = 1`, but this has type `n = 0`
+   │ 
+   │ Note: this statement is false; a counterexample:
+   │         n = 0
+   │       `n = 0` holds
+   │       `n = 1` is false at those values:
+   │         left:  0
+   │         right: 1
+───╯

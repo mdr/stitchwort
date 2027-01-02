@@ -44,6 +44,9 @@ pub enum Kind {
     /// A `rewrite`'s rule, whose proof the first label is at, proves
     /// something other than an equation.
     RewriteNotEquation,
+    /// The side that a `rewrite`'s rule is looked for by starts with an
+    /// unknown, so there is nothing to look for.
+    RewriteUnknownHead,
     /// Instance search ran out of its step budget: a limit, not a missing
     /// instance. Deliberately not a [`Kind::Resource`]: the declaration can
     /// go on (a derive notes it, `findable` re-raises it), so it must not

@@ -241,6 +241,43 @@ pub(super) fn shown(
     Ok(None)
 }
 
+/// The rewrite where the fewest names of `goal` opened show the left side,
+/// whatever copies stay hidden in calls ([`super::behind_names`]); with
+/// `opened`, where the rule's own side has been opened, also where the goal
+/// shows it as it is.
+pub(super) fn by_name(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    equation: &Equation,
+    goal: &Value,
+    opened: bool,
+    remaining: &mut u64,
+) -> Result<Option<Replaced>> {
+    if opened {
+        let readings = [Reading::Folded, Reading::AsWritten];
+        let found = shown(cx, rule, place, equation, goal, readings, remaining)?;
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    let answers = Answers::default();
+    let (found, _) = attempt(
+        cx,
+        rule,
+        place,
+        equation,
+        goal,
+        None,
+        remaining,
+        Mode::Rescue,
+        Reading::Folded,
+        Compare::Converting,
+        Some(&answers),
+    )?;
+    Ok(found)
+}
+
 /// The rewrite as written, for when the usual search ran out of resources
 /// (`E-RESOURCE` reading the goal back unfolded, or the search budget) and
 /// would fail: the completeness check is made if it can be, and the result
@@ -745,18 +782,19 @@ fn search(
 /// unifies with it (perhaps by the arguments of calls of the same
 /// definition), whatever that solves undone.
 ///
-/// With `nearest`, for where the usual search has run out already, the tries
+/// In the modes for where the usual search has run out already, the tries
 /// aren't all spent on what is deepest inside the calls' arguments: a handler
 /// that reads the clock and then runs its transaction shows the transaction
 /// once the clock's handler is opened round it, and before that its rest is
-/// opened again in each call it is passed through (SW-8811).
+/// opened again in each call it is passed through (SW-8811). [`Mode::Rescue`]
+/// opens as few names as will do ([`crate::unfold_path::opened_by_name`]).
 fn opened(
     cx: &mut Ctx,
     equation: &Equation,
     written: &Term,
     reading: Reading,
     answers: &Answers,
-    nearest: bool,
+    mode: Mode,
 ) -> Result<Option<Term>> {
     let lhs = reading.quote(cx, &equation.lhs)?;
     let Some(lhs_key) = key(&lhs, 0) else {
@@ -792,19 +830,19 @@ fn opened(
             Err(_) => Ok(false),
         }
     };
-    if nearest {
-        let found = crate::unfold_path::opened_nearest(
-            cx,
-            written,
-            &[lhs_key],
-            &relevant,
-            &oracle,
-            answers,
-            true,
-        )?;
-        return Ok(found.map(|(opened, _)| opened));
+    let keys = &[lhs_key];
+    use crate::unfold_path;
+    match mode {
+        Mode::Complete => unfold_path::opened(cx, written, keys, &relevant, &oracle, answers),
+        Mode::Rescue => {
+            unfold_path::opened_by_name(cx, written, &lhs, keys, &relevant, &oracle, answers)
+        }
+        Mode::Unconfirmed | Mode::TooLarge => {
+            let found =
+                unfold_path::opened_nearest(cx, written, keys, &relevant, &oracle, answers, true)?;
+            Ok(found.map(|(opened, _)| opened))
+        }
     }
-    crate::unfold_path::opened(cx, written, &[lhs_key], &relevant, &oracle, answers)
 }
 
 fn has_meta(term: &Term) -> bool {
@@ -863,8 +901,7 @@ fn search_with(
         written = reading.quote(cx, goal)?;
     }
     if let Some(answers) = on_path {
-        let nearest = matches!(mode, Mode::Unconfirmed | Mode::TooLarge);
-        match opened(cx, equation, &written, reading, answers, nearest)? {
+        match opened(cx, equation, &written, reading, answers, mode)? {
             Some(opened) => written = opened,
             None => return Ok(Some((Outcome::Nothing, None))),
         }
