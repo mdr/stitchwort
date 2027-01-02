@@ -1,5 +1,5 @@
 {
-  "next": 9450,
+  "next": 9453,
   "tickets": [
     {
       "id": 47,
@@ -104292,7 +104292,7 @@
     {
       "id": 9433,
       "title": "bound_performers::empty_branches_before_a_computed_call_take_even_steps fails on its first run after a new compiler: its first measurement loads the library",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104300,10 +104300,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "268,457 steps against 80,677 warm. One load before measuring mends it (as failed_arm_cost's cost does). Found by SW-9427's lane, 2 Jan 2027.",
+      "body": "268,457 steps against 80,677 warm. One load before measuring mends it (as failed_arm_cost's cost does). Found by SW-9427's lane, 2 Jan 2027.\n\nThe first load in a process filled the library's cache, and its steps counted; the test now loads first.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "72f24983d1"
+      ]
     },
     {
       "id": 9434,
@@ -104324,7 +104326,7 @@
     {
       "id": 9435,
       "title": "arithmetic doesn't prove a < b ↔ a + 1 <= b, nor the equation of two bare comparisons",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104332,15 +104334,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9427's lane, 2 Jan 2027; two tests joined by && or given as Bool are proved since SW-9429.",
+      "body": "Found by SW-9427's lane, 2 Jan 2027; two tests joined by && or given as Bool are proved since SW-9429.\n\na < b ↔ a + 1 <= b is proved by its two directions, and a failure says which. An equation of two propositions stays refused.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "d08d9af67e"
+      ]
     },
     {
       "id": 9436,
       "title": "The note for a _ taken from the facts after it, where what is expected says another value: written, but looked for at every retry of a wrong step",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -104348,7 +104352,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9416, taken out of the set of 2 Jan 2027 before it reached main: it took a wrong last step of six from 40 M to 62 M steps (failed_arm_cost::a_wrong_last_step_costs_no_factor_for_each_step_before_it). It is in lane commit 8bbd4d389b (crates/elab/src/picked_early.rs, examples hole-taken-from-facts, hole-not-from-facts); scratch copy in keep-9436. Look for it once, when the error is told, not where it is met: remembering it between tries needs a place in Decl and a word in known_arms.rs.",
+      "body": "From SW-9416, taken out of the set of 2 Jan 2027 before it reached main: it took a wrong last step of six from 40 M to 62 M steps (failed_arm_cost::a_wrong_last_step_costs_no_factor_for_each_step_before_it). It is in lane commit 8bbd4d389b (crates/elab/src/picked_early.rs, examples hole-taken-from-facts, hole-not-from-facts); scratch copy in keep-9436. Look for it once, when the error is told, not where it is met: remembering it between tries needs a place in Decl and a word in known_arms.rs.\n\nTried again by SW-9437's lane: with failures that are undone skipped and the looks capped, the six-step program still took 5.5 s, 3.7 without. The look's own steps aren't the cost; perhaps what is remembered of failed arms is upset (a guess). It would have to be looked for after the told error is chosen. The version is in the scratchpad's keep-9437/kept-9436. Low priority.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
@@ -104356,7 +104360,7 @@
     {
       "id": 9437,
       "title": "In a lambda's body a negated test (c => ¬c.isWhitespace) stays a Bool where a Prop is expected, even with : Prop written; under ∀ it is accepted",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104364,15 +104368,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by SW-9432's lane, 2 Jan 2027, with List.All (c => …).",
+      "body": "Found by SW-9432's lane, 2 Jan 2027, with List.All (c => …).\n\nThe negation wasn't the cause: a dot call whose receiver's type comes later took Prop or Type as its type at once. It is now told where it stands and read as a proposition once its type is known. 21 forms compared with and without the parameter's type: all agree but a call as an if's branch and one through a let (SW-9450). Model result: Opus, worked, about 50 min after the build for five tickets (est. 90).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "ad764fb021"
+      ]
     },
     {
       "id": 9438,
       "title": "byDecision can't prove of a literal text that it holds no blank: Text.wordsJoin's premise for \"every\"",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104380,15 +104386,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9432's lane, 2 Jan 2027: ∀ (c ∈ \"every\".toList) => ¬c.isWhitespace. docs/reviews/SW-9424-agenda/src/Agenda/Spec/PrintProofs.sw works round it with List.All.",
+      "body": "Found by SW-9432's lane, 2 Jan 2027: ∀ (c ∈ \"every\".toList) => ¬c.isWhitespace. docs/reviews/SW-9424-agenda/src/Agenda/Spec/PrintProofs.sw works round it with List.All.\n\nThe undecided part was the ∀ over a list's elements: List.decAllMem and List.allHolds are new. An if on such a condition, refused before (SW-9294's example), now checks: orchestrator's call, it only accepts more.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "f3eebfd81b"
+      ]
     },
     {
       "id": 9439,
       "title": "rename-library refuses after 11 minutes for a new W-DOC-LINK without naming the link: look at doc links first, and name it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104396,10 +104404,12 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "List/Toolkit.sw:1437, SW-9412's lane, 2 Jan 2027: a second run of 635 s.",
+      "body": "List/Toolkit.sw:1437, SW-9412's lane, 2 Jan 2027: a second run of 635 s.\n\nA doc link that a rename would leave with nothing is named, with its file and line, before the long check; new warnings are told with their message. Only the unit test was run, not the tool.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "d5e5bc7b10"
+      ]
     },
     {
       "id": 9440,
@@ -104550,7 +104560,7 @@
     {
       "id": 9449,
       "title": "A wrong step at the end takes 7 s to refuse, the right one 0.27 s, growing with each unrelated if above it",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -104559,6 +104569,54 @@
       ],
       "epic": "diagnostics",
       "body": "Trial 26, 2 Jan 2027 (docs/reviews/SW-9442-trial-26-build.md; the program is in docs/reviews/SW-9442-probes): SlowWrongStep.sw and SlowWrongStepRight.sw; 19 to 24 s in the project. Next after SW-9426 and SW-9440; measure on main of 2 Jan 2027 11:28 first.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9450,
+      "title": "A dot call as a branch of an if, or through a let, in a lambda whose parameter's type comes later isn't read as a proposition",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. With the parameter's type written it checks; docs/syntax.md lists both as not yet.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9451,
+      "title": "∃ (x ∈ xs) => P isn't decided, where ∀ (x ∈ xs) => P now is",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. Beside List.decAllMem in crates/elab/src/std/List/Toolkit.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9452,
+      "title": "if h: (∀ (n ∈ [1, 2]) => n < 3) is refused in a test: the numbers' type isn't settled yet",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. Shown as n: _; with (xs: List Nat) it works.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
