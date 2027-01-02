@@ -14,9 +14,12 @@
 //! `name ≠ ""`) and an instance decides, at those fields, that it holds: a
 //! value whose proof field doesn't hold is never made (§5.4).
 
+mod narrow;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use self::narrow::Pattern;
 use crate::Elaborator;
 use crate::check::{Ctx, quote_internal};
 use stitchwort_core::collections::{HashMap, HashSet};
@@ -67,6 +70,20 @@ const FLOAT_EDGES: [f64; 8] = [
     0.1,
     1e300,
 ];
+
+/// The most values of one size that a value of a type with patterns is shrunk to,
+/// and how many sizes of them are tried.
+const MAX_SMALLER: usize = 8;
+const SMALLER_SIZES: usize = 4;
+
+/// How many patterns ([`Inputs::patterned`]) have their first value at each
+/// size, and how many values of one size each gives.
+const PATTERNS_A_SIZE: usize = 8;
+const MAX_FILLED: usize = 64;
+
+/// The evaluation steps that making the values of one size may take for a type
+/// with patterns, where making them blindly seldom gives one.
+const BLIND_STEPS: u64 = 40_000;
 
 /// The values of one type of one size.
 type Tier = Rc<Vec<Term>>;
@@ -240,8 +257,15 @@ pub struct Inputs<'g> {
     texts: Vec<Term>,
     /// The plan of the library's `Text`.
     text: Option<usize>,
+    /// The characters written in the program and the statement, listed after
+    /// [`ALPHABET`] and drawn among the others ([`Inputs::with_chars`]).
+    chars: Vec<char>,
     /// The data plans that a value has been made of.
     built: RefCell<HashSet<usize>>,
+    /// For each plan whose values have been asked for, those that its proof
+    /// fields were read for ([`Inputs::find_patterns`]): none where enough are
+    /// made without.
+    patterns: RefCell<HashMap<usize, Rc<Vec<Pattern>>>>,
 }
 
 /// One random number in this many is one of the statement's constants,
@@ -260,12 +284,14 @@ impl<'g> Inputs<'g> {
             g,
             plans: Vec::new(),
             keys: HashMap::default(),
-            tiers: RefCell::new(HashMap::default()),
+            tiers: RefCell::default(),
             tier_cap,
             constants: Vec::new(),
             texts: Vec::new(),
             text: None,
+            chars: Vec::new(),
             built: RefCell::default(),
+            patterns: RefCell::default(),
         }
     }
 
@@ -309,6 +335,18 @@ impl<'g> Inputs<'g> {
     pub fn with_constants(mut self, constants: Vec<BigUint>) -> Self {
         self.constants = constants;
         self
+    }
+
+    /// These inputs, with `chars` among the values of `Char`.
+    pub fn with_chars(mut self, chars: &[char]) -> Self {
+        let new = chars.iter().filter(|c| !ALPHABET.contains(c));
+        self.chars = new.copied().collect();
+        self
+    }
+
+    /// The characters listed, in order: each has its place as its size.
+    fn listed_chars(&self) -> impl Iterator<Item = char> {
+        ALPHABET.iter().chain(&self.chars).copied()
     }
 
     /// A random number ([`random_nat`]), or one of the constants. With no
@@ -759,7 +797,62 @@ impl<'g> Inputs<'g> {
         if let Some(tier) = self.tiers.borrow().get(&(plan, size)) {
             return tier.clone();
         }
+        // Made first: making the others can take all the steps there are.
+        let patterned = self.patterned(plan, size);
+        let mut values = self.blind_tier(plan, size);
+        for value in patterned {
+            if values.len() < self.tier_cap && !values.iter().any(|v| same_term(v, &value)) {
+                values.push(value);
+            }
+        }
+        let values = Rc::new(values);
+        self.tiers.borrow_mut().insert((plan, size), values.clone());
+        values
+    }
+
+    /// The patterns of plan `plan` ([`Inputs::find_patterns`]).
+    fn patterns(&self, plan: usize) -> Rc<Vec<Pattern>> {
+        if let Some(patterns) = self.patterns.borrow().get(&plan) {
+            return patterns.clone();
+        }
+        let found = Rc::new(self.find_patterns(plan));
+        self.patterns.borrow_mut().insert(plan, found.clone());
+        found
+    }
+
+    /// The values of size `size` that the patterns of plan `plan` give: a pattern
+    /// counts as a constructor whose fields are its holes, and each few of them
+    /// as one larger than those before.
+    fn patterned(&self, plan: usize, size: usize) -> Vec<Term> {
+        let patterns = self.patterns(plan);
+        if patterns.is_empty() {
+            return Vec::new();
+        }
+        let mut values = Vec::new();
+        // Listing starts at the least size there can be.
+        let least = self.least_total(&[plan]);
+        for (at, pattern) in patterns.iter().enumerate() {
+            let Some(left) = size.checked_sub(least + at / PATTERNS_A_SIZE) else {
+                break;
+            };
+            let (holes, mut sums) = (pattern.holes(), Sums::default());
+            self.products(&holes, left, MAX_FILLED, &mut sums, &mut |parts| {
+                values.extend(self.fill(plan, pattern, parts));
+                true
+            });
+        }
+        values
+    }
+
+    /// The values of plan `plan` of size `size` that are made before its proof
+    /// fields are looked at, at most the tier cap.
+    fn blind_tier(&self, plan: usize, size: usize) -> Vec<Term> {
         let cap = self.tier_cap;
+        let budget = &self.g.machine.budget;
+        let least_left = match self.patterns(plan).is_empty() {
+            true => 0,
+            false => budget.work_left().saturating_sub(BLIND_STEPS),
+        };
         let values = match &self.plans[plan] {
             Plan::Pending | Plan::Failed => Vec::new(),
             Plan::Nat => vec![number(size)],
@@ -771,9 +864,8 @@ impl<'g> Inputs<'g> {
                 }
                 values
             }
-            Plan::Char { char_ } => ALPHABET
-                .get(size)
-                .map(|c| vec![char_term(*char_, *c)])
+            Plan::Char { char_ } => (self.listed_chars().nth(size))
+                .map(|c| vec![char_term(*char_, c)])
                 .unwrap_or_default(),
             Plan::Float { float } => FLOAT_TIERS
                 .get(size)
@@ -826,7 +918,7 @@ impl<'g> Inputs<'g> {
                             if let Some(v) = self.build(plan, c, parts) {
                                 values.push(v);
                             }
-                            values.len() < cap
+                            values.len() < cap && budget.work_left() >= least_left
                         });
                     }
                     if values.len() >= cap {
@@ -836,7 +928,7 @@ impl<'g> Inputs<'g> {
                 values
             }
         };
-        let values = match self.text == Some(plan) && !self.texts.is_empty() {
+        match self.text == Some(plan) && !self.texts.is_empty() {
             true => {
                 let mut values: Vec<Term> = (values.into_iter())
                     .filter(|v| self.size_of_written(plan, v).is_none_or(|own| own == size))
@@ -851,10 +943,7 @@ impl<'g> Inputs<'g> {
                 values
             }
             false => values,
-        };
-        let values = Rc::new(values);
-        self.tiers.borrow_mut().insert((plan, size), values.clone());
-        values
+        }
     }
 
     /// Calls `each` with every tuple of values of `plans` whose sizes add up
@@ -1087,7 +1176,13 @@ impl<'g> Inputs<'g> {
                     Term::ctor(*int, 1, vec![number(magnitude - 1u32)])
                 })
             }
-            Plan::Char { char_ } => Some(char_term(*char_, random_char(rng))),
+            Plan::Char { char_ } => {
+                let c = match !self.chars.is_empty() && rng.one_in(CONSTANT_ODDS) {
+                    true => self.chars[rng.upto(self.chars.len() - 1)],
+                    false => random_char(rng),
+                };
+                Some(char_term(*char_, c))
+            }
             Plan::Float { float } => {
                 let x = if rng.one_in(4) {
                     FLOAT_EDGES[rng.upto(FLOAT_EDGES.len() - 1)]
@@ -1147,7 +1242,18 @@ impl<'g> Inputs<'g> {
                 if ctors.is_empty() {
                     return None;
                 }
-                for _ in 0..PROOF_RETRIES {
+                let patterns = self.patterns(plan);
+                let few = !patterns.is_empty();
+                if few && !rng.one_in(CONSTANT_ODDS) {
+                    let pattern = &patterns[rng.upto(patterns.len() - 1)];
+                    let holes = pattern.holes();
+                    let share = size.saturating_sub(1) / holes.len().max(1);
+                    let parts = (holes.iter())
+                        .map(|hole| self.random(*hole, share, rng, depth + 1, built))
+                        .collect::<Option<Vec<Term>>>()?;
+                    return self.fill(plan, pattern, parts);
+                }
+                for _ in 0..if few { 1 } else { PROOF_RETRIES } {
                     // At size 0, a constructor without data fields where
                     // there is one.
                     let leaves: Vec<usize> = (0..ctors.len())
@@ -1373,10 +1479,7 @@ impl<'g> Inputs<'g> {
                 _ => 0,
             }),
             Plan::Char { .. } => atom(char_code(value).map_or(0, |code| {
-                ALPHABET
-                    .iter()
-                    .position(|c| *c as u32 == code)
-                    .unwrap_or(code as usize)
+                (self.listed_chars().position(|c| c as u32 == code)).unwrap_or(code as usize)
             })),
             Plan::Float { .. } => atom(float_of(value).map_or(0, |x| {
                 FLOAT_TIERS
@@ -1575,6 +1678,17 @@ impl<'g> Inputs<'g> {
                     })
                     .collect();
                 let mut out = Vec::new();
+                // Where few values fit, `value` with a smaller part is seldom
+                // one, so the smaller ones listed are tried too.
+                if !self.patterns(plan).is_empty() {
+                    let own = self.size(plan, value).total;
+                    let least = self.least_total(&[plan]);
+                    for size in least..least + SMALLER_SIZES {
+                        let tier = self.tier(plan, size);
+                        let smaller = tier.iter().filter(|v| self.size(plan, v).total < own);
+                        out.extend(smaller.take(MAX_SMALLER).cloned());
+                    }
+                }
                 // A part of the same type.
                 for (p, part) in &parts {
                     if *p == plan {
@@ -1721,6 +1835,8 @@ impl<'g> Inputs<'g> {
         self.reaches(plan, &mut |p| match self.plans[p] {
             Plan::Char { .. } | Plan::Float { .. } => true,
             Plan::Nat | Plan::Int { .. } => none_made || !self.constants.is_empty(),
+            // Its patterns needn't be all that fits.
+            Plan::Data { .. } => (self.patterns.borrow().get(&p)).is_some_and(|p| !p.is_empty()),
             _ => false,
         })
     }
