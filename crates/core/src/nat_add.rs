@@ -151,23 +151,19 @@ pub fn reread(
     let Some((mut walk, mut need)) = Walk::start(g, value, unread) else {
         return Ok(None);
     };
-    let read = (|| {
-        loop {
-            need = match need {
-                Need::View(n) => {
-                    let (k, base) = view_with(g, &n, force)?;
-                    walk.viewed(g, k, base)?
-                }
-                Need::Unfold(base) => {
-                    let next = unfold(&base)?;
-                    walk.unfolded(g, next)?
-                }
-                Need::Done(read) => return Ok(read),
+    loop {
+        need = match need {
+            Need::View(n) => {
+                let (k, base) = view_with(g, &n, force)?;
+                walk.viewed(g, unread, k, base)?
             }
+            Need::Unfold(base) => {
+                let next = unfold(&base)?;
+                walk.unfolded(g, unread, next)?
+            }
+            Need::Done(read) => return Ok(read),
         }
-    })();
-    *unread = walk.into_unread();
-    read
+    }
 }
 
 /// What a [`Walk`] needs from its evaluator before it can go on.
@@ -196,7 +192,6 @@ pub(crate) struct Walk {
     above: Vec<(Sum, BigUint)>,
     walked: Vec<Value>,
     unfolded_any: bool,
-    unread: Unread,
     /// Whether the number asked for is `sum`'s `n` for R3 and R4 to read
     /// (as [`stuck`] does), rather than to go down.
     reading: bool,
@@ -205,10 +200,11 @@ pub(crate) struct Walk {
 }
 
 impl Walk {
-    /// The walk from `value`, taking `unread` until [`Walk::into_unread`]
-    /// gives it back, with what it needs first; `None` if `value` isn't a
-    /// stuck sum, or is one already found to read as nothing.
-    pub(crate) fn start(g: &Ev, value: &Value, unread: &mut Unread) -> Option<(Walk, Need)> {
+    /// The walk from `value`, with what it needs first; `None` if `value`
+    /// isn't a stuck sum or a folded product, or is one already found to read
+    /// as nothing. Each step is given the same `unread`, which others may have
+    /// added to between two steps.
+    pub(crate) fn start(g: &Ev, value: &Value, unread: &Unread) -> Option<(Walk, Need)> {
         let sum = Sum::of(g, value)?;
         if unread.contains(value) || is_multiple_of_variable(g, value) {
             return None;
@@ -219,23 +215,17 @@ impl Walk {
             above: Vec::new(),
             walked: vec![value.clone()],
             unfolded_any: false,
-            unread: std::mem::take(unread),
             reading: false,
             unfolding: None,
         };
         Some((walk, need))
     }
 
-    /// The record of sums that read as nothing, with those this walk
-    /// found if it finished.
-    pub(crate) fn into_unread(self) -> Unread {
-        self.unread
-    }
-
     /// Goes on with the number asked for read as `k` `Succ`s around `base`.
     pub(crate) fn viewed(
         &mut self,
         g: &Ev,
+        unread: &mut Unread,
         k: BigUint,
         base: Option<Value>,
     ) -> budget::Result<Need> {
@@ -254,7 +244,7 @@ impl Walk {
                     Some(crate::native::multiple(g, sum.id, times, k, base)?)
                 }
             };
-            return Ok(self.climb(read));
+            return Ok(self.climb(unread, read));
         }
         // A sum's `n` was looked at when it was evaluated, and a number or a
         // `Succ` in it taken out. A product's `x` may be an unknown that was
@@ -264,10 +254,12 @@ impl Walk {
             self.unfolded_any = true;
         }
         Ok(match base {
-            None => self.read_sum(),
+            None => self.read_sum(unread),
             // As stuck as a variable is, which needs no step to see.
-            Some(base) if is_multiple_of_variable(g, &base) => self.read_sum(),
-            Some(base) if crate::native::is_folded_mul(g, &base) => self.down(g, k, base)?,
+            Some(base) if is_multiple_of_variable(g, &base) => self.read_sum(unread),
+            Some(base) if crate::native::is_folded_mul(g, &base) => {
+                self.down(g, unread, k, base)?
+            }
             Some(base) => {
                 self.unfolding = Some((k, base.clone()));
                 Need::Unfold(base)
@@ -277,7 +269,12 @@ impl Walk {
 
     /// Goes on with the call asked for unfolded to `next` (`None`: nothing
     /// to unfold).
-    pub(crate) fn unfolded(&mut self, g: &Ev, next: Option<Value>) -> budget::Result<Need> {
+    pub(crate) fn unfolded(
+        &mut self,
+        g: &Ev,
+        unread: &mut Unread,
+        next: Option<Value>,
+    ) -> budget::Result<Need> {
         let (k, base) = self.unfolding.take().expect("an unfolding was asked for");
         if let Some(next) = next {
             self.unfolded_any = true;
@@ -285,29 +282,35 @@ impl Walk {
             self.sum.unfolded = true;
             return Ok(Need::View(self.sum.n.clone()));
         }
-        self.down(g, k, base)
+        self.down(g, unread, k, base)
     }
 
     /// Goes down to `base`, which is under `k` `Succ`s in `sum.n` and has
     /// nothing to unfold itself, if it's a sum or a product not walked before.
-    fn down(&mut self, g: &Ev, k: BigUint, base: Value) -> budget::Result<Need> {
+    fn down(
+        &mut self,
+        g: &Ev,
+        unread: &mut Unread,
+        k: BigUint,
+        base: Value,
+    ) -> budget::Result<Need> {
         Ok(match Sum::of(g, &base) {
-            Some(below) if !self.unread.contains(&base) => {
+            Some(below) if !unread.contains(&base) => {
                 g.machine.budget.step()?;
                 self.walked.push(base);
                 let parent = std::mem::replace(&mut self.sum, below);
                 self.above.push((parent, k));
                 Need::View(self.sum.n.clone())
             }
-            _ => self.read_sum(),
+            _ => self.read_sum(unread),
         })
     }
 
     /// `sum` is read as far as it goes: what R3 and R4 make of it, if
     /// anything in it was unfolded, as [`stuck`] reads it.
-    fn read_sum(&mut self) -> Need {
+    fn read_sum(&mut self, unread: &mut Unread) -> Need {
         if !self.sum.unfolded {
-            return self.climb(None);
+            return self.climb(unread, None);
         }
         self.reading = true;
         Need::View(self.sum.n.clone())
@@ -316,14 +319,14 @@ impl Walk {
     /// Hands `read`, what the sum below read as, to (by R3 and R4 on the
     /// `n` it's part of) the sums above, until one of them has more to
     /// read.
-    fn climb(&mut self, mut read: Option<Value>) -> Need {
+    fn climb(&mut self, unread: &mut Unread, mut read: Option<Value>) -> Need {
         loop {
             let Some((parent, k)) = self.above.pop() else {
                 // Nothing unfolded: a walk from any sum below the first
                 // goes over the same sums from there down, unfolding
                 // nothing either, so each reads as nothing.
                 if !self.unfolded_any {
-                    self.unread.extend(std::mem::take(&mut self.walked));
+                    unread.extend(std::mem::take(&mut self.walked));
                 }
                 return Need::Done(read);
             };
@@ -396,9 +399,23 @@ fn is_multiple_of_variable(g: &Ev, value: &Value) -> bool {
 pub struct Unread {
     spines: crate::collections::HashSet<usize>,
     kept: Vec<Value>,
+    /// Where in `kept` the last walk's start.
+    last: usize,
 }
 
 impl Unread {
+    /// Forgets all but the first `most` of the last walk's sums if it holds
+    /// more than `most`: a sum or a product made around one that was just
+    /// walked still finds it.
+    pub(crate) fn keep_at_most(&mut self, most: usize) {
+        if self.kept.len() > most {
+            let mut last = self.kept.split_off(self.last);
+            last.truncate(most);
+            *self = Unread::default();
+            self.extend(last);
+        }
+    }
+
     /// The key of `value`, a sum [`Sum::of`] accepted: its spine holds the
     /// two arguments, so it has an address of its own.
     fn key(value: &Value) -> usize {
@@ -417,6 +434,7 @@ impl Unread {
         if crate::value::shortcuts_disabled() {
             return;
         }
+        self.last = self.kept.len();
         for value in values {
             if self.spines.insert(Self::key(&value)) {
                 self.kept.push(value);

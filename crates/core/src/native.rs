@@ -445,6 +445,14 @@ pub fn register_native(g: &mut Kernel, id: DefId, native: Native) -> Result<()> 
     })
 }
 
+/// Binds `+`'s rules to `id`, a `Nat.add` of a core test's own with the
+/// library's two equations, as binding the library's does.
+#[cfg(feature = "test-bypass")]
+#[doc(hidden)]
+pub fn bind_add_rules_unpinned(g: &mut Kernel, id: DefId) {
+    g.env.builtins_mut().nat_add_rule = Some(id);
+}
+
 /// [`register_native`] without the pin: for core's own tests, which build
 /// a `Nat.add` of their own.
 #[cfg(feature = "test-bypass")]
@@ -613,16 +621,18 @@ pub fn from_view(k: BigUint, base: Option<Value>) -> Value {
 /// recurses on `k`, so unfolding it all gives `x + (x + … + 0)` with `k`
 /// additions, each stuck on `x`: millions of steps for `100000 * x`, and no
 /// value at all for `2^64 * x`. Folded, it's what dictionaries are
-/// (`value::is_folded`): taking it apart or comparing it with anything but
-/// `mul k x'` unfolds one step, to `add x (mul (k - 1) x)`. What's equal
-/// doesn't change, only when it's computed. Not while a program runs, nor
-/// with natives off.
+/// (`value::is_folded`), but for who takes it apart: its head is `x`'s, so a
+/// `case` or a native reads `x` by rule E ([`crate::nat_add::reread`]) and
+/// unfolds nothing. Unfolding one step, to `add x (mul (k - 1) x)`, would look
+/// at `x` several times, and if `x` is a product too, at each below it several
+/// times more. A comparison with anything but `mul k x'` does unfold one step.
+/// What's equal doesn't change, only when it's computed. Not while a program
+/// runs, nor with natives off.
 ///
-/// `x` was stuck when the call was kept, as rule E reads it
-/// ([`Outcome::TimesStuck`]), so in the kernel no `Zero` or `Succ` is hidden in
-/// the call. In the elaborator an unknown in `x` may have been solved since. So
-/// this asks nothing of `x`, and who unfolds the call may find a number or a
-/// `Succ`, as for any call folded by name.
+/// `x` was stuck when the call was kept: a variable, or, while `+`'s rules are
+/// on, stuck as rule E reads it ([`Outcome::TimesStuck`]). In the elaborator an
+/// unknown in `x` may have been solved since. So this asks nothing of `x`, and
+/// who reads the call may find a number or a `Succ`.
 pub fn folds_mul(g: &Ev, id: DefId, spine: &[Elim]) -> bool {
     match spine {
         [Elim::App(Value::Nat(k), _), Elim::App(..)] => {
@@ -637,6 +647,28 @@ pub fn folds_mul(g: &Ev, id: DefId, spine: &[Elim]) -> bool {
 /// Whether `value` is a folded product ([`folds_mul`]).
 pub(crate) fn is_folded_mul(g: &Ev, value: &Value) -> bool {
     matches!(value, Value::Neutral(Head::Def(id), spine) if folds_mul(g, *id, spine))
+}
+
+/// `x` and `y`, if `a` and `b` are folded products by the same number, `mul k
+/// x` and `mul k y`: as `k > 0`, those are equal if and only if `x` and `y`
+/// are, so a comparison goes on with these. (Unfolded, they are the sums `add
+/// x _` and `add y _`, and it would compare `x` and `y` first there too. To
+/// compare them as arguments and then unfold compares different ones twice,
+/// and in a nest of products twice at each level.)
+pub fn same_multiplier<'v>(g: &Ev, a: &'v Value, b: &'v Value) -> Option<(&'v Value, &'v Value)> {
+    let (Value::Neutral(_, s1), Value::Neutral(_, s2)) = (a, b) else {
+        return None;
+    };
+    if !is_folded_mul(g, a) || !is_folded_mul(g, b) {
+        return None;
+    }
+    match (&s1[..], &s2[..]) {
+        (
+            [Elim::App(Value::Nat(j), _), Elim::App(x, _)],
+            [Elim::App(Value::Nat(k), _), Elim::App(y, _)],
+        ) if j == k => Some((x, y)),
+        _ => None,
+    }
 }
 
 /// `mul k (j + x)`, for a number `k > 0` and the `mul` named `id`, with `x`
@@ -661,14 +693,16 @@ pub(crate) fn multiple(
 
 /// Whether evaluation leaves `mul k x` folded ([`folds_mul`]), for a number
 /// `k` and an `x` forced to `head`: `k > 0` and `x` is stuck, on whatever it
-/// may be (a variable, an unknown, a `case` in a call's tree). `1 * x` is
-/// kept for a variable only: for any other `x` it is `x`, in one step.
+/// may be (a variable, an unknown, a `case` in a call's tree). Of a variable
+/// nothing more can be read. For any other `x` rule E is to read it first
+/// ([`Outcome::TimesStuck`]), by `+`'s rules, so only while they are on.
+/// (`1 * x` is then `x`: [`times_stuck`].)
 fn stays_folded(g: &Ev, k: &BigUint, head: &Value) -> bool {
     let Value::Neutral(head, _) = head else {
         return false;
     };
     !k.is_zero()
-        && (matches!(head, Head::Var(..)) || !k.is_one())
+        && (matches!(head, Head::Var(..)) || g.env.builtins().nat_add_rule.is_some())
         && !g.machine.erasure.program_running()
 }
 
@@ -956,7 +990,19 @@ pub enum Outcome {
 /// The value of [`Outcome::TimesStuck`] `k`, `product`, where rule E reads
 /// `product` as `read` (`None`: as it stands).
 pub(crate) fn times_stuck(k: BigUint, product: Value, read: Option<Value>) -> Value {
-    match read.unwrap_or(product) {
+    let stuck = || match &product {
+        // `1 * x` is `x + 0`, which is `x` by R3.
+        Value::Neutral(_, args) => match &args[..] {
+            [Elim::App(Value::Nat(one), _), Elim::App(x, _)]
+                if one.is_one() && !matches!(x, Value::Neutral(Head::Var(..), _)) =>
+            {
+                x.clone()
+            }
+            _ => product.clone(),
+        },
+        _ => product.clone(),
+    };
+    match read.unwrap_or_else(stuck) {
         Value::Nat(j) => nat_value(k + &*j),
         Value::NatAdd(j, x) => from_view(k + &*j, Some((*x).clone())),
         product => from_view(k, Some(product)),

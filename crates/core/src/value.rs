@@ -2042,13 +2042,24 @@ enum NumberOf {
     Reread(Box<Reread>),
 }
 
-/// Rule E's walk from a `case` whose scrutinee is a stuck sum
-/// ([`reread_on`]): the walk, the unfolding it is waiting for if any, and
-/// the `case` that goes on with what it reads.
+/// Rule E's walk from a `case` whose scrutinee is a stuck sum, or from a
+/// folded product ([`reread_on`]): the walk, the unfolding it is waiting for
+/// if any, and who goes on with what it reads.
 struct Reread {
     walk: crate::nat_add::Walk,
     folded: Option<Folded>,
-    then: AfterReread,
+    then: Then,
+}
+
+/// Who goes on with what rule E's walk reads.
+enum Then {
+    Case(AfterReread),
+    /// The frame below, with `succs` more than what the folded product
+    /// `product` reads as ([`native::times_stuck`]).
+    Product {
+        succs: BigUint,
+        product: Value,
+    },
 }
 
 /// The `case` waiting for rule E's walk ([`reread_on`]): the case node
@@ -2144,7 +2155,7 @@ impl ReadNumber {
             NumberOf::Sum(sum) => sum,
             NumberOf::Rest => return Ok(Control::Return(native::from_view(outer + k, base))),
             NumberOf::Reread(mut reread) => {
-                let need = reread.walk.viewed(g, k, base)?;
+                let need = reread.walk.viewed(g, &mut stack.unread, k, base)?;
                 return reread_go(g, stack, reread, RereadStep::Walk(need));
             }
         };
@@ -2586,7 +2597,16 @@ struct Stack {
     frames: Vec<Frame>,
     /// The positions in `frames` of the frames that start segments.
     segments: Vec<usize>,
+    /// The sums and products rule E's walks ([`reread_on`]) found nothing to
+    /// read in during this run, at most [`MOST_UNREAD`] of them: a nest built
+    /// or read from the inside out is then walked once, not once a level. No
+    /// unknown is solved and no mode changes while the machine runs, so they
+    /// stay as they were found.
+    unread: Unread,
 }
+
+/// How many values [`Stack::unread`] keeps alive at most.
+const MOST_UNREAD: usize = 4096;
 
 impl Stack {
     /// The frames the limit counts: those of the topmost segment.
@@ -3949,7 +3969,7 @@ fn branch_asked(
                             succs: Some(k),
                             value: base,
                         };
-                        return reread_on(g, stack, then);
+                        return reread_on(g, stack, Then::Case(then));
                     }
                 },
             };
@@ -4053,7 +4073,7 @@ fn branch_asked(
                 succs: None,
                 value: other,
             };
-            return reread_on(g, stack, then);
+            return reread_on(g, stack, Then::Case(then));
         }
     };
     let Some(body) = branches[c].body.clone() else {
@@ -4318,14 +4338,14 @@ fn reread_sum(g: &Ev, value: &Value, unread: &mut Unread) -> Result<Option<Value
 /// `force` does without a machine (nothing, or taking a call's kept
 /// unfolding) is done here without one too, taking no step. The walk's own
 /// steps (one per sum it goes down to) are its own, as before.
-fn reread_on(g: &Ev, stack: &mut Stack, then: AfterReread) -> Result<Control> {
+fn reread_on(g: &Ev, stack: &mut Stack, then: Then) -> Result<Control> {
+    let (Then::Case(AfterReread { value, .. }) | Then::Product { product: value, .. }) = &then;
     #[cfg(any(test, feature = "reference"))]
     if NESTED_REREAD.with(|n| n.get()) {
-        let read = reread_sum(g, &then.value, &mut Unread::default())?;
+        let read = reread_sum(g, value, &mut stack.unread)?;
         return then.finish(g, stack, read);
     }
-    let mut unread = Unread::default();
-    match crate::nat_add::Walk::start(g, &then.value, &mut unread) {
+    match crate::nat_add::Walk::start(g, value, &stack.unread) {
         None => then.finish(g, stack, None),
         Some((walk, need)) => {
             let reread = Box::new(Reread {
@@ -4373,7 +4393,9 @@ fn reread_go(
             RereadStep::Walk(Need::View(n)) => {
                 let mut k = BigUint::default();
                 match read_on(g, &mut k, n, false) {
-                    Ok(base) => RereadStep::Walk(reread.walk.viewed(g, k, base)?),
+                    Ok(base) => {
+                        RereadStep::Walk(reread.walk.viewed(g, &mut stack.unread, k, base)?)
+                    }
                     Err(part) => {
                         let read = ReadNumber {
                             of: NumberOf::Reread(reread),
@@ -4390,7 +4412,10 @@ fn reread_go(
                 reread.folded = Some(folded);
                 RereadStep::Fold(need)
             }
-            RereadStep::Walk(Need::Done(read)) => return reread.then.finish(g, stack, read),
+            RereadStep::Walk(Need::Done(read)) => {
+                stack.unread.keep_at_most(MOST_UNREAD);
+                return reread.then.finish(g, stack, read);
+            }
             RereadStep::Fold(FoldNeed::Run(tree, env, stuck)) => {
                 push_segment(g, stack, Frame::Reread(reread))?;
                 return Ok(Control::Tree(tree, env, stuck));
@@ -4407,9 +4432,20 @@ fn reread_go(
             },
             RereadStep::Fold(FoldNeed::Done(next)) => {
                 reread.folded = None;
-                RereadStep::Walk(reread.walk.unfolded(g, next)?)
+                RereadStep::Walk(reread.walk.unfolded(g, &mut stack.unread, next)?)
             }
         };
+    }
+}
+
+impl Then {
+    fn finish(self, g: &Ev, stack: &mut Stack, read: Option<Value>) -> Result<Control> {
+        match self {
+            Then::Case(case) => case.finish(g, stack, read),
+            Then::Product { succs, product } => {
+                Ok(Control::Return(native::times_stuck(succs, product, read)))
+            }
+        }
     }
 }
 
@@ -5108,8 +5144,7 @@ fn run_native(g: &Ev, stack: &mut Stack, id: DefId, spine: Spine, asked: usize) 
             return Ok(Control::UnfoldAfterSuccs(Rc::new(k), id, spine.into()));
         }
         Some(native::Outcome::TimesStuck { k, product }) => {
-            let read = reread_sum(g, &product, &mut Unread::default())?;
-            return Ok(Control::Return(native::times_stuck(k, product, read)));
+            return reread_on(g, stack, Then::Product { succs: k, product });
         }
         Some(native::Outcome::AddStuck { k, m, n }) => {
             let stuck = native::from_view(
@@ -5420,8 +5455,17 @@ pub fn body_seen<'a>(g: &Ev<'a>, id: DefId) -> Option<&'a Rc<Term>> {
 
 /// Folded call `value` ([`is_folded`]) is taken apart by the frame `next`:
 /// its case tree runs in this machine, and `next` gets the result
-/// ([`Frame::Unfolding`]).
+/// ([`Frame::Unfolding`]). A folded product isn't unfolded: `next` gets what
+/// rule E reads it as, or the product itself ([`native::folds_mul`]).
+// Depth: one frame. What either needs computed is left to this machine, with
+// frames waiting for it. (Only where a test asks for it, `set_nested_reread`,
+// does a reading start a machine of its own.)
 fn unfold_for(g: &Ev, stack: &mut Stack, value: Value, next: Frame) -> Result<Control> {
+    if native::is_folded_mul(g, &value) {
+        push(g, stack, next)?;
+        let (succs, product) = (BigUint::default(), value);
+        return reread_on(g, stack, Then::Product { succs, product });
+    }
     let Value::Neutral(Head::Def(id), spine) = value else {
         unreachable!("checked by is_folded")
     };
@@ -5716,7 +5760,7 @@ pub fn unfold_folded_head(g: &Ev, value: &Value) -> Result<Option<Value>> {
                 spine: rest,
                 next: 0,
             }],
-            segments: Vec::new(),
+            ..Stack::default()
         },
     )
     .map(Some)
@@ -7741,6 +7785,12 @@ fn conv_step(
     // (`f n` against `1 + …`), and is compared as one once unfolded.
     let unfolds = |v: &Value| is_folded(g, v) || unfolds_head(g, v);
     if from != Stage::Unfold && (unfolds(a) || unfolds(b)) {
+        if !shortcuts_disabled()
+            && let Some((x, y)) = native::same_multiplier(g, a, b)
+        {
+            work.push(ConvTask::Values(level, x.clone(), y.clone()));
+            return Ok(Step::Answer(true));
+        }
         if let (Value::Neutral(Head::Def(i1), _), Value::Neutral(Head::Def(i2), _)) = (&*a, &*b)
             && i1 == i2
             && !shortcuts_disabled()
@@ -9256,11 +9306,16 @@ fn open_recursive(g: &Ev, end: &TreeEnd) -> Result<Option<TreeEnd>> {
 /// The head of `value` as a `case` in [`walk_tree`] decides on it (rule E,
 /// docs/core.md): forced, and a folded call unfolded (G1), as `branch` sees
 /// it after `Frame::Scrutinee`. A folded call that stays stuck is returned
-/// as it is. Each unfolding runs in the machine's budget, so this ends.
+/// as it is, and so is a folded product, which is read and not unfolded
+/// ([`unfold_for`]). Each unfolding runs in the machine's budget, so this
+/// ends.
 fn tree_scrutinee(g: &Ev, value: Value) -> Result<Value> {
     let mut value = force(g, value)?;
     while folded_call(g, &value) {
         g.machine.budget.step()?;
+        if native::is_folded_mul(g, &value) {
+            return Ok(reread_sum(g, &value, &mut Unread::default())?.unwrap_or(value));
+        }
         match unfold_folded(g, &value)? {
             Some(next) => value = force(g, next)?,
             None => break,

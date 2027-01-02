@@ -3,16 +3,19 @@
 //! when it was computed to a sum of `k` parts. With the natives off it still
 //! is, which is what these compare with.
 //!
-//! `+`'s rules R3 and R4 are off here (they are bound to the library's
-//! `Nat.add` only): `crates/driver/tests/proofs/nat_add_rule.rs` has the
-//! products that need them.
+//! `+`'s rules R3 and R4, which only the library's `Nat.add` has, are bound
+//! to the `add` of these tests too, except where a test says so:
+//! `crates/driver/tests/proofs/nat_add_rule.rs` has more products with the
+//! library's own.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::common::*;
 use num_bigint::BigUint;
-use stitchwort_core::native::{Native, register_nat, register_native_unpinned};
+use stitchwort_core::native::{
+    Native, bind_add_rules_unpinned, register_nat, register_native_unpinned,
+};
 use stitchwort_core::value::{Head, Value, conv, eval, is_folded};
 use stitchwort_core::{DefId, Ev, Term, reference};
 
@@ -25,6 +28,12 @@ struct Products {
 }
 
 fn products() -> Products {
+    let mut d = products_without_rules();
+    bind_add_rules_unpinned(&mut d.p.g, d.p.add);
+    d
+}
+
+fn products_without_rules() -> Products {
     let mut p = Prelude::new();
     register_nat(&mut p.g, p.nat).expect("Nat");
     register_native_unpinned(&mut p.g, p.add, Native::Add).expect("add");
@@ -98,10 +107,14 @@ impl stitchwort_core::Metas for Solutions {
 /// Every form of `k * x`, for some `k` and stuck `x`, equals every other of
 /// the same product and none of another one, whichever evaluator and mode it
 /// was made in. Taking all the pairs also says that conversion is transitive
-/// on them.
+/// on them. With `+`'s rules and without.
 #[test]
 fn a_product_equals_each_form_of_it_and_no_other_product() {
-    let mut d = products();
+    forms_are_equal(products(), true);
+    forms_are_equal(products_without_rules(), false);
+}
+
+fn forms_are_equal(mut d: Products, rules: bool) {
     let half = |n: Term| app(Term::Def(d.half), [n]);
     // Two variables; `half x`; a sum with a call in it; products in products.
     let factors = [
@@ -121,6 +134,13 @@ fn a_product_equals_each_form_of_it_and_no_other_product() {
                 d.p.plus(x.clone(), d.times(k - 1, x.clone())),
                 d.sum(k, x),
             ];
+            // By R3, `1 * (3 * x)` is `3 * x`, and `1 * (2 * half y)` is
+            // `2 * half y`, which is a factor of none here.
+            let (i, k) = if rules && (i, k) == (4, 1) {
+                (0, 3)
+            } else {
+                (i, k)
+            };
             for natives in [true, false] {
                 d.p.g.env.set_disable_natives(!natives);
                 for glue in [true, false] {
@@ -173,7 +193,110 @@ fn a_large_multiple_of_a_stuck_call_stays_the_call() {
     }
 }
 
-/// `0 * x` is 0, and `1 * x` for a stuck call one step, `x + 0`.
+/// `k * (k * (… x))`, `depth` products.
+fn nest(d: &Products, k: &BigUint, depth: usize, x: &Term) -> Term {
+    (0..depth).fold(x.clone(), |x, _| d.times(k.clone(), x))
+}
+
+/// The steps that `f` takes.
+fn steps<T>(g: &Ev, f: impl FnOnce() -> T) -> (T, u64) {
+    let before = g.machine.budget.total_work();
+    let out = f();
+    (out, g.machine.budget.total_work() - before)
+}
+
+/// What a stuck `x` can be: a variable, a product of two, a call.
+fn stuck(d: &Products) -> [Term; 3] {
+    [
+        v(1),
+        app(Term::Def(d.mul), [v(1), v(0)]),
+        app(Term::Def(d.half), [v(1)]),
+    ]
+}
+
+/// Products in products: a nest, and a `case` on it (`half`), are the same
+/// with each evaluator and with the natives on and off, and no other nest's.
+#[test]
+fn a_nest_of_products_is_the_same_in_every_mode() {
+    let mut d = products();
+    let env = [Value::var(0), Value::var(1)];
+    let mut made: Vec<((usize, u32, usize, bool), Value)> = Vec::new();
+    for (i, x) in stuck(&d).iter().enumerate() {
+        for k in [2u32, 3] {
+            for depth in 1..4usize {
+                let product = nest(&d, &k.into(), depth, x);
+                let case = app(Term::Def(d.half), [product.clone()]);
+                for (read, term) in [(false, &product), (true, &case)] {
+                    for natives in [true, false] {
+                        d.p.g.env.set_disable_natives(!natives);
+                        let g = &d.p.g.ev();
+                        let fast = eval(g, &env, term).unwrap();
+                        let slow = reference::eval(g, &env, term).unwrap();
+                        made.push(((i, k, depth, read), fast));
+                        made.push(((i, k, depth, read), slow));
+                    }
+                    d.p.g.env.set_disable_natives(false);
+                }
+            }
+        }
+    }
+    let g = &d.p.g.ev();
+    for (a, x) in &made {
+        for (b, y) in &made {
+            compare(g, 2, x, y, a == b, &format!("{a:?} and {b:?}"));
+        }
+    }
+}
+
+/// A `case` on a nest, a native that reads it, and two copies compared, equal
+/// and not, take steps that grow with its depth, not by a factor a level
+/// (SW-9455's review, F1: 4.5 times a level for `k = 2`).
+#[test]
+fn a_nest_of_products_is_read_in_steps_that_grow_with_its_depth() {
+    let d = products();
+    let g = &d.p.g.ev();
+    let env = [Value::var(0), Value::var(1)];
+    let value = |t: &Term| eval(g, &env, t).unwrap();
+    let big = BigUint::from(1u32) << 64;
+    for k in [2u32.into(), 3u32.into(), 5u32.into(), big] {
+        for (i, x) in stuck(&d).iter().enumerate() {
+            let made = |depth: usize| nest(&d, &k, depth, x);
+            let case = |depth| {
+                let term = app(Term::Def(d.half), [made(depth)]);
+                steps(g, || value(&term)).1
+            };
+            let native = |depth| {
+                let term = app(Term::Def(d.mul), [d.p.succ(v(0)), made(depth)]);
+                steps(g, || value(&term)).1
+            };
+            let compared = |a: Term, b: Term, equal: bool| {
+                let (a, b) = (value(&a), value(&b));
+                let (same, steps) = steps(g, || conv(g, 2, &a, &b));
+                assert_eq!(same, Ok(equal));
+                steps
+            };
+            let copies = |depth| compared(made(depth), made(depth), true);
+            let different = |depth| compared(made(depth), nest(&d, &k, depth, &v(0)), false);
+            let counts: [(&str, &dyn Fn(usize) -> u64); 4] = [
+                ("case", &case),
+                ("native", &native),
+                ("copies", &copies),
+                ("different", &different),
+            ];
+            for (what, count) in counts {
+                let [a, b, c] = [16, 32, 64].map(count);
+                println!("{what}, k = {k}, x {i}: {a} {b} {c}");
+                // Twice the levels more, about twice the steps more.
+                assert!(
+                    c - b <= 3 * (b - a) + 64 && c < 10_000,
+                    "{what}, k = {k}, x {i}: {a}, {b}, {c} steps at depth 16, 32, 64"
+                );
+            }
+        }
+    }
+}
+
+/// `0 * x` is 0, and `1 * x` for a stuck call is the call.
 #[test]
 fn no_times_and_once() {
     let d = products();
@@ -187,6 +310,7 @@ fn no_times_and_once() {
     let once = value(&d.times(1u32, half.clone()));
     assert!(!is_folded(g, &once), "{once:?}");
     compare(g, 1, &once, &value(&d.sum(1, &half)), true, "1 * x");
+    compare(g, 1, &once, &value(&half), true, "1 * x is x");
 }
 
 /// A product made while its second factor was an unknown is what the product
@@ -214,16 +338,12 @@ fn a_product_of_an_unknown_follows_its_solution() {
             metas.0.borrow_mut().push(solved.clone());
             let after = eval(&ev, std::slice::from_ref(&solved), &product).unwrap();
             let what = format!("{k} * ?0, ?0 := {solution:?}");
-            if k > 1 {
-                compare(&ev, 1, &before, &after, true, &what);
-            }
+            compare(&ev, 1, &before, &after, true, &what);
             // `half` reads the product, made before or after.
             let case = app(Term::Def(d.half), [v(0)]);
             let read = |made: &Value| eval(&ev, std::slice::from_ref(made), &case);
-            if k > 1 {
-                let (x, y) = (read(&before).unwrap(), read(&after).unwrap());
-                compare(&ev, 1, &x, &y, true, &what);
-            }
+            let (x, y) = (read(&before).unwrap(), read(&after).unwrap());
+            compare(&ev, 1, &x, &y, true, &what);
         }
     }
 }
