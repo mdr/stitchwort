@@ -2301,5 +2301,6 @@ hadn't failed in the same context.
 function of that name (`dot::alias_fits`): with seven `if`s the check took 5.8 s, of which that was some 4 s. It now looks at
 a name's end first, and the check takes 1.8 s; with five, 0.67 s, where it took 6.2 s before any of this.
 
-**What is left.** With seven `if`s the innermost failures aren't kept, as more than 16 automatic arguments wait outside them
-(`MOST_WAITING`), so each of the 25 ways to the innermost `match` checks it again. And the whole passes are made as before (section 37).
+**What is left.** With seven `if`s 421 failures still aren't kept as "an automatic argument can't be compared", and are
+checked again. Which of that note's causes it is wasn't looked at: more than 16 of them waiting outside (`MOST_WAITING`),
+or one whose goal can't be read. And the whole passes are made as before (section 37).
