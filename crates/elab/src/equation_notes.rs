@@ -83,9 +83,32 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
         arms
     };
     let numbered = !arms.is_empty() && rests.iter().all(|r| !r.starts_with('.'));
+    // Of an arm that `f` has, those below it: what is wrong is what follows
+    // the number, as after an `if` is added to the arm (SW-9430).
+    let arm = suffix.trim_start_matches("eq").split('.').next()?;
+    let of_arm: Vec<String> = (rests.iter())
+        .filter(|r| !arm.is_empty() && r.split('.').next() == Some(arm))
+        .map(|r| format!("`{written}.eq{r}`"))
+        .collect();
     let have = match (arms.first(), arms.last()) {
         _ if rests.is_empty() => {
             format!("`{written}` has no equations (it has no arms, or none could be stated)")
+        }
+        _ if !of_arm.is_empty() => {
+            let shown = &of_arm[..of_arm.len().min(MOST_OF_ARM)];
+            let more = match of_arm.len() - shown.len() {
+                0 => String::new(),
+                more => format!(", and {more} more"),
+            };
+            let equations = if of_arm.len() == 1 {
+                "the equation"
+            } else {
+                "the equations"
+            };
+            format!(
+                "arm {arm} of `{written}` has {equations} {}{more}",
+                join_names(shown)
+            )
         }
         (Some(first), Some(last)) if numbered && first == last => {
             format!("`{written}` has the equation `{written}.eq{first}`")
@@ -102,7 +125,7 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
             }
         }
     };
-    let numbering = if numbered {
+    let numbering = if numbered && of_arm.is_empty() {
         ": they are numbered by arm, so adding or removing an arm renumbers the ones after it"
     } else {
         ""
@@ -116,6 +139,24 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
                  weren't generated"
             )),
     )
+}
+
+/// The most equations of one arm that [`unknown_equation`] names.
+const MOST_OF_ARM: usize = 8;
+
+/// [`unknown_equation`] for `written`, an equation's name and a branch that
+/// isn't below it: `f.eq1.ifFalse.ifTrue` where `f.eq1.ifFalse` is an equation.
+/// `None` where the last part isn't a branch's name, as in `f.eq1.flipped`:
+/// that is of the equation itself, which has to be applied first.
+pub(crate) fn unknown_branch(cx: &Ctx, written: &ast::Name) -> Option<Diagnostic> {
+    let (above, branch) = written.text.rsplit_once('.')?;
+    let (_, suffix) = crate::equations::reserved_suffix(above)?;
+    let is_branch = branch.starts_with("if")
+        || matches!(branch, "continues" | "stops")
+        || suffix.split('.').skip(1).any(|part| part == branch);
+    (suffix != "induct" && is_branch)
+        .then(|| unknown_equation(cx, written))
+        .flatten()
 }
 
 /// `d`, the error of [`unknown_equation`] for `owner.field`, where the type of
