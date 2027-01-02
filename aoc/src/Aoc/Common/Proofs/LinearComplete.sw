@@ -484,7 +484,7 @@ theorem Linear.solveConsistent ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto f
   match r: Aoc.Common.Linear.reduce Map.empty sorted with
     | Some rows => (
       constants rows,
-      e member => Linear.reduceConsistent sorted rows r e (List.memPerm equations sorted back e member)
+      e member => Linear.reduceConsistent sorted rows r e (List.memPermElim equations sorted back e member)
     )
 
 theorem givenFoldFresh ∀ [auto ordV: Ord v] [auto field: Field k] [auto space: VectorSpace d k] (known: Map v d)

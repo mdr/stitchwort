@@ -39,7 +39,7 @@ theorem Sql.Way.pickedEvery ∀ [auto eq: DecEq a] (rows answer: List a)
   match answer with
     | [] => Witness [] (List.lengthZero rows (List.permLength [] rows same).flipped)
     | [row, ..rest] =>
-      match List.getOfMem rows row (List.memPerm _ _ same row (Inl byComputing)) with
+      match List.getOfMem rows row (List.memPermElim _ _ same row (Inl byComputing)) with
         | Witness pick there =>
           let left: List.Perm rest (rows.removeAt pick) := p =>
             Nat.addCancelLeft
@@ -157,7 +157,7 @@ theorem Sql.Query.firstFrom ∀ [auto eq: DecEq row] (query: Sql.Query db row) (
   match arranged: way.arrange (query.rows state) with
     | [head, ..rest] =>
       let same: head = r := Option.someInjective found
-      List.memPerm _ _ (way.arrangePerm (query.rows state)) r (rewrite arranged, same then Inl byComputing)
+      List.memPermElim _ _ (way.arrangePerm (query.rows state)) r (rewrite arranged, same then Inl byComputing)
 
 --| The first row of a read by one column (`.whereIs`) is one of the rows
 --| there were, and has the value asked for. For a handler that goes on to use
@@ -285,13 +285,13 @@ theorem Sql.Ordered.firstBefore ∀ [auto eq: DecEq row] (ordered: Sql.Ordered d
             Eq.subst (List.Sorted ordered.inOrder) same isWhole.right
           (
             r,
-            List.memPerm whole _ isWhole.left r (rewrite same then Inl byComputing),
+            List.memPermElim whole _ isWhole.left r (rewrite same then Inl byComputing),
             Both shown (other member =>
               let there: other ∈ [r, ..rest] :=
                 Eq.subst
                   (whole => other ∈ whole)
                   same
-                  (List.memPerm _ whole (List.permSym whole _ isWhole.left) other member)
+                  (List.memPermElim _ whole (List.permSym whole _ isWhole.left) other member)
               List.sortedFirstLe ordered.inOrder
                 (a => rewrite Ord.compareSelf (ordered.rank a))
                 (a b c first second =>
@@ -360,7 +360,7 @@ theorem Sql.Ordered.firstTied ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db 
       others
   let head: List.LeHead ordered.inOrder r rest := match same: rest with
     | [] => byComputing
-    | [next, ..more] => before next (List.memPerm _ _ whole next (Inr (Inl byComputing)))
+    | [next, ..more] => before next (List.memPermElim _ _ whole next (Inr (Inl byComputing)))
   Witness
     [r, ..rest]
     (Both

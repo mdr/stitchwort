@@ -259,14 +259,14 @@ theorem Text.splitCharsAbsent ∀ (separator: Char) (chars: List Char):
                 | Inr among => earlier field (Inr among)
 
 --| A text among `Text.textsOf fields` has one of the fields as its characters.
-theorem Text.memTextsOf ∀ (text: Text) (fields: List (List Char))
+theorem Text.memTextsOfElim ∀ (text: Text) (fields: List (List Char))
     (member: text ∈ Text.textsOf fields):
     text.toList ∈ fields :=
   match fields with
     | [field, ..later] =>
       match member with
         | Inl same => Inl (Eq.cong Text.toList same)
-        | Inr among => Inr (Text.memTextsOf text later among)
+        | Inr among => Inr (Text.memTextsOfElim text later among)
 
 --| No piece of `Text.splitList` holds the separator: `"a,b".splitList ','` gives "a" and "b".
 --| This is the premise [`Text.splitListJoin`] asks for.
@@ -281,7 +281,7 @@ theorem Text.splitListAbsent ∀ (text: Text) (separator: Char):
             let listed: piece ∈ [MkText first, ..Text.textsOf others] := member
             match listed with
               | Inl same => rewrite <- same then absent first (Inl byComputing)
-              | Inr among => absent piece.toList (Inr (Text.memTextsOf piece others among))
+              | Inr among => absent piece.toList (Inr (Text.memTextsOfElim piece others among))
 
 --| A text without the separator splits into itself alone.
 theorem Text.splitListNone ∀ (text: Text) (separator: Char)

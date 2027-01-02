@@ -186,7 +186,11 @@ theorem doubledLengthCounts ∀ (rects: List Rect) (height: Nat)
         (Inr (Inl byComputing))
     allFinal
       (rect.bottom, 1)
-      (List.memPerm (events rects) sorted (List.permSym sorted (events rects) (List.sortPerm (events rects))) _ listed)
+      (List.memPermElim
+        (events rects)
+        sorted
+        (List.permSym sorted (events rects) (List.sortPerm (events rects))) _
+        listed)
   calc doubledLength rects
     _ = 0 + (0 ..< final.at).count (isDoubled cover) := doubledFinal
     _ = (0 ..< final.at + height).count (isDoubled cover) :=
@@ -280,7 +284,7 @@ theorem sweepColumns ∀ (claims: List Claim) (width height: Nat)
   let edges := raw.sort.dedupAdjacent
   let inEdges: raw ⊆ edges := edge member =>
     List.memDedupAdjacentIntro edge raw.sort
-      (List.memPerm raw raw.sort (List.permSym raw.sort raw (List.sortPerm raw)) edge member)
+      (List.memPermElim raw raw.sort (List.permSym raw.sort raw (List.sortPerm raw)) edge member)
   let hasEdges: ∀ (claim ∈ claims) => claim.rect.corner.x ∈ edges ∧ claim.rect.right ∈ edges := claim member =>
     (
       inEdges _ (List.memFlatMapIntro ends claim _ claims member (Inl byComputing)),

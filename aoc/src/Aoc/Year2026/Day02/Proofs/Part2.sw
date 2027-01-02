@@ -72,11 +72,11 @@ theorem furthestUnique ∀ (position: Nat) (a b: Program)
     | [x, ..xs], [y, ..ys] =>
       let (xFar, xsFurthest) := aFurthest
       let (yFar, ysFurthest) := bFurthest
-      let xNear: nextOf position x ≤ nextOf position y := match List.memPerm _ _ same x (Inl byComputing) with
+      let xNear: nextOf position x ≤ nextOf position y := match List.memPermElim _ _ same x (Inl byComputing) with
         | Inl first => rewrite first then arithmetic
         | Inr later => yFar x later
       let yNear: nextOf position y ≤ nextOf position x :=
-        match List.memPerm _ _ (List.permSym _ _ same) y (Inl byComputing) with
+        match List.memPermElim _ _ (List.permSym _ _ same) y (Inl byComputing) with
           | Inl first => rewrite first then arithmetic
           | Inr later => xFar y later
       let sameStop: nextOf position x = nextOf position y := arithmetic

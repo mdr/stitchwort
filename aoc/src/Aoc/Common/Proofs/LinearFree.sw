@@ -269,7 +269,7 @@ theorem Linear.solveFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: 
   let startNonzero: AllNonzero (Map.empty: Map v (LinearEquation v k d)) := p row got =>
     Void.impossible (Option.noneNotSome _ got)
   let sortedNonzero: ∀ (e ∈ sorted) => NonzeroTerms e := e member =>
-    nonzero e (List.memPerm sorted equations (List.sortOnPerm equations (.terms.size)) e member)
+    nonzero e (List.memPermElim sorted equations (List.sortOnPerm equations (.terms.size)) e member)
   match r: Aoc.Common.Linear.reduce Map.empty sorted with
     | Some rows =>
       let reduced := reduceReduced Map.empty rows sorted start r
@@ -305,7 +305,7 @@ theorem Linear.solveFree ∀ [auto ordV: Ord v] [auto ordD: Ord d] [auto field: 
       (
         w,
         Both
-          (e member => balanced e (List.memAppendLeft e sorted [fix] (List.memPerm equations sorted back e member)))
+          (e member => balanced e (List.memAppendLeft e sorted [fix] (List.memPermElim equations sorted back e member)))
           atX
       )
 

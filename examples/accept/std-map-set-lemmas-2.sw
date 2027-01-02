@@ -30,7 +30,7 @@ theorem memRemoveOfMem ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (ne: other ≠ key)
     (there: other ∈ s):
     other ∈ Set.remove s key :=
-  Set.memRemoveOfMem s key other ne there
+  Set.memRemoveIntro s key other ne there
 
 theorem notMemRemove ∀ [auto ord: Ord k] (s: Set k) (key other: k) (missing: other ∉ s): other ∉ Set.remove s key :=
   Set.notMemRemove s key other missing

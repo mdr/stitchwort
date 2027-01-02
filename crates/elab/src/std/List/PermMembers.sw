@@ -1,5 +1,5 @@
 --| Lemmas about `List.Perm` and the members of lists without repeats: a
---| permutation has the same elements ([`List.memPerm`]), two lists without
+--| permutation has the same elements ([`List.memPermElim`]), two lists without
 --| repeats and with the same members are permutations of each other
 --| ([`List.permOfSameMembers`]), and `List.NumberWith`, the number of values
 --| a test is true of. Also counting a test apart from one value
@@ -9,7 +9,7 @@
 --| `List/Membership.sw`, and a program that counts shouldn't load either.
 
 --| Permutations have the same elements.
-theorem List.memPerm ∀ [auto eq: DecEq a] (xs ys: List a) (h: List.Perm xs ys) (x: a) (m: x ∈ xs): x ∈ ys :=
+theorem List.memPermElim ∀ [auto eq: DecEq a] (xs ys: List a) (h: List.Perm xs ys) (x: a) (m: x ∈ xs): x ∈ ys :=
   let inXs: xs.any (y => y == x) := Witness x (Both m (DecEq.refl x))
   let found: ys.any (y => y == x) := Eq.trans (Eq.flipped (List.anyPerm xs ys h (y => y == x))) inXs
   let Witness y (Both inYs e) := found

@@ -145,7 +145,7 @@ theorem Set.popMinSome ∀ [auto ord: Ord k] (s: Set k) (key: k) (rest: Set k)
       rewrite <- Eq.cong Pair.fst pairs, <- Eq.cong Pair.snd pairs then Both byComputing byComputing
 
 --| What `popMin` leaves still has every other key it had.
-theorem Set.memPopMinRest ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
+theorem Set.memPopMinRestIntro ∀ [auto ord: Ord k] (s rest: Set k) (least key: k)
     (popped: s.popMin = Some (least, rest))
     (member: key ∈ s)
     (other: key ≠ least):
@@ -284,7 +284,7 @@ theorem Set.containsRemoveOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
   rewrite Map.getRemoveOther s.items key other ne
 
 --| Removing `key` keeps every other key that was there.
-theorem Set.memRemoveOfMem ∀ [auto ord: Ord k] (s: Set k) (key other: k)
+theorem Set.memRemoveIntro ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (ne: other ≠ key)
     (there: other ∈ s):
     other ∈ Set.remove s key :=

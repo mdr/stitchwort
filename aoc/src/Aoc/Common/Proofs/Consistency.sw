@@ -634,7 +634,7 @@ theorem ConstraintProblem.quietStep ∀ [auto ordV: Ord v] [auto ordD: Ord d] (p
         let notRest: other ∉ rest.queue := queued =>
           notQueued (Aoc.Common.Proofs.Network.wokenKeepsQueued network next other narrowed rest queued)
         let notBefore: other ∉ agenda.queue := queued =>
-          notRest (Set.memPopMinRest agenda.queue queue key other popped queued same)
+          notRest (Set.memPopMinRestIntro agenda.queue queue key other popped queued same)
         quiet other otherEntry first second related otherFound isFull firstIn secondIn notBefore
     before firsts seconds firstBefore secondBefore
 
@@ -722,7 +722,7 @@ theorem ConstraintProblem.deducePropagated ∀ [auto ordV: Ord v] [auto ordD: Or
                 let apart: other ≠ key := same =>
                   Option.someNotNone _ (Eq.trans otherFound.flipped (rewrite same then found))
                 quiet other otherEntry first second related otherFound isFull firstIn secondIn (queued =>
-                  notQueued (Set.memPopMinRest agenda.queue queue key other popped queued apart))
+                  notQueued (Set.memPopMinRestIntro agenda.queue queue key other popped queued apart))
             ))
           (agenda s next key queue entry narrowed wfS popped found applied (index, quiet) =>
             let indexed := Store.applyAllKeepingIndex s (entry.propagator.run s (agenda.changed.getOr key Set.empty)) []

@@ -130,7 +130,7 @@ theorem List.memPermutations ∀ [auto eq: DecEq a] (xs p: List a): (p ∈ List.
         match p, List.permLength p [] same with
           | [], _ => Inl byComputing
       | [x, ..xs] =>
-        let inP: x ∈ p := List.memPerm [x, ..xs] p (List.permSym p [x, ..xs] same) x (Inl byComputing)
+        let inP: x ∈ p := List.memPermElim [x, ..xs] p (List.permSym p [x, ..xs] same) x (Inl byComputing)
         let rest: List.Perm (p.removeFirst x) xs :=
           List.permSym xs (p.removeFirst x) (List.permRemoveFirstOfCons x xs p (List.permSym p [x, ..xs] same))
         List.memFlatMapIntro

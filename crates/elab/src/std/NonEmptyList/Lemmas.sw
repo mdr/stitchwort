@@ -900,13 +900,13 @@ theorem NonEmptyList.sumByFlatten ∀ (xss: NonEmptyList (NonEmptyList a)) (f: a
 theorem NonEmptyList.memSort ∀ [auto ord: Ord a] (x: a) (xs: NonEmptyList a): x ∈ xs.sort ↔ x ∈ xs := {
   forward = m =>
     (NonEmptyList.memToList x xs).backward
-      (List.memPerm xs.sort.toList xs.toList
+      (List.memPermElim xs.sort.toList xs.toList
         (NonEmptyList.sortPerm xs)
         x
         ((NonEmptyList.memToList x xs.sort).forward m)),
   backward = m =>
     (NonEmptyList.memToList x xs.sort).backward
-      (List.memPerm xs.toList xs.sort.toList
+      (List.memPermElim xs.toList xs.sort.toList
         (List.permSym xs.sort.toList xs.toList (NonEmptyList.sortPerm xs))
         x
         ((NonEmptyList.memToList x xs).forward m))

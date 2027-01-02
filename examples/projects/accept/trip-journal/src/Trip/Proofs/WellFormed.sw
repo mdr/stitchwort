@@ -119,7 +119,7 @@ theorem mergePinsFit ∀ (local remote: Trip) (legs: List Leg):
         (entry => placePin legs entry.fst entry.snd)
         pin
         (pinEntries local remote)
-        (List.memPerm
+        (List.memPermElim
           (mergePins local remote legs)
           (placedPins local remote legs)
           (List.sortWithPerm (placedPins local remote legs) byStart)

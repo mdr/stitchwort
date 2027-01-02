@@ -728,7 +728,7 @@ theorem List.mergeRunsMem ∀ (le: a → a → Bool) (x: a) (acc: List a) (c: Li
 
 --| A list and the list sorted have the same elements, whatever `le` is. No
 --| `DecEq` is needed, unlike going through [`List.sortWithPerm`] and
---| [`List.memPerm`]. So what is true of every row of a filtered list is true
+--| [`List.memPermElim`]. So what is true of every row of a filtered list is true
 --| of every row once it is sorted:
 --| `(List.memFilterElim xs p ((List.memSortWith x (xs.filter p) le).forward found)).right`.
 theorem List.memSortWith ∀ (x: a) (xs: List a) (le: a → a → Bool): x ∈ List.sortWith xs le ↔ x ∈ xs := {
@@ -1020,10 +1020,10 @@ theorem List.sortedPermEq ∀ [auto eq: DecEq a] (le: a → a → Bool)
     | [x, ..xs], [], sx, sy => Void.impossible (Nat.succNotZero (List.length xs) (List.permLength [x, ..xs] [] p))
     | [x, ..xs], [y, ..ys], Both hx sx, Both hy sy =>
       let same: x = y :=
-        match List.memPerm [y, ..ys] [x, ..xs] (List.permSym [x, ..xs] [y, ..ys] p) y (Inl byComputing) with
+        match List.memPermElim [y, ..ys] [x, ..xs] (List.permSym [x, ..xs] [y, ..ys] p) y (Inl byComputing) with
           | Inl e => e
           | Inr my =>
-            match List.memPerm [x, ..xs] [y, ..ys] p x (Inl byComputing) with
+            match List.memPermElim [x, ..xs] [y, ..ys] p x (Inl byComputing) with
               | Inl e => e.flipped
               | Inr mx =>
                 antisymm x y
@@ -1156,7 +1156,7 @@ theorem List.permRemoveFirstOfCons ∀ [auto eq: DecEq a] (x: a) (xs ys: List a)
         _ = List.occurrences [x, ..xs] p := (List.occurrencesCons xs x p).flipped
         _ = List.occurrences ys p := same p
         _ = Bool.toNat (p x) + List.occurrences (ys.removeFirst x) p :=
-          List.occurrencesRemoveFirst ys x (List.memPerm [x, ..xs] ys same x (Inl byComputing)) p)
+          List.occurrencesRemoveFirst ys x (List.memPermElim [x, ..xs] ys same x (Inl byComputing)) p)
 
 theorem List.sumByRemoveFirst [auto eq: DecEq a] [auto add: Add b]:
     ∀ (ys: List a) (x ∈ ys) => ∀ (f: a → b) => List.sumBy ys f = f x + List.sumBy (ys.removeFirst x) f
@@ -1180,7 +1180,7 @@ theorem List.sumByPerm [auto eq: DecEq a] [auto add: Add b]:
   | [], [], same, f => byComputing
   | [], [y, ..ys], same, f => Void.impossible (Nat.zeroNotSucc (List.length ys) (List.permLength [] [y, ..ys] same))
   | [x, ..xs], ys, same, f =>
-    let found: x ∈ ys := List.memPerm [x, ..xs] ys same x (Inl byComputing)
+    let found: x ∈ ys := List.memPermElim [x, ..xs] ys same x (Inl byComputing)
     rewrite List.sumByCons xs x f,
         List.sumByPerm xs (ys.removeFirst x) (List.permRemoveFirstOfCons x xs ys same) f,
         List.sumByRemoveFirst ys x found f
@@ -1226,7 +1226,7 @@ theorem List.productPerm ∀ [auto eq: DecEq a] [auto mul: Mul a]
     | [], [], same => byComputing
     | [], [y, ..ys], same => Void.impossible (Nat.zeroNotSucc (List.length ys) (List.permLength [] [y, ..ys] same))
     | [x, ..xs], ys, same =>
-      let found: x ∈ ys := List.memPerm [x, ..xs] ys same x (Inl byComputing)
+      let found: x ∈ ys := List.memPermElim [x, ..xs] ys same x (Inl byComputing)
       rewrite List.productCons x xs,
           List.productPerm comm xs (ys.removeFirst x) (List.permRemoveFirstOfCons x xs ys same),
           List.productRemoveFirst comm ys x found
@@ -1446,7 +1446,7 @@ theorem List.sumByRangeSucc ∀ [auto add: Add c] (f: Nat → c) (n: Nat):
 
 --| Removing one element keeps the rest: everything left in
 --| `ys.removeFirst x` was in `ys`.
-theorem List.memOfRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a) (member: y ∈ ys.removeFirst x): y ∈ ys :=
+theorem List.memRemoveFirstElim ∀ [auto eq: DecEq a] (ys: List a) (x y: a) (member: y ∈ ys.removeFirst x): y ∈ ys :=
   match ys with
     | [first, ..ys] =>
       match DecEq.split first x with
@@ -1455,11 +1455,11 @@ theorem List.memOfRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a) (memb
           rewrite DecEq.ifNe apart _ _ at member then
             match member with
               | Inl same => Inl same
-              | Inr later => Inr (List.memOfRemoveFirst ys x y later)
+              | Inr later => Inr (List.memRemoveFirstElim ys x y later)
 
 --| `removeFirst x` loses only `x`: an element different from `x` that was in
 --| the list is still there.
-theorem List.memRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a)
+theorem List.memRemoveFirstIntro ∀ [auto eq: DecEq a] (ys: List a) (x y: a)
     (apart: y ≠ x)
     (member: y ∈ ys):
     y ∈ ys.removeFirst x :=
@@ -1475,7 +1475,7 @@ theorem List.memRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x y: a)
           rewrite DecEq.ifNe different _ _ then
             match member with
               | Inl same => Inl same
-              | Inr later => Inr (List.memRemoveFirst ys x y apart later)
+              | Inr later => Inr (List.memRemoveFirstIntro ys x y apart later)
 
 --| Removing an element from a list without repeats leaves a list without
 --| repeats that no longer holds the element.
@@ -1490,7 +1490,7 @@ theorem List.distinctRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a) (h: 
           rewrite DecEq.ifNe apart _ _ then
             match List.distinctRemoveFirst ys x distinct with
               | Both restDistinct absent =>
-                Both (Both (member => fresh (List.memOfRemoveFirst ys x first member)) restDistinct) (match
+                Both (Both (member => fresh (List.memRemoveFirstElim ys x first member)) restDistinct) (match
                   | Inl same => (apart same).impossible
                   | Inr later => absent later)
 
@@ -1500,7 +1500,9 @@ theorem List.sumByDistinctNonzeroThere ∀ [auto eq: DecEq a] [auto add: Add c] 
     (there: ∀ (y: a) => f y ≠ Add.zero → y ∈ [x, ..rest] → y ∈ ys):
     (∀ (y: a) => f y ≠ Add.zero → y ∈ rest → y ∈ ys.removeFirst x) :=
   y nonzero member =>
-    List.memRemoveFirst ys x y (same => fresh (Eq.subst (z => z ∈ rest) same member)) (there y nonzero (Inr member))
+    List.memRemoveFirstIntro ys x y
+      (same => fresh (Eq.subst (z => z ∈ rest) same member))
+      (there y nonzero (Inr member))
 
 --| The terms where `f` is not zero that `rest` has are in `ys`, once `x` is taken from both.
 theorem List.sumByDistinctNonzeroBack ∀ [auto eq: DecEq a] [auto add: Add c] (f: a → c) (x: a) (rest ys: List a)
@@ -1508,7 +1510,7 @@ theorem List.sumByDistinctNonzeroBack ∀ [auto eq: DecEq a] [auto add: Add c] (
     (back: ∀ (y: a) => f y ≠ Add.zero → y ∈ ys → y ∈ [x, ..rest]):
     (∀ (y: a) => f y ≠ Add.zero → y ∈ ys.removeFirst x → y ∈ rest) :=
   y nonzero member =>
-    match back y nonzero (List.memOfRemoveFirst ys x y member) with
+    match back y nonzero (List.memRemoveFirstElim ys x y member) with
       | Inl same => Void.impossible (absent (Eq.subst (z => z ∈ ys.removeFirst x) same.flipped member))
       | Inr later => later
 
