@@ -145,7 +145,6 @@ fn for_lambda(cx: &Ctx, candidates: &Candidates) -> Result<Option<usize>> {
 /// Whether a build is allowed at `at` for some fact: a quick test before
 /// the candidates are worked out.
 fn allowed_at(cx: &Ctx, at: Span) -> bool {
-    crate::pass_rules::note(crate::pass_rules::Rule::Builds);
     cx.e.decl
         .builds
         .borrow()
@@ -159,7 +158,6 @@ fn allowed_at(cx: &Ctx, at: Span) -> bool {
 /// comparison at the same place against another fact (a fall-back's)
 /// isn't built.
 fn allowed(cx: &Ctx, at: Span, fact: &str) -> bool {
-    crate::pass_rules::note(crate::pass_rules::Rule::Builds);
     cx.e.decl
         .builds
         .borrow()

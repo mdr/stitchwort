@@ -99,7 +99,6 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 use crate::Elaborator;
 use crate::check::Result;
 use crate::further::Before;
-use crate::pass_rules::{Rule, note};
 use crate::spared_facts::Spares;
 use crate::{progress, retries, undo};
 
@@ -182,7 +181,6 @@ impl Followed {
 
     /// Whether `cases` may look inside calls early.
     pub(crate) fn may_look(&self) -> bool {
-        note(Rule::Looks);
         self.ways.get().looks
     }
 
@@ -202,20 +200,7 @@ impl Followed {
 
     /// Whether a `match` may look for its scrutinee with fields taken.
     pub(crate) fn may_take_fields(&self) -> bool {
-        note(Rule::Fields);
         self.ways.get().fields
-    }
-
-    /// The values of [`Rule::Follows`], [`Rule::Looks`] and [`Rule::Fields`].
-    pub(crate) fn as_rules(&self) -> [u64; 3] {
-        let follows = match (self.again.get(), self.spares.get()) {
-            (false, _) => 0,
-            (true, Spares::None) => 1,
-            (true, Spares::Large) => 2,
-            (true, Spares::Costly) => 3,
-        };
-        let ways = self.ways.get();
-        [follows, ways.looks.into(), ways.fields.into()]
     }
 
     /// Lets one in the last check of a body ([`crate::last_check`]).
@@ -255,13 +240,11 @@ impl Followed {
 
     /// Which facts a `cases` that follows the program leaves out.
     pub(crate) fn spares(&self) -> Spares {
-        note(Rule::Follows);
         self.spares.get()
     }
 
     /// Whether the `cases` at `at` is to follow the program.
     pub(crate) fn follows(&self, at: Span) -> bool {
-        note(Rule::Follows);
         self.again.get() && self.ran_out.borrow().contains(&at)
     }
 }

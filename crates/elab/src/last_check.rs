@@ -131,7 +131,6 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 use crate::cases_followed::BodyBefore;
 use crate::check::Result;
 use crate::lift::within;
-use crate::pass_rules::{Rule, could, note_as};
 use crate::{Elaborator, retries, undo};
 
 /// The steps that a last check made for lambdas, or for `match`es that
@@ -264,31 +263,12 @@ impl LastCheck {
 
     /// Whether no type is to be left unchecked.
     pub(crate) fn finishes(&self) -> bool {
-        note_as(Rule::LastFinishes, self.on.get());
         self.on.get() && self.refused.get()
-    }
-
-    /// The values of [`Rule::LastLambdas`] to [`Rule::LastCompared`].
-    pub(crate) fn as_rules(&self) -> [u64; 6] {
-        let on = self.on.get();
-        let lambdas = match self.is_for_lambdas() {
-            true => 1 + self.lambdas.borrow().len() as u64,
-            false => 0,
-        };
-        [
-            lambdas,
-            (on && self.refused.get()).into(),
-            u64::from(on) * 2 + u64::from(self.fields.get()),
-            u64::from(self.for_waiting.get()) * 2 + u64::from(self.asking.get()),
-            self.for_shared.get().into(),
-            self.for_compared.get().into(),
-        ]
     }
 
     /// Whether the `match` or `cases` at `at`, whose type can't be checked yet
     /// for something unfinished, is to fail for it; else that is noted.
     pub(crate) fn stops(&self, at: Span) -> bool {
-        note_as(Rule::LastFinishes, self.on.get());
         if self.on.get() {
             return self.refused.get();
         }
@@ -310,7 +290,6 @@ impl LastCheck {
     /// Whether a scrutinee found with fields taken, which only its equation
     /// reaches, is to be used; else that is noted.
     pub(crate) fn uses_fields(&self) -> bool {
-        note_as(Rule::LastFields, self.on.get());
         if !self.on.get() {
             self.fields.set(true);
         }
@@ -393,11 +372,6 @@ impl LastCheck {
 
     /// Whether this is the last check, made only for lambdas.
     fn for_lambdas(&self) -> bool {
-        note_as(Rule::LastLambdas, self.is_for_lambdas());
-        self.is_for_lambdas()
-    }
-
-    fn is_for_lambdas(&self) -> bool {
         self.on.get()
             && !self.refused.get()
             && !self.fields.get()
@@ -409,7 +383,6 @@ impl LastCheck {
     /// Whether a `match` that still waits, with nothing left to say what for,
     /// asks its alternatives; else that is noted.
     pub(crate) fn asks_alternatives(&self) -> bool {
-        note_as(Rule::LastWaiting, self.for_waiting.get());
         if !self.on.get() {
             self.waited.set(true);
         }
@@ -419,7 +392,6 @@ impl LastCheck {
     /// Whether two types that differ only in what an unknown is applied to are
     /// compared once it is known; else that is noted.
     pub(crate) fn waits_for_shared(&self) -> bool {
-        note_as(Rule::LastShared, self.for_shared.get());
         if !self.for_shared.get() {
             self.shared.set(true);
         }
@@ -428,10 +400,7 @@ impl LastCheck {
 
     /// Whether a comparison that would fail, or wait, is made by the arguments of
     /// the two calls as they are written.
-    #[track_caller]
     pub(crate) fn by_arguments(&self) -> bool {
-        // Noted for sure where a comparison made so says something.
-        could(Rule::LastCompared);
         self.for_compared.get()
     }
 
@@ -460,7 +429,6 @@ impl LastCheck {
     /// Whether a `match`'s alternatives are being asked, so that its choices
     /// are made with an unknown in them, and undone.
     pub(crate) fn is_asking(&self) -> bool {
-        note_as(Rule::LastWaiting, self.asking.get());
         self.asking.get()
     }
 
@@ -501,7 +469,6 @@ impl LastCheck {
 
     /// Whether that is noted, and not to be used in this check.
     pub(crate) fn noted_fields(&self) -> bool {
-        note_as(Rule::LastFields, self.on.get());
         self.fields.get() && !self.on.get()
     }
 }

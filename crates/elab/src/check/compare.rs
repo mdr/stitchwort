@@ -1228,7 +1228,6 @@ pub(super) fn compare_as_is(
         && (cx.e.decl.last_check).by_arguments()
         && crate::undo::unify_solving_arguments(cx, found, named.unwrap_or(expected))?
     {
-        crate::pass_rules::note(crate::pass_rules::Rule::LastCompared);
         return Ok(term);
     }
     // A comparison stuck only on what the postponement queue still has to
@@ -2446,24 +2445,14 @@ pub(super) fn propagation_plan<'a>(
         // first too, they say what they are as a `_` would.
         if found.is_none()
             && !mentioned.is_empty()
+            && cx.e.decl.variable_propagation.get()
             && cx.e.decl.no_variable_propagation.get() == 0
             && mentioned_variables(cx, &args, &mentioned)?
-            && {
-                let on = cx.e.decl.variable_propagation.get();
-                // With it on, noted once something is found so.
-                if !on {
-                    crate::pass_rules::could(crate::pass_rules::Rule::Variables);
-                }
-                on
-            }
         {
             snapshot.restore(cx);
             snapshot = crate::undo::Snapshot::take(cx);
             found = written_result_with(cx, &head.1, &args, true, &mentioned, &mut Vec::new())?;
             by_variables = found.is_some();
-            if by_variables {
-                crate::pass_rules::note(crate::pass_rules::Rule::Variables);
-            }
             let plans = &cx.e.decl.variable_plans;
             plans.set(plans.get() + usize::from(by_variables));
         }
@@ -2471,8 +2460,8 @@ pub(super) fn propagation_plan<'a>(
         // other argument unknown too.
         if found.is_none()
             && !mentioned.is_empty()
-            && (mentioned.iter()).all(|&i| matches!(args[i], Arg::Explicit(_)))
             && cx.e.decl.last_check.by_arguments()
+            && (mentioned.iter()).all(|&i| matches!(args[i], Arg::Explicit(_)))
         {
             snapshot.restore(cx);
             snapshot = crate::undo::Snapshot::take(cx);
@@ -2483,7 +2472,6 @@ pub(super) fn propagation_plan<'a>(
             }
             found = written_result(cx, &head.1, &unknowns, true)?;
             if let Some((.., checked)) = &mut found {
-                crate::pass_rules::note(crate::pass_rules::Rule::LastCompared);
                 // Those are checked as written, in their places.
                 checked.retain(|(i, _)| !mentioned.contains(i));
             }

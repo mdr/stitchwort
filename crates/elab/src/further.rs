@@ -128,7 +128,6 @@ use crate::Elaborator;
 use crate::check::Result;
 use crate::known_arms::steps;
 use crate::lift::within;
-use crate::pass_rules::{Rule, note, note_as};
 use crate::{progress, retries, undo};
 
 /// The steps the further tries of a short proof may take before they have to
@@ -257,10 +256,8 @@ impl Checks {
     /// Whether a call that can't be judged before it is elaborated may
     /// perform (`effects::unjudged`): not in the first check, which notes
     /// that it met one.
-    #[track_caller]
     pub(crate) fn unjudged(&self) -> bool {
         let check = self.check.get();
-        note_as(Rule::Further, check == Check::Second);
         if check != Check::Outside {
             self.unjudged.set(true);
         }
@@ -297,17 +294,13 @@ impl Checks {
     }
 
     /// Whether this check, the first or the second, has met one.
-    #[track_caller]
     pub(crate) fn met_unjudged(&self) -> bool {
-        note(Rule::Unjudged);
         self.check.get() != Check::Outside && self.unjudged.get()
     }
 
     /// [`Checks::met_unjudged`], or this is no check of a declaration's, where
     /// none is noted.
-    #[track_caller]
     pub(crate) fn may_have_met_unjudged(&self) -> bool {
-        note(Rule::Unjudged);
         self.check.get() == Check::Outside || self.unjudged.get()
     }
 
@@ -322,32 +315,8 @@ impl Checks {
     }
 
     /// Which check this is.
-    #[track_caller]
     pub(crate) fn check(&self) -> Check {
-        note_as(Rule::Further, self.check.get() == Check::Second);
         self.check.get()
-    }
-
-    /// [`Checks::check`], for what compares it and doesn't go by it.
-    pub(crate) fn compared(&self) -> Check {
-        self.check.get()
-    }
-
-    /// Whether this is neither check: the same in every attempt at a body.
-    pub(crate) fn outside(&self) -> bool {
-        self.check.get() == Check::Outside
-    }
-
-    /// The values of [`Rule::Further`], [`Rule::Alone`] and [`Rule::Unjudged`].
-    pub(crate) fn as_rules(&self) -> [u64; 3] {
-        let check = self.check.get();
-        let further = match check {
-            Check::Outside => 0,
-            Check::First => 1,
-            Check::Second => 2,
-        };
-        let alone = check == Check::Second && self.alone.get();
-        [further, alone.into(), self.unjudged.get().into()]
     }
 
     /// Notes that a further try, or a look at whether there is more to try,
@@ -401,9 +370,7 @@ impl Checks {
     /// The most steps, up to `most`, that the tactic at `at`, which failed
     /// and has more to try, may take for it, `total` having been taken in
     /// all ([`steps`]); `None` if it is left to the second check.
-    #[track_caller]
     pub(crate) fn allowed(&self, at: Span, total: u64, most: u64) -> Option<u64> {
-        note_as(Rule::Further, self.check.get() == Check::Second);
         match self.check.get() {
             Check::Outside => Some(most),
             Check::First => {
@@ -423,9 +390,7 @@ impl Checks {
     /// the second check without it must not meet ([the module](self)): only
     /// where nothing else was left for that check, and in no other, since what
     /// is around a tactic may go on from its failure there.
-    #[track_caller]
     pub(crate) fn allowed_alone(&self, at: Span, total: u64, most: u64) -> Option<u64> {
-        note_as(Rule::Alone, self.alone.get());
         match self.check.get() {
             Check::First => {
                 self.noted_alone.set(true);
@@ -458,7 +423,6 @@ impl Checks {
     /// Whether [`Checks::allowed_alone`] says yes: for a tactic that would
     /// run out of what ends the definition before it failed.
     pub(crate) fn alone(&self) -> bool {
-        note_as(Rule::Alone, self.alone.get());
         self.check.get() == Check::Second && self.alone.get()
     }
 
@@ -503,9 +467,7 @@ impl Checks {
 
     /// Whether `e`, met in the first check, is at a tactic that has more to
     /// try in the second.
-    #[track_caller]
     pub(crate) fn may_mend(&self, e: &Diagnostic) -> bool {
-        note(Rule::Further);
         self.check.get() == Check::First && self.blamed([e])
     }
 

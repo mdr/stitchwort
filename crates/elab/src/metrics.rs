@@ -46,11 +46,6 @@ pub fn finish_collecting() -> Vec<String> {
     COLLECTED.with(|c| c.borrow_mut().take().unwrap_or_default())
 }
 
-/// The lines of `STITCHWORT_RETRY_METRICS`'s count of known parts, for a test.
-pub use crate::known_parts::{
-    finish_collecting as finish_counting_parts, start_collecting as start_counting_parts,
-};
-
 /// Whether an outcome for `var` is wanted: the variable is set, or this
 /// thread is collecting.
 pub(crate) fn wanted(var: &str) -> bool {

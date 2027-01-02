@@ -1517,7 +1517,6 @@ fn local_helper(
         taken.push((c, icit));
     }
     taken.reverse();
-    crate::pass_rules::note(crate::pass_rules::Rule::Helpers);
     let found =
         cx.e.decl
             .preadmitted

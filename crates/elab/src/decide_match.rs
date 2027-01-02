@@ -144,7 +144,6 @@ fn decide_admitted(
     depth: usize,
 ) -> Result<Option<Term>> {
     let captures: Vec<(stitchwort_core::Icit, stitchwort_core::Name)> = {
-        crate::pass_rules::note(crate::pass_rules::Rule::Helpers);
         let preadmitted = cx.e.decl.preadmitted.borrow();
         let Some(m) = preadmitted.matches.iter().find(|m| m.resolved.id == id) else {
             return Ok(None);
@@ -277,7 +276,6 @@ fn decide_admitted(
 fn admitted_decision(cx: &mut Ctx, prop: &Value) -> Result<Option<Term>> {
     type Capture = (usize, stitchwort_core::Icit, stitchwort_core::Name);
     let decisions: Vec<(stitchwort_core::DefId, Vec<Capture>)> = {
-        crate::pass_rules::note(crate::pass_rules::Rule::Helpers);
         let preadmitted = cx.e.decl.preadmitted.borrow();
         preadmitted
             .decisions

@@ -29,7 +29,6 @@ mod int;
 mod int_patterns;
 mod interfaces;
 mod known_arms;
-mod known_parts;
 mod lambda_migration;
 mod lambda_printer;
 mod law_notes;

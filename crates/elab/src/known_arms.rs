@@ -92,7 +92,6 @@ use stitchwort_syntax::{Diagnostic, Kind, Span, Unavoidable};
 
 use crate::cases_failed::{QUESTION_NODES, Question};
 use crate::check::{Ctx, ReadByChecks, Result, Statement};
-use crate::pass_rules;
 use crate::signature_types::SignedBy;
 use crate::state::{Decl, HolesRetry, LambdaWaits};
 
@@ -344,8 +343,6 @@ struct FailedArm {
     left: Option<Rc<crate::nav::LeftForEditor>>,
     /// What it noted of lambdas' rows, if it was a plain try.
     rows: Option<crate::effects::LambdaRowsLeft>,
-    /// Which of the rules that differ between attempts it went by.
-    read: pass_rules::Read,
 }
 
 impl FailedArm {
@@ -406,7 +403,6 @@ impl KnownArms {
 
     /// An attempt at a body begins.
     pub(crate) fn clear(&self) {
-        pass_rules::begin_pass();
         self.failed.borrow_mut().clear();
         self.not_found.borrow_mut().clear();
         self.whole.set(0);
@@ -516,7 +512,6 @@ pub(crate) struct Began {
     further: crate::further::ArmBegan,
     rescued: u64,
     identity: u64,
-    read: pass_rules::Mark,
 }
 
 impl Began {
@@ -544,7 +539,6 @@ pub(crate) fn began(cx: &Ctx) -> Began {
         further: cx.e.decl.further.arm_began(),
         rescued: cx.e.decl.holes_rescued.get(),
         identity: cx.identity(),
-        read: pass_rules::mark(),
     }
 }
 
@@ -881,7 +875,6 @@ fn known_where(cx: &Ctx, at: At, body: &Expr, goal: &Value, asked: Asked) -> Opt
                 })
             }
     })?;
-    pass_rules::note_all(arm.read);
     for _ in 0..arm.kept {
         crate::unfold_path::note_kept();
     }
@@ -962,7 +955,6 @@ pub(crate) struct Ended {
     solved: Vec<usize>,
     /// What a [plain try](Of::Plain) noted of lambdas' rows.
     rows: Option<crate::effects::LambdaRowsLeft>,
-    read: pass_rules::Read,
 }
 
 fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<Ended> {
@@ -1033,7 +1025,6 @@ fn ended(cx: &Ctx, (at, of): (At, Of), gave: &Gave, began: &Began) -> Option<End
         rescued: cx.e.decl.holes_rescued.get() - began.rescued,
         differs: cx.e.decl.proposition_differs.get(),
         rows,
-        read: pass_rules::since(began.read),
     })
 }
 
@@ -1065,7 +1056,6 @@ fn keep_ended(
         rescued,
         differs,
         rows,
-        read,
     } = ended;
     // Before the context, whose solved terms are written out whole.
     let Some(waiting) = waiting_autos(cx, &began.autos) else {
@@ -1121,7 +1111,6 @@ fn keep_ended(
         numbers,
         left,
         rows,
-        read,
     };
     let mut failed = cx.e.decl.known_arms.failed.borrow_mut();
     // Checked in full again, on the last way.
@@ -1154,7 +1143,7 @@ fn held_by<'q>(questions: impl Iterator<Item = &'q Question>) -> u64 {
 
 /// The unknowns made before the check that it solved: read back now, its goal
 /// and hypotheses may have them solved where they hadn't.
-pub(crate) fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
+fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
     let trail = cx.e.attempt.store.meta_trail.borrow();
     (trail.get(began.trail..).unwrap_or_default().iter())
         .map(|(m, _)| *m)
@@ -1165,7 +1154,7 @@ pub(crate) fn solved_from_outside(cx: &Ctx, began: &Began) -> Vec<usize> {
 /// Whether the check left something that the code around it reads after a
 /// failure, and that isn't taken back with it, but for its notes on lambdas'
 /// rows ([`ended`]).
-pub(crate) fn left_a_note(cx: &Ctx, began: &Began) -> bool {
+fn left_a_note(cx: &Ctx, began: &Began) -> bool {
     let decl = &cx.e.decl;
     decl.failed_mentioned.get()
         || !decl.stuck_on_goal.borrow().is_empty()
@@ -1177,7 +1166,7 @@ pub(crate) fn left_a_note(cx: &Ctx, began: &Began) -> bool {
 /// Whether something made outside the arm is still to be settled, which its
 /// check could come to: all but automatic arguments, which are compared
 /// ([`waiting_autos`]).
-pub(crate) fn something_waits(cx: &Ctx) -> bool {
+fn something_waits(cx: &Ctx) -> bool {
     let attempt = &cx.e.attempt;
     !attempt.row_constraints.borrow().is_empty()
         || !attempt.awaiting_helpers.borrow().is_empty()
@@ -1504,42 +1493,6 @@ pub(crate) struct Modes {
     fn_depth: Option<usize>,
 }
 
-impl Modes {
-    /// What `other` has another value of, by its place in these, for the count
-    /// of [`crate::known_parts`].
-    pub(crate) fn differing(&self, other: &Modes) -> Vec<String> {
-        let counts = (0..self.counts.len()).filter(|&i| self.counts[i] != other.counts[i]);
-        let switches = (0..self.switches.len()).filter(|&i| self.switches[i] != other.switches[i]);
-        let mut by: Vec<String> = counts.map(|i| format!("count{i}")).collect();
-        by.extend(switches.map(|i| format!("switch{i}")));
-        let others = [
-            (
-                "holes_by_arguments",
-                self.holes_by_arguments != other.holes_by_arguments,
-            ),
-            ("holes_retry", self.holes_retry != other.holes_retry),
-            ("not_coerced", self.not_coerced != other.not_coerced),
-            ("guard_refined", self.guard_refined != other.guard_refined),
-            ("guards", self.guards != other.guards),
-            ("fn_depth", self.fn_depth != other.fn_depth),
-        ];
-        by.extend(others.iter().filter(|o| o.1).map(|o| o.0.to_string()));
-        by
-    }
-
-    /// These without what [`crate::pass_rules`] compares.
-    pub(crate) fn within_a_pass(&self) -> Modes {
-        let mut modes = self.clone();
-        for rule in [0, 1, 11] {
-            modes.switches[rule] = false;
-        }
-        modes.check = crate::further::Check::Outside;
-        // Only a lint reads it, and a failure leaves none.
-        modes.fn_depth = None;
-        modes
-    }
-}
-
 /// `None` in the declarations whose bodies keep more state than is compared
 /// here. Every field of [`Decl`] is named, so that a new one is looked at:
 /// is it a rule that an arm's check goes by (compared here), or something it
@@ -1762,7 +1715,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
             cx.kept_matches,
         ],
         holes_retry: holes_retry.get(),
-        check: further.compared(),
+        check: further.check(),
         not_coerced: not_coerced.borrow().clone(),
         guard_refined: guard_refined.borrow().clone(),
         guards: (cx.guard_copies.to_vec(), cx.guard_splits.to_vec()),

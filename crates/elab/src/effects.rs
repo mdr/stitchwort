@@ -4488,9 +4488,9 @@ fn values_decide(
     check: impl Fn(&mut Ctx) -> Result<Term>,
 ) -> Result<Term> {
     let further = &cx.e.decl.further;
-    if !is_unknown(cx, t)?
-        || further.check() == crate::further::Check::First
+    if further.check() == crate::further::Check::First
         || !further.may_have_met_unjudged()
+        || !is_unknown(cx, t)?
         || !gives_unjudged(cx, &mut expr.clone())?
     {
         return check(cx);
@@ -5283,7 +5283,6 @@ fn is_type_argument(cx: &Ctx, d: DataId, args: &[Value], at: usize) -> Result<bo
 /// patterns take it apart, an item beside a value), which the first check
 /// refuses, and stays as written, unrun, in one that takes any type
 /// ([`Places`], [`value_beside_unrun`]).
-#[track_caller]
 fn unjudged(cx: &Ctx) -> bool {
     let decl = &cx.e.decl;
     (!decl.bare_rows_pure.get() || decl.further.unjudged_counted.get())
@@ -5293,18 +5292,19 @@ fn unjudged(cx: &Ctx) -> bool {
 
 /// Whether `expr`, which [`may_perform`], does so only by calls that can't
 /// be judged ([`unjudged`]): it has to be tried as plain code first.
-#[track_caller]
 pub(crate) fn unsure(cx: &Ctx, expr: &Expr) -> Result<bool> {
     unsure_at(cx, expr, None)
 }
 
 /// [`unsure`] for `expr` checked against `expected`.
-#[track_caller]
 pub(crate) fn unsure_at(cx: &Ctx, expr: &Expr, expected: Option<&Value>) -> Result<bool> {
+    if cx.e.decl.further.check() == crate::further::Check::First {
+        return Ok(false);
+    }
     let before = cx.e.decl.unjudged_pure.replace(true);
     let performs = may_perform_at(cx, expr, expected);
     cx.e.decl.unjudged_pure.set(before);
-    Ok(!performs? && cx.e.decl.further.check() != crate::further::Check::First)
+    Ok(!performs?)
 }
 
 /// Whether `expr` is to be run where it stands, in a place that takes any
@@ -10713,7 +10713,7 @@ impl Places {
 fn in_places<T>(cx: &mut Ctx, whole: impl Fn(&mut Ctx, &mut Places) -> Result<T>) -> Result<T> {
     // Nothing is taken to perform by a call that can't be judged, so there is
     // nothing to ask.
-    if cx.e.decl.further.compared() == crate::further::Check::First {
+    if cx.e.decl.further.check() == crate::further::Check::First {
         return whole(cx, &mut Places::asking(cx.level(), false));
     }
     in_places_asked(cx, &whole)

@@ -70,7 +70,6 @@ use stitchwort_syntax::ast::Expr;
 
 use crate::Elaborator;
 use crate::check::Ctx;
-use crate::pass_rules;
 
 /// The expression's address, the context's identity, and the number of
 /// abilities declared with `unjudged_counted`, whether a description's
@@ -144,8 +143,6 @@ struct Entry {
     /// end of that walk include all of its own.
     walk: u32,
     at: u64,
-    /// Which of the rules that differ between attempts at a body it went by.
-    rules: pass_rules::Read,
 }
 
 const NO_WALK: u32 = u32::MAX;
@@ -352,7 +349,6 @@ pub(crate) struct Walk {
     epoch: u64,
     metas: usize,
     trail: usize,
-    rules: pass_rules::Mark,
 }
 
 fn key(cx: &Ctx, expr: &Expr) -> Key {
@@ -402,7 +398,6 @@ impl Walk {
             epoch: store.meta_epoch.get(),
             metas: store.metas.borrow().len(),
             trail: store.meta_trail.borrow().len(),
-            rules: pass_rules::mark(),
         }
     }
 
@@ -429,7 +424,6 @@ impl Walk {
         if let Some(entry) = memo.entries.get(&key).copied() {
             if memo.holds(&entry) {
                 memo.hit();
-                pass_rules::note_all(entry.rules);
                 return Some(entry.performs);
             }
             memo.entries.remove(&key);
@@ -480,7 +474,6 @@ impl Walk {
                     continue;
                 }
                 memo.hit();
-                pass_rules::note_all(entry.rules);
                 return Some(entry.performs);
             }
         }
@@ -562,7 +555,6 @@ impl Walk {
             trail,
             walk,
             at: 0,
-            rules: pass_rules::since(self.rules),
         };
         // Or a solution of an older metavariable made during the walk, which
         // may have read it unsolved first.

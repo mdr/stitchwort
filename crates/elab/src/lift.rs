@@ -42,7 +42,6 @@ use stitchwort_syntax::{CasesFailure, Diagnostic, Kind, Span};
 
 use crate::Elaborator;
 use crate::check::{Ctx, LetDef, Result};
-use crate::pass_rules;
 
 /// Where a variable comes in the order captures are taken: its place in
 /// `order`, and variables not listed come after, by level.
@@ -570,22 +569,6 @@ impl Preadmitted {
             && self.kept.is_none()
     }
 
-    /// Whether an attempt goes as one with nothing admitted early does: what is
-    /// left out here is only what an attempt notes.
-    pub(crate) fn changes_nothing(&self) -> bool {
-        self.len() == 0
-            && self.proofs.is_empty()
-            && self.sealed.is_empty()
-            && self.local_spans.is_empty()
-            && !self.declining
-            && !self.sealed_alone
-            && !self.stand
-            && !self.lifts_once
-            && self.marks.facts_wanted.is_empty()
-            && self.marks.proofs_in_place.is_empty()
-            && self.marks.taken.is_empty()
-    }
-
     pub(crate) fn clear(&mut self) {
         self.locals.clear();
         self.matches.clear();
@@ -784,10 +767,8 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         // In a `match` admitted early, with its proofs (`Elaborator::preadmit`).
         || !cx.e.decl.preadmitted.borrow().elaborated_again(cx.span)
     {
-        pass_rules::note(pass_rules::Rule::Helpers);
         return Ok(proof);
     }
-    pass_rules::note(pass_rules::Rule::Helpers);
     // Admitted early for a helper that uses the `let` it is in, say.
     if let Some(call) = admitted_here(cx, goal, |p| &p.proofs)? {
         return Ok(call);
@@ -966,7 +947,6 @@ fn admitted_match(
     let [owner] = owner.as_slice() else {
         return Ok(None);
     };
-    pass_rules::note(pass_rules::Rule::Helpers);
     let preadmitted = cx.e.decl.preadmitted.borrow();
     let Some(m) = preadmitted.find(owner, span) else {
         return Ok(None);
@@ -1061,7 +1041,6 @@ fn admitted_here(
     let [owner] = owner.as_slice() else {
         return Ok(None);
     };
-    pass_rules::note(pass_rules::Rule::Helpers);
     let preadmitted = cx.e.decl.preadmitted.borrow();
     let here = (of(&preadmitted).iter()).filter(|m| m.span == cx.span && m.owner == *owner);
     for m in here {
@@ -2419,7 +2398,6 @@ impl Elaborator {
         reach: Reach,
     ) -> Result<Batch> {
         self.decl.arounds.borrow_mut().clear();
-        pass_rules::note(pass_rules::Rule::Helpers);
         let keys = keys(
             owner,
             &drafts,
@@ -4263,7 +4241,6 @@ impl Elaborator {
     /// Whether `draft`, a `match` or local definition, is lifted with facts
     /// ([`MarkRetries::facts_wanted`]).
     pub(crate) fn wants_facts(&self, draft: &Draft) -> bool {
-        pass_rules::note(pass_rules::Rule::Helpers);
         !draft.proof
             && (self.decl.preadmitted.borrow().marks)
                 .facts_wanted
