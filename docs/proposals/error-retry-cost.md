@@ -2349,7 +2349,12 @@ as a `Nat`. A `cases` in it had a goal with an unknown, and took its whole budge
 ways; the error was that budget, at a `cases` that is right. A theorem gives a proof whatever its arguments are, so a call
 of one where a data type is wanted is now refused before its arguments are looked at, with the parameters left out named.
 
-**What is left.** The six loans' first check still makes the pass without variables checked first, 198 M of the 469 M, and
-finds its failures afresh there; what in it asked that rule wasn't looked into. The worker's failure could be handed to the check
+**In seconds**, untraced, the library's checks cached: the six loans 72 (trial 28: 537; the right one 12), the wrong leaf 4
+(24), the three numbers left out 1 (58).
+
+**What is left.** The six loans' first check still makes the pass without variables checked first, 198 M of the 469 M.
+Nothing that failed had asked the rule. But the first pass met a call that can't be judged before it is elaborated
+(`Checks::met_unjudged`) on its way, and the next begins knowing that, which may change a type: so it isn't the same check
+without the rule, and is made. Its right arms are all checked again, since its errors are the ones reported. The worker's failure could be handed to the check
 that reports, which would halve the seconds of any refusal in a namespace that others don't wait for. And each `match`
 still looks for its subject in the goal once for each way.
