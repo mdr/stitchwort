@@ -1,5 +1,5 @@
 {
-  "next": 9373,
+  "next": 9376,
   "tickets": [
     {
       "id": 47,
@@ -6097,7 +6097,7 @@
     {
       "id": 1931,
       "title": "[Sonnet] Library load state: a std file that fails to check fails every later request for it with its original errors (today it stays marked loaded and later namespaces get misleading errors)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6108,10 +6108,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 7). F3, F20. D2720 [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; library.rs load state unchanged in kind.\n\nTriage (D3799, 2026-11-29): Failed std file stays marked loaded; needs a repro Size S. Evidence: library.rs load state unchanged in kind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a long-lived session; the CLI loads once",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 7). F3, F20. D2720 [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; library.rs load state unchanged in kind.\n\nTriage (D3799, 2026-11-29): Failed std file stays marked loaded; needs a repro Size S. Evidence: library.rs load state unchanged in kind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a long-lived session; the CLI loads once\n\nA broken library file gives its own errors to every request; a whole run prints them once. Both work-rounds of SW-9339 are gone.",
       "created": "2026-11-07",
-      "updated": "2027-01-01",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "cd70fab714"
+      ]
     },
     {
       "id": 1932,
@@ -36248,7 +36250,7 @@
     {
       "id": 5489,
       "title": "Audit code that finds a type by name alone (as pretty.rs projection_field did, SW-5475): when a program type shares a name with a std type, eager loading picks the std one; list each lookup, switch to the term's own type where it matters, with a repro per fix",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -36257,10 +36259,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5475's report, 2 Dec 2026.",
+      "body": "From SW-5475's report, 2 Dec 2026.\n\nFive lookups by name changed to paths (two seen wrong: a program's Date printed as Std.Date's, a missing instance of Std.Path blamed on the program's own Path). crates/core: owner_name in pretty.rs, printing only. The others can't be reached by a program; listed in the lane's report.",
       "created": "2026-12-02",
-      "updated": "2027-01-01",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "36a98e4f1e"
+      ]
     },
     {
       "id": 5490,
@@ -99683,7 +99687,7 @@
     {
       "id": 9175,
       "title": "stitchwort test FILE repeated a parse error after it was mended, until check --exact ran: seen once, not reduced",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99693,7 +99697,7 @@
       "epic": "diagnostics",
       "body": "Seen by Overmind's lane on SW-9112, 29 Dec 2026. A saved result kept past its source: reproduce first.\n\nLane lane/SW-9175 (W/batch-73, Opus) with SW-8930, 7878, 8968, 9178, 7892, 8493, 7812, 9173, 9172, 9177; started 00:10 on 30 Dec 2026, expected 80 min.\n\nNot reproduced (30 Dec 2026): 2,144 random breaks and mends of a live project, also with two compilers on one cache and edits during runs, gave the same output as a fresh copy; cache entries never hold errors. Likely causes, unproven: the commit hook had set the unstaged mend aside; the command ran in another worktree; a file whose namespace line doesn't parse makes test FILE test the whole project. If it is seen again, save the output, pwd, git status and .stitchwort/cache before running check. Model result (the lane's eleven tickets): Opus, worked, 49 min (est. 80).",
       "created": "2026-12-29",
-      "updated": "2026-12-30",
+      "updated": "2027-01-02",
       "commits": []
     },
     {
@@ -103025,7 +103029,7 @@
     {
       "id": 9363,
       "title": "Rename leaves two kinds of name: rename-library of an ability that sorts elsewhere is probably still refused (read from the code), and x.f on a variable in code that checking never reached (after a failed rewrite) stays stale",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -103035,13 +103039,13 @@
       "epic": "editor-playground",
       "body": "Left by SW-9337 and SW-9347, 1 Jan 2027. rename-library itself was not run after SW-9347's second half.",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
+      "updated": "2027-01-02",
       "commits": []
     },
     {
       "id": 9364,
       "title": "byComputing proves the law of one's own handler itself where the two sides differ only in how a program that performs nothing was moved: after a failure apply the theorem marked @[moved.pure] and try once more, as loop.moved does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103049,10 +103053,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Left by SW-9355, 1 Jan 2027. Accepts more, an ordinary proof term, no kernel change. The message names the rewrite until then.",
+      "body": "Left by SW-9355, 1 Jan 2027. Accepts more, an ordinary proof term, no kernel change. The message names the rewrite until then.\n\nbyComputing proves it: after a failure, where the first difference is how a program that performs nothing was moved, it rewrites with the @[moved.pure] theorem and compares once more, 20 M steps at most (crates/elab/src/moved_pure.rs). A module with a handler clause now loads Effect/Laws.sw. The byComputing that ends a rewrite without then does it too. Model result (five tickets): Opus, worked, 70 min (est. 85).",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "50146cad8c"
+      ]
     },
     {
       "id": 9365,
@@ -103075,7 +103081,7 @@
     {
       "id": 9366,
       "title": "rewrite repeatedly [List.isEmptyAppend] then (one, two, three) warns W-REWRITE-REPEATEDLY-UNSTATED, though showing a join of several parts empty so is natural",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103083,15 +103089,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9360's lane, 1 Jan 2027, seen in a copy of docs/reviews/SW-9352-rota.",
+      "body": "From SW-9360's lane, 1 Jan 2027, seen in a copy of docs/reviews/SW-9352-rota.\n\nThe warning is right; its note now writes out what is left, and names then cases for a tuple of hypotheses.",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "91873c2d25"
+      ]
     },
     {
       "id": 9367,
       "title": "A match | with its arms on the following lines is a parse error that could say to drop the bar",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103099,10 +103107,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "The other half of SW-9351, from SW-9345's lane.",
+      "body": "The other half of SW-9351, from SW-9345's lane.\n\nThe error says which bar to drop, for every form that takes arms.",
       "created": "2027-01-01",
-      "updated": "2027-01-01",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "fe792fab65"
+      ]
     },
     {
       "id": 9368,
@@ -103184,6 +103194,54 @@
       "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (3).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9373,
+      "title": "REPL: after import Std (BiMap), a typed def a: BiMap Nat Text := ... says BiMap isn't in scope",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-9364's lane, 2 Jan 2027, with a healthy library too; not investigated.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9374,
+      "title": "cases on the law of a handler whose clause loops runs about 10 s to E-CASES-BUDGET and never suggests byComputing, which proves it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9364's lane, 2 Jan 2027: examples/accept/law-of-a-clause-that-loops.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9375,
+      "title": "A guard in scan_tests.rs against finding a type or definition by .name() outside messages (fourth of the kind: SW-5475, SW-5489)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5489, 2 Jan 2027: what would catch the kind.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
       "commits": []
     }
   ]
