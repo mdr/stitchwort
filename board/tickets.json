@@ -1,5 +1,5 @@
 {
-  "next": 9469,
+  "next": 9470,
   "tickets": [
     {
       "id": 47,
@@ -104378,7 +104378,7 @@
     {
       "id": 9438,
       "title": "byDecision can't prove of a literal text that it holds no blank: Text.wordsJoin's premise for \"every\"",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104386,11 +104386,12 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-9432's lane, 2 Jan 2027: ∀ (c ∈ \"every\".toList) => ¬c.isWhitespace. docs/reviews/SW-9424-agenda/src/Agenda/Spec/PrintProofs.sw works round it with List.All.\n\nThe undecided part was the ∀ over a list's elements: List.decAllMem and List.allHolds are new. An if on such a condition, refused before (SW-9294's example), now checks: orchestrator's call, it only accepts more.\n\nThe set of 2 Jan (13:05) was refused with it: the decision is tried for every ≠ and →, whose type has the same outer form, and for ∃. cases' look for values that refute a goal (100,000 steps) then runs out in reject/one-sided-splits-in-tactics-false and cases-fallback-count, cases-then-law-item-open goes over its 20 M steps, and accept/sql-keeps-failures is read differently (a match whose arms are ∃ … and True). Taken out of the set; the commit stands on lane/SW-9437 or lane/SW-9449. To come back it must cost nothing where the goal isn't a ∀ or ∃ over a list, and leave those four as they are.",
+      "body": "Found by SW-9432's lane, 2 Jan 2027: ∀ (c ∈ \"every\".toList) => ¬c.isWhitespace. docs/reviews/SW-9424-agenda/src/Agenda/Spec/PrintProofs.sw works round it with List.All.\n\nThe undecided part was the ∀ over a list's elements: List.decAllMem and List.allHolds are new. An if on such a condition, refused before (SW-9294's example), now checks: orchestrator's call, it only accepts more.\n\nThe set of 2 Jan (13:05) was refused with it: the decision is tried for every ≠ and →, whose type has the same outer form, and for ∃. cases' look for values that refute a goal (100,000 steps) then runs out in reject/one-sided-splits-in-tactics-false and cases-fallback-count, cases-then-law-item-open goes over its 20 M steps, and accept/sql-keeps-failures is read differently (a match whose arms are ∃ … and True). Taken out of the set; the commit stands on lane/SW-9437 or lane/SW-9449. To come back it must cost nothing where the goal isn't a ∀ or ∃ over a list, and leave those four as they are.\n\nBack: the outer form of what each decision procedure decides is worked out once (crates/elab/src/decided_form.rs), and one that can't fit is passed over before anything is unified. a ≠ 0 costs less than before the list decisions: byCases 190,000 steps, 297,000 before them, 422,000 with them and no check. savedReads costs 23 % more.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
-        "f3eebfd81b"
+        "f3eebfd81b",
+        "7efa61ee5c"
       ]
     },
     {
@@ -104609,7 +104610,7 @@
     {
       "id": 9451,
       "title": "∃ (x ∈ xs) => P isn't decided, where ∀ (x ∈ xs) => P now is",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104617,17 +104618,18 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Left by SW-9437's lane, 2 Jan 2027. Beside List.decAllMem in crates/elab/src/std/List/Toolkit.sw.\n\nList.decAnyMem and List.someHolds. The check that an instance sits beside its type now leaves decisions out, as its doc said it did. Goals of this form are searched for a counterexample now. Model result: Opus, worked, 50 min for four tickets (est. 90).\n\nThe set of 2 Jan (13:05) was refused with it: the decision is tried for every ≠ and →, whose type has the same outer form, and for ∃. cases' look for values that refute a goal (100,000 steps) then runs out in reject/one-sided-splits-in-tactics-false and cases-fallback-count, cases-then-law-item-open goes over its 20 M steps, and accept/sql-keeps-failures is read differently (a match whose arms are ∃ … and True). Taken out of the set; the commit stands on lane/SW-9437 or lane/SW-9449. To come back it must cost nothing where the goal isn't a ∀ or ∃ over a list, and leave those four as they are.",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. Beside List.decAllMem in crates/elab/src/std/List/Toolkit.sw.\n\nList.decAnyMem and List.someHolds. The check that an instance sits beside its type now leaves decisions out, as its doc said it did. Goals of this form are searched for a counterexample now. Model result: Opus, worked, 50 min for four tickets (est. 90).\n\nThe set of 2 Jan (13:05) was refused with it: the decision is tried for every ≠ and →, whose type has the same outer form, and for ∃. cases' look for values that refute a goal (100,000 steps) then runs out in reject/one-sided-splits-in-tactics-false and cases-fallback-count, cases-then-law-item-open goes over its 20 M steps, and accept/sql-keeps-failures is read differently (a match whose arms are ∃ … and True). Taken out of the set; the commit stands on lane/SW-9437 or lane/SW-9449. To come back it must cost nothing where the goal isn't a ∀ or ∃ over a list, and leave those four as they are.\n\nBack: the outer form of what each decision procedure decides is worked out once (crates/elab/src/decided_form.rs), and one that can't fit is passed over before anything is unified. a ≠ 0 costs less than before the list decisions: byCases 190,000 steps, 297,000 before them, 422,000 with them and no check. savedReads costs 23 % more. Where only an arm could make a match or if a test, an arm that quantifies over values doesn't count, so it stays a proposition.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
-        "0fecd47523"
+        "0fecd47523",
+        "7efa61ee5c"
       ]
     },
     {
       "id": 9452,
       "title": "if h: (∀ (n ∈ [1, 2]) => n < 3) is refused in a test: the numbers' type isn't settled yet",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104635,11 +104637,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9437's lane, 2 Jan 2027. Shown as n: _; with (xs: List Nat) it works.\n\nif h: looked for its decision before the literals became Nat; where nothing decides it yet, it now waits as an unnamed if does.\n\nThe set of 2 Jan (13:05) was refused with it: the decision is tried for every ≠ and →, whose type has the same outer form, and for ∃. cases' look for values that refute a goal (100,000 steps) then runs out in reject/one-sided-splits-in-tactics-false and cases-fallback-count, cases-then-law-item-open goes over its 20 M steps, and accept/sql-keeps-failures is read differently (a match whose arms are ∃ … and True). Taken out of the set; the commit stands on lane/SW-9437 or lane/SW-9449. To come back it must cost nothing where the goal isn't a ∀ or ∃ over a list, and leave those four as they are.",
+      "body": "Left by SW-9437's lane, 2 Jan 2027. Shown as n: _; with (xs: List Nat) it works.\n\nif h: looked for its decision before the literals became Nat; where nothing decides it yet, it now waits as an unnamed if does.\n\nThe set of 2 Jan (13:05) was refused with it: the decision is tried for every ≠ and →, whose type has the same outer form, and for ∃. cases' look for values that refute a goal (100,000 steps) then runs out in reject/one-sided-splits-in-tactics-false and cases-fallback-count, cases-then-law-item-open goes over its 20 M steps, and accept/sql-keeps-failures is read differently (a match whose arms are ∃ … and True). Taken out of the set; the commit stands on lane/SW-9437 or lane/SW-9449. To come back it must cost nothing where the goal isn't a ∀ or ∃ over a list, and leave those four as they are.\n\nBack: the outer form of what each decision procedure decides is worked out once (crates/elab/src/decided_form.rs), and one that can't fit is passed over before anything is unified. a ≠ 0 costs less than before the list decisions: byCases 190,000 steps, 297,000 before them, 422,000 with them and no check. savedReads costs 23 % more.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": [
-        "a804e2a727"
+        "a804e2a727",
+        "7efa61ee5c"
       ]
     },
     {
@@ -104751,7 +104754,7 @@
     {
       "id": 9459,
       "title": "When a lemma that a function's termination relies on is wrong, its tests run on the reference evaluator without a word: 50 times slower",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104759,15 +104762,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): slow-after-wrong-lemma.sw: 0.18 s becomes 7.9 s, the project's tests 1 s to 15 s; --verbose doesn't say so either.",
+      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): slow-after-wrong-lemma.sw: 0.18 s becomes 7.9 s, the project's tests 1 s to 15 s; --verbose doesn't say so either.\n\nSuch a test can't safely run natively: an erased false proof may mean a cast to the wrong type. A test of 10 M steps or more now says which lemma it waits for.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "36e3f0ee13"
+      ]
     },
     {
       "id": 9460,
       "title": "'Ask isn't in the abilities of the enclosing function' where it is: Emit.toList takes Emit alone, and Emit.toListIn isn't named",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104775,15 +104780,17 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): emit-to-list-row.sw; also State.modify (+ ask 1).",
+      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): emit-to-list-row.sw; also State.modify (+ ask 1).\n\nThe error says what the lambda may perform and names Emit.toListIn, found by its type; under State.modify it says to run let k := … first.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "7c0727bad5"
+      ]
     },
     {
       "id": 9461,
       "title": "The function given to Fail.recover can't fail again: the error points at the wrong argument and names no way round",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104791,15 +104798,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): recover-and-fail.sw; near SW-7656.",
+      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): recover-and-fail.sw; near SW-7656.\n\nPoints at the function given to Fail.recover, and says Fail.toResult.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "7c0727bad5"
+      ]
     },
     {
       "id": 9462,
       "title": "'a handler handles one ability' doesn't say what to do instead; and a false second error, unknown name e, after a refused data type",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104807,10 +104816,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): two-abilities.sw, cascade.sw (what it asks for is SW-7619, SW-7676).",
+      "body": "Trial 27, 2 Jan 2027 (docs/reviews/SW-9454-trial-27-jobs.md; the program is in docs/reviews/SW-9454-probes): two-abilities.sw, cascade.sw (what it asks for is SW-7619, SW-7676).\n\nNames both abilities and says to write two handlers; the second error is gone. Model result: Opus, worked, 90 min for seven tickets (est. 100).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "7c0727bad5"
+      ]
     },
     {
       "id": 9463,
@@ -104910,6 +104921,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-9465's lane, 2 Jan 2027. docs/reviews/SW-9454-jobs, Jobs/Proofs/Runner.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9469,
+      "title": "Trial 28: a library's loans as a service with a database and an outside book catalogue, from the guide alone",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "The first service since trial 18; much has changed since. Report: docs/reviews/SW-9469-trial-28-loans.md.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
