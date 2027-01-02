@@ -1,5 +1,5 @@
 {
-  "next": 9427,
+  "next": 9433,
   "tickets": [
     {
       "id": 47,
@@ -104122,7 +104122,7 @@
     {
       "id": 9424,
       "title": "Trial 25: an agenda with repeating events, written and proved from the guide alone",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104130,10 +104130,12 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "A newcomer's trial over dates, intervals and lazy sequences, which earlier trials hardly used. Report: docs/reviews/SW-9424-trial-25-agenda.md.",
+      "body": "A newcomer's trial over dates, intervals and lazy sequences, which earlier trials hardly used. Report: docs/reviews/SW-9424-trial-25-agenda.md.\n\nWritten in 7 minutes, all eight claims proved in 15, no wrong answer or crash; seven findings and missing laws filed as SW-9427 to SW-9432 (goals showing Date.%compare: SW-5311, SW-5730). Model result: Opus, worked, 38 min (est. 80).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "17818e4a3a"
+      ]
     },
     {
       "id": 9425,
@@ -104163,6 +104165,102 @@
       ],
       "epic": "diagnostics",
       "body": "docs/proposals/error-retry-cost.md, section 36. First find out whether the bodies these passes rescue can be told apart. Also: in the rota's checkExact 705 failures aren't kept because they left a note.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9427,
+      "title": "rewrite refuses a fact that a let names, where the lemma itself or the same fact as a parameter passes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): rewrite-by-a-let-named-fact.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9428,
+      "title": "arithmetic loses Int.toNat's facts beside a comparison of two dates, or after a let that names part of the goal",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): arithmetic-toNat-beside-let.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9429,
+      "title": "arithmetic refuses False = (a <= c && c < b) and an equation of two such tests, which cases proves, and doesn't say so",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): arithmetic-on-bool-tests.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9430,
+      "title": "A wrong suffix after a generated equation (grade.eq1.ifFalse, one too few or many) is told as 'Function has no field'",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): equation-name-gone.sw.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9431,
+      "title": "A date's text in a goal is opened: cases builds ten million nodes (6.6 s, 3 ms over variables), and two wrong steps take 45 s to refuse",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): cases-builds-a-huge-term.sw, rewrite-finds-nothing-slowly.sw, true-arm-makes-a-bool.sw (an arm _ => True makes the match a Bool, and the message never says Unit).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9432,
+      "title": "Laws trial 25 had to prove or missed: the characters of Date.text and Nat.toText, Text.words, List.sortOnSorted, Nat.maxComm, minComm, Pairwise kept by filter, filterMap and flatMap, List.stepRange rises",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Trial 25, 2 Jan 2027 (docs/reviews/SW-9424-trial-25-agenda.md; the probe is in docs/reviews/SW-9424-probes): OrderProofs.sw in the project has the last two in general form.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
