@@ -72,7 +72,7 @@
 //! (SW-8807): [`Fired::finish`], [`ran_out_after`] and [`report_first`].
 //! [`Site::first_is_the_programs`] says for which sites.
 //!
-//! **How many whole checks** a failing body can cost: at most six, in this
+//! **How many whole checks** a failing body can cost: at most seven, in this
 //! order. The first three are only for a theorem in no group with others, each
 //! has all its steps, and each may be two (`CheckedFurther`):
 //! 1. with fields taken and early looks;
