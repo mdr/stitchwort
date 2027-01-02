@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/bool-side-in-lambda-of-unknown-type.sw:8:62 ]
+   │
+ 8 │ theorem side ∀ (q: Prop) (xs: List Seat): List.All (s => q = s.taken) xs := ?
+   │                                                          ┬   ───┬───  
+   │                                                          ╰──────────── this comparison is on `Prop` because of this
+   │                                                                 │     
+   │                                                                 ╰───── expected `Prop`, but this has type `Bool`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/bool-side-in-lambda-of-unknown-type.sw:10:50 ]
+    │
+ 10 │ theorem number ∀ (xs: List Seat): List.All (s => s.rank) xs := ?
+    │                                                  ───┬──  
+    │                                                     ╰──── expected `Prop`, but this has type `Nat`
+────╯

@@ -7,6 +7,7 @@ use stitchwort_core::ProofMark;
 
 use crate::goals::StepForm;
 use crate::kernel;
+use crate::queue::TestPlace;
 use crate::state::AppExpected;
 use crate::state::{HolesRetry, LambdaWaits};
 use stitchwort_core::budget::{Phase, ResourceError, step_phases};

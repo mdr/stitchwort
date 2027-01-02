@@ -573,10 +573,13 @@ pub(super) fn inferred_against(
     if let Some(term) = decide_to_bool(cx, expr, &term, &found, expected)? {
         return Ok(term);
     }
-    if matches!(force(&cx.g(), expected.clone())?, Value::Sort(Sort::Prop))
-        && let Some(prop) = bool_as_prop(cx, expr, &term, &found)?
-    {
-        return Ok(prop);
+    if matches!(force(&cx.g(), expected.clone())?, Value::Sort(Sort::Prop)) {
+        if let Some(prop) = bool_as_prop(cx, expr, &term, &found)? {
+            return Ok(prop);
+        }
+        if !is_equation_side(cx, expr) {
+            crate::queue::stands(cx, &term, TestPlace::Proposition);
+        }
     }
     if as_named(cx, &found, expected, named)? {
         return Ok(term);

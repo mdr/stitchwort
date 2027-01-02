@@ -1006,7 +1006,7 @@ pub(super) fn infer_pi(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         (false, false) => Icit::Explicit,
     };
     let dom_end = dom.span().end;
-    let (dom, s1) = check_type(cx, dom)?;
+    let (dom, s1) = domain(cx, dom)?;
     if let Ok(written) = cx.eval(&dom) {
         crate::membership::note_foldable(cx, name, &written, cod);
     }
@@ -1020,7 +1020,7 @@ pub(super) fn infer_pi(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         cx.set_written(crate::dot::Written::Here(shifted));
     }
     crate::membership::note_bounded(cx, name, cod);
-    let result = check_type(cx, cod);
+    let result = codomain(cx, cod, s1);
     // `(x: Nat) -> x + 1` is a function type whose codomain isn't one;
     // written with `=>` it would be the lambda `(x: Nat) => x + 1`. Only
     // say so when the codomain is a value: a comparison mistake such as
@@ -1042,7 +1042,13 @@ pub(super) fn infer_pi(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Err(error) if lambda_note => return Err(error.with_note(LAMBDA_ARROW)),
         Err(error) => return Err(error),
     };
-    crate::arrow_forall::note(cx, names, *implicit || *auto, dom_end, cod, s1, s2, *span);
+    let ty = match s2 {
+        Universe::Is(s2) => {
+            crate::arrow_forall::note(cx, names, *implicit || *auto, dom_end, cod, s1, s2, *span);
+            Value::Sort(Sort::pi(s1, s2))
+        }
+        Universe::Unknown(ty) => universe_outside(cx, &dom, &ty)?,
+    };
     for (k, name) in names.iter().enumerate().rev() {
         term = Term::Pi(
             name.text.as_str().into(),
@@ -1052,7 +1058,7 @@ pub(super) fn infer_pi(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             ProofMark::Unknown,
         );
     }
-    Ok((term, Value::Sort(Sort::pi(s1, s2))))
+    Ok((term, ty))
 }
 
 /// Whether `expr`, a function type's codomain that isn't a type, is a value
@@ -1082,13 +1088,17 @@ pub(super) fn codomain_is_value(cx: &mut Ctx, expr: &Expr) -> bool {
 /// [`infer_value`] of `A -> B`.
 #[inline(never)]
 pub(super) fn infer_arrow(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
-    let (a, s1) = check_type(cx, a)?;
+    let (a, s1) = domain(cx, a)?;
     let mark = cx.mark();
     let a_value = cx.eval(&a)?;
     cx.bind_hidden("_".into(), a_value);
-    let result = check_type(cx, b);
+    let result = codomain(cx, b, s1);
     cx.reset(mark);
     let (b, s2) = result?;
+    let ty = match s2 {
+        Universe::Is(s2) => Value::Sort(Sort::pi(s1, s2)),
+        Universe::Unknown(ty) => universe_outside(cx, &a, &ty)?,
+    };
     Ok((
         Term::Pi(
             "_".into(),
@@ -1097,8 +1107,53 @@ pub(super) fn infer_arrow(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Val
             Rc::new(b),
             ProofMark::Unknown,
         ),
-        Value::Sort(Sort::pi(s1, s2)),
+        ty,
     ))
+}
+
+/// The universe of a type.
+enum Universe {
+    Is(Sort),
+    /// This unknown: the type is a dot call whose receiver's type comes later.
+    Unknown(Box<Value>),
+}
+
+/// The domain of a function type: a type of data, or a proposition.
+#[inline(never)]
+fn domain(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Sort)> {
+    let (term, sort) = check_type(cx, expr)?;
+    crate::queue::stands(cx, &term, TestPlace::Domain);
+    Ok((term, sort))
+}
+
+/// The codomain of a function type over a domain in `domain`. Where what it is
+/// waits for a type, `s.taken` in `List.All (s => s.held → s.taken) seats`, its
+/// universe stays unknown: the function type's own is the same, and what is
+/// expected of that says it (SW-9437).
+fn codomain(cx: &mut Ctx, expr: &Expr, domain: Sort) -> Result<(Term, Universe)> {
+    if matches!(domain, Sort::Type(1..)) || crate::logic::classify(cx, expr).is_some() {
+        return check_type(cx, expr).map(|(term, sort)| (term, Universe::Is(sort)));
+    }
+    other_type(cx, expr, None)
+}
+
+/// The unknown `universe`, that of a codomain under a variable in `domain`, as
+/// an unknown outside that variable.
+#[cold]
+#[inline(never)]
+fn universe_outside(cx: &mut Ctx, domain: &Term, universe: &Value) -> Result<Value> {
+    let outside = cx.fresh_meta();
+    let outside = cx.eval(&outside)?;
+    let domain = cx.eval(domain)?;
+    let mark = cx.mark();
+    cx.bind_hidden("_".into(), domain);
+    let same = cx.unify(universe, &outside);
+    let error = matches!(same, Ok(false)).then(|| cx.mismatch(&outside, universe));
+    cx.reset(mark);
+    match error {
+        Some(error) => Err(error),
+        None => same.map(|_| outside),
+    }
 }
 
 /// [`infer_value`] of an `if`. A fresh unknown for the type is right for
@@ -2911,7 +2966,10 @@ pub(crate) fn check_type_defaulting(
     // Each operand of a chain of them stands on this frame, so everything
     // else is out of line (SW-8538).
     let Some(logic) = crate::logic::classify(cx, expr) else {
-        return other_type(cx, expr, default);
+        return Ok(match other_type(cx, expr, Some(default))? {
+            (term, Universe::Is(sort)) => (term, sort),
+            (_, Universe::Unknown(_)) => unreachable!("it has a default"),
+        });
     };
     let span = expr.span();
     let term = with_span(cx, span, |cx| crate::logic::as_prop(cx, logic))?;
@@ -2920,16 +2978,17 @@ pub(crate) fn check_type_defaulting(
 
 /// [`check_type_defaulting`] of anything but `∧`, `∨` and `¬`. The types
 /// inside `expr` stand on this frame, so all but inferring it is out of line
-/// (SW-9233).
+/// (SW-9233). With no `default`, a universe that waits for a type stays
+/// unknown ([`codomain`]).
 #[inline(never)]
-fn other_type(cx: &mut Ctx, expr: &Expr, default: Sort) -> Result<(Term, Sort)> {
+fn other_type(cx: &mut Ctx, expr: &Expr, default: Option<Sort>) -> Result<(Term, Universe)> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
     let mut written = expr;
     while let Expr::Bracketed(inner, _) = written {
         written = inner;
     }
-    if let Some(found) = type_by_form(cx, expr, written)? {
-        return Ok(found);
+    if let Some((term, sort)) = type_by_form(cx, expr, written)? {
+        return Ok((term, Universe::Is(sort)));
     }
     let start = TypeStart::take(cx, written);
     let inferred = infer(cx, expr);
@@ -3003,8 +3062,8 @@ fn type_inferred(
     (expr, written): (&Expr, &Expr),
     start: Box<TypeStart>,
     mut inferred: Result<(Term, Value)>,
-    default: Sort,
-) -> Result<(Term, Sort)> {
+    default: Option<Sort>,
+) -> Result<(Term, Universe)> {
     let span = expr.span();
     let TypeStart {
         marked,
@@ -3052,11 +3111,20 @@ fn type_inferred(
         _ => (term, ty),
     };
     match force(&cx.g(), ty)? {
-        Value::Sort(s) => Ok((term, s)),
+        Value::Sort(s) => Ok((term, Universe::Is(s))),
         ty @ Value::Neutral(Head::Meta(_), _) => {
+            if default != Some(Sort::Type(0)) && !is_equation_side(cx, expr) {
+                let waits = crate::queue::stands(cx, &term, TestPlace::Proposition).is_some();
+                if default.is_none()
+                    && (waits || matches!(written, Expr::Pi { .. } | Expr::Arrow(..)))
+                {
+                    return Ok((term, Universe::Unknown(Box::new(ty))));
+                }
+            }
             // An unknown type of types defaults to `Type`.
+            let default = default.unwrap_or(Sort::Type(0));
             if cx.unify(&ty, &Value::Sort(default))? {
-                Ok((term, default))
+                Ok((term, Universe::Is(default)))
             } else {
                 Err(not_a_type(cx, span, &ty))
             }
@@ -3066,7 +3134,7 @@ fn type_inferred(
                 if let Some(name) = states {
                     cx.e.decl.bool_statement.set(Some((name, span)));
                 }
-                Ok((prop, Sort::Prop))
+                Ok((prop, Universe::Is(Sort::Prop)))
             }
             None => {
                 let error = cx.with_hidden_type_note(&term, not_a_type(cx, span, &other));
