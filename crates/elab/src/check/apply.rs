@@ -1178,6 +1178,7 @@ pub(super) fn explicit_arg_ready<'a>(
                 .or_else(|| cx.type_as_function_note(&term, None, &ty));
             let note = match note {
                 None if after_open => Some(OPEN_BEFORE.to_string()),
+                None => either_way_note(cx, &term, &ty, value)?,
                 note => note,
             };
             return Err(match note {
@@ -2870,6 +2871,62 @@ pub(super) fn not_a_function_hint(
 
 /// The note for an argument after a `?` that nothing takes: `xs.get? 0`.
 const OPEN_BEFORE: &str = "the `?` before it is an argument, left open: a name can't end in `?`";
+
+/// The note for `term`, a proof of an `↔` (its type is `ty`), given the
+/// argument `value`: which of the two ways takes it.
+#[cold]
+#[inline(never)]
+fn either_way_note(cx: &mut Ctx, term: &Term, ty: &Value, value: &Expr) -> Result<Option<String>> {
+    let g = cx.g();
+    let Value::Data(d, sides) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    if !g.env.registry().is_data(Builtin::Iff, d) || sides.len() != 2 || cx.e.only_tested() {
+        return Ok(None);
+    }
+    let fits = crate::undo::only_to_say(cx, |cx| {
+        crate::undo::for_a_hint(cx, |cx| {
+            let (fact, found) = infer(cx, value)?;
+            let (_, found) = insert(cx, fact, found)?;
+            for (side, way) in sides.iter().zip(["forward", "backward"]) {
+                let before = crate::undo::Snapshot::take(cx);
+                if crate::undo::unify(cx, &found, side)? {
+                    return Ok(Some(way));
+                }
+                before.restore(cx);
+            }
+            Ok(None)
+        })
+    });
+    let way = match fits {
+        Ok(way) => way.flatten(),
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        Err(_) => None,
+    };
+    let name = called_name(cx, term).unwrap_or_else(|| "…".into());
+    let given = term.spine_icit().1;
+    let given = given.iter().any(|(_, icit)| *icit == Icit::Explicit);
+    let law = match given {
+        true => format!("({name} …)"),
+        false => name,
+    };
+    Ok(Some(match way {
+        Some(way) => format!(
+            "`{law}` proves an `↔`, which is used one way or the other: this argument proves \
+             its {} side, so write `{law}.{way}` before it",
+            if way == "forward" { "left" } else { "right" },
+        ),
+        None => format!(
+            "`{law}` proves an `↔`, which is used one way or the other: `{law}.forward` takes \
+             a proof of its left side and gives its right, `{law}.backward` the other way \
+             round{}",
+            match given {
+                true => "",
+                false => ". What it is about is found from that proof, and isn't written",
+            }
+        ),
+    }))
+}
 
 /// The note naming the definition whose unfolding gave `head` its function
 /// type, for an application of too many arguments: the type as written is a

@@ -1,0 +1,49 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FUNCTION] Error: `List.memFilter` takes 0 arguments, but is given 1
+   ╭─[ reject/iff-given-an-argument.sw:7:19 ]
+   │
+ 7 │   (List.memFilter found).left
+   │                   ──┬──  
+   │                     ╰──── this argument is extra
+   │ 
+   │ Note: `List.memFilter` proves an `↔`, which is used one way or the other: this argument proves its left side, so write `List.memFilter.forward` before it
+───╯
+[E-NOT-A-FUNCTION] Error: `List.memFilter` takes 0 arguments, but is given 1
+    ╭─[ reject/iff-given-an-argument.sw:10:18 ]
+    │
+ 10 │   List.memFilter found
+    │                  ──┬──  
+    │                    ╰──── this argument is extra
+    │ 
+    │ Note: `List.memFilter` proves an `↔`, which is used one way or the other: this argument proves its right side, so write `List.memFilter.backward` before it
+────╯
+[E-NOT-A-FUNCTION] Error: `List.memFilter` takes 0 arguments, but is given 1
+    ╭─[ reject/iff-given-an-argument.sw:13:19 ]
+    │
+ 13 │   (List.memFilter xs p found).left
+    │                   ─┬  
+    │                    ╰── this argument is extra
+    │ 
+    │ Note: `List.memFilter` proves an `↔`, which is used one way or the other: `List.memFilter.forward` takes a proof of its left side and gives its right, `List.memFilter.backward` the other way round. What it is about is found from that proof, and isn't written
+────╯
+[E-NOT-A-FUNCTION] Error: `List.memFilterMap` takes 3 arguments, but is given 4
+    ╭─[ reject/iff-given-an-argument.sw:17:28 ]
+    │
+ 17 │   List.memFilterMap f y xs found
+    │                            ──┬──  
+    │                              ╰──── this argument is extra
+    │ 
+    │ Note: `(List.memFilterMap …)` proves an `↔`, which is used one way or the other: this argument proves its left side, so write `(List.memFilterMap …).forward` before it
+────╯
+[E-NOT-A-FUNCTION] Error: this isn't a function
+    ╭─[ reject/iff-given-an-argument.sw:19:61 ]
+    │
+ 19 │ theorem variable ∀ (p q: Prop) (both: p ↔ q) (one: p): q := both one
+    │                                                             ────┬───  
+    │                                                                 ╰───── it's applied to an argument, but its type is `p ↔ q`
+    │ 
+    │ Note: `both` proves an `↔`, which is used one way or the other: this argument proves its left side, so write `both.forward` before it
+────╯
