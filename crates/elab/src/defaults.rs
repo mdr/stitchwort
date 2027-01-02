@@ -287,7 +287,8 @@ impl Elaborator {
             e.finish(&term, context.len())
         });
         self.decl.local_helpers.clear();
-        let body = body.map_err(|e| helper_error(of, e, earlier, later))?;
+        let told = |e| helper_error(of, crate::retries::told_alone(e), earlier, later);
+        let body = body.map_err(told)?;
         let g = &self.ev();
         let n = context.len();
         // What it needs: the variables the value and its type mention, and

@@ -4446,6 +4446,13 @@ impl Elaborator {
         owner: &ast::Name,
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
+        let mut attempt = |e: &mut Self| {
+            let began = e.kernel.machine.budget.total_work();
+            let result = attempt(e);
+            let took = (e.kernel.machine.budget.total_work()).saturating_sub(began);
+            retries::note_body(took, result.is_ok());
+            result
+        };
         self.decl.let_rows.borrow_mut().clear();
         self.decl.given_props.borrow_mut().clear();
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
@@ -5427,6 +5434,78 @@ impl Elaborator {
         self.decl.preadmitted.borrow_mut().kept = Some(mark);
     }
 
+    /// Adds to `out` the errors to report for the body of declaration `item`,
+    /// which failed for good with `d`: that one, or the one told in its place
+    /// ([`retries::take_beside`]), and those of the other branches. `d` itself is
+    /// often only what the last way of checking the body ended with, so every
+    /// kind of definition reports its body's errors here.
+    pub(crate) fn report_failed_body(
+        &mut self,
+        item: usize,
+        mut d: Diagnostic,
+        out: &mut Vec<(usize, Diagnostic)>,
+    ) {
+        let start = out.len();
+        let mut others = self.attempt.branch_errors.take();
+        let mut beside = retries::take_beside(&mut d);
+        beside.extend(others.iter_mut().flat_map(Diagnostic::take_told_beside));
+        d = both_branches::one_that_ended_it(d, &mut others, &mut beside);
+        others.retain(|e| !e.is_untold());
+        if d.is_certain() {
+            // It ended the check before anything was run, so an arm that fails
+            // for want of that may be right.
+            others.retain(|e| !e.told_if_run());
+            beside.retain(|e| !e.told_if_run());
+        }
+        let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
+        let beside = (self.decl.said_where).without_follow_ups(&told, beside);
+        out.push((item, d));
+        // The other bad branches of the case it failed in.
+        let mut seen: Vec<Span> = Vec::new();
+        for d in others {
+            let at = d.labels.first().map(|l| l.span);
+            // The same error in another alternative of an or-pattern's arm is
+            // one error, in both.
+            if out
+                .iter_mut()
+                .any(|(_, o)| same_in_another_alternative(o, &d))
+            {
+                continue;
+            }
+            let first_ways = |(_, o): &(usize, Diagnostic)| {
+                (o.detail.as_ref()).and_then(|detail| detail.failed_first.clone())
+            };
+            let firsts: Vec<Diagnostic> = out.iter().filter_map(first_ways).collect();
+            let repeated = at.is_some_and(|at| seen.contains(&at))
+                || (out.iter().map(|(_, o)| o)).chain(&firsts).any(|o| {
+                    o.code == d.code
+                        && o.message == d.message
+                        && o.labels.first().map(|l| l.span) == at
+                });
+            if !repeated {
+                seen.extend(at);
+                out.push((item, d));
+            }
+        }
+        // Those of a try that was undone may be about what is reported already,
+        // in other words.
+        for d in beside {
+            if out
+                .iter_mut()
+                .any(|(_, o)| same_in_another_alternative(o, &d))
+            {
+                continue;
+            }
+            let repeated = out.iter().skip(start).any(|(_, o)| {
+                let first = o.detail.as_ref().and_then(|d| d.failed_first.as_ref());
+                undo::same_place(first.unwrap_or(o), &d)
+            });
+            if !repeated {
+                out.push((item, d));
+            }
+        }
+    }
+
     /// The errors of the body of definition `id` (one of the group `ids`),
     /// which has a syntax error: those of its other lines. Its terms are
     /// thrown away. An error whose message shows an error hole, or that
@@ -6098,67 +6177,7 @@ impl Elaborator {
                             .insert(&self.session.owners, *id, *at);
                     }
                 }
-                Err(mut d) => {
-                    let start = out.len();
-                    let mut others = self.attempt.branch_errors.take();
-                    let mut beside = retries::take_beside(&mut d);
-                    beside.extend(others.iter_mut().flat_map(Diagnostic::take_told_beside));
-                    d = both_branches::one_that_ended_it(d, &mut others, &mut beside);
-                    others.retain(|e| !e.is_untold());
-                    if d.is_certain() {
-                        // It ended the check before anything was run, so an
-                        // arm that fails for want of that may be right.
-                        others.retain(|e| !e.told_if_run());
-                        beside.retain(|e| !e.told_if_run());
-                    }
-                    let told: Vec<&Diagnostic> = others.iter().chain(retries::told(&d)).collect();
-                    let beside = (self.decl.said_where).without_follow_ups(&told, beside);
-                    out.push((item, d));
-                    // The other bad branches of the case it failed in.
-                    let mut seen: Vec<Span> = Vec::new();
-                    for d in others {
-                        let at = d.labels.first().map(|l| l.span);
-                        // The same error in another alternative of an
-                        // or-pattern's arm is one error, in both.
-                        if out
-                            .iter_mut()
-                            .any(|(_, o)| same_in_another_alternative(o, &d))
-                        {
-                            continue;
-                        }
-                        let first_ways = |(_, o): &(usize, Diagnostic)| {
-                            (o.detail.as_ref()).and_then(|detail| detail.failed_first.clone())
-                        };
-                        let firsts: Vec<Diagnostic> = out.iter().filter_map(first_ways).collect();
-                        let repeated = at.is_some_and(|at| seen.contains(&at))
-                            || (out.iter().map(|(_, o)| o)).chain(&firsts).any(|o| {
-                                o.code == d.code
-                                    && o.message == d.message
-                                    && o.labels.first().map(|l| l.span) == at
-                            });
-                        if !repeated {
-                            seen.extend(at);
-                            out.push((item, d));
-                        }
-                    }
-                    // Those of a try that was undone may be about what is
-                    // reported already, in other words.
-                    for d in beside {
-                        if out
-                            .iter_mut()
-                            .any(|(_, o)| same_in_another_alternative(o, &d))
-                        {
-                            continue;
-                        }
-                        let repeated = out.iter().skip(start).any(|(_, o)| {
-                            let first = o.detail.as_ref().and_then(|d| d.failed_first.as_ref());
-                            undo::same_place(first.unwrap_or(o), &d)
-                        });
-                        if !repeated {
-                            out.push((item, d));
-                        }
-                    }
-                }
+                Err(d) => self.report_failed_body(item, d, &mut out),
             }
             out.extend(
                 self.attempt

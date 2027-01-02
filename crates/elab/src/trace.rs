@@ -249,11 +249,20 @@ fn first_line(text: &str) -> String {
     }
 }
 
-/// `e` in a line: its code, its place in the program and its message.
+/// `e` in a line: its code, its place in the program and its message. If it
+/// isn't to be told itself, where the errors are that are told in its place.
 #[cold]
 pub(crate) fn described(e: &Diagnostic) -> String {
     let place = crate::retries::place(e.primary_span());
-    format!("{} at {place}: {}", e.code, first_line(&e.message))
+    let told = match e.is_untold() {
+        false => String::new(),
+        true => {
+            let places = (e.beside().iter().filter(|other| !other.is_untold()))
+                .map(|other| crate::retries::place(other.primary_span()));
+            format!(" (told: {})", places.collect::<Vec<_>>().join(", "))
+        }
+    };
+    format!("{} at {place}{told}: {}", e.code, first_line(&e.message))
 }
 
 /// The innermost functions of the compiler that are running, but for those that

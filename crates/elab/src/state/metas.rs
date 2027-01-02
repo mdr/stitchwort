@@ -394,10 +394,9 @@ impl MetaStore {
         from
     }
 
-    /// Whether a look at one of `unknowns` is noted now ([`MetaStore::watch`]).
-    pub(crate) fn watches_any(&self, unknowns: &[usize]) -> bool {
+    /// Whether a look at an unknown may be noted now ([`MetaStore::watch`]).
+    pub(crate) fn is_watching(&self) -> bool {
         self.watching.get()
-            && (self.watched.borrow().iter()).any(|watched| unknowns.contains(&watched.unknown))
     }
 
     /// Whether any of those watched since `from` was looked at.

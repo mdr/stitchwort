@@ -686,6 +686,38 @@ pub(crate) fn note_arm(what: &str, at: Span) {
     }
 }
 
+/// Prints, with the trace on, that the body was checked once more, in `steps`,
+/// by which of the retries around it can be seen from what was printed before.
+pub(crate) fn note_body(steps: u64, passed: bool) {
+    if tracing() {
+        eprintln!(
+            "{:indent$}body {} in {steps} steps",
+            "",
+            if passed { "passed" } else { "failed" },
+            indent = DEPTH.with(Cell::get) * 2
+        );
+    }
+}
+
+/// Prints, with the trace on, why the unknown `m` keeps the question of a check
+/// from being compared with another ([`crate::cases_failed`]).
+#[cold]
+pub(crate) fn note_unknown(cx: &Ctx, m: usize, why: &str) {
+    if tracing() {
+        let metas = cx.metas().metas.borrow();
+        let (stands_for, at) = metas.get(m).map_or((None, None), |meta| {
+            (meta.origin.as_deref(), Some(meta.span))
+        });
+        eprintln!(
+            "{:indent$}unknown ?{m} ({}, made at {}): {why}",
+            "",
+            stands_for.unwrap_or("no parameter's"),
+            place(at),
+            indent = DEPTH.with(Cell::get) * 2
+        );
+    }
+}
+
 /// `file:line:col` of `span`, or a stand-in.
 pub(crate) fn place(span: Option<Span>) -> String {
     span.and_then(stitchwort_syntax::describe_span).map_or(
