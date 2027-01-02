@@ -1,5 +1,5 @@
 {
-  "next": 9393,
+  "next": 9395,
   "tickets": [
     {
       "id": 47,
@@ -103162,7 +103162,7 @@
     {
       "id": 9370,
       "title": "cases on a false goal goes on to 20 M steps though its first open case shows at 1.5 M: what later cases say decides which tries follow",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103170,15 +103170,17 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (1).",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (1).\n\nAt an open case cases looks for small values at which every fact holds and the goal is decided false, checks them against the goal and facts it was asked with, and then stops with that case: 133 to 205 M steps are 1.3 to 2.3 M for three false versions of skilled; right proofs 0.17 % dearer over 115 examples (crates/elab/src/cases/refuted.rs). Left: SW-9393. Model result (three tickets): Opus, worked, 97 min (est. 90).",
       "created": "2027-01-01",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "7c2a377167"
+      ]
     },
     {
       "id": 9371,
       "title": "cases: the try 'last, with the hypotheses' equations' often repeats the first try almost step for step",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103186,10 +103188,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (2).",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (2).\n\nThe last try is left out where the first left a case open with no hypothesis on the way to it that this try uses.",
       "created": "2027-01-01",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "7c2a377167"
+      ]
     },
     {
       "id": 9372,
@@ -103228,7 +103232,7 @@
     {
       "id": 9374,
       "title": "cases on the law of a handler whose clause loops runs about 10 s to E-CASES-BUDGET and never suggests byComputing, which proves it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103236,10 +103240,13 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-9364's lane, 2 Jan 2027: examples/accept/law-of-a-clause-that-loops.",
+      "body": "From SW-9364's lane, 2 Jan 2027: examples/accept/law-of-a-clause-that-loops.\n\nThe near try begins with the equation that byComputing uses: picksEach 144 M refused, 2.4 M accepted now.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "9d08ea401b",
+        "7c2a377167"
+      ]
     },
     {
       "id": 9375,
@@ -103536,6 +103543,38 @@
       ],
       "epic": "std-library",
       "body": "Finding 8 of docs/reviews/SW-9384-trial-22-pages.md, 2 Jan 2027. Left out on purpose in docs/proposals/file-io-and-text.md (line 245 or so): Matt's to choose.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9393,
+      "title": "cases: false goals whose refuting values are larger (four duties, a code of three capitals), goals that are functions, and first open cases that can't happen are as slow to refuse as before",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-9370, 2 Jan 2027: values refute 13 of 18 false goals tried. Also: show the refuting values in the error where the counterexample search finds none (keptSame).",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9394,
+      "title": "Trial 23: a small language with an interpreter, a compiler to a stack machine and an optimiser, by a newcomer, with the compiler proved right",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "An ordinary exercise of the field, written from the guide alone: induction, mutual recursion, environments.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
