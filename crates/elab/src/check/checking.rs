@@ -373,6 +373,10 @@ pub(super) fn context_type_mentions(cx: &Ctx, ty: &Value) -> Option<std::rc::Rc<
     use stitchwort_core::value::same_value;
     // Smaller read-backs cost less than looking them up.
     const KEPT_FROM_NODES: usize = 1_000;
+    // A read cut short gives a small term, of the calls as written, after most
+    // of its steps: of a map with a long proof, 1.8 M for each argument
+    // (SW-9421).
+    const KEPT_FROM_STEPS: u64 = 10_000;
     // The types kept at once.
     const KEPT: usize = 64;
     let g = cx.g();
@@ -396,7 +400,10 @@ pub(super) fn context_type_mentions(cx: &Ctx, ty: &Value) -> Option<std::rc::Rc<
         }
     }
     let level = cx.level();
+    let budget = &g.machine.budget;
+    let began = budget.total_work();
     let term = quote_folded(&g, level, ty).ok()?;
+    let took = budget.total_work().saturating_sub(began);
     let mut levels = Vec::new();
     let mut nodes = 0usize;
     for (t, binders) in term.subterms() {
@@ -411,7 +418,7 @@ pub(super) fn context_type_mentions(cx: &Ctx, ty: &Value) -> Option<std::rc::Rc<
     levels.sort_unstable();
     levels.dedup();
     let levels: std::rc::Rc<[usize]> = levels.into();
-    if nodes >= KEPT_FROM_NODES
+    if (nodes >= KEPT_FROM_NODES || took >= KEPT_FROM_STEPS)
         && let Some(unknowns) = unknowns_in(cx, ty)
     {
         let mut kept = cx.e.decl.context_mentions.borrow_mut();

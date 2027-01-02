@@ -34,7 +34,7 @@
 
 use std::rc::Rc;
 
-use stitchwort_core::value::{quote_folded_at_most, same_term};
+use stitchwort_core::value::{eval, force, quote_folded_at_most, same_term};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -308,6 +308,8 @@ enum UnknownKind {
     /// Of any other type, as the program an argument written `_` stands for
     /// (SW-9341).
     Value(Box<OfType>),
+    /// What a `match` gives whose helper isn't lifted yet.
+    Match(Box<ToLift>),
 }
 
 impl UnknownKind {
@@ -317,6 +319,7 @@ impl UnknownKind {
             | (UnknownKind::Row, UnknownKind::Row)
             | (UnknownKind::Divergence, UnknownKind::Divergence) => true,
             (UnknownKind::Value(a), UnknownKind::Value(b)) => a.same(b),
+            (UnknownKind::Match(a), UnknownKind::Match(b)) => a.same(b),
             _ => false,
         }
     }
@@ -342,6 +345,94 @@ struct OfType {
     written: [bool; 2],
 }
 
+/// A `match` still to be lifted ([`crate::lift::Draft`]), which a frozen unknown
+/// stands for: one written, or one that a `cases` made to show what is equal in
+/// two equal lists. Unification never solves that, so it is equal only to
+/// itself, as any other unknown is numbered; and while the body is checked only
+/// these are read of what it stands for, by [`crate::lift::uses_innermost`] and
+/// by what asks whether there is such a `match`. One that gives a proposition is
+/// decided by its arms, in their context ([`crate::decide_match`]), so only one
+/// that gives data or a proof is compared.
+struct ToLift {
+    made: Span,
+    /// How many variables its context has, and how many of those the call is
+    /// given.
+    variables: [usize; 2],
+    /// What it passes for the others, its body and its goal, with their unknowns
+    /// numbered as in the question.
+    terms: Vec<Term>,
+    in_body: bool,
+}
+
+impl ToLift {
+    /// What `at` stands for; `None` if that gives neither data nor a proof, or if
+    /// more is known of it than is compared.
+    fn read(cx: &Ctx, at: usize, all: &mut Vec<usize>) -> Option<ToLift> {
+        let drafts = cx.e.attempt.drafts.borrow();
+        let not_compared = |why: &str| {
+            crate::retries::note_unknown(cx, at, why);
+            None
+        };
+        let Some(draft) = drafts.iter().find(|draft| draft.meta == at) else {
+            return not_compared("it is frozen, and no helper is to be lifted for it");
+        };
+        let plain = draft.local.is_none()
+            && draft.update.is_none()
+            && draft.unfolding.is_none()
+            && !draft.motive_later
+            && !draft.proof
+            && !draft.decision;
+        if !plain {
+            return not_compared("it stands for a helper that isn't only a `match`");
+        }
+        let inside = draft.env.len();
+        let terms = aside(cx, || {
+            let goal = force(&cx.g(), eval(&cx.g(), &draft.env, &draft.goal)?)?;
+            if !matches!(goal, Value::Eq(..) | Value::Data(..)) {
+                return Ok(None);
+            }
+            let passed = draft.extra.iter().map(|term| (term, draft.base));
+            let mut left = UNKNOWN_NODES as usize;
+            let mut terms = Vec::with_capacity(draft.extra.len() + 2);
+            for (term, level) in passed.chain([(&draft.body, inside), (&draft.goal, inside)]) {
+                let term = cx.e.zonk_keeping(term, level, &|_| true)?;
+                let nodes = term.subterms().take(left + 1).count();
+                let Some(still) = left.checked_sub(nodes) else {
+                    return Ok(None);
+                };
+                left = still;
+                terms.push(term);
+            }
+            Ok(Some(terms))
+        });
+        let Some(terms) = terms else {
+            return not_compared("it stands for a `match` of no data and no proof, or a large one");
+        };
+        let defs = cx.e.decl.failed_cases.borrow().defs;
+        if terms.iter().any(|term| made_since(term, defs)) {
+            return not_compared("the `match` it stands for names a definition made since");
+        }
+        let terms: Option<_> = (terms.iter())
+            .map(|term| renamed(term, all, RENAMED_DEEP))
+            .collect();
+        let Some(terms) = terms else {
+            return not_compared("the `match` it stands for has an unknown in a case tree");
+        };
+        Some(ToLift {
+            made: draft.span,
+            variables: [inside, draft.base],
+            terms,
+            in_body: draft.in_body,
+        })
+    }
+
+    fn same(&self, other: &ToLift) -> bool {
+        (self.made, self.variables, self.in_body) == (other.made, other.variables, other.in_body)
+            && self.terms.len() == other.terms.len()
+            && (self.terms.iter().zip(&other.terms)).all(|(a, b)| same_term(a, b))
+    }
+}
+
 impl OfType {
     /// `None` if its type isn't known, or has to be something else the next
     /// time, or if it is a dictionary, which a search may find. The unknowns in
@@ -353,24 +444,41 @@ impl OfType {
         all: &mut Vec<usize>,
     ) -> Option<OfType> {
         let attempt = &cx.e.attempt;
-        if meta.pruned_proposition.is_some()
-            || meta.subject.is_some()
-            || attempt.operator_dictionaries.borrow().contains_key(&at)
+        let not_compared = |why: &str| {
+            crate::retries::note_unknown(cx, at, why);
+            None
+        };
+        if meta.pruned_proposition.is_some() {
+            return not_compared("it is a proposition that pruning made");
+        }
+        if meta.subject.is_some() {
+            return not_compared("a value was checked against it");
+        }
+        if attempt.operator_dictionaries.borrow().contains_key(&at)
             || attempt.local_dictionaries.borrow().contains_key(&at)
         {
-            return None;
+            return not_compared("it is a dictionary");
         }
-        let (ty, applied) = meta.ty.as_ref()?;
-        let depth = meta.ty_depth?;
-        let ty = aside(cx, || {
+        let Some((ty, applied)) = meta.ty.as_ref() else {
+            return not_compared("its type isn't known");
+        };
+        let Some(depth) = meta.ty_depth else {
+            return not_compared("the context of its type isn't known");
+        };
+        let Some(ty) = aside(cx, || {
             Ok(quote_folded_at_most(&cx.g(), depth, ty, UNKNOWN_NODES)?)
-        })?;
+        }) else {
+            return not_compared("its type is too large");
+        };
         let defs = cx.e.decl.failed_cases.borrow().defs;
         if made_since(&ty, defs) {
-            return None;
+            return not_compared("its type names a definition made since");
         }
+        let Some(ty) = renamed(&ty, all, RENAMED_DEEP) else {
+            return not_compared("its type has an unknown in a case tree, or is too deep");
+        };
         Some(OfType {
-            ty: renamed(&ty, all, RENAMED_DEEP)?,
+            ty,
             applied: *applied,
             depth,
             scope: meta.scope.clone(),
@@ -416,8 +524,11 @@ impl Unknown {
         while let Some(&at) = all.get(read.len()) {
             read.push(Unknown::read(cx, at, &mut all)?);
         }
-        // Where a look at one of them is noted, a check not made notes none.
-        if cx.metas().watches_any(&all) {
+        // Where a look at an unknown is noted, a check not made notes none.
+        if let Some(&first) = all.first()
+            && cx.metas().is_watching()
+        {
+            crate::retries::note_unknown(cx, first, "looks at unknowns are noted");
             return None;
         }
         for unknown in &mut read {
@@ -435,7 +546,9 @@ impl Unknown {
         let metas = store.metas.borrow();
         let meta = metas.get(at)?;
         let registry = cx.g().env.registry();
+        let to_lift = meta.ty.is_none() && store.meta_frozen(at);
         let kind = match &meta.ty {
+            None if to_lift => UnknownKind::Match(Box::new(ToLift::read(cx, at, all)?)),
             Some((Value::Sort(stitchwort_core::Sort::Type(0)), _)) => UnknownKind::Type,
             Some((Value::Data(d, _), _)) if registry.is_data(Builtin::Row, *d) => UnknownKind::Row,
             Some((Value::Data(d, _), _)) if registry.is_data(Builtin::Divergence, *d) => {
@@ -444,24 +557,36 @@ impl Unknown {
             _ => UnknownKind::Value(Box::new(OfType::read(cx, at, meta, all)?)),
         };
         let attempt = &cx.e.attempt;
-        let in_types = || {
-            !attempt.proof_holes.borrow().contains(&at)
-                && !attempt.written_holes.borrow().contains(&at)
+        let value = matches!(kind, UnknownKind::Value(_) | UnknownKind::Match(_));
+        let row = matches!(kind, UnknownKind::Row | UnknownKind::Divergence);
+        let more = if meta.solution.is_some() {
+            Some("it is solved")
+        } else if !meta.fallbacks.is_empty() {
+            Some("it has values to fall back on")
+        } else if meta.instance.is_some() {
+            Some("it is an instance")
+        } else if to_lift && meta.subject.is_some() {
+            Some("a value was checked against it")
+        } else if !to_lift && store.meta_frozen(at) {
+            Some("it stands for a helper to be lifted whose type is known")
+        } else if attempt.parameter_metas.borrow().contains_key(&at) {
+            Some("it is a parameter's type")
+        } else if attempt.local_metas.borrow().contains_key(&at) {
+            Some("it is a local definition's")
+        } else if !value
+            && (attempt.proof_holes.borrow().contains(&at)
+                || attempt.written_holes.borrow().contains(&at))
+        {
+            Some("it is a type or a row written `_`")
+        } else if row && !crate::rows::only_a_parameter(cx.e, at) {
+            Some("it is a row that isn't only a parameter")
+        } else {
+            None
         };
-        let plain = meta.solution.is_none()
-            && meta.fallbacks.is_empty()
-            && meta.instance.is_none()
-            && !store.frozen_metas.borrow().contains(&at)
-            && !attempt.parameter_metas.borrow().contains_key(&at)
-            && !attempt.local_metas.borrow().contains_key(&at)
-            && match kind {
-                UnknownKind::Value(_) => true,
-                UnknownKind::Type => in_types(),
-                UnknownKind::Row | UnknownKind::Divergence => {
-                    in_types() && crate::rows::only_a_parameter(cx.e, at)
-                }
-            };
-        plain.then(|| Unknown {
+        if let Some(why) = more {
+            crate::retries::note_unknown(cx, at, why);
+        }
+        more.is_none().then(|| Unknown {
             at,
             older: 0,
             kind,

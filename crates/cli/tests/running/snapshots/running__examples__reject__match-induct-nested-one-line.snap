@@ -1,0 +1,26 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-FOLD] Hint: this definition is a right fold: write it with `List.foldRight`
+   ╭─[ reject/match-induct-nested-one-line.sw:6:5 ]
+   │
+ 6 │ def count (xs: List Nat): Nat := match xs with
+   │     ──┬──  
+   │       ╰──── `count xs` is `xs.foldRight 0 (_ acc => …)`
+   │ 
+ 8 │   | [_, ..rest] => count rest + 1
+   │                    ───────┬──────  
+   │                           ╰──────── the step, `…` above, with `acc` for this call on `rest`
+   │ 
+   │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+───╯
+[E-PARSE] Error: this arm, for the case `eq2`, belongs to the inner `match`, which can't have it
+    ╭─[ reject/match-induct-nested-one-line.sw:12:5 ]
+    │
+ 12 │   | eq2 x rest ih => arithmetic
+    │     ─┬─  
+    │      ╰─── here
+    │ 
+    │ Note: an arm belongs to the nearest `match` before it that isn't in brackets: put the inner `match` in brackets, `(match … with …)`, or write its arms on lines of their own, further in than the outer `match`'s
+────╯

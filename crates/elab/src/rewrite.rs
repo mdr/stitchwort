@@ -71,6 +71,7 @@ use crate::undo::{Snapshot, fatal};
 pub(crate) use not_found::NotFound;
 
 mod as_written;
+mod behind_names;
 mod in_calls;
 mod not_found;
 mod repeatedly;
@@ -461,14 +462,25 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
             }
             Err(e) => {
                 // `at` follows the last rule, whichever found nothing.
+                let unknown_head = e.kind == Kind::RewriteUnknownHead;
                 let note = match rules.last() {
-                    Some(last) if e.did_not_apply == Some(DidNotApply::RewriteNothing) => {
+                    Some(last)
+                        if unknown_head || e.did_not_apply == Some(DidNotApply::RewriteNothing) =>
+                    {
                         at_argument_note(cx, last, target)
                     }
                     _ => None,
                 };
                 outcome = Err(match note {
-                    Some(note) => e.with_note(note),
+                    Some(note) => {
+                        let mut e = e;
+                        // The arguments it says to write may be those that are
+                        // there, after the `at`.
+                        if unknown_head {
+                            e.notes.clear();
+                        }
+                        e.with_note(note)
+                    }
                     None => e,
                 });
                 break;
@@ -742,6 +754,13 @@ fn shown_only_retried<T>(
             let (third, third_found) = shown_only(cx, &rules, missed, true, steps, &again);
             let took = crate::known_arms::steps(cx.e).saturating_sub(total);
             (cx.e.decl.further).tried(at, third_found, took);
+            if third_found {
+                // What was tried for them before, in their written order, failed
+                // for that order only: they aren't what is wrong.
+                for rule in &rules[..=missed] {
+                    (cx.e.decl.further).tried(*rule, true, 0);
+                }
+            }
             match third {
                 Ok(Some(done)) => return Ok(done),
                 Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => return Err(e),
@@ -1803,6 +1822,7 @@ fn report(span: Span, rules: usize, stats: &Stats, steps: u64) {
 /// A rule as an equation `lhs = rhs`, and a proof of it the way `J` takes
 /// it: for the goal `rhs = lhs`; for a target, or inside a function
 /// argument, `lhs = rhs`.
+#[derive(Clone)]
 struct Equation {
     carrier: Value,
     lhs: Value,
@@ -2858,6 +2878,16 @@ fn rewrite_once(
                 return Ok(vec![step]);
             }
         }
+    }
+    if repeated.is_none()
+        && !cx.failure_skips_rule
+        && !cx.in_rule_proof
+        && !crate::cases::left_to_last_try(cx)
+        && crate::queue::search_pending_in(cx, goal)?.is_none()
+        && let Some(step) = behind_names::found(cx, rule, place, &equation, goal, remaining, stats)?
+    {
+        note_opened(cx, rule);
+        return Ok(vec![step]);
     }
     if let Some(e) = skipped.premise {
         return Err(e);
@@ -5903,6 +5933,7 @@ fn unknown_head(cx: &Ctx, rule: &RewriteRule, place: Place, equation: &Equation)
         "E-REWRITE-RULE",
         format!("this equation's {side} side starts with an unknown function"),
     )
+    .with_kind(Kind::RewriteUnknownHead)
     .with_label(
         rule.proof.span(),
         format!(

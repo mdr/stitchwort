@@ -402,13 +402,17 @@ const BELOW_LETS: &str = include_str!("failed_arm_cost/below_lets.sw");
 const BELOW_LETS_MISTAKE: [&str; 2] = ["(_ => self())", "(_ => Minus self())"];
 
 /// The most steps the mistake may add, in the proof as it is and with
-/// `decreasing`: 172 M after SW-9405 and 504 M before it, and 62 M after SW-9382
-/// and 217 M before both.
-const BELOW_LETS_LIMITS: [u64; 2] = [250_000_000, 100_000_000];
+/// `decreasing`: 140 M after SW-9419, 172 M before it and 504 M before SW-9405;
+/// and 47 M, 62 M and 217 M.
+const BELOW_LETS_LIMITS: [u64; 2] = [155_000_000, 55_000_000];
 
 /// The `.value` given to the lemma is unknown still in the types of what the
 /// `let`s bind, so no failure below them was known to be one that had been found
-/// (SW-9405); nor was any in a definition with `decreasing` (SW-9382).
+/// (SW-9405), nor any in a definition with `decreasing` (SW-9382). And its
+/// `cases` stands for a `match` that is lifted only once the body is checked,
+/// which kept each failure of the first check from being known (SW-9419).
+///
+/// With `decreasing` the mistake is told where it is too (SW-9420).
 #[test]
 fn a_mistake_below_lets_that_take_a_result_apart_is_found_in_a_few_checks() {
     let recursive = BELOW_LETS.replace(
@@ -416,15 +420,8 @@ fn a_mistake_below_lets_that_take_a_result_apart_is_found_in_a_few_checks() {
         "read rest e\n    decreasing read.length\n:=\n",
     );
     assert_ne!(recursive, BELOW_LETS);
-    let told = [
-        "`let x := key \"-\"; self ()` here, but `negative self` is expected",
-        "type mismatch",
-    ];
-    for ((program, limit), told) in [BELOW_LETS, &recursive]
-        .into_iter()
-        .zip(BELOW_LETS_LIMITS)
-        .zip(told)
-    {
+    let told = "`let x := key \"-\"; self ()` here, but `negative self` is expected";
+    for (program, limit) in [BELOW_LETS, &recursive].into_iter().zip(BELOW_LETS_LIMITS) {
         let (right, added, errors) = cost(program, BELOW_LETS_MISTAKE);
         assert_eq!(errors, [format!("E-TYPE-MISMATCH: {told}")]);
         assert!(
@@ -432,6 +429,29 @@ fn a_mistake_below_lets_that_take_a_result_apart_is_found_in_a_few_checks() {
             "the mistake adds {added} steps to {right}, over {limit}"
         );
     }
+}
+
+/// The same with a mistake that runs the parser inside a call: each failure
+/// then notes what the row of the lambda around it lacks, and none that did was
+/// known to be one that had been found. It adds 143 M steps, and added 361 M
+/// (SW-9419).
+#[test]
+fn a_mistake_that_notes_a_lambdas_row_is_found_in_a_few_checks() {
+    let [mistake, right] = BELOW_LETS_MISTAKE;
+    let inside = "(_ => Minus (Minus self()))";
+    let program = BELOW_LETS.replace(mistake, inside);
+    let (right, added, errors) = cost(&program, [inside, right]);
+    assert_eq!(
+        errors,
+        [
+            "E-TYPE-MISMATCH: `let x := key \"-\"; Minus (Minus (self ()))` here, but \
+             `negative self` is expected"
+        ]
+    );
+    assert!(
+        added < 160_000_000,
+        "the mistake adds {added} steps to {right}"
+    );
 }
 
 /// A `match` checked once for its first wrong arm (SW-8761) still has the

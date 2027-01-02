@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-FUNCTION] Error: this isn't a function
+   ╭─[ reject/question-mark-after-name.sw:5:41 ]
+   │
+ 5 │ def first (xs: List Nat): Option Nat := xs.get? 0
+   │                                         ────┬────  
+   │                                             ╰────── it's applied to an argument, but its type is `Option Nat`
+   │ 
+   │ Note: the `?` before it is an argument, left open: a name can't end in `?`
+───╯
+[GOAL] Goal: in `first`
+   ╭─[ reject/question-mark-after-name.sw:5:47 ]
+   │
+ 5 │ def first (xs: List Nat): Option Nat := xs.get? 0
+   │                                               ┬  
+   │                                               ╰── xs: List Nat
+   │                                                   ⊢ Nat
+───╯

@@ -2141,4 +2141,68 @@ is told may come from any of the passes, each with rules of its own, so making i
 
 **What is left.** In the first pass over `below_lets.sw` no failure is kept still: its context has an unknown that
 can't be compared. It isn't known which, nor why; perhaps one that a `match` above watches
-(`MetaStore::watches_any`), whose looks would have to be noted again. Between passes failures are forgotten, as before.
+(`MetaStore::watch`), whose looks would have to be noted again: section 36 has the answer. Between passes failures are forgotten, as before.
+
+## 36. What kept trial 23's failures from being known (2 January 2027)
+
+SW-9419. The trace now says which unknown a context has that can't be compared, where it was made and why, and how
+many steps each check of the body took (`docs/testing.md`, "To see whether a probe retries"). It gave two causes:
+
+- **A `match` still to be lifted.** In `let (inner, last, …) := mapSplit .value others e.tokens [Key ")"] cases` the
+  `cases` makes a `match` of its own, to show that the tails of two equal lists are equal. Until the body is checked
+  and the `match` lifted, a frozen unknown stands for it, and it is in what the `let` takes apart. In
+  `below_lets.sw` 333 failures were refused for that, in the first pass and the first of `last_check`, and 144 with
+  `decreasing`. It is now compared by what it stands for (`cases_failed::ToLift`): unification never solves it, and a
+  check reads only its body, its goal and what it passes. A `match` that gives a proposition is still refused, since
+  a test may be decided by its arms, in their context.
+- **A note of a lambda's row.** In the project 1,864 failures were not kept since they had noted what the row of a
+  lambda in them lacked, which the code around reads. `not_plain_once` keeps such notes and leaves them again
+  (`LambdaRowsLeft`); now every kind of failure does. One of a row that ends in an unknown still isn't kept, as that
+  is another the next time. `below_lets.sw` has no such note, so the two causes only showed one after the other.
+
+| Refused | steps before | the `match` | and the notes |
+|---|---|---|---|
+| trial 23's step in its project | 564,308,397 | 528,567,086 | 162,168,255 |
+| `failed_arm_cost/below_lets.sw` | 172,666,753 | 140,923,261 | 140,923,261 |
+| the same with `decreasing` | 63,331,808 | 48,701,000 | 48,701,000 |
+
+The others of section 35's table don't move: a wrong step put into `Rota.Checked.checkExact`, `Sheet.Proofs.visitProgress`
+or `Aoc.Common.Proofs.searchDistinct` takes the same steps as before (577,691,064, 482,124 and 1,820,255; each is a
+mistake of its own, not section 35's, which weren't kept). In
+`checkExact` no context is refused for an unknown; 705 failures aren't kept for having left a note, and 192 for having
+left more than their error.
+
+**Of what SW-9405 added**, numbering unknowns in more forms of terms matters now: without it all 333 contexts of
+`below_lets.sw` are refused again, and it takes 172,696,216 steps. Asking whether one of a question's own unknowns is
+watched, and not whether any is, changed nothing in any of these, so it is taken out.
+
+**What is left** is the whole passes. Trial 23's body is checked 18 times, with 29 to 50 failures known in each.
+
+| Pass over the body | steps, first as it is, then with the looks of `last_check` |
+|---|---|
+| the first | 5,882,632 and 11,553,830 |
+| `local_retries` | 5,633,691 and 11,292,669 |
+| `settle_body` | 6,555,472 and 11,911,427 |
+| `variables_body` | 5,623,431 and 11,293,949 |
+| `settle_body` inside that | 6,545,030 and 11,912,707 |
+| `checked_further` | 6,023,214 and 11,683,689 |
+| `settle_body` inside that | 6,961,416 and 12,318,993 |
+| `variables_body` inside that | 6,012,954 and 11,684,969 |
+| `settle_body` inside both | 6,950,974 and 12,320,273 |
+
+No comparing helps with these: failures are forgotten between passes, since each follows other rules or has helpers
+the one before had not. What would help is to know before a pass that its rule asks for nothing in this body, as
+`propositions_retried` does (SW-8883): where `settle_body` has nothing to settle that the first pass hadn't, and
+`checked_further` no tactic that had more to try, the pass can only fail again. Here every pass of
+these two kinds ended with the error of the one before it, and together they take 111 M of the 162 M steps. Whether
+the bodies that they do rescue can all be told from such a one isn't known.
+
+**The two tickets beside it.** With `decreasing`, the mistake was told as a bare "type mismatch" two lines too early
+(SW-9420). The error found further on had survived every retry, but a group with `decreasing` reported the raw
+error, without asking what is told instead, and so did a partial definition. All three now report a failed body in one
+place (`report_failed_body`).
+
+`cases` on a map made by 9 to 12 inserts read a proof of 2 M steps again for each automatic argument, as the answer
+"has nothing to do with it" was kept only for a type that came out large, and this read was cut short and came out
+small (SW-9421). What took long to read is kept too: 9 inserts take 10.2 M steps, where they took 16.2 M. Exactly 8
+still run out: see the ticket.

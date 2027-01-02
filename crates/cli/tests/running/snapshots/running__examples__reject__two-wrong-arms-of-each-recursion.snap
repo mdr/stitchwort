@@ -1,0 +1,46 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/two-wrong-arms-of-each-recursion.sw:7:10 ]
+   │
+ 7 │   | 0 => "zero"
+   │          ───┬──  
+   │             ╰──── expected `Nat`, but this has type `Text`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/two-wrong-arms-of-each-recursion.sw:8:10 ]
+   │
+ 8 │   | 1 => "one"
+   │          ──┬──  
+   │            ╰──── expected `Nat`, but this has type `Text`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/two-wrong-arms-of-each-recursion.sw:15:12 ]
+    │
+ 15 │     | 0 => "zero"
+    │            ───┬──  
+    │               ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/two-wrong-arms-of-each-recursion.sw:16:12 ]
+    │
+ 16 │     | 1 => "one"
+    │            ──┬──  
+    │              ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/two-wrong-arms-of-each-recursion.sw:20:10 ]
+    │
+ 20 │   | 0 => "zero"
+    │          ───┬──  
+    │             ╰──── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/two-wrong-arms-of-each-recursion.sw:21:10 ]
+    │
+ 21 │   | 1 => "one"
+    │          ──┬──  
+    │            ╰──── expected `Nat`, but this has type `Text`
+────╯
