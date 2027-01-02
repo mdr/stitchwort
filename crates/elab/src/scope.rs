@@ -1907,7 +1907,26 @@ impl Elaborator {
                     _ => Resolved::Missing,
                 };
             }
-            Qualifier::Own => format!("{}{first}", self.root()),
+            // An extension declared here, `def Grid.triple` for an imported
+            // `Board as Grid`, makes `App.Board` a namespace of this module
+            // from there on. A name that isn't in it means what it did
+            // before that: a name in the project's `Board`, or an imported one.
+            Qualifier::Own => {
+                let own = format!("{}{first}", self.root());
+                let found = self.resolve_in(&own, &rest, false);
+                let beyond = || {
+                    let levels = CheckingLevels(self, true);
+                    let imported = levels.imported_namespaces(first).into_iter().map(Some);
+                    match imported_or_ambiguous(&levels, first, imported.collect()) {
+                        Qualifier::Imported(key) => self.resolve_in(&key, &rest, false),
+                        _ => Resolved::Missing,
+                    }
+                };
+                return match found {
+                    Resolved::Missing => beyond(),
+                    found => found,
+                };
+            }
             Qualifier::Project => first.to_string(),
             Qualifier::Library => format!("Std.{first}"),
             Qualifier::Imported(key) => key,
@@ -1921,7 +1940,12 @@ impl Elaborator {
                 return Resolved::Ambiguous(keys, Level::Import);
             }
         };
-        // The longest prefix that names a declaration.
+        self.resolve_in(&base, &rest, members_only)
+    }
+
+    /// The longest part of `rest` that names a declaration in `base`, or
+    /// `base` itself; only its own members if `members_only`.
+    fn resolve_in(&self, base: &str, rest: &[&str], members_only: bool) -> Resolved<'_> {
         for k in (0..rest.len()).rev() {
             let key = format!("{base}.{}", rest[..=k].join("."));
             let key = alias_target(&key).unwrap_or(key);
@@ -1959,7 +1983,7 @@ impl Elaborator {
         if members_only && self.scope.is_namespace(&format!("{base}.{}", rest[0])) {
             return Resolved::Missing;
         }
-        match self.scope.entry(&base) {
+        match self.scope.entry(base) {
             Some((key, global, span)) => Resolved::Found {
                 global,
                 span,
@@ -4204,7 +4228,15 @@ impl Elaborator {
             keys.sort();
             let shown: Vec<String> = keys
                 .iter()
-                .map(|(key, locals)| format!("`{}{rest}` as `{}{rest}`", display(key), locals[0]))
+                .map(|(key, locals)| {
+                    let local = format!("{}{rest}", locals[0]);
+                    // `Board.size` where the type `Board` has no `size`.
+                    let rest = match self.resolve(&local) {
+                        Resolved::Found { rest: left, .. } if left.is_empty() => rest.as_str(),
+                        _ => "",
+                    };
+                    format!("`{}{rest}` as `{}{rest}`", display(key), locals[0])
+                })
                 .collect();
             if !shown.is_empty() {
                 has_other_name = true;

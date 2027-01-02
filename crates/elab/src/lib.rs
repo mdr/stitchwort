@@ -3361,6 +3361,7 @@ impl Elaborator {
         };
 
         let resumes = self.some_operation_resumes(res, op_data, params.len(), sigs.len())?;
+        let path = (self.unit.path(&scope::display(&ability_key).into())).to_string();
         let index = self.tables.abilities.len();
         self.tables.abilities.push(effects::AbilityInfo {
             name: scope::display(&ability_key).to_string(),
@@ -3371,10 +3372,7 @@ impl Elaborator {
             order: effects::RowOrder {
                 resumes,
                 outside_library: !ability_key.starts_with("Std."),
-                path: self
-                    .unit
-                    .path(&scope::display(&ability_key).into())
-                    .to_string(),
+                path: self.options.row_names.get(&path).cloned().unwrap_or(path),
             },
         });
         self.scope

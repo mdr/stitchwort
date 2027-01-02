@@ -325,25 +325,12 @@ fn unknown(checked: &Checked) -> Vec<String> {
         let wholes: Vec<_> = (file.refs.iter().map(|r| (r.range, &r.name)))
             .chain(file.outline.iter().map(|i| (i.range, &i.name)))
             .collect();
-        let starts: BTreeSet<usize> = tree.decls().map(|d| d.token_range().start).collect();
-        let (mut tried, mut then) = (false, false);
         let mut importing = false;
         for (i, token) in tree.tokens().iter().enumerate() {
             match token.tok {
                 Tok::KwImport => importing = true,
                 // The path is before the brackets, and the items in them.
                 _ if token.line_start || token.tok == Tok::LParen => importing = false,
-                _ => {}
-            }
-            if starts.contains(&i) {
-                (tried, then) = (false, false);
-            }
-            match &token.tok {
-                // A local definition's measure is tried on each of its calls.
-                Tok::KwByWalking | Tok::KwCases | Tok::KwRewrite | Tok::KwDecreasing => {
-                    tried = true;
-                }
-                Tok::KwThen => then = true,
                 _ => {}
             }
             if importing
@@ -388,16 +375,12 @@ fn unknown(checked: &Checked) -> Vec<String> {
                 // `Elector (value := 3)`: a `new` type's field isn't written.
                 let of_new = part == "value"
                     && (tree.tokens().get(i + 1)).is_some_and(|t| t.tok == Tok::ColonEq);
-                // `cases b then other b` with no case left for `other`, which
-                // needn't be anything.
-                let of_no_case = tried && !declared.contains(part);
                 let known = part == "_"
                     || WORDS.contains(&part)
                     || of_library
                     || own_prefix
                     || of_equation
                     || of_new
-                    || (of_no_case && then)
                     || exact.contains(&at)
                     || within_one();
                 if !known {
@@ -655,8 +638,8 @@ fn left_out(checked: &Checked, name: &Name) -> bool {
 }
 
 /// `text` with each `{ x = x }` written `{ x }`: a field and a variable of
-/// one name, which renaming either takes apart, and renaming it back leaves
-/// so.
+/// one name, which renaming either takes apart, and renaming it back writes
+/// the short way.
 fn punned(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -713,11 +696,9 @@ fn renamed_and_back(checked: &mut Checked, name: &Name, limit: Duration) -> Resu
             )
         })
         .collect();
-    // A row lists its abilities by name, and a function with abilities takes
-    // their handlers in that order: a name that sorts elsewhere makes another
-    // function, so the new one begins as the old.
+    // An ability's new name sorts elsewhere in the rows than its old one did.
     let mut new = match name.old.starts_with(char::is_uppercase) {
-        true => format!("{}Renamed", name.old),
+        true => "Renamed".to_string(),
         false => "renamed".to_string(),
     };
     while before.values().any(|text| text.contains(&new)) {
@@ -767,7 +748,9 @@ fn renamed_and_back(checked: &mut Checked, name: &Name, limit: Duration) -> Resu
     let texts = (live.edited_files(&plan.edits)).map_err(|why| format!("back: {why:?}"))?;
     for (path, was) in &before {
         let now = (texts.get(path).map(String::as_str)).or(live.text(path));
-        if now.map(punned) != Some(punned(was)) {
+        let short = punned(was);
+        let same = now == Some(was) || (short != *was && now.map(punned) == Some(short));
+        if !same {
             let line = (now.unwrap_or_default().lines().zip(was.lines()))
                 .find(|(a, b)| a != b)
                 .map_or(String::new(), |(a, b)| format!("`{b}` came back as `{a}`"));

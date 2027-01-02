@@ -603,8 +603,8 @@ fn exit_codes_say_found_none_or_refused() {
 }
 
 /// The query log (S1d): with `--log FILE` each search appends one line of
-/// JSON, an error too; the overloaded `++` is searched as lists and texts
-/// (SW-927), and the log has both readings.
+/// JSON, an error too; the overloaded `++` is searched as lists, texts and bytes
+/// (SW-927), and the log has every reading.
 #[test]
 fn the_query_log_gets_a_line_per_search() {
     let dir = folder("log");
@@ -629,7 +629,11 @@ fn the_query_log_gets_a_line_per_search() {
     assert_eq!(first["query"], "_ ++ _ = _");
     assert_eq!(
         first["elaborated"],
-        serde_json::json!(["List.append _ _ = _", "Text.append _ _ = _"])
+        serde_json::json!([
+            "List.append _ _ = _",
+            "Text.append _ _ = _",
+            "Bytes.append _ _ = _"
+        ])
     );
     let results = first["results"].as_array().unwrap();
     assert_eq!(results.len(), 3, "{first}");
@@ -867,6 +871,21 @@ fn what_closes_a_goal() {
     assert_eq!(report["error"]["code"], "E-SEARCH-AT");
     let (code, _, _) = search(&dir, &["_ = _", "--at", "goals.sw:3"]);
     assert_eq!(code, 2);
+}
+
+/// What a literal of the goal holds doesn't keep it out of a suggestion: `"why?"`
+/// and `'?'` are written as they are, not as `_` (SW-9350).
+#[test]
+fn a_suggested_argument_is_written_whatever_its_literals_hold() {
+    let dir = folder("at-literals");
+    let goals = "import Std (Nat, Text)\n\n\
+                 opaque def rank (t: Text) (c: Char) (n: Nat): Nat := t.length + n\n\n\
+                 theorem asked ∀ (n: Nat): rank \"why?\" '?' n = rank \"why?\" '?' (n + 0) := ?\n";
+    std::fs::write(dir.join("literals.sw"), goals).unwrap();
+    let at = ["--at", "literals.sw:5", "--lemmas", "--limit", "5"];
+    let (code, out, err) = search(&dir, &[&at[..], &["--time", AT_TIME]].concat());
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("Nat.addZero (rank \"why?\" '?' n)"), "{out}");
 }
 
 /// A project of three namespaces for `search --at` in a project's file:

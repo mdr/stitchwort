@@ -1,5 +1,5 @@
 {
-  "next": 9354,
+  "next": 9376,
   "tickets": [
     {
       "id": 47,
@@ -6097,7 +6097,7 @@
     {
       "id": 1931,
       "title": "[Sonnet] Library load state: a std file that fails to check fails every later request for it with its original errors (today it stays marked loaded and later namespaces get misleading errors)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6108,10 +6108,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 7). F3, F20. D2720 [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; library.rs load state unchanged in kind.\n\nTriage (D3799, 2026-11-29): Failed std file stays marked loaded; needs a repro Size S. Evidence: library.rs load state unchanged in kind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a long-lived session; the CLI loads once",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 7). F3, F20. D2720 [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; library.rs load state unchanged in kind.\n\nTriage (D3799, 2026-11-29): Failed std file stays marked loaded; needs a repro Size S. Evidence: library.rs load state unchanged in kind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a long-lived session; the CLI loads once\n\nA broken library file gives its own errors to every request; a whole run prints them once. Both work-rounds of SW-9339 are gone.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "cd70fab714"
+      ]
     },
     {
       "id": 1932,
@@ -33245,7 +33247,7 @@
     {
       "id": 5333,
       "title": "Std: Map.isEmpty has no lemmas relating it to size or get; add a small set (isEmpty ↔ size = 0 ↔ ∀ k, get k = None)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -33253,10 +33255,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-5325 (30 Nov 2026), which stated emptiness as m.size = 0 for want of them.",
+      "body": "From SW-5325 (30 Nov 2026), which stated emptiness as m.size = 0 for want of them.\n\nMap.isEmptyEmpty, isEmptyIffSize, isEmptyIffNotMem, isEmptyIffGet, notEmptyOfMem, missingOfIsEmpty.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2027-01-01",
+      "commits": [
+        "e90c742892"
+      ]
     },
     {
       "id": 5334,
@@ -35152,7 +35156,7 @@
     {
       "id": 5432,
       "title": "web/serve.sh's python server fails under load ('The project didn't load' after the first run); use the browser tests' node server for task web:serve, and suggest a free port range for lane servers",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -35161,10 +35165,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5396 (1 Dec 2026).",
+      "body": "From SW-5396 (1 Dec 2026).\n\nweb/serve.sh serves with the browser tests' server, now web/static-server.mjs: 500 of 500 requests at 50 at once, where Python's refused 87 to 156. A taken port names a free one. task web:serve PORT=... was ignored, mended too. The browser tests themselves were not run with the moved server.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
-      "commits": []
+      "updated": "2027-01-01",
+      "commits": [
+        "d7699a0de9"
+      ]
     },
     {
       "id": 5433,
@@ -36244,7 +36250,7 @@
     {
       "id": 5489,
       "title": "Audit code that finds a type by name alone (as pretty.rs projection_field did, SW-5475): when a program type shares a name with a std type, eager loading picks the std one; list each lookup, switch to the term's own type where it matters, with a repro per fix",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -36253,10 +36259,12 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5475's report, 2 Dec 2026.",
+      "body": "From SW-5475's report, 2 Dec 2026.\n\nFive lookups by name changed to paths (two seen wrong: a program's Date printed as Std.Date's, a missing instance of Std.Path blamed on the program's own Path). crates/core: owner_name in pretty.rs, printing only. The others can't be reached by a program; listed in the lane's report.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
-      "commits": []
+      "updated": "2027-01-02",
+      "commits": [
+        "36a98e4f1e"
+      ]
     },
     {
       "id": 5490,
@@ -90664,7 +90672,7 @@
     {
       "id": 8686,
       "title": "A numeric goal under a ∀ (… .length > 0, with a record of seven lists) still ends in E-CASES-BUDGET: the hypotheses' lists are split before the goal's own test",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -90672,10 +90680,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.",
+      "body": "From SW-8601, probe kept as scratchpad keep-8601/ex1.sw.\n\nDone by SW-9357's near try (docs/proposals/cases-order.md).",
       "created": "2026-12-26",
-      "updated": "2026-12-26",
-      "commits": []
+      "updated": "2027-01-01",
+      "commits": [
+        "e1bf890842"
+      ]
     },
     {
       "id": 8687,
@@ -99677,7 +99687,7 @@
     {
       "id": 9175,
       "title": "stitchwort test FILE repeated a parse error after it was mended, until check --exact ran: seen once, not reduced",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -99687,7 +99697,7 @@
       "epic": "diagnostics",
       "body": "Seen by Overmind's lane on SW-9112, 29 Dec 2026. A saved result kept past its source: reproduce first.\n\nLane lane/SW-9175 (W/batch-73, Opus) with SW-8930, 7878, 8968, 9178, 7892, 8493, 7812, 9173, 9172, 9177; started 00:10 on 30 Dec 2026, expected 80 min.\n\nNot reproduced (30 Dec 2026): 2,144 random breaks and mends of a live project, also with two compilers on one cache and edits during runs, gave the same output as a fresh copy; cache entries never hold errors. Likely causes, unproven: the commit hook had set the unstaged mend aside; the command ran in another worktree; a file whose namespace line doesn't parse makes test FILE test the whole project. If it is seen again, save the output, pwd, git status and .stitchwort/cache before running check. Model result (the lane's eleven tickets): Opus, worked, 49 min (est. 80).",
       "created": "2026-12-29",
-      "updated": "2026-12-30",
+      "updated": "2027-01-02",
       "commits": []
     },
     {
@@ -102341,7 +102351,7 @@
     {
       "id": 9325,
       "title": "The counterexample search makes values and then tests the proof field: read the field for the values that fit it (third of the kind: SW-9027, SW-9293, SW-9324); Char literals aren't collected from the program",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -102497,7 +102507,7 @@
     {
       "id": 9334,
       "title": "Library laws: xs.all (!= c) gives c ∉ xs; a zero-padded number reads back; a set rebuilt from its toList is the same set; Set.containsFromListIff's doc says that it also serves foldLeft insert",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102551,7 +102561,7 @@
     {
       "id": 9337,
       "title": "Rename: an ability whose new name sorts elsewhere in a row is refused; { x } comes back from a rename and its reverse as { x = x }; an @[json] type is refused (could be a notice: its name stands in the published API document)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102559,10 +102569,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2631's lane, 1 Jan 2027. The @[json] refusal stays for now (orchestrator's call).",
+      "body": "From SW-2631's lane, 1 Jan 2027. The @[json] refusal stays for now (orchestrator's call).\n\nA rename that moves an ability in the rows is compared with it where it was, then checked again as it will be; a real change of a row in the same edit is still refused (test). { x } comes back.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "621b44ff3a"
+      ]
     },
     {
       "id": 9338,
@@ -102621,7 +102633,7 @@
     {
       "id": 9341,
       "title": "A wrong last step of a chain of proof steps is refused ever more slowly with each step before it: 7, 11, 17, 31 s, where the right one takes 1 s",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102639,7 +102651,7 @@
     {
       "id": 9342,
       "title": "rewrite List.appendNil at whole runs out of budget (E-REWRITE-BUDGET) though the rule with its list given works at once, and its two notes print the same expression",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102695,7 +102707,7 @@
     {
       "id": 9345,
       "title": "Library: Map.removeSmaller, Parse.Runs law for ensureAt, pieces of splitOn don't hold the separator, one argument order for Map.getInsertOther and Map.getRemoveOther",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102715,7 +102727,7 @@
     {
       "id": 9346,
       "title": "Guide: a relation defined by cases (type Reaches ...: (from to: Nat) -> Prop) and the way to the Parse.Runs laws are missing",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102733,7 +102745,7 @@
     {
       "id": 9347,
       "title": "A rename leaves stale a name written in a then that cases never tried: it is in no index (cases.rs, near line 2202)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102741,10 +102753,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-9335's lane, 1 Jan 2027: cases b then Shape.fact shape. Also left: a library rename that reorders a mutual group of one shape reports project hashes as changed and is refused.",
+      "body": "From SW-9335's lane, 1 Jan 2027: cases b then Shape.fact shape. Also left: a library rename that reorders a mutual group of one shape reports project hashes as changed and is refused.\n\nGeneral rule in one place (nav.rs note_untried_names): each written name that no variable binds and nothing noted is noted once the module is checked; an untried then is also checked aside for an editor. rename-library asks whether the names move a hash. Model result (four tickets): Opus, worked, 67 min (est. 75).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "07a5af0f90"
+      ]
     },
     {
       "id": 9348,
@@ -102768,7 +102782,7 @@
     {
       "id": 9349,
       "title": "With import Board (Board as Grid), Board.Board works in a def's type but is unknown in a test, and the note suggests Grid.Board; def Board.double could be accepted if imports were placed before qualified names are registered",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102776,15 +102790,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-9343's lane, 1 Jan 2027.",
+      "body": "From SW-9343's lane, 1 Jan 2027.\n\ndef Grid.triple made App.Board a namespace that hid the project's Board for the rest of the file. A name not in the module's own namespace is now looked up where it was before.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "69ef3bf307"
+      ]
     },
     {
       "id": 9350,
       "title": "closing.rs:723: a suggested argument that holds a text with a question mark is written as _ (read from the code, not reproduced)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102792,15 +102808,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-9348's lane, 1 Jan 2027.",
+      "body": "From SW-9348's lane, 1 Jan 2027.\n\nshown::is_writable reads the text as tokens and skips what literals hold; goals.rs had the same fault and uses it too.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "19da745713"
+      ]
     },
     {
       "id": 9351,
       "title": "Map.getInsert takes key, value, map and Set.containsInsert key, set, where getRemove and the ...Other laws take the collection first; a match | with its arms on the following lines is a parse error that could say to drop the bar",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102808,15 +102826,17 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-9345's lane, 1 Jan 2027.",
+      "body": "From SW-9345's lane, 1 Jan 2027.\n\nThe collection first in Map.getInsert, getOrInsertAll, insertInsert, removeInsert and Set.containsInsert. The parse error's text is a ticket of its own, SW-9367.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "f1548b0e0e"
+      ]
     },
     {
       "id": 9352,
       "title": "Trial 21: a shift rota worked out by search (who works when, within rules), with Stitchwort's abilities for the choices, written by a newcomer from the guide alone, its rules proved",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -102824,10 +102844,12 @@
         "impact:high"
       ],
       "epic": "docs-tutorials",
-      "body": "Another kind than trials 1 to 20: backtracking, a handler of one's own, a result that is checked by a proof.",
+      "body": "Another kind than trials 1 to 20: backtracking, a handler of one's own, a result that is checked by a proof.\n\n615 lines of program, five proofs (1,383 lines), in 53 min; no wrong answer, no crash. One description of the search gives the first rota, a count and the fairest. Findings are SW-9354 to SW-9361. Model result: Opus, worked, 53 min (est. 110).",
       "created": "2027-01-01",
       "updated": "2027-01-01",
-      "commits": []
+      "commits": [
+        "5c2e1f1d79"
+      ]
     },
     {
       "id": 9353,
@@ -102843,6 +102865,383 @@
       "body": "Left by SW-9341 (1 Jan 2027), docs/proposals/error-retry-cost.md section 32. Now: 6 steps 40 M steps, 5 s; without a rewrite in the last step 149 M, 17 s; 10 steps 210 M, 24 s.",
       "created": "2027-01-01",
       "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9354,
+      "title": "An error below rewrite h at fact, inside match h: f x with, is reported at the rewrite, which is right: rewrite found no f x (any type error below, not an unknown name)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 1: docs/reviews/SW-9352-probes/masked-small.sw, masked-error.sw; fine in masked-plain-at.sw, masked-in-goal.sw, masked-unknown-name.sw. Reproduced 1 Jan 2027.\n\nWhen a match or a rewrite failed, it was tried again with the goal computed further, and the second try's error was told. Now errors that the first try got past are left untold, and what it failed at further on is told (further.rs WayTried). 131 related examples compared: none worse. Untried: rewrite f.unfold at for a recursive f. Model result (five tickets): Opus, worked, one measured only (SW-9358), 67 min (est. 90).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "f6ce1b900e"
+      ]
+    },
+    {
+      "id": 9355,
+      "title": "byComputing on a handler's own law (options.flatMap resume) is refused with both sides printed the same, and the note names no way on: Effect.translateNoOp proves it",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 2: docs/reviews/SW-9352-probes/handler-law.sw, handler-law-once.sw, handler-law-twice.sw. Also the guide (chapter 8 or 10) and docs/syntax.md don't name it. Reproduced 1 Jan 2027.\n\nThe note names Effect.translateNoOp through a library-only mark, @[moved.pure] (provisional); guide chapter 10 and docs/syntax.md have the law. SW-9364 is byComputing doing it itself.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "8b090b99c2"
+      ]
+    },
+    {
+      "id": 9356,
+      "title": "match h: f x leaves f x in the goal and says nothing where f x computes to a pair; a proof broke so when a parser got an optional word",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 4: docs/reviews/SW-9352-probes/match-keeps-goal.sw, match-replaces-goal.sw, match-no-longer-replaces.patch. Kin: SW-8419, SW-8742, SW-8884 (W-MATCH-NOT-FOUND). First find out what the match should do; the warning is the least.\n\ndocs/syntax.md says such a match replaces nothing, and accepted proofs rely on it: so a warning beside an arm that is still ?, and a note of byComputing's error, both with the rewrite to write.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "f6ce1b900e"
+      ]
+    },
+    {
+      "id": 9357,
+      "title": "cases splits what has nothing to do with the goal: 18 to 73 s to refuse, and a right proof 22 s (225 M steps) that is quick with less in scope",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "proof-search",
+      "body": "Trial 21, finding 3: docs/reviews/SW-9352-probes/cases-wanders.sw, cases-right.sw, slow-right-cases.patch. Kin: SW-8818 (done), SW-8686 (open).\n\ncases first tries what is near the goal: what the goal waits for, then only facts that share a variable with it (crates/elab/src/cases/near.rs), 1 M steps at most; where that fails every old try is made in full. skilled: refused at 168 M, now proved in 0.45 M; linesGrow 225 to 10.8 M; noted 52.4 to 2.3 M. Cost: 8.6 % more steps over 113 examples that mostly strain cases; a failing cases up to 3 M more. Orchestrator's call: accepted. Result: Opus, worked, 79 min (est. 100).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "e1bf890842",
+        "1bdc60df9a"
+      ]
+    },
+    {
+      "id": 9358,
+      "title": "A wrong step in the middle of a proof takes 37 to 49 s to refuse, the right proof 4.5 s: measure again with SW-9341's mend",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 5: docs/reviews/SW-9352-probes/slow-wrong-step.patch on docs/reviews/SW-9352-rota.\n\nMeasured on lane/SW-9354, with SW-9341's mend: 46.7 s, 415 M steps (right: the namespace in 13.6 s). 18 passes, and about 8 checks of the innermost arm in each, one for each pattern let on a proof. Where to start: docs/proposals/error-retry-cost.md section 33. Back to the backlog.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "988387bb85"
+      ]
+    },
+    {
+      "id": 9359,
+      "title": "Small misleading messages of trial 21: one mistake in an ability makes every use an error; an arm taken by an inner match is called a qualified name; a proof field is called data; byComputing as a pattern quietly is a variable; no lambda suggested for a record proposition partly applied; importing an operation doesn't say where it is",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Trial 21, finding 6: docs/reviews/SW-9352-probes/ability-cascade.sw, dangling-arm.sw.txt, prop-elim.sw, pattern-by-computing.sw, partial-record-prop.sw.\n\nAll six: a failed ability's uses wait for its error; an arm read by the inner match; a proof field; W-PATTERN-PROOF-WORD for byComputing in a pattern; a lambda for a partly applied type; where an imported operation is.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "bcfe3f7be7"
+      ]
+    },
+    {
+      "id": 9360,
+      "title": "Library: when ++, filterMap and flatMap give an empty list; two different members of a list are in pairs one way round or the other",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Trial 21, finding 7.\n\nisEmpty of ++, filterMap, filter, flatMap and concatMap; List.memPairsEitherWay. Trial 21's project 79 lines shorter with them. 17 theorems audited; 24 hashes new, 99 moved (the argument order). Model result (three tickets): Sonnet, worked, 17 min (est. 30).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "d3068a711f"
+      ]
+    },
+    {
+      "id": 9361,
+      "title": "Library, a design: a ready-made ability for choosing among options, with the list of all its answers and its laws (188 lines in trial 21 that every such program would write again)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "docs/reviews/SW-9352-rota/src/Rota/Choose.sw and Answers.sw. A new public part of the library: a design first, and Matt's to choose.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9362,
+      "title": "Board.triple means namespace Board's own triple before def Grid.triple (import Board (Board as Grid)) and the new function after it, in one file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Left by SW-9349, 1 Jan 2027: the meaning of a name depends on the order of the file. Mending it changes what some file means.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9363,
+      "title": "Rename leaves two kinds of name: rename-library of an ability that sorts elsewhere is probably still refused (read from the code), and x.f on a variable in code that checking never reached (after a failed rewrite) stays stale",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Left by SW-9337 and SW-9347, 1 Jan 2027. rename-library itself was not run after SW-9347's second half.",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9364,
+      "title": "byComputing proves the law of one's own handler itself where the two sides differ only in how a program that performs nothing was moved: after a failure apply the theorem marked @[moved.pure] and try once more, as loop.moved does",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-9355, 1 Jan 2027. Accepts more, an ordinary proof term, no kernel change. The message names the rewrite until then.\n\nbyComputing proves it: after a failure, where the first difference is how a program that performs nothing was moved, it rewrites with the @[moved.pure] theorem and compares once more, 20 M steps at most (crates/elab/src/moved_pure.rs). A module with a handler clause now loads Effect/Laws.sw. The byComputing that ends a rewrite without then does it too. Model result (five tickets): Opus, worked, 70 min (est. 85).",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "commits": [
+        "50146cad8c"
+      ]
+    },
+    {
+      "id": 9365,
+      "title": "Design review: a wrong proof is checked in up to 24 passes, mended case by case in 33 sections of error-retry-cost.md; what design would bound the cost of refusing by a small multiple of the right proof",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "A reading lane (Fable, no builds), after SW-9341 and SW-9358. By D4265 the design is questioned at the third bug of a kind.\n\ndocs/proposals/refusal-cost-design.md. No design bounds refusing and accepts all of today; remembering failures ends at the number of passes (15 to 24) times the right proof, which six steps have reached. Recommended: keep each proved part of a proof as a lemma for the whole declaration, sound as any two proofs of one proposition are equal. Orchestrator's calls: that it may accept more is fine; its rule for new retries (section 6) goes into lanes' briefs; stage 0 (counting) goes ahead. Result: Fable, 19 min (est. 90).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "755b0477a8"
+      ]
+    },
+    {
+      "id": 9366,
+      "title": "rewrite repeatedly [List.isEmptyAppend] then (one, two, three) warns W-REWRITE-REPEATEDLY-UNSTATED, though showing a join of several parts empty so is natural",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-9360's lane, 1 Jan 2027, seen in a copy of docs/reviews/SW-9352-rota.\n\nThe warning is right; its note now writes out what is left, and names then cases for a tuple of hypotheses.",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "commits": [
+        "91873c2d25"
+      ]
+    },
+    {
+      "id": 9367,
+      "title": "A match | with its arms on the following lines is a parse error that could say to drop the bar",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "The other half of SW-9351, from SW-9345's lane.\n\nThe error says which bar to drop, for every form that takes arms.",
+      "created": "2027-01-01",
+      "updated": "2027-01-02",
+      "commits": [
+        "fe792fab65"
+      ]
+    },
+    {
+      "id": 9368,
+      "title": "Library: Set.isEmpty has no twins of Map's new laws (isEmptyEmpty, iff size, iff no member); pairsDiffer with distinctOfPairs (Distinct is no pair is equal) and pairsFilterMap, which trial 21 proved for itself",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-9360's lane, 1 Jan 2027.\n\nSet.isEmptyEmpty, isEmptyIffSize, isEmptyIffNotMem; List.neOfMemPairs, distinctOfPairs, memPairsFilterMap (an iff, where trial 21 had one direction). Trial 21's project about 60 lines shorter. Six theorems audited. Model result (two tickets): Sonnet, worked, 23 min (est. 45).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": [
+        "7f368b4638"
+      ]
+    },
+    {
+      "id": 9369,
+      "title": "Kept parts of proofs, stage 0: for a failing proof, count per pass the steps in parts that succeeded, in the one that failed and in the code that joins them (docs/proposals/refusal-cost-design.md 5.5)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Counting only, nothing changes for a user. Stop if joining code is over half the steps on most of the eight repros. With it: a line at the top of error-retry-cost.md that its sections 2 to 6 describe what was not built, and retries.rs's 'at most six' (it lists seven). Building stages 1 and 2 is Matt's to decide, with the counts.",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9370,
+      "title": "cases on a false goal goes on to 20 M steps though its first open case shows at 1.5 M: what later cases say decides which tries follow",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (1).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9371,
+      "title": "cases: the try 'last, with the hypotheses' equations' often repeats the first try almost step for step",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (2).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9372,
+      "title": "cases makes no near try in definitions and mutual groups, which can't be checked again without it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9357's lane, 1 Jan 2027; docs/proposals/cases-order.md, what is left (3).",
+      "created": "2027-01-01",
+      "updated": "2027-01-01",
+      "commits": []
+    },
+    {
+      "id": 9373,
+      "title": "REPL: after import Std (BiMap), a typed def a: BiMap Nat Text := ... says BiMap isn't in scope",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-9364's lane, 2 Jan 2027, with a healthy library too; not investigated.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9374,
+      "title": "cases on the law of a handler whose clause loops runs about 10 s to E-CASES-BUDGET and never suggests byComputing, which proves it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-9364's lane, 2 Jan 2027: examples/accept/law-of-a-clause-that-loops.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9375,
+      "title": "A guard in scan_tests.rs against finding a type or definition by .name() outside messages (fourth of the kind: SW-5475, SW-5489)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5489, 2 Jan 2027: what would catch the kind.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
       "commits": []
     }
   ]
