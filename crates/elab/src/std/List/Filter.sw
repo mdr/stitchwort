@@ -489,6 +489,26 @@ theorem List.mapAppend ∀ (xs ys: List a) (f: a → b):
     | [] => byComputing
     | [x, ..xs] => rewrite List.mapAppend xs ys f
 
+--| The converse of [`List.mapAppend`]: where a mapped list is two lists
+--| joined, the list itself splits at the same place into what gives each. For
+--| a list of tokens with their places, say, known by its values alone.
+theorem List.mapEqAppend ∀ (xs: List a) (f: a → b) (ys zs: List b)
+    (same: xs.map f = ys ++ zs):
+    ∃ (front back: List a) => xs = front ++ back ∧ front.map f = ys ∧ back.map f = zs :=
+  match ys with
+    | [] => ([], xs, byComputing, byComputing, same)
+    | [y, ..more] =>
+      match xs with
+        | [x, ..rest] =>
+          let first: f x = y := cases
+          let others: rest.map f = more ++ zs := cases
+          let (front, back, whole, frontIs, backIs) := List.mapEqAppend rest f more zs others
+          ([x, ..front], back, (rewrite whole), (rewrite first, frontIs), backIs)
+
+--| Where a mapped list is one element, so is the list itself: one that gives it.
+theorem List.mapEqSingle ∀ (xs: List a) (f: a → b) (y: b) (same: xs.map f = [y]): ∃ (x: a) => xs = [x] ∧ f x = y :=
+  match xs with | [x] => (x, byComputing, cases)
+
 theorem List.takeMap ∀ (xs: List a) (k: Nat) (f: a → b): List.take (List.map xs f) k = List.map (List.take xs k) f :=
   match xs, k with
     | xs, Zero => byComputing

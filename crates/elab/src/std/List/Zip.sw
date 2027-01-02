@@ -216,6 +216,12 @@ theorem List.getAppendRight ∀ (xs ys: List a) (k: Nat)
     | [], k => byComputing
     | [x, ..xs], Succ k => List.getAppendRight xs ys k h
 
+--| The element right after a list's own is at the list's length.
+theorem List.getAfterLength ∀ (before after: List a) (x: a): (before ++ [x, ..after]).get before.length = Some x :=
+  match before with
+    | [] => byComputing
+    | [_, ..rest] => List.getAfterLength rest after x
+
 --| `take n` keeps the elements before `n`, and nothing from `n` on.
 theorem List.getTake ∀ (xs: List a) (n k: Nat) (h: k < n): List.get (List.take xs n) k = List.get xs k :=
   match xs, n, k with

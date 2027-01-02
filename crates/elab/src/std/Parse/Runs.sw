@@ -3640,6 +3640,95 @@ theorem Parse.runsFromOptionalOf ∀ (state: Parse.State t) (p: () → {Parse t}
               byComputing)
             (Both mrest (Both mleft moff)))
 
+--| The values that the steps of a repetition gave, where each depends on how
+--| far into the input its step began: the first began at `offset`.
+def Parse.stepValuesAt (offset: Nat): (steps: List (List t, Nat → a)) → List a
+  | [] => []
+  | [(read, valueAt), ..steps] => [valueAt offset, ..Parse.stepValuesAt (offset + read.length) steps]
+
+--| [`Parse.ManyRuns`] for a `p` whose value depends on how far into the input
+--| it begins, as that of `Parse.located` does: a step has what it reads and,
+--| for each offset, the value it gives there.
+def Parse.ManyRunsAt (p: () → {Parse t} a): (steps: List (List t, Nat → a)) → (rest: List t) → Prop
+  | [], rest => Parse.Declines p rest
+  | [(read, valueAt), ..steps], rest =>
+    read ≠ []
+      ∧ (∀ (state: Parse.State t) => Parse.RunsFrom state p read
+        (Parse.joinReads steps ++ rest)
+        (valueAt state.at.offset))
+      ∧ Parse.ManyRunsAt p steps rest
+
+--| Such a repetition's input has at least an item per round (fuel for `many`).
+theorem Parse.manyStepsShortAt ∀ (p: () → {Parse t} a) (steps: List (List t, Nat → a)) (rest: List t)
+    (runs: Parse.ManyRunsAt p steps rest):
+    steps.length ≤ (Parse.joinReads steps).length :=
+  match steps with
+    | [] => byComputing
+    | [(read, valueAt), ..later] =>
+      let (some, _, others) := runs
+      match read with
+        | [] => cases
+        | [_, ..more] =>
+          arithmetic [Parse.manyStepsShortAt p later rest others, List.lengthAppend more (Parse.joinReads later)]
+
+--| [`Parse.runsManyFrom`] for a `p` whose value depends on where it begins.
+theorem Parse.runsManyFromAt ∀ (p: () → {Parse t} a) (steps: List (List t, Nat → a)) (rest: List t) (fuel: Nat)
+    (found: List a) (state: Parse.State t)
+    (enough: steps.length < fuel)
+    (runs: Parse.ManyRunsAt p steps rest):
+    Parse.RunsFrom state
+      (() => Parse.manyFrom fuel p found state.at)
+      (Parse.joinReads steps)
+      rest
+      (found.reverse ++ Parse.stepValuesAt state.at.offset steps) :=
+  match steps with
+    | [] => Parse.runsManyFrom p [] rest fuel found enough runs state
+    | [(read, valueAt), ..later] =>
+      match fuel with
+        | Succ less =>
+          let (some, reads, others) := runs
+          let value := valueAt state.at.offset
+          Parse.runsFromBindAt state
+            (() => Parse.optional p)
+            (Parse.manyRound less p found state.at)
+            read
+            (Parse.joinReads later) _
+            rest
+            (Some value) _
+            byComputing
+            (Parse.runsFromOptionalOf state p read _ value (reads state))
+            (middle restIs leftIs offsetIs =>
+              Parse.runsFromManyRound state.at less p found value middle
+                (Parse.joinReads later)
+                rest _
+                (match read with
+                  | [] => cases
+                  | [_, ..more] => rewrite offsetIs then arithmetic)
+                (rewrite <- offsetIs,
+                    <- List.appendAssoc found.reverse [value] (Parse.stepValuesAt middle.at.offset later),
+                    <- List.reverseCons value found then
+                  Parse.runsManyFromAt p later rest less [value, ..found] middle arithmetic others))
+
+--| [`Parse.runsMany`] for a `p` whose value depends on how far into the input
+--| it begins: `many p` reads the rounds' text and gives what each round gives
+--| at its place. About one state (`Parse.RunsFrom`), since the offsets count
+--| from where the parse is.
+theorem Parse.runsManyAt ∀ (p: () → {Parse t} a) (steps: List (List t, Nat → a)) (rest: List t) (state: Parse.State t)
+    (runs: Parse.ManyRunsAt p steps rest):
+    Parse.RunsFrom state (() => Parse.many p) (Parse.joinReads steps) rest (Parse.stepValuesAt state.at.offset steps) :=
+  starts honest =>
+    let short := Parse.manyStepsShortAt p steps rest runs
+    let lengths: state.at.rest.length = (Parse.joinReads steps).length + rest.length :=
+      rewrite starts then List.lengthAppend (Parse.joinReads steps) rest
+    Parse.runsFromMark state
+      (at => Parse.manyFrom (at.left + 1) p [] at)
+      (Parse.joinReads steps)
+      rest
+      (Parse.stepValuesAt state.at.offset steps)
+      (Parse.runsManyFromAt p steps rest (state.at.left + 1) [] state arithmetic runs)
+      starts
+      honest
+
 --| `manyFrom` gives the values found before it, then more.
 theorem Parse.manyFromKeeps ∀ (p: () → {Parse t} a) (fuel: Nat) (found: List a) (state: Parse.State t)
     (value: List a) (after: Parse.Mark t)
