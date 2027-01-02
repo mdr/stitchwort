@@ -380,16 +380,6 @@ expression: json
   },
   {
     "code": "GOAL",
-    "counterexample": {
-      "bindings": [
-        {
-          "name": "xs",
-          "value": "[]"
-        }
-      ],
-      "types": [],
-      "verdict": "false"
-    },
     "file": 0,
     "fixes": [],
     "goal": {
@@ -415,9 +405,7 @@ expression: json
       }
     ],
     "message": "in `existsBounded`",
-    "notes": [
-      "this statement is false; a counterexample:\n  xs = []\n`∃ (x ∈ xs) => x ≤ x` is false"
-    ],
+    "notes": [],
     "range": [
       20,
       63,
@@ -481,16 +469,6 @@ expression: json
   },
   {
     "code": "GOAL",
-    "counterexample": {
-      "bindings": [
-        {
-          "name": "xs",
-          "value": "[]"
-        }
-      ],
-      "types": [],
-      "verdict": "false"
-    },
     "file": 0,
     "fixes": [],
     "goal": {
@@ -516,9 +494,7 @@ expression: json
       }
     ],
     "message": "in `existsLong`",
-    "notes": [
-      "this statement is false; a counterexample:\n  xs = []\n`∃ (x ∈ xs) => x ≤ x` is false"
-    ],
+    "notes": [],
     "range": [
       22,
       69,

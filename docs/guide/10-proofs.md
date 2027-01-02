@@ -836,7 +836,7 @@ Alternatives nest, `| Inl (Inl same | Inr same) =>`, and with an or-pattern in e
 
 ## Decisions and facts
 
-`Bool` and statements are different things. `n == 0` is a `Bool`, a value computed at run time. `n = 0` is a statement, a type whose values are proofs. A statement that can be **decided** (equations on types with `==`, comparisons on numbers, `¬`, `∧`, `∨` and `↔` of decidable statements, and `∀ (x ∈ xs) => …` and `∃ (x ∈ xs) => …` of one over a list) can be used as a condition, and then the branches know which way it went:
+`Bool` and statements are different things. `n == 0` is a `Bool`, a value computed at run time. `n = 0` is a statement, a type whose values are proofs. A statement that can be **decided** (equations on types with `==`, comparisons on numbers, and `¬`, `∧`, `∨` and `↔` of decidable statements) can be used as a condition, and then the branches know which way it went:
 
 - `if n != 0 then a else b` makes the fact `n != 0` available in `a`, where an `auto` argument finds it: in `if n != 0 then Nat.modLt x n else …`, the lemma's `[auto ok: n ≠ 0]` is that fact ([chapter 2](02-values-and-definitions.md#dividing-by-zero)).
 - The right side of `a && b` knows `a`, and that of `a || b` knows `¬a`, for an `auto` argument and for a proof you write: `n <= 5 && small arithmetic` checks where `small` asks for `n ≤ 6`. The left side has to be a comparison or another statement, not a `Bool` such as `n == 5`, nor a membership such as `n ∈ xs`, which is a `Bool` here: name that in an `if` of its own, `if h: n ∈ xs then …`. When `arithmetic` or `byFacts` fails because of this, a note says what to write.

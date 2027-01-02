@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-AUTO-NONE] Error: no way to decide `∀ (f ∈ fs) => f = g`
-   ╭─[ reject/condition-for-every-element.sw:7:59 ]
+[E-AUTO-NONE] Error: no way to decide `∀ (x ∈ xs) => x ≤ 9`
+   ╭─[ reject/condition-for-every-element.sw:5:37 ]
    │
- 7 │ def same (fs: List (Nat → Nat)) (g: Nat → Nat): Nat := if ∀ (f ∈ fs) => f = g then 1 else 0
-   │                                                           ─────────┬─────────  
-   │                                                                    ╰─────────── this is a proposition, and nothing decides it
+ 5 │ def small (xs: List Nat): Nat := if ∀ (x ∈ xs) => x < 10 then 1 else 0
+   │                                     ──────────┬─────────  
+   │                                               ╰─────────── this is a proposition, and nothing decides it
    │ 
    │ Note 1: `if` takes a `Bool`, or a proposition with a decision procedure: an `instance` returning `Decidable …`
    │ 

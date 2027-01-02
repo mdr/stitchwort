@@ -1325,9 +1325,7 @@ fn congruence_lemmas_beside(
 /// core is always loaded, so its instances are exempt; one for core types
 /// and a core interface must be in the core. Decision procedures
 /// (`Decidable …`) are found by their proposition, not by an interface and
-/// a type, and are not checked, also where the proposition is a data type
-/// (`∃ (x ∈ xs) => …`): that each is loaded with what it decides is a test
-/// (`every_decision_procedure_is_loaded_with_the_propositions_it_decides`).
+/// a type, and are not checked.
 ///
 /// `scratch` has every library name in scope as pending.
 fn instances_beside(index: &LibraryIndex, scratch: &Elaborator) -> Result<(), String> {
@@ -1384,9 +1382,6 @@ fn instances_beside(index: &LibraryIndex, scratch: &Elaborator) -> Result<(), St
             let Some((i, fi)) = head_file(interface) else {
                 continue;
             };
-            if i == "Std.Decidable" {
-                continue;
-            }
             let types: Vec<(String, usize)> = args.into_iter().filter_map(&head_file).collect();
             if types.is_empty() || f == fi || types.iter().any(|(_, ft)| *ft == f) {
                 continue;

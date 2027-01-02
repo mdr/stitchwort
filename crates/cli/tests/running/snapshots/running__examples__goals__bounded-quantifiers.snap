@@ -87,10 +87,6 @@ try: write ∀ (x ∈ c)
     │                                                                ┬  
     │                                                                ╰── xs: List Nat
     │                                                                    ⊢ ∃ (x ∈ xs) => x ≤ x
-    │ 
-    │ Note: this statement is false; a counterexample:
-    │         xs = []
-    │       `∃ (x ∈ xs) => x ≤ x` is false
 ────╯
 [L-BOUNDED-FORALL] Hint: write `∃ (x: T) => x ∈ c ∧ P` as `∃ (x ∈ c) => P`
     ╭─[ goals/bounded-quantifiers.sw:23:38 ]
@@ -109,10 +105,6 @@ try: write ∀ (x ∈ c)
     │                                                                      ┬  
     │                                                                      ╰── xs: List Nat
     │                                                                          ⊢ ∃ (x ∈ xs) => x ≤ x
-    │ 
-    │ Note: this statement is false; a counterexample:
-    │         xs = []
-    │       `∃ (x ∈ xs) => x ≤ x` is false
 ────╯
 [GOAL] Goal: in `nested`
     ╭─[ goals/bounded-quantifiers.sw:26:89 ]

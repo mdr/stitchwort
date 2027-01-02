@@ -5202,29 +5202,9 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
             }));
         }
     }
-    let decision = named_decision(cx, cond.span(), &prop)?.term(cx)?;
+    let decision = crate::bind::decide(cx, &prop)?.term(cx)?;
     crate::Elaborator::settle_proposition(cx, &settled)?;
     Ok((prop, decision))
-}
-
-/// A decision of `prop`, the proposition of an `if h:`. Where nothing decides it
-/// while the type of a number in it isn't known (`∀ (n ∈ [1, 2]) => n < 3`, whose
-/// `<` has no order yet), it waits for that, as an `if` without a name does
-/// (SW-9452). Most are decided at once all the same, `1 < 2` through the order
-/// that is still to be found, and waiting would give those another term.
-#[inline(never)]
-fn named_decision(cx: &mut Ctx, span: Span, prop: &Term) -> Result<crate::bind::Decision> {
-    let before = crate::undo::Snapshot::take(cx);
-    let undecided = match crate::bind::decide(cx, prop) {
-        Err(e) if e.kind == stitchwort_syntax::Kind::NoInstance => e,
-        decided => return decided,
-    };
-    let depth = crate::check::Depth::Value;
-    if crate::check::decision_blocker(cx, prop, depth)?.is_none() {
-        return Err(undecided);
-    }
-    before.restore(cx);
-    crate::check::decision_or_wait(cx, span, prop, depth)
 }
 
 pub(super) fn check_if_in(
