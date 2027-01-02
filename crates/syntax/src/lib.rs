@@ -24,8 +24,8 @@ pub use article::{a_type, article};
 pub use diagnostic::{
     AlternativeError, BuildSite, COMPUTES_TO_LIMIT, CasesFailure, Counterexample, Detail,
     Diagnostic, DiagnosticData, DidNotApply, FalseOf, GoalData, Hypothesis, Kind, Label, Limit,
-    MissingCases, MissingWords, NestedArm, PerformedAt, RefusedAbility, Severity, SuggestedImport,
-    Unavoidable, computes_to_shown,
+    MissingCases, MissingWords, NestedArm, PerformedAt, RefusedAbility, RowClash, Severity,
+    SuggestedImport, Unavoidable, computes_to_shown,
 };
 pub use dictionary::dictionary_name;
 /// The token stream, for tools that edit source text at token spans.

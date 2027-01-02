@@ -2584,7 +2584,7 @@ fn ability_help(cx: &Ctx, head: &Term, mut e: Diagnostic) -> Diagnostic {
     let Some(refused) = e.refused_ability() else {
         return e;
     };
-    if !cx.has_help(*id) {
+    if refused.by_parameter || !cx.has_help(*id) {
         return e;
     }
     let advice = refused.advice.min(e.notes.len());

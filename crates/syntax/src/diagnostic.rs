@@ -323,6 +323,9 @@ pub struct Detail {
     /// ability performed: which it is, for the advice to a `main`, whose
     /// type can't have it (SW-8651).
     pub refused_ability: Option<RefusedAbility>,
+    /// What is wrong between an ability and a row, kept as long as the message
+    /// says just that, for the call around it to say it of its parameter.
+    pub row_clash: Option<RowClash>,
     /// For `E-ABILITY` at a call that performs what a lambda in it does: where
     /// in the lambda that is. The label is moved there once the declaration's
     /// errors are finished ([`Diagnostic::mark_performer`]), for the reasons
@@ -670,6 +673,18 @@ pub struct RefusedAbility {
     pub advice: usize,
     /// Whether that says to handle it: not where nothing says what is thrown.
     pub to_handle: bool,
+    /// Whether the message already says that a call's parameter refuses it, so
+    /// that no advice about the enclosing function's type belongs.
+    pub by_parameter: bool,
+}
+
+/// An ability, by its name as the message shows it ([`Detail::row_clash`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RowClash {
+    /// It is performed where the row hasn't it.
+    Lacks(String),
+    /// The row has it twice.
+    Twice(String),
 }
 
 /// [`Detail::performed_at`].
@@ -820,6 +835,11 @@ impl Diagnostic {
     /// [`Detail::refused_ability`].
     pub fn refused_ability(&self) -> Option<&RefusedAbility> {
         self.detail.as_ref()?.refused_ability.as_ref()
+    }
+
+    /// [`Detail::row_clash`].
+    pub fn row_clash(&self) -> Option<&RowClash> {
+        self.detail.as_ref()?.row_clash.as_ref()
     }
 
     /// [`Detail::unknown_name`].

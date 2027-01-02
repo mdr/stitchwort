@@ -7,7 +7,7 @@ expression: output
     │
  13 │   IO.print "delivering ${id}"
     │   ─────────────┬─────────────  
-    │                ╰─────────────── `IO` isn't in the abilities of the enclosing function or handler
+    │                ╰─────────────── `IO` isn't in the abilities of this lambda, which may perform only `{Throw r, Db db}`
     │ 
     │ Note: this is inside a lambda passed to a parameter that takes a function in `{Throw r, Db db}`: the lambda may perform those and no others, whatever the enclosing function may; perform `IO` before or after the call, or have the lambda return what to do
 ────╯
@@ -16,7 +16,7 @@ expression: output
     │
  22 │   IO.print "delivering ${id}"
     │   ─────────────┬─────────────  
-    │                ╰─────────────── `IO` isn't in the abilities of the enclosing function or handler
+    │                ╰─────────────── `IO` isn't in the abilities of this lambda, which may perform only `{Throw (r, Nat), Db (List db)}`
     │ 
     │ Note: this is inside a lambda passed to a parameter that takes a function in `{Throw (r, Nat), Db (List db)}`: the lambda may perform those and no others, whatever the enclosing function may; perform `IO` before or after the call, or have the lambda return what to do
 ────╯

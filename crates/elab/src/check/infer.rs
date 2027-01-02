@@ -280,9 +280,9 @@ pub fn infer(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     cx.g().machine.budget.nesting(PASS)?;
     let _memo = crate::performs_memo::scope(cx.e, expr);
     let span = expr.span();
-    with_span(cx, span, |cx| {
-        let found = infer_inner(cx, expr)?;
-        Ok(located(cx, expr, span, found))
+    with_span(cx, span, |cx| match infer_inner(cx, expr) {
+        Ok(found) => Ok(located(cx, expr, span, found)),
+        Err(e) => Err(effects::refused_lambda::inferred(cx, e, expr)?),
     })
 }
 
