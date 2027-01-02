@@ -831,12 +831,15 @@ fn opened(
         }
     };
     let keys = &[lhs_key];
-    use crate::unfold_path::{opened, opened_by_name, opened_nearest};
+    use crate::unfold_path;
     match mode {
-        Mode::Complete => opened(cx, written, keys, &relevant, &oracle, answers),
-        Mode::Rescue => opened_by_name(cx, written, &lhs, keys, &relevant, &oracle, answers),
+        Mode::Complete => unfold_path::opened(cx, written, keys, &relevant, &oracle, answers),
+        Mode::Rescue => {
+            unfold_path::opened_by_name(cx, written, &lhs, keys, &relevant, &oracle, answers)
+        }
         Mode::Unconfirmed | Mode::TooLarge => {
-            let found = opened_nearest(cx, written, keys, &relevant, &oracle, answers, true)?;
+            let found =
+                unfold_path::opened_nearest(cx, written, keys, &relevant, &oracle, answers, true)?;
             Ok(found.map(|(opened, _)| opened))
         }
     }
