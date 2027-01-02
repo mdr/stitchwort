@@ -147,3 +147,87 @@ before F1's factor. Both need a second look once F1 is fixed.
 - Erased arguments, proof marks, natives toggled between making and reading.
 - `unify/structure.rs`, `unify/rules.rs`, `ring.rs` and the hash snapshots.
 - The note's random comparison was not repeated; `Mul`'s pin taken on trust.
+
+## Second look (`0e3cd18798`, `50b7e7182b`)
+
+**Verdict: merge as it is.** F1 is fixed, F3 and F4 are answered, and the new
+"different" for two products by one number held against everything I aimed
+at it. One thing for a ticket, S1 below; it is no worse in what is accepted
+than before the whole change. Runs are of the worktree's release build
+(17:45, seven minutes before the commits' time; it behaves as the diff says)
+beside the compiler of `f2095fb70b`.
+
+### The slow shapes, again (confirmed)
+
+| shape | depth | first version | now |
+|---|---|---|---|
+| `case` on a written nest of `2 * …` | 12, 150 | over 40 s at 12 | 0 s, 0 s |
+| the same, by 3; by `2.pow 64` around `xs.length` | 16; 14, 100 | over 12 s | 0 s |
+| `rep n x = rep2 n x` (copies of a doubling definition) | 14, 2,000, 60,000 | over 30 s at 14 | 0 s, 0 s, 1 s |
+| a `case` on each side, by 3 | 14, 2,000, 60,000 | 8 s at 14 | 0 s, 0 s, 1 s |
+| a `decreasing` chain by 3 under `5 * …` | 12, 3,000, 100,000 | hung at 12 | 0 s, 1 s, 20 s (515 MB) |
+| nests with `two 0` at the bottom, and of `3 * (x + …)` | 3,000 to 5,000 | | 4 s for five of them |
+
+No crash at any depth, so the reading on the machine's own stack (F3) holds
+as far as 100,000. Every file of the first look gives the answers it gave.
+
+### The five places
+
+1. **`unfold_for`, `Then::Product`: held.** The head of `k * x` is the head of
+   `x` for `k > 0`, and `Walk` reads `x` as it reads a sum's second argument.
+   `case`, `≤`, `-`, `==` and a `NumCase` on products, bare, nested, with
+   `two 0` inside and shared between several readers in one list, answer as
+   before. Hashes of four declarations with a `case` or a native on `3 * n`
+   and `1 * n` are the same as before the whole change (`dev hashes`).
+2. **`same_multiplier`: held (runs, and argued).** Unfolded, the two sides are
+   `x + (k - 1) * x` and `y + (k - 1) * y`, stuck sums of the recursive `add`,
+   which rule C compares by their arguments, `x` with `y` first; reading them
+   by R3 and R4 moves the same `Succ`s out of both. So "different" here is the
+   answer the sums give, and it is also true of the numbers. With unknowns,
+   `k * ?a` with `k * y` gives `?a := y`, the only solution. Refused: 15 false
+   equations between products with one multiplier (opaque `sec` against
+   `sec2`, `f 1` against `f 2`, `a * b` against `b * a`, nests that differ at
+   the bottom or in an inner multiplier, under a lambda, with a solved
+   unknown, `1 * n = 1 * m`), and `()` for seven such equations that have
+   values or can't be told; two `V` values whose indices are different
+   products don't meet (`E-TYPE-MISMATCH`). Accepted: 13 true ones, a solved
+   `3 * _`, and `()` only for `3 * (xs.length + 1) = 3 * zero 0`, where the
+   sides are `3 + …` and 0. A "different" here reaches a left-out arm or `()`
+   only through a clash of `x` and `y` themselves, which is a real one.
+3. **`Stack::unread`: held (argued).** Entries are keyed by an address that
+   the entry keeps alive; a run of the machine solves nothing and changes no
+   mode; a walk suspended while another adds entries only learns what is
+   true. `keep_at_most` clears the whole set, so it loses time, never answers.
+4. **`1 * x` and the rules off: held (argued).** With `nat_add_rule` unbound
+   `stays_folded` is true for a variable only, as before the ticket, and
+   `times_stuck` leaves `1 * n` alone. A stuck `case` now holds the product
+   where it held the sum of one step; the answers and the hashes I compared
+   are the same.
+5. **`bind_add_rules_unpinned`: held.** It is behind `test-bypass`, like
+   `register_native_unpinned` beside it; the release binary has no symbol of
+   either.
+
+### S1. A small multiplier of `j + x` still unfolds, and in a nest takes memory (confirmed)
+
+`3 * (6 + p)` for a stuck `p` is `18 + (p + (p + p))`, not `18 + 3 * p`: only
+multipliers from 2^21 take `multiple_of_succ`. So `rep 14 (a * a + two 0) = 2
+* 3.pow 14 + rep 14 (a * a)`, which is true, is not decided: stopped at 8 s
+with 960 MB here (at depth 50, 2 GB in 19 s), against 8 s and 75 MB before
+the change, which didn't decide it either; depth 10 is accepted by both. The
+answers are the same, the memory is new. Taking that step for every `k`
+would give the form the rest of the change gives. A ticket, not a blocker.
+
+### docs/core.md
+
+The two changed paragraphs say what the code does. One place left: "Native
+implementations" still lists `k * x` among the folded calls that are
+"unfolded as a `case` on it would be"; true as worded, but it now means read.
+
+### Not done
+
+The six `folded_products::` core tests pass here (one build, release); I
+added none of my own, so the two evaluators and natives off rest on the
+author's `a_nest_of_products_is_the_same_in_every_mode`. Not looked at: the
+hash snapshots beyond the four declarations above, erased arguments and
+proof marks, a factor that is a folded call applied to more than its
+arguments (`unfold_folded_head`), and a second stack sample.
