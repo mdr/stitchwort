@@ -35,7 +35,7 @@ use crate::term::ProofMark;
 use std::rc::Rc;
 
 use num_bigint::BigUint;
-use num_traits::Zero;
+use num_traits::{One, Zero};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::budget;
@@ -445,6 +445,14 @@ pub fn register_native(g: &mut Kernel, id: DefId, native: Native) -> Result<()> 
     })
 }
 
+/// Binds `+`'s rules to `id`, a `Nat.add` of a core test's own with the
+/// library's two equations, as binding the library's does.
+#[cfg(feature = "test-bypass")]
+#[doc(hidden)]
+pub fn bind_add_rules_unpinned(g: &mut Kernel, id: DefId) {
+    g.env.builtins_mut().nat_add_rule = Some(id);
+}
+
 /// [`register_native`] without the pin: for core's own tests, which build
 /// a `Nat.add` of their own.
 #[cfg(feature = "test-bypass")]
@@ -608,28 +616,94 @@ pub fn from_view(k: BigUint, base: Option<Value>) -> Value {
     }
 }
 
-/// Whether `mul k x`, for a number `k > 0` and an `x` that is a variable
-/// (applied to anything), stays folded as the call while checking (SW-321).
-/// Its definition recurses on `k`, so unfolding it all gives
-/// `x + (x + … + 0)` with `k` additions, each stuck on `x`: millions of
-/// steps for `100000 * x`, deep enough to overflow the stack when dropped.
-/// Folded, it's what dictionaries are (`value::is_folded`):
-/// taking it apart or comparing it with anything but `mul k x'` unfolds one
-/// step, to `add x (mul (k - 1) x)`, which is stuck on `x` too, so it's
-/// never a number, a `Succ` or a constructor. What's equal doesn't change,
-/// only when it's computed. Not while a program runs, nor with natives off.
+/// Whether `id spine` is a call `mul k x` with a number `k > 0` that
+/// evaluation left folded ([`stays_folded`]; SW-321, SW-9455). Its definition
+/// recurses on `k`, so unfolding it all gives `x + (x + … + 0)` with `k`
+/// additions, each stuck on `x`: millions of steps for `100000 * x`, and no
+/// value at all for `2^64 * x`. Folded, it's what dictionaries are
+/// (`value::is_folded`), but for who takes it apart: its head is `x`'s, so a
+/// `case` or a native reads `x` by rule E ([`crate::nat_add::reread`]) and
+/// unfolds nothing. Unfolding one step, to `add x (mul (k - 1) x)`, would look
+/// at `x` several times, and if `x` is a product too, at each below it several
+/// times more. A comparison with anything but `mul k x'` does unfold one step.
+/// What's equal doesn't change, only when it's computed. Not while a program
+/// runs, nor with natives off.
+///
+/// `x` was stuck when the call was kept: a variable, or, while `+`'s rules are
+/// on, stuck as rule E reads it ([`Outcome::TimesStuck`]). In the elaborator an
+/// unknown in `x` may have been solved since. So this asks nothing of `x`, and
+/// who reads the call may find a number or a `Succ`.
 pub fn folds_mul(g: &Ev, id: DefId, spine: &[Elim]) -> bool {
     match spine {
-        [
-            Elim::App(Value::Nat(k), _),
-            Elim::App(Value::Neutral(Head::Var(..), _), _),
-        ] => {
+        [Elim::App(Value::Nat(k), _), Elim::App(..)] => {
             !k.is_zero()
                 && g.env.builtins().native(id) == Some(Native::Mul)
                 && !g.machine.erasure.program_running()
         }
         _ => false,
     }
+}
+
+/// Whether `value` is a folded product ([`folds_mul`]).
+pub(crate) fn is_folded_mul(g: &Ev, value: &Value) -> bool {
+    matches!(value, Value::Neutral(Head::Def(id), spine) if folds_mul(g, *id, spine))
+}
+
+/// `x` and `y`, if `a` and `b` are folded products by the same number, `mul k
+/// x` and `mul k y`: as `k > 0`, those are equal if and only if `x` and `y`
+/// are, so a comparison goes on with these. (Unfolded, they are the sums `add
+/// x _` and `add y _`, and it would compare `x` and `y` first there too. To
+/// compare them as arguments and then unfold compares different ones twice,
+/// and in a nest of products twice at each level.)
+pub fn same_multiplier<'v>(g: &Ev, a: &'v Value, b: &'v Value) -> Option<(&'v Value, &'v Value)> {
+    let (Value::Neutral(_, s1), Value::Neutral(_, s2)) = (a, b) else {
+        return None;
+    };
+    if !is_folded_mul(g, a) || !is_folded_mul(g, b) {
+        return None;
+    }
+    match (&s1[..], &s2[..]) {
+        (
+            [Elim::App(Value::Nat(j), _), Elim::App(x, _)],
+            [Elim::App(Value::Nat(k), _), Elim::App(y, _)],
+        ) if j == k => Some((x, y)),
+        _ => None,
+    }
+}
+
+/// `mul k (j + x)`, for a number `k > 0` and the `mul` named `id`, with `x`
+/// stuck or absent: `k·j + mul k x`, by the induction at
+/// [`multiple_of_succ`]. Only while `+`'s rules are on.
+pub(crate) fn multiple(
+    g: &Ev,
+    id: DefId,
+    k: &Rc<BigUint>,
+    j: BigUint,
+    x: Option<Value>,
+) -> budget::Result<Value> {
+    if k.is_one() {
+        return Ok(from_view(j, x));
+    }
+    g.machine
+        .budget
+        .number_words(|| number_words(Native::Mul, &[(**k).clone(), j.clone()]))?;
+    let rest = x.map(|x| times(id, k.clone(), x));
+    Ok(from_view(&**k * j, rest))
+}
+
+/// Whether evaluation leaves `mul k x` folded ([`folds_mul`]), for a number
+/// `k` and an `x` forced to `head`: `k > 0` and `x` is stuck, on whatever it
+/// may be (a variable, an unknown, a `case` in a call's tree). Of a variable
+/// nothing more can be read. For any other `x` rule E is to read it first
+/// ([`Outcome::TimesStuck`]), by `+`'s rules, so only while they are on.
+/// (`1 * x` is then `x`: [`times_stuck`].)
+fn stays_folded(g: &Ev, k: &BigUint, head: &Value) -> bool {
+    let Value::Neutral(head, _) = head else {
+        return false;
+    };
+    !k.is_zero()
+        && (matches!(head, Head::Var(..)) || g.env.builtins().nat_add_rule.is_some())
+        && !g.machine.erasure.program_running()
 }
 
 /// The least `k` for which `mul k (j + x)` is taken apart in one step
@@ -642,7 +716,7 @@ pub fn folds_mul(g: &Ev, id: DefId, spine: &[Elim]) -> bool {
 const UNFOLDED_MULTIPLES: u32 = 1 << 21;
 
 /// `mul k (j + x)`, for a number `k > 0`, a number `j > 0` and an `x` for
-/// which `mul k x` stays folded ([`folds_mul`]): `k·j + mul k x`, in one step
+/// which `mul k x` stays folded ([`stays_folded`]): `k·j + mul k x`, in one step
 /// (SW-9265). `None` for any other `n`.
 ///
 /// It's what the definition computes, with `+`'s R1 to R4
@@ -658,31 +732,36 @@ const UNFOLDED_MULTIPLES: u32 = 1 << 21;
 fn multiple_of_succ(
     g: &Ev,
     id: DefId,
-    k: &BigUint,
+    k: &Rc<BigUint>,
     n: &Value,
     force: Force,
 ) -> budget::Result<Option<Outcome>> {
     if g.env.builtins().nat_add_rule.is_none() {
         return Ok(None);
     }
-    let (j, base) = view_with(g, n, force)?;
+    let (j, base) = view_keeping(g, n, force)?;
     let Some(base) = base.filter(|_| !j.is_zero()) else {
         return Ok(None);
     };
-    let rest = vec![
-        Elim::App(nat_value(k.clone()), Icit::Explicit),
-        Elim::App(base, Icit::Explicit),
-    ];
-    if !folds_mul(g, id, &rest) {
+    if !stays_folded(g, k, &force(g, base.clone())?) {
         return Ok(None);
     }
     g.machine
         .budget
-        .number_words(|| number_words(Native::Mul, &[k.clone(), j.clone()]))?;
-    Ok(Some(Outcome::Done(from_view(
-        k * j,
-        Some(Value::Neutral(Head::Def(id), rest.into())),
-    ))))
+        .number_words(|| number_words(Native::Mul, &[(**k).clone(), j.clone()]))?;
+    Ok(Some(Outcome::TimesStuck {
+        k: &**k * j,
+        product: times(id, k.clone(), base),
+    }))
+}
+
+/// The call `mul k x`, for the `mul` named `id`.
+fn times(id: DefId, k: Rc<BigUint>, x: Value) -> Value {
+    let args = vec![
+        Elim::App(Value::Nat(k), Icit::Explicit),
+        Elim::App(x, Icit::Explicit),
+    ];
+    Value::Neutral(Head::Def(id), args.into())
 }
 
 /// Whether `value` is built from numbers: a number, `k + x`, `Zero` or `Succ`.
@@ -899,6 +978,35 @@ pub enum Outcome {
     /// by recursion), as reading `n` forces it, and `n` can be a chain of
     /// such sums, which the machine reads with its own stack, not Rust's.
     AddStuck { k: BigUint, m: Value, n: Value },
+    /// `k + product`, with `product` a call `mul k' x` to leave folded
+    /// ([`folds_mul`]) if `x` is stuck as rule E reads it. `x` was only forced,
+    /// so a folded call in it (`two 0`, `a + two 0`) may still give a number or
+    /// a `Succ`: the evaluator reads it ([`crate::nat_add::reread`], then
+    /// [`times_stuck`]), as the sum that the definition computes does, whose
+    /// `case`s look at each `x`.
+    TimesStuck { k: BigUint, product: Value },
+}
+
+/// The value of [`Outcome::TimesStuck`] `k`, `product`, where rule E reads
+/// `product` as `read` (`None`: as it stands).
+pub(crate) fn times_stuck(k: BigUint, product: Value, read: Option<Value>) -> Value {
+    let stuck = || match &product {
+        // `1 * x` is `x + 0`, which is `x` by R3.
+        Value::Neutral(_, args) => match &args[..] {
+            [Elim::App(Value::Nat(one), _), Elim::App(x, _)]
+                if one.is_one() && !matches!(x, Value::Neutral(Head::Var(..), _)) =>
+            {
+                x.clone()
+            }
+            _ => product.clone(),
+        },
+        _ => product.clone(),
+    };
+    match read.unwrap_or_else(stuck) {
+        Value::Nat(j) => nat_value(k + &*j),
+        Value::NatAdd(j, x) => from_view(k + &*j, Some((*x).clone())),
+        product => from_view(k, Some(product)),
+    }
 }
 
 /// The value of [`Outcome::AddStuck`] `k`, `m`, `n` for `add` `id`, forcing
@@ -982,8 +1090,19 @@ fn run_partial(
         // (the case tree then peels it one `Succ` a step).
         (Native::Mul, [m, n]) => {
             let starts_with_succ = match force(g, (*m).clone())? {
-                Value::Nat(k) if *k >= BigUint::from(UNFOLDED_MULTIPLES) => {
-                    return multiple_of_succ(g, id, &k, n, force);
+                Value::Nat(k) => {
+                    if *k >= BigUint::from(UNFOLDED_MULTIPLES)
+                        && let Some(sum) = multiple_of_succ(g, id, &k, n, force)?
+                    {
+                        return Ok(Some(sum));
+                    }
+                    // `n` stays as it was given, so a glued call in it is
+                    // read back as the call.
+                    let kept = stays_folded(g, &k, &force(g, (*n).clone())?);
+                    return Ok(kept.then(|| Outcome::TimesStuck {
+                        k: BigUint::zero(),
+                        product: times(id, k, (*n).clone()),
+                    }));
                 }
                 Value::NatAdd(..) => true,
                 Value::Ctor(d, 1, _) => Some(d) == g.env.builtins().nat,

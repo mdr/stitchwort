@@ -267,7 +267,7 @@ fn literal_times_unknown_stays_folded() {
 }
 
 /// SW-5634: `arithmetic` on `k * t` for a literal `k` and a `t` that isn't a
-/// variable, which computes to `k` copies of `t` added up. It recognises the
+/// variable, which stands for `k` copies of `t` added up. It recognises the
 /// copies by reading them back with their calls folded, and also when `t`
 /// is itself a sum (here `(m + 1) * (l + 1)` computes to
 /// `Succ (m + (m + 1) * l)`), so `t` is quoted once. It used to read each

@@ -227,9 +227,8 @@ fn nested_applications_under_the_playground_guard() {
     });
 }
 
-/// `2500 * (5 * (m * m))` computes to `5 * (m * m) + (5 * (m * m) + … + 0)`,
-/// 2500 levels of sum (`5 * (m * m)` stays folded, but `2500 * …` of a call
-/// doesn't). `arithmetic` reads the 1500 copies past `MUL_LEFT_LIMIT`
+/// `2500 * (5 * (m * m))` stands for `5 * (m * m) + (5 * (m * m) + … + 0)`,
+/// 2500 levels of sum. `arithmetic` reads the 1500 copies past `MUL_LEFT_LIMIT`
 /// (1000) as a 1500-deep `NAdd t (NAdd t …)` around `1000 * t` (SW-5680),
 /// which the kernel checks. The reading (`Quoter::quote`), the kernel's
 /// check of the constructors and the termination checker's walk each took
