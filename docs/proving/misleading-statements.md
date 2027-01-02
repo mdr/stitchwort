@@ -106,7 +106,7 @@ At the least, pin the function down with an example:
 def smallOnes (xs: List Nat): List Nat := xs.filter (x => x < 10)
 
 theorem smallOnesSmall ∀ (xs: List Nat) (x: Nat) (kept: x ∈ smallOnes xs): x < 10 :=
-  (List.memFilter xs (y => y < 10) kept).right.read
+  (List.memFilterElim xs (y => y < 10) kept).right.read
 
 theorem smallOnesExample: smallOnes [3, 12, 7] = [3, 7] := byComputing
 ```

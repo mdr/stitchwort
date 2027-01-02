@@ -21,7 +21,8 @@ theorem List.notNilIffExists ∀ (xs: List a): (xs ≠ []) ↔ (∃ (x: a) => x 
   backward = found => Exists.elim found (x member => List.notNilOfMem xs x member)
 }
 
---| An element of two lists joined is in one of them.
+--| An element of two lists joined is in one of them: the forward half of
+--| [`List.memAppend`].
 theorem List.memAppendElim ∀ (x: a) (xs ys: List a) (h1: x ∈ List.append xs ys): (x ∈ xs) ∨ (x ∈ ys) :=
   match xs, h1 with
     | [], h => Inr h
@@ -33,6 +34,15 @@ theorem List.memAppendElim ∀ (x: a) (xs ys: List a) (h1: x ∈ List.append xs 
 
 -- And back, `List.memAppendLeft` and `List.memAppendRight`, are in the core
 -- (core/Finite.sw): derived `Finite` instances use them.
+
+--| What is in two lists joined is what is in either: [`List.memAppendElim`]
+--| one way, [`List.memAppendLeft`] and [`List.memAppendRight`] the other.
+theorem List.memAppend ∀ [x: a] [xs ys: List a]: (x ∈ xs ++ ys) ↔ (x ∈ xs ∨ x ∈ ys) := {
+  forward = List.memAppendElim x xs ys,
+  backward = match
+    | Inl first => List.memAppendLeft x xs ys first
+    | Inr second => List.memAppendRight x xs ys second
+}
 
 theorem List.memAppendExample: 3 ∈ List.append [1, 2] [3] := List.memAppendRight 3 [1, 2] [3] (Inl byComputing)
 
@@ -131,6 +141,13 @@ theorem List.memMapElim ∀ (f: a → b) (y: b) (xs: List a)
     Exists a (x => (x ∈ xs) ∧ (f x = y)) :=
   List.anyMember (x => f x = y) xs (List.memMapAny xs f y member)
 
+--| What is in `xs.map f` is `f x` for some `x` of the list, and back:
+--| [`List.memMapIntro`] and [`List.memMapElim`] as one statement.
+theorem List.memMap ∀ [f: a → b] [y: b] [xs: List a]: (y ∈ xs.map f) ↔ (∃ (x ∈ xs) => f x = y) := {
+  forward = List.memMapElim f y xs,
+  backward = found => Exists.elim found (x both => rewrite <- both.right then List.memMapIntro xs x both.left f)
+}
+
 --| A member of a list in which the elements passing a test were
 --| changed came from an element of the list: one that passed, changed,
 --| or one that didn't, as it was.
@@ -179,6 +196,11 @@ theorem List.memFilterIntro ∀ (xs: List a) (p: a → Bool) [v: a] (h1: v ∈ x
       match e: p x with
         | True => Inr (List.memFilterIntro xs p m h)
         | False => List.memFilterIntro xs p m h
+
+--| What `(.filter p)` keeps is what was in the list and passes `p`:
+--| [`List.memFilterIntro`] and [`List.memFilterElim`] as one statement.
+theorem List.memFilter ∀ [xs: List a] [p: a → Bool] [x: a]: (x ∈ xs.filter p) ↔ (x ∈ xs ∧ p x = True) :=
+  { forward = List.memFilterElim xs p, backward = both => List.memFilterIntro xs p both.left both.right }
 
 --| A `filter` that keeps nothing of the list is empty.
 theorem List.filterNone ∀ (p: a → Bool) (xs: List a) (h: ∀ (x ∈ xs) => p x = False): List.filter xs p = [] :=

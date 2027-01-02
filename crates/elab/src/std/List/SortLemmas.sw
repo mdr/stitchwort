@@ -730,7 +730,7 @@ theorem List.mergeRunsMem ∀ (le: a → a → Bool) (x: a) (acc: List a) (c: Li
 --| `DecEq` is needed, unlike going through [`List.sortWithPerm`] and
 --| [`List.memPerm`]. So what is true of every row of a filtered list is true
 --| of every row once it is sorted:
---| `(List.memFilter xs p ((List.memSortWith x (xs.filter p) le).forward found)).right`.
+--| `(List.memFilterElim xs p ((List.memSortWith x (xs.filter p) le).forward found)).right`.
 theorem List.memSortWith ∀ (x: a) (xs: List a) (le: a → a → Bool): x ∈ List.sortWith xs le ↔ x ∈ xs := {
   forward = m =>
     List.allMem

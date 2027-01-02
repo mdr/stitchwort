@@ -621,6 +621,15 @@ theorem NonEmptyList.memFilterIntro ∀ (xs: NonEmptyList a) (p: a → Bool) (x:
         | Inl same => Void.impossible (Bool.falseNotTrue (Eq.trans first.flipped (rewrite same then holds)))
         | Inr inTail => List.memFilterIntro xs.tail p inTail holds
 
+--| What a filtered list holds is the members that pass the test:
+--| [`NonEmptyList.memFilterIntro`] and [`NonEmptyList.memFilterElim`] as one
+--| statement.
+theorem NonEmptyList.memFilter ∀ [xs: NonEmptyList a] [p: a → Bool] [x: a]: (x ∈ xs.filter p) ↔ (x ∈ xs ∧ p x = True) :=
+  {
+    forward = NonEmptyList.memFilterElim xs p x,
+    backward = both => NonEmptyList.memFilterIntro xs p x both.left both.right
+  }
+
 --| A member of a mapped list is the image of a member.
 theorem NonEmptyList.memMapElim ∀ (xs: NonEmptyList a) (f: a → b) (y: b) (m: y ∈ xs.map f): ∃ (x ∈ xs) => f x = y :=
   match m with

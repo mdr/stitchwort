@@ -1324,7 +1324,7 @@ theorem cancelLeavesTheRest ∀ (time: Instant) (office: Office) (way: Sql.Way) 
       rewrite (removing id).savedIs office after saved then
         (booking other =>
           {
-            forward = there => (List.memFilter _ _ there).left,
+            forward = there => (List.memFilterElim _ _ there).left,
             backward = there =>
               List.memFilterIntro _ _ there (rewrite Sql.isHoldsNat .id id booking then DecEq.trueOfNe other)
           })

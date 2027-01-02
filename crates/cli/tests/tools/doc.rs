@@ -296,13 +296,13 @@ fn the_most_used_theorems_come_first() {
         (
             "List.map",
             &[
-                "List.memMap",
+                "List.memMapIntro",
                 "List.lengthMap",
                 "List.mapMap",
                 "List.mapAppend",
             ][..],
         ),
-        ("List.filter", &["List.memFilter", "List.filterAppend"]),
+        ("List.filter", &["List.memFilterElim", "List.filterAppend"]),
         ("List.length", &["List.lengthAppend", "List.lengthMap"]),
         // `+` is it, so statements written with `+` count.
         ("Nat.add", &["Nat.addZero", "Nat.addComm", "Nat.addAssoc"]),

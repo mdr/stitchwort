@@ -139,7 +139,7 @@ explicit when callers have to supply it:
 - it is not fixed by a later explicit argument or by the expected type
   (`List.distinctRange a b`, whose statement only mentions them);
 - it is a function or predicate the hypothesis's type can't recover, such as
-  the `p` of `List.memFilter xs p x` (higher-order unification guesses wrong
+  the `p` of `List.memFilterElim xs p x` (higher-order unification guesses wrong
   and the error shows up far from the call);
 - the lemma is passed as a function value (`List.all2Weaken rowWritten`),
   since implicit parameters are filled in where the name is used and the
