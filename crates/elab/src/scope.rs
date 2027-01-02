@@ -6003,6 +6003,9 @@ const MEANING_TABLE: &[(&str, &[&str], &[&str])] = &[
     ("Char", &["ord", "code", "toInt", "toCode"], &["toNat"]),
     ("Char", &["chr", "ofNat"], &["fromNat"]),
     ("List", &["size", "len", "count"], &["length"]),
+    ("List", &["at", "nth", "elementAt"], &["get"]),
+    ("Array", &["at", "nth", "elementAt"], &["get"]),
+    ("Eq", &["symm", "sym", "symmetry"], &["flipped"]),
     (
         "List",
         &["includes", "has", "member", "isMember"],

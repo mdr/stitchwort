@@ -14,6 +14,7 @@ mod fmt_hashes;
 mod hash_stability;
 mod huge_call;
 mod import_cost;
+mod long_proof_cost;
 mod match_split_cost;
 mod near_goal_cost;
 mod nested_catches_cost;

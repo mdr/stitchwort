@@ -12,7 +12,8 @@ theorem List.notNilOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): xs ≠ [] :
   | [y, ..rest], _ => List.consNotNil y rest
 
 --| A list is not `[]` just when it has a member: [`List.notNilOfMem`] and,
---| the other way, taking the head, as one statement, to rewrite with.
+--| the other way, taking the head, as one statement: `.forward` gives a
+--| member, and `.backward` takes one.
 theorem List.notNilIffExists ∀ (xs: List a): (xs ≠ []) ↔ (∃ (x: a) => x ∈ xs) := {
   forward = some =>
     match xs with
@@ -130,8 +131,8 @@ theorem List.anyOfExists ∀ (p: a → Prop) (xs: List a) (found: Exists a (x =>
   Exists.elim found (x both => List.anyIntro p x xs both.left both.right)
 
 --| Some element of the list satisfies `p` just when there is a member of the
---| list that does: [`List.anyMember`] and [`List.anyOfExists`] as one
---| statement, to rewrite with.
+--| list that does: [`List.anyMember`] (`.forward`) and [`List.anyOfExists`]
+--| (`.backward`) as one statement.
 theorem List.anyIffExists ∀ (p: a → Prop) (xs: List a): (List.Any p xs) ↔ (∃ (x ∈ xs) => p x) :=
   { forward = List.anyMember p xs, backward = List.anyOfExists p xs }
 
@@ -282,8 +283,9 @@ theorem List.memFlatMapElim ∀ (f: a → List b) (y: b) (xs: List a)
         | Inr m => Inr (List.memFlatMapElim f y zs m)
 
 --| What is in a `flatMap` is in `f x` for some `x` of the list, and back:
---| [`List.memFlatMapIntro`] and [`List.memFlatMapElim`] as one statement, to
---| rewrite with.
+--| [`List.memFlatMapElim`] and [`List.memFlatMapIntro`] as one statement. For
+--| `found: y ∈ xs.flatMap f`, `List.memFlatMap.forward found` gives the `x`, and
+--| `.backward` takes it.
 theorem List.memFlatMap ∀ [f: a → List b] [y: b] [xs: List a]: (y ∈ xs.flatMap f) ↔ (∃ (x ∈ xs) => y ∈ f x) := {
   forward = h => List.anyMember (x => y ∈ f x) xs (List.memFlatMapElim f y xs h),
   backward = found => Exists.elim found (x both => List.memFlatMapIntro f x y xs both.left both.right)

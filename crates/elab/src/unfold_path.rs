@@ -429,7 +429,16 @@ pub(crate) fn opened<'e>(
     oracle: &Oracle<'_, 'e>,
     answers: &Answers,
 ) -> Result<Option<Term>> {
-    Ok(opened_within(cx, target, keys, relevant, oracle, answers, usize::MAX)?.0)
+    Ok(opened_within(
+        cx,
+        target,
+        keys,
+        relevant,
+        oracle,
+        (answers, &[]),
+        usize::MAX,
+    )?
+    .0)
 }
 
 /// [`opened`], and whether it stopped at [`MAX_TRIES`] calls, so that there may
@@ -442,7 +451,15 @@ pub(crate) fn opened_or_stopped<'e>(
     oracle: &Oracle<'_, 'e>,
 ) -> Result<(Option<Term>, bool)> {
     let answers = Answers::default();
-    opened_within(cx, target, keys, relevant, oracle, &answers, usize::MAX)
+    opened_within(
+        cx,
+        target,
+        keys,
+        relevant,
+        oracle,
+        (&answers, &[]),
+        usize::MAX,
+    )
 }
 
 /// [`opened`] with calls opened at most one inside another, then two, up to
@@ -461,14 +478,22 @@ pub(crate) fn opened_nearest<'e>(
     checked: bool,
 ) -> Result<Option<(Term, bool)>> {
     if checked {
-        let (found, ran_out) =
-            opened_within(cx, target, keys, relevant, oracle, answers, usize::MAX)?;
+        let (found, ran_out) = opened_within(
+            cx,
+            target,
+            keys,
+            relevant,
+            oracle,
+            (answers, &[]),
+            usize::MAX,
+        )?;
         if found.is_some() || !ran_out {
             return Ok(found.map(|t| (t, false)));
         }
     }
     for deepest in (1..=NEAREST).chain([usize::MAX]) {
-        let (found, ran_out) = opened_within(cx, target, keys, relevant, oracle, answers, deepest)?;
+        let (found, ran_out) =
+            opened_within(cx, target, keys, relevant, oracle, (answers, &[]), deepest)?;
         // Deeper would run out too, before it came to more.
         if found.is_some() || ran_out {
             return Ok(found.map(|t| (t, true)));
@@ -477,15 +502,46 @@ pub(crate) fn opened_nearest<'e>(
     Ok(None)
 }
 
-/// [`opened`] with calls opened at most `deepest` inside one another, and
-/// whether the tries ran out.
+/// [`opened`] for `sought`, a call, with as few calls opened one inside another
+/// as will do, up to [`NEAREST`], and the calls that `sought` is given left as
+/// they are wherever they are met: an argument that computes part of the way
+/// opens into many calls more, each with the argument's own in it, and can take
+/// all the tries before the call around it is come to (SW-9414).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn opened_by_name<'e>(
+    cx: &mut Ctx<'e>,
+    target: &Term,
+    sought: &Term,
+    keys: &[Key],
+    relevant: &[usize],
+    oracle: &Oracle<'_, 'e>,
+    answers: &Answers,
+) -> Result<Option<Term>> {
+    let given: Vec<Term> = (sought.subterms().skip(1))
+        .filter(|(t, under)| *under == 0 && matches!(t, Term::App(..)))
+        .filter(|(t, _)| matches!(t.spine().0, Term::Def(_)))
+        .map(|(t, _)| t.clone())
+        .take(MAX_TRIES)
+        .collect();
+    for deepest in 1..=NEAREST {
+        let kept = (answers, &given[..]);
+        let (found, ran_out) = opened_within(cx, target, keys, relevant, oracle, kept, deepest)?;
+        if found.is_some() || ran_out {
+            return Ok(found);
+        }
+    }
+    Ok(None)
+}
+
+/// [`opened`] with calls opened at most `deepest` inside one another and the
+/// calls `given` not at all, and whether the tries ran out.
 fn opened_within<'e>(
     cx: &mut Ctx<'e>,
     target: &Term,
     keys: &[Key],
     relevant: &[usize],
     oracle: &Oracle<'_, 'e>,
-    answers: &Answers,
+    (answers, given): (&Answers, &[Term]),
     deepest: usize,
 ) -> Result<(Option<Term>, bool)> {
     let level = cx.level();
@@ -514,6 +570,7 @@ fn opened_within<'e>(
         relevant: is_relevant,
         oracle,
         answers,
+        given,
         level,
         deepest,
         opening: RefCell::new(Vec::new()),
@@ -554,6 +611,8 @@ struct Walk<'c, 'e, 'k, 'o> {
     relevant: Vec<bool>,
     oracle: &'o Oracle<'o, 'e>,
     answers: &'o Answers,
+    /// Calls kept as they are, with what is in them.
+    given: &'o [Term],
     level: usize,
     /// How many calls may be open one inside another.
     deepest: usize,
@@ -609,6 +668,9 @@ impl Walk<'_, '_, '_, '_> {
             if let (Term::Def(id), _) = t.spine()
                 && matches!(t.strip_loc(), Term::App(..))
             {
+                if (self.given.iter()).any(|given| same_shifted(given, t, under, 0)) {
+                    return Ok(Some(t.clone()));
+                }
                 return self.call(*id, t, under).map(Some);
             }
             Ok(None)

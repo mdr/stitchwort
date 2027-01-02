@@ -241,6 +241,28 @@ fn an_arm_meant_for_the_match_around_gets_a_note() {
     assert!(notes("(match b with | A => 0 | B, _ => 1)").is_empty());
 }
 
+/// The next case of a `match induct`, read as an arm of a `match` in the case
+/// before it (SW-9416).
+#[test]
+fn a_case_of_match_induct_read_as_an_arm_of_the_match_before_it_is_told() {
+    let failing = |next: &str| {
+        let text = format!(
+            "def f (a: T): Nat := match induct (g a) with | eq1 => match a with | A => 0 | B => 1 \
+             | {next} => 2\n"
+        );
+        let e = rhs_of(&text).unwrap_err().into_data();
+        (e.message, e.notes)
+    };
+    for next in ["eq2 x rest ih", "eq2 _"] {
+        let (told, notes) = failing(next);
+        assert_eq!(
+            told,
+            "this arm, for the case `eq2`, belongs to the inner `match`, which can't have it"
+        );
+        assert_eq!(notes, [crate::NESTED_MATCH_NOTE]);
+    }
+}
+
 /// An arm of a `match` in a handler's clause that can only be the next clause
 /// is told as one, in place of an error about its pattern (SW-9359).
 #[test]

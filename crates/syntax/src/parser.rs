@@ -141,6 +141,8 @@ enum Arms {
     /// A `handle`'s or a `match reify`'s: `return x`, or an operation with its
     /// argument and the rest.
     Operations,
+    /// A `match induct`'s: a case of the function, with its names.
+    Cases,
 }
 
 /// What a lowering in the parser gave ([`Parser::lowered`]).

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/hole-taken-from-facts.sw:20:3 ]
+    │
+ 20 │   betterOf (s => s.kept = 0) _ _ one two
+    │   ───────────────────┬──────────────────  
+    │                      ╰──────────────────── expected `((a.skip x).better (b.skip y)).kept = 0`, but this has type `(a.better b).kept = 0`
+    │ 
+    │ Note: the `_`s here are taken from the types of the arguments after them, before what is expected is looked at. Write them out to have what is expected: `first := a.skip x`, `second := b.skip y`
+────╯
