@@ -1,0 +1,10 @@
+main.c 10
+util.c 10
+util.h 25
+main.o 20
+util.o 30
+app 40
+naïve.md 5
+図.dot 7
+図.svg 8
+docs 9
