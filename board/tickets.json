@@ -1,5 +1,5 @@
 {
-  "next": 9425,
+  "next": 9427,
   "tickets": [
     {
       "id": 47,
@@ -103838,7 +103838,7 @@
     {
       "id": 9408,
       "title": "byComputing on two different maps with long proofs shows both values but doesn't say that the statement is false, as it does for small ones",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -103849,7 +103849,9 @@
       "body": "Left by SW-9396, 2 Jan 2027.\n\nNot mended, 2 Jan 2027: the counterexample search starts from the stored type, which has no calls left, and gives up at 100,000 nodes. Keeping calls for the whole search gives the note, but made sql-wrong-column-every-row.sw 0.9 s to 11 s and a message worse. Next: compute a closed equation's two sides first, then test their size. Patch and example in scratchpad keep-9408.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "b4a11a1e5c"
+      ]
     },
     {
       "id": 9409,
@@ -104033,7 +104035,7 @@
     {
       "id": 9419,
       "title": "Trial 23's wrong step still takes over a minute to refuse (564 M steps, 835 M before): in the first pass below a let of a lemma no failure is remembered, as its context has an unknown that can't be compared",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104041,15 +104043,18 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9405, 2 Jan 2027; docs/proposals/error-retry-cost.md section 35. STITCHWORT_RETRY_METRICS=trace says it 144 times on below_lets.sw with decreasing. First let the trace say which part of a context can't be compared. Keeping failures between passes: not built (SW-9353).",
+      "body": "Left by SW-9405, 2 Jan 2027; docs/proposals/error-retry-cost.md section 35. STITCHWORT_RETRY_METRICS=trace says it 144 times on below_lets.sw with decreasing. First let the trace say which part of a context can't be compared. Keeping failures between passes: not built (SW-9353).\n\nTrial 23's wrong step is refused in 16 s, 59 s before (162 M steps, 564 M before). Two causes: a match still to be lifted in the context, and notes about a lambda's row, each kept failures from being reused. Section 36 of docs/proposals/error-retry-cost.md has what is left: 18 whole passes over the body, 111 M of the 162 M steps in passes that end with the same error. Model result: Opus, worked, 106 min for four tickets (est. 90).",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "ac3aa3f0a6",
+        "edc11015d6"
+      ]
     },
     {
       "id": 9420,
       "title": "With decreasing, the mistake in below_lets.sw is told as a bare type mismatch two lines too early",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104057,15 +104062,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Left by SW-9405, 2 Jan 2027: crates/driver/tests/library/failed_arm_cost/below_lets.sw.",
+      "body": "Left by SW-9405, 2 Jan 2027: crates/driver/tests/library/failed_arm_cost/below_lets.sw.\n\nThe better error survived; decreasing groups and partial definitions reported the raw one and dropped the mistakes in other arms. All kinds of definition now report through report_failed_body, which is what prevents the kind.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "d323fd0fdc"
+      ]
     },
     {
       "id": 9421,
       "title": "cases on a map with exactly 8 inserts on one key still runs out of steps (6, 7 and 9 to 12 pass): just under the limit it is written out whole each time",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -104073,10 +104080,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Left by SW-9407, 2 Jan 2027; 7 inserts take 737 MB and 5 s. Not traced. A test over sizes 1 to 12 would catch the kind.",
+      "body": "Left by SW-9407, 2 Jan 2027; 7 inserts take 737 MB and 5 s. Not traced. A test over sizes 1 to 12 would catch the kind.\n\n9 to 12 inserts take a third to a half fewer steps; exactly 8 still runs out (SW-9425). Orchestrator's call: the limit for 'too large to write out whole' is not lowered to 250,000 nodes, as it could refuse an accepted program.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
-      "commits": []
+      "commits": [
+        "e8bd081258"
+      ]
     },
     {
       "id": 9422,
@@ -104122,6 +104131,38 @@
       ],
       "epic": "docs-tutorials",
       "body": "A newcomer's trial over dates, intervals and lazy sequences, which earlier trials hardly used. Report: docs/reviews/SW-9424-trial-25-agenda.md.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9425,
+      "title": "cases on a map made by exactly 8 inserts runs out of steps, and with 7 takes 738 MB: read sides with long proofs as written, as rewrite does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Left by SW-9421, 2 Jan 2027. Lowering the size limit mends 8 (64 M steps, 1 GB) but could refuse accepted programs; not that way.",
+      "created": "2027-01-02",
+      "updated": "2027-01-02",
+      "commits": []
+    },
+    {
+      "id": 9426,
+      "title": "A wrong step is checked in 18 whole passes: skip settle_body and checked_further where they have nothing to do (111 of 162 M steps in trial 23)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "docs/proposals/error-retry-cost.md, section 36. First find out whether the bodies these passes rescue can be told apart. Also: in the rota's checkExact 705 failures aren't kept because they left a note.",
       "created": "2027-01-02",
       "updated": "2027-01-02",
       "commits": []
