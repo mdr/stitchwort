@@ -17,7 +17,7 @@ expression: output
    │ 
    │ Note 2: goal: True = False
    │ 
-   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
    │ 
    │ Note 4: 1 other case was closed (1 by computation)
 ───╯
@@ -55,9 +55,7 @@ expression: output
     │ 
     │ Note 3: (see the note above: "the goal isn't stuck…")
     │ 
-    │ Note 4: 1 other case couldn't be closed either
-    │ 
-    │ Note 5: 1 other case was closed (1 by computation)
+    │ Note 4: 1 other case was closed (1 by computation)
 ────╯
 [E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
     ╭─[ reject/decision-test-display.sw:12:78 ]
@@ -93,5 +91,5 @@ expression: output
     │ 
     │ Note 3: (see the note above: "the goal isn't stuck…")
     │ 
-    │ Note 4: 2 other cases were closed (2 by computation)
+    │ Note 4: 1 other case was closed (1 by computation)
 ────╯

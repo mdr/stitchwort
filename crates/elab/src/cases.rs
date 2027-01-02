@@ -247,6 +247,7 @@ use crate::spared_facts::Spares;
 use crate::trace::case_phase;
 
 mod near;
+mod refuted;
 
 /// The most cases one `cases` makes (§5.8): the largest tree the motivating
 /// proofs need has 12.
@@ -472,6 +473,12 @@ pub(crate) struct Wants {
     ranges: Cell<bool>,
     /// The try stopped for a near one ([`Near::Cut`]).
     cut: Cell<bool>,
+    /// A case it left open shows that the goal is false ([`refuted`]): no other
+    /// try is worth making.
+    refuted: Cell<bool>,
+    /// The first try left a case open to which no hypothesis that
+    /// [`Last::Written`] uses led: that one leaves it open too.
+    open_without_written: Cell<bool>,
 }
 
 impl Wants {
@@ -485,6 +492,8 @@ impl Wants {
             (&self.early, &other.early),
             (&self.ranges, &other.ranges),
             (&self.cut, &other.cut),
+            (&self.refuted, &other.refuted),
+            (&self.open_without_written, &other.open_without_written),
         ] {
             mine.set(mine.get() || others.get());
         }
@@ -645,6 +654,16 @@ pub(crate) struct Run {
     last: Last,
     /// The last tries that what this one met makes worth making.
     wants: Wants,
+    /// The types of the variables around this `cases`, and its goal.
+    asked: (Vec<Value>, Value),
+    /// The error about the case that set [`Wants::refuted`], where it isn't the
+    /// first one left open.
+    refuted_by: RefCell<Option<Diagnostic>>,
+    /// How many of the cases it left open [`refuted`] looked at.
+    looks: Cell<usize>,
+    /// Whether a case on the way to this one, or this one, has a hypothesis that
+    /// [`Last::Written`] uses.
+    past_written: Cell<bool>,
     /// The names of the `∨` hypotheses split on the way to this case (a
     /// copy keeps the name), never split again.
     split_ors: RefCell<Vec<Name>>,
@@ -732,6 +751,23 @@ impl Run {
         let mut spent = self.spent.get();
         spent[self.doing.get() as usize] += now.saturating_sub(self.since.replace(now));
         self.spent.set(spent);
+    }
+
+    /// Whether [`Last::Written`] would come to this case, which was left open,
+    /// as this try did, and leave it open too. It makes the first try's splits,
+    /// and does otherwise only where a hypothesis says what a variable is, or a
+    /// variable has a type with no values ([`Wants::closing`]), or with what a
+    /// try asks once in all its cases, if earlier ones differed.
+    fn last_without_written_fails(&self) -> bool {
+        self.or_first
+            && !self.thrifty
+            && self.last == Last::No
+            && self.manner.near == Near::No
+            && self.body.is_none()
+            && self.outer.is_none()
+            && !self.past_written.get()
+            && !self.false_equation_failed.get()
+            && self.known_steps.get() > 0
     }
 
     /// The most cases this try may make.
@@ -1626,6 +1662,9 @@ fn tries(
         Err(e) if !crate::undo::fatal(&e) => e,
         result => return result,
     };
+    if let Some(refuted) = said.refuted() {
+        return Err(refuted);
+    }
     if let Some(told) = told {
         told.add(&wants);
     }
@@ -1635,10 +1674,11 @@ fn tries(
     if let Some(outer) = &cx.cases {
         outer.wants.add(&wants);
     }
+    let written_repeats = wants.open_without_written.get() && !wants.closing.get();
     let tries = [
         (wants.closing.get(), Last::Closing),
         (wants.inside.get(), Last::Inside),
-        (wants.written.get(), Last::Written),
+        (wants.written.get() && !written_repeats, Last::Written),
     ];
     let tries = tries
         .into_iter()
@@ -1788,7 +1828,13 @@ fn inside_early(
 /// a goal with an unknown, and not in another `cases`' `t`, where the outermost
 /// makes it.
 #[inline(never)]
-fn ranges_try(cx: &mut Ctx, expr: &Expr, expected: &Value, manner: Manner) -> Result<Option<Term>> {
+fn ranges_try(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    manner: Manner,
+    said: &Failures,
+) -> Result<Option<Term>> {
     let Expr::Cases {
         targets,
         body,
@@ -1828,9 +1874,11 @@ fn ranges_try(cx: &mut Ctx, expr: &Expr, expected: &Value, manner: Manner) -> Re
         };
         // What it says isn't reported: the first try's cases are those of the
         // goal as it is written.
-        let said = Failures::default();
-        let told = (&unused, &unused, &Wants::default(), &said);
-        attempt(cx, targets, body, *span, expected, way, told).map(Some)
+        let own = Failures::default();
+        let told = (&unused, &unused, &Wants::default(), &own);
+        let result = attempt(cx, targets, body, *span, expected, way, told);
+        said.take_refuted(&own);
+        result.map(Some)
     });
     cx.e.decl.known_arms.change_pools(pool);
     if let Ok(Some(term)) = result {
@@ -1947,7 +1995,7 @@ fn usual_tries(
     }
     if wants.ranges.get()
         && matches!(&first, Err(e) if !crate::undo::fatal(e))
-        && let Some(term) = ranges_try(cx, expr, expected, manner)?
+        && let Some(term) = ranges_try(cx, expr, expected, manner, said)?
     {
         return Ok(term);
     }
@@ -2123,6 +2171,9 @@ fn attempt(
     way: Way,
     (out_of_cases, split_or, wants, said): (&Cell<bool>, &Cell<bool>, &Wants, &Failures),
 ) -> Result<Term> {
+    if let Some(error) = said.refuted() {
+        return Err(error);
+    }
     let plain = targets.is_empty() && body.is_none() && cx.cases.is_none();
     if !plain {
         let snapshot = crate::undo::Snapshot::take(cx);
@@ -2137,7 +2188,7 @@ fn attempt(
         );
         if let Err(e) = &result {
             trace_failed(way, e, false);
-            said.note(e);
+            said.note(e, wants.refuted.get());
             snapshot.restore(cx);
         }
         return result;
@@ -2161,7 +2212,7 @@ fn attempt(
     wants.add(&found.wants);
     found.marks.set(cx.e);
     trace_failed(way, &found.error, known);
-    said.note(&found.error);
+    said.note(&found.error, found.wants.refuted.get());
     Err(found.error)
 }
 
@@ -2239,7 +2290,7 @@ fn attempt_once(
     (out_of_cases, split_or, wants): (&Cell<bool>, &Cell<bool>, &Wants),
 ) -> Result<Term> {
     let name = way_name(way);
-    let run = new_run(cx, targets, body, span, way);
+    let run = new_run(cx, targets, body, (span, expected), way);
     let saved = cx.cases.replace(run.clone());
     let errors = cx.e.attempt.branch_errors.borrow().len();
     let g = cx.g();
@@ -2366,7 +2417,7 @@ fn new_run(
     cx: &Ctx,
     targets: &[ast::Name],
     body: &Option<Box<Expr>>,
-    span: Span,
+    (span, expected): (Span, &Value),
     way: Way,
 ) -> Rc<Run> {
     let Way {
@@ -2401,6 +2452,10 @@ fn new_run(
         or_first,
         last,
         wants: Wants::default(),
+        asked: (cx.types.to_vec(), expected.clone()),
+        refuted_by: RefCell::new(None),
+        looks: Cell::new(0),
+        past_written: Cell::new(false),
         split_ors: RefCell::new(Vec::new()),
         body: body.clone(),
         span,
@@ -2464,10 +2519,12 @@ fn attempt_failed(
         // Nobody reads it: the try is made again, or isn't needed.
         return Err(error);
     }
-    if run.manner.near == Near::Only {
+    let refuted = run.wants.refuted.get();
+    let error = run.refuted_by.take().unwrap_or(error);
+    if run.manner.near == Near::Only && !refuted {
         return Err(near::left_open(cx, run).unwrap_or(error));
     }
-    if run.over.get() {
+    if run.over.get() && !refuted {
         // A case too large to split, or cases too costly to search, would
         // be as large and as costly on the second try.
         out_of_cases.set(!run.over_size.get() && !run.over_steps.get());
@@ -2515,7 +2572,8 @@ fn attempt_failed(
         error = error.with_cases_failure(CasesFailure::OpenUnknown);
     }
     let closed = run.closed.borrow();
-    if others > 0 {
+    // Where a case shows that the goal is false, no other was tried after it.
+    if others > 0 && !refuted {
         error = error.with_note(format!(
             "{others} other case{} couldn't be closed either",
             if others == 1 { "" } else { "s" }
@@ -2949,8 +3007,9 @@ fn node(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Term> {
 }
 
 /// What [`node_enter`] gives: how many variables the case has, what the run
-/// was doing, and whether a part had been left open by then.
-type Entered = (usize, Doing, bool);
+/// was doing, whether a part had been left open by then, and
+/// [`Run::past_written`] of the case around it.
+type Entered = (usize, Doing, bool, bool);
 
 /// [`node`]'s start.
 #[inline(never)]
@@ -2961,7 +3020,7 @@ fn node_enter(cx: &Ctx, run: &Run, goal: &Value) -> Entered {
     let was = run.turn_to(cx, Doing::Reading);
     run.reached.set(true);
     let open = run.left_open.borrow().is_some();
-    (cx.level(), was, open)
+    (cx.level(), was, open, run.past_written.get())
 }
 
 /// [`node`]'s end, with its `result`: what a case that failed leaves noted.
@@ -2970,10 +3029,11 @@ fn node_leave(
     cx: &Ctx,
     run: &Run,
     goal: &Value,
-    (level, was, open): Entered,
+    (level, was, open, past_written): Entered,
     result: Result<Term>,
 ) -> Result<Term> {
     crate::trace::case_ends(result.is_ok());
+    run.past_written.set(past_written);
     if result.is_err() {
         note_ran_out(cx, run, level);
         note_sealed(cx, run, goal);
@@ -3312,7 +3372,7 @@ enum Closers {
 /// names, if any.
 #[inline(never)]
 fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
-    if run.over.get() {
+    if run.over.get() || run.wants.refuted.get() {
         return Err(Diagnostic::cases_budget("over budget"));
     }
     let g = cx.g();
@@ -3387,8 +3447,13 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
     } else if !run.wants.closing.get() && empty_variable(cx)?.is_some() {
         run.wants.closing.set(true);
     }
-    if run.last != Last::Written && run.targets.is_empty() && !run.wants.written.get() {
-        run.wants.written.set(says_what_a_variable_is(cx)?);
+    if run.last != Last::Written
+        && run.targets.is_empty()
+        && !run.past_written.get()
+        && says_what_a_variable_is(cx)?
+    {
+        run.wants.written.set(true);
+        run.past_written.set(true);
     }
     if !run.targets.is_empty() {
         return Ok(Closers::Rest(failed_body));
@@ -3580,7 +3645,20 @@ fn node_choice(
     if let Some(term) = case_phase(&g, "the goal's sides", || goal_sides(cx, run, goal))? {
         return Ok(Choice::Closed(term));
     }
+    let refuted = case_phase(&g, "values that refute it", || {
+        refuted::shows_false(cx, run, goal)
+    });
+    run.wants.refuted.set(refuted);
     let error = open_error(cx, run, goal, stuck, failed_body, decided)?;
+    if refuted {
+        if run.looks.get() > 1 {
+            *run.refuted_by.borrow_mut() = Some(error.clone());
+        }
+        return Err(error);
+    }
+    if run.last_without_written_fails() {
+        run.wants.open_without_written.set(true);
+    }
     // The near try has failed by now, and its other cases say nothing that the
     // tries after it don't: they fail at once.
     if run.manner.near == Near::Only {
@@ -4955,6 +5033,12 @@ fn open_case(
                 )
             })
         }
+        // No `t` would prove it.
+        None if run.wants.refuted.get() => d.with_generic_note(
+            "the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a \
+             contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves \
+             it",
+        ),
         None => d.with_generic_note(
             "the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a \
              contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves \

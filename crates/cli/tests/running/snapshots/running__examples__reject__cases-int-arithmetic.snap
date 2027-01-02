@@ -22,7 +22,5 @@ expression: output
     │ 
     │ Note 4: it split `depth` as a fallback, though the goal wasn't stuck on it
     │ 
-    │ Note 5: 1 other case couldn't be closed either
-    │ 
-    │ Note 6: 1 other case was closed (1 by computation)
+    │ Note 5: 1 other case was closed (1 by computation)
 ────╯

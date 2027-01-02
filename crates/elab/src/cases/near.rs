@@ -178,8 +178,11 @@ pub(super) fn near_try(
             },
             early: Early::No,
         };
-        let told = (&unused, &unused, &Wants::default(), &Failures::default());
-        attempt(cx, targets, body, *span, expected, way, told).map(Some)
+        let own = Failures::default();
+        let told = (&unused, &unused, &Wants::default(), &own);
+        let result = attempt(cx, targets, body, *span, expected, way, told);
+        said.take_refuted(&own);
+        result.map(Some)
     });
     cx.e.decl.known_arms.change_pools(pool);
     match result {

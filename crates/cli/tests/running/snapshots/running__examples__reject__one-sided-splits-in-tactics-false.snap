@@ -11,7 +11,7 @@ expression: output
    │ 
    │ Note 1: goal: False = True
    │ 
-   │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
    │ 
-   │ Note 3: 2 other cases were closed (1 by computation, 1 by `arithmetic`)
+   │ Note 3: 1 other case was closed (1 by `arithmetic`)
 ───╯

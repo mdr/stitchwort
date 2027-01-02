@@ -18,7 +18,7 @@ expression: output
    │ 
    │ Note 3: goal: m = 3
    │ 
-   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it
    │ 
    │ Note 5: this is in proving the → direction of the goal `n = m ↔ m = 3`: `cases` proves an `↔` as its two directions, each as an implication from its own premise
 ───╯
