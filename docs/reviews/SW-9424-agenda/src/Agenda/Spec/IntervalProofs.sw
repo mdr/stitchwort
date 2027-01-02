@@ -46,12 +46,11 @@ theorem mergeFromCovers ∀ (current: Interval) (rest: List Interval) (m: Nat)
     | eq2IfFalse one next more apart ih => rewrite ih sorted.right
 
 theorem sortedByStart ∀ (xs: List Interval): List.Sorted startsFirst (xs.sortOn (.start)) :=
-  rewrite List.sortOnEq xs (.start) then
-    List.sortedCong
-      (x y => (Ord.compare x.start y.start).isLessEq)
-      startsFirst
-      (x y => Nat.compareLeq x.start y.start) _
-      (List.sortBySorted (x y => Ord.compare x.start y.start) (x y => Nat.compareTotal x.start y.start) xs)
+  List.sortedCong
+    (x y => (Ord.compare x.start y.start).isLessEq)
+    startsFirst
+    (x y => Nat.compareLeq x.start y.start) _
+    (List.sortOnSorted xs (.start))
 
 theorem withoutEmptyCovers ∀ (busy: List Interval) (m: Nat):
     covered (busy.filter (interval => !interval.isEmpty)) m = covered busy m :=

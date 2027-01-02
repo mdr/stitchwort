@@ -5,6 +5,10 @@
 [SW-9424-agenda](SW-9424-agenda), the small programs behind the findings in
 [SW-9424-probes](SW-9424-probes).
 
+The program has since been shortened by the laws of SW-9432, by 129 lines:
+`OrderProofs.sw` is gone (its laws are in the library), and the reader uses
+`Text.words` again. What follows, sizes included, describes it as it was.
+
 ## Verdict
 
 **I would use it for a program like this one.** The program worked at its
