@@ -1375,6 +1375,10 @@ impl<'a> Search<'a> {
         if let Some(term) = crate::cases::by_contradiction(cx, goal, &levels)? {
             return Ok(Some((term, Txt::s("cases"))));
         }
+        if let Some(void) = crate::denied::void(cx, levels.iter().copied())? {
+            let term = crate::cases::absurd(cx, void, goal)?;
+            return Ok(Some((term, Txt::s("cases"))));
+        }
         self.consistent.insert(self.version);
         Ok(None)
     }

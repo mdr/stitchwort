@@ -454,10 +454,37 @@ impl<'e> Ctx<'e> {
             Some(new_type) => d.with_value_of_new(new_type.0),
             None => d,
         };
-        match self.safe_number_note(expected, found) {
+        let d = match self.safe_number_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
+        match self.shown_proposition_note(term, expected, found) {
             Some(note) => d.with_note(note),
             None => d,
         }
+    }
+
+    /// For a proposition that can be decided where a `Text` is expected, as in
+    /// `IO.print (a < b)`: how to show it.
+    fn shown_proposition_note(
+        &self,
+        term: Option<&Term>,
+        expected: &Value,
+        found: &Value,
+    ) -> Option<&'static str> {
+        let g = self.g();
+        let text = |ty| {
+            matches!(force(&g, ty), Ok(Value::Data(d, _))
+                if g.env.registry().loaded_data(Builtin::Text) == Some(d))
+        };
+        let shown = matches!(found, Value::Sort(stitchwort_core::Sort::Prop))
+            && text(expected.clone())
+            && !self.e.only_tested()
+            && crate::interfaces::decided(self, term?);
+        shown.then_some(
+            "a comparison is a proposition unless a `Bool` is asked for, and only the `Bool` can \
+             be shown: write the text with it, as in `\"${(a < b: Bool)}\"`",
+        )
     }
 
     /// For a `Nat` where a `SafeNat` is expected, or an `Int` where a

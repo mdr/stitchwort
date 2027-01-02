@@ -2099,7 +2099,8 @@ fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Resul
 
 /// Proves the premises of a rule that has matched which matching left
 /// unknown, in order: each by a hypothesis in scope of its type (the facts
-/// a congruence lemma gives among them), or else by `arithmetic`. The last
+/// a congruence lemma gives among them), or else by `arithmetic`, or else by
+/// computing it ([`crate::denied::holds`]). The last
 /// `recent` variables are those bound by the functions the rule is inside,
 /// for the message.
 fn discharge(
@@ -2133,6 +2134,13 @@ fn discharge(
             }
         }
         if let Some(proof) = premise_from_arms(cx, &ty, rule.span)? {
+            let proof = cx.eval(&proof)?;
+            if cx.unify(&value, &proof)? {
+                continue;
+            }
+        }
+        // Last, so that only a rule that would be refused pays for it.
+        if chains && let Some(proof) = crate::denied::holds(cx, &ty)? {
             let proof = cx.eval(&proof)?;
             if cx.unify(&value, &proof)? {
                 continue;
@@ -2282,7 +2290,7 @@ fn unproved_premise(
             )
             .with_note(
                 "a premise left as `_`, or left off the end, is proved by a hypothesis in scope of \
-         exactly its type, or else by `arithmetic`; neither did",
+         exactly its type, or else by `arithmetic` or by computing it; none of them did",
             );
     let level = cx.level();
     let facts: Vec<String> = (level - recent..level)

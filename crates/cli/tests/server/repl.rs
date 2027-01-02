@@ -135,6 +135,86 @@ fn open_goals_allowed_by_the_project_print_one_line() {
     );
 }
 
+/// What a `decreasing` function gives is computed wherever it is in a value,
+/// though the kernel leaves its calls folded: inside a list, a record, a map,
+/// another call, and for the library's own. A function, a proposition and a
+/// type are shown as written (SW-9385).
+#[test]
+fn eval_computes_every_part_of_a_value() {
+    let dir = TempFolder::new("sw-eval-whole");
+    std::fs::write(
+        dir.join("t.sw"),
+        "namespace Probe\n\nimport Std (List, Map, Nat, Option, Text)\n\n\
+         def halvings (n: Nat): Nat\n    decreasing n\n:=\n  \
+         if n < 2 then 0 else 1 + halvings (n / 2)\n\n\
+         def steps (n: Nat): List Nat\n    decreasing n\n:=\n  \
+         if n < 2 then [n] else [n, ..steps (n / 2)]\n\n\
+         type Box = { size: Nat, name: Text }\n\n\
+         def boxed (n: Nat): Box\n    decreasing n\n:=\n  \
+         if n < 2 then { size = halvings 9, name = \"end\" } else boxed (n / 2)\n\n\
+         opaque def secret: Nat := 42\n",
+    )
+    .expect("write t.sw");
+    for (expression, value) in [
+        ("halvings 1000", "9: Nat"),
+        ("[halvings 1000, 2 + 2]", "[9, 4]: List Nat"),
+        ("steps 20", "[20, 10, 5, 2, 1]: List Nat"),
+        ("Some (halvings 9)", "Some 3: Option Nat"),
+        ("(boxed 9).size", "3: Nat"),
+        (
+            "(Map.empty.insert 1 (halvings 9)).get 1",
+            "Some 3: Option Nat",
+        ),
+        ("secret", "42: Nat"),
+        ("Nat.gcd 12 18", "6: Nat"),
+        ("halvings 4 = 2", "Probe.halvings 4 = 2: Prop"),
+    ] {
+        let evaluated = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["eval", "t.sw", expression])
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&evaluated.stderr);
+        assert_eq!(
+            String::from_utf8_lossy(&evaluated.stdout).trim(),
+            value,
+            "{expression}: {stderr}"
+        );
+        assert!(!stderr.contains("isn't a whole value"), "{stderr}");
+    }
+}
+
+/// A value that an axiom keeps from being computed is shown as it is, and
+/// `eval` says so (SW-9385).
+#[test]
+fn eval_says_what_it_could_not_compute() {
+    let dir = TempFolder::new("sw-eval-stuck");
+    std::fs::write(
+        dir.join("t.sw"),
+        "namespace Probe\n\nimport Std (Eq, Nat, Quot)\n\n\
+         def f (n: Nat): Nat := n\n\n\
+         def g: (n: Nat) → Nat\n  | 0 => 0\n  | Succ n => Succ (g n)\n\n\
+         theorem same ∀ (n: Nat): f n = g n := match n with\n  \
+         | 0 => byComputing\n  | Succ n => Eq.cong Succ (same n)\n\n\
+         def moved: Nat := J (_ _ => Nat) 7 (Quot.funext Nat (_ => Nat) f g same)\n",
+    )
+    .expect("write t.sw");
+    let evaluated = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["eval", "t.sw", "[moved]"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stderr = String::from_utf8_lossy(&evaluated.stderr);
+    assert!(evaluated.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("note: this isn't a whole value: `J (_ _ => Nat) 7 (")
+            && stderr.contains("can't be computed further"),
+        "{stderr}"
+    );
+}
+
 /// `:t` on a declaration whose body is still `?` prints its type (the
 /// header is checked); evaluating it stops at the `?` (D3777).
 #[test]

@@ -74,6 +74,7 @@ mod data_auto;
 mod decide_match;
 mod decreasing;
 mod defaults;
+mod denied;
 mod derive;
 mod derive_decide;
 mod derive_ext;
@@ -88,6 +89,7 @@ mod dot;
 mod effects;
 mod equation_notes;
 mod equations;
+mod evaluated;
 mod families;
 mod field_value;
 mod goals;
@@ -385,6 +387,15 @@ enum Global {
     /// name is once the file has loaded, so what is kept over a load is
     /// looked up again.
     Pending(library::PendingAt, library::PendingKind),
+}
+
+/// An expression typed in, evaluated ([`Elaborator::evaluate_expr`]), as text.
+pub struct Evaluated {
+    pub value: String,
+    pub ty: String,
+    /// The first part of the value that couldn't be computed, if one couldn't:
+    /// a cast along an equation that doesn't hold, say.
+    pub uncomputed: Option<String>,
 }
 
 /// A `test "name" = expr` declaration, checked as a definition of type `Bool`.
@@ -2111,13 +2122,27 @@ impl Elaborator {
     /// printed. One operation, with its own resource limits, including
     /// printing the value.
     pub fn eval_expr(&mut self, expr: &Expr) -> Result<(String, String)> {
+        let evaluated = self.evaluate_expr(expr)?;
+        Ok((evaluated.value, evaluated.ty))
+    }
+
+    /// [`Elaborator::eval_expr`], with what of the value isn't computed.
+    pub fn evaluate_expr(&mut self, expr: &Expr) -> Result<Evaluated> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
         let inferred = self.infer_expr_in_operation(expr, ExprUse::Evaluate);
-        let run = || -> Result<(String, String)> {
+        let run = || -> Result<Evaluated> {
             let (term, ty) = inferred?;
             let value = eval(&self.ev(), &[], &term)?;
             let g = &self.ev();
-            let quoted = crate::check::quote_internal(g, 0, &value)?;
+            let mut quoted = crate::check::quote_internal(g, 0, &value)?;
+            let mut left = None;
+            if quoted.subterms().any(|(t, _)| matches!(t, Term::Def(_)))
+                && self.is_data_type(&ty, expr.span())?
+            {
+                let computed = self.computed(&term)?;
+                quoted = crate::check::quote_internal(g, 0, &computed.value)?;
+                left = computed.left;
+            }
             // A value stuck on an open goal standing for data stops, as a
             // run does there (D3777).
             if let Some(id) = quoted.subterms().find_map(|(t, _)| match t {
@@ -2129,7 +2154,11 @@ impl Elaborator {
             let show = |v: &Value| -> std::result::Result<String, stitchwort_core::ResourceError> {
                 pretty::term_in_full(g, &[], &crate::check::quote_internal(g, 0, v)?)
             };
-            Ok((pretty::term_in_full(g, &[], &quoted)?, show(&ty)?))
+            Ok(Evaluated {
+                value: pretty::term_in_full(g, &[], &quoted)?,
+                ty: show(&ty)?,
+                uncomputed: left.as_ref().map(show).transpose()?,
+            })
         };
         let result = run();
         self.kernel.machine.budget.restore(saved);
@@ -4405,6 +4434,7 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         self.decl.let_rows.borrow_mut().clear();
+        self.decl.given_props.borrow_mut().clear();
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
         let result = self.trying_failed_part(|e| {
             e.keep_declared();
