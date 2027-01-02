@@ -7,7 +7,7 @@ expression: output
     │
  23 │       let zone := Client.callOrFail Get (Origin.of "http://addresses:8080") Addresses.zone quote.postcode SafeNat
     │                   ───────────────────────────────────────────────┬───────────────────────────────────────────────  
-    │                                                                  ╰───────────────────────────────────────────────── `Http.Client` isn't in the abilities of the enclosing function or handler
+    │                                                                  ╰───────────────────────────────────────────────── `Http.Client` isn't in the abilities of this lambda, which may perform only `{Fail, Throw r, Sql db}`
     │ 
     │ Note: this is inside a lambda passed to a parameter that takes a function in `{Fail, Throw r, Sql db}`: the lambda may perform those and no others, whatever the enclosing function may; perform `Http.Client` before or after the call, or have the lambda return what to do
 ────╯

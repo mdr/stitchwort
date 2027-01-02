@@ -73,6 +73,7 @@ mod body_reads_tests;
 pub mod counterexample;
 mod data_auto;
 mod decide_match;
+mod decided_form;
 mod decreasing;
 mod defaults;
 mod denied;

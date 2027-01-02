@@ -350,7 +350,9 @@ impl Elaborator {
         let Some(refused) = error.refused_ability().cloned() else {
             return error;
         };
-        if !refused.to_handle || matches!(decl, Decl::Signature { name, .. } if name.text == "main")
+        if !refused.to_handle
+            || refused.by_parameter
+            || matches!(decl, Decl::Signature { name, .. } if name.text == "main")
         {
             return error;
         }
@@ -402,7 +404,10 @@ impl Elaborator {
         let Some(at) = error.primary_span() else {
             return error;
         };
-        if MAIN_ABILITIES.contains(&refused.ability.as_str()) || in_local_function(body, at) {
+        if refused.by_parameter
+            || MAIN_ABILITIES.contains(&refused.ability.as_str())
+            || in_local_function(body, at)
+        {
             return error;
         }
         let handlers = (self.library_index()).map_or_else(Vec::new, |index| index.host_handlers());

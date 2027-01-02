@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-DUPLICATE] Error: this function may perform `Fail`, which the call handles in another
+   ╭─[ reject/recover-that-fails-again.sw:9:44 ]
+   │
+ 9 │ def again (): {Fail} Text := Fail.recover (why => Fail.fail "outer: ${why}") (() => risky ())
+   │                                            ────────────────┬───────────────   ───────┬──────  
+   │                                                            ╰────────────────────────────────── this may not perform `Fail`
+   │                                                                                      │        
+   │                                                                                      ╰──────── the call handles `Fail` for this one only
+   │ 
+   │ Note 1: the call itself performs what its functions do, but for the `Fail` it handles: a `Fail` from the other function would be one more in the same row, and a row has each ability at most once
+   │ 
+   │ Note 2: to fail again, perhaps with another message, turn the failure into a value first: `match Fail.toResult (() => …) with`, whose `Err why` arm may perform `Fail`
+───╯

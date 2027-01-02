@@ -6,6 +6,7 @@ mod diagnostics;
 mod temp_folder;
 
 mod builtins;
+mod decide_cost;
 mod deformat;
 mod derive_cost;
 mod dictionary_found_late_cost;

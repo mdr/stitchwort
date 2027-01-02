@@ -815,7 +815,8 @@ fn walk_at(
             // signature's error is the head's unknown name, not one at a
             // variable that only failed to bind because of it. The
             // signature is rejected either way, so no misspelling becomes
-            // a parameter unnoticed.
+            // a parameter unnoticed. So with a type of this name that was
+            // refused, whose own error is the one to mend.
             //
             // `Quot.lift f h q` and the language's other words come here
             // too, as no declaration has their names, but they are known, so
@@ -826,7 +827,8 @@ fn walk_at(
                 && let Expr::Var(name) = head
                 && name.text.starts_with(|c: char| c.is_ascii_uppercase())
                 && !bound.contains(&name.text)
-                && matches!(e.resolve(&name.text), Resolved::Missing)
+                && (matches!(e.resolve(&name.text), Resolved::Missing)
+                    || matches!(e.named(&name.text), Some((Global::Failed, _))))
             {
                 let word = RESERVED.contains(&name.text.as_str());
                 for (i, arg) in args.into_iter().enumerate() {

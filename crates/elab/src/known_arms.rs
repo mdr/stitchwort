@@ -1835,7 +1835,7 @@ pub(crate) struct Modes {
     counts: [usize; 14],
     /// [`Decl::holes_by_arguments`].
     holes_by_arguments: usize,
-    switches: [bool; 24],
+    switches: [bool; 25],
     holes_retry: HolesRetry,
     check: crate::further::Check,
     /// Expressions, by address: one of the arm's own is still allocated, and
@@ -1880,6 +1880,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
         settling,
         in_hint_trial,
         in_arm_probe,
+        no_quantified_tests,
         in_left_out_trial,
         total_rows_only,
         guard_refined,
@@ -2058,6 +2059,7 @@ pub(crate) fn modes(cx: &Ctx) -> Option<Modes> {
             settling.get(),
             in_hint_trial.get(),
             in_arm_probe.get(),
+            no_quantified_tests.get(),
             in_left_out_trial.get(),
             total_rows_only.get(),
             running_afresh.get(),

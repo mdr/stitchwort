@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-POSITIVITY] Error: `Thread` is used inside another type
+   ╭─[ reject/row-variable-of-refused-type.sw:9:49 ]
+   │
+ 9 │ type Thread (e: Effects) = | Ended | Waits (go: () → {e} Thread e)
+   │                                                 ────────┬────────  
+   │                                                         ╰────────── field `go` has `Thread` inside `Effect.CompIn`, which is a definition, not a data type
+   │ 
+   │ Note: a data type's fields can hold the type itself directly, as a function field's result, or inside another data type at a parameter that the other type only stores, as `List` stores its elements. Whether it's safe inside anything else would depend on how that uses it, which isn't checked
+───╯

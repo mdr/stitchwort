@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-AUTO-NONE] Error: no way to decide `∃ (x ∈ xs) => x ≤ 9`
-   ╭─[ reject/condition-for-some-element.sw:5:35 ]
+[E-AUTO-NONE] Error: no way to decide `∃ (f ∈ fs) => f = g`
+   ╭─[ reject/condition-for-some-element.sw:6:58 ]
    │
- 5 │ def small (xs: List Nat): Bool := ∃ (x ∈ xs) => x < 10
-   │                                   ──────────┬─────────  
-   │                                             ╰─────────── this is a proposition, and nothing decides it
+ 6 │ def among (fs: List (Nat → Nat)) (g: Nat → Nat): Bool := ∃ (f ∈ fs) => f = g
+   │                                                          ─────────┬─────────  
+   │                                                                   ╰─────────── this is a proposition, and nothing decides it
    │ 
    │ Note 1: a `Bool` is expected here, and a proposition is turned into one only if it has a decision procedure: an `instance` returning `Decidable …`
    │ 

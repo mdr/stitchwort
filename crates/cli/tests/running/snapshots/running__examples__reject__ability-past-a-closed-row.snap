@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABILITY] Error: this may perform `Ask`, which isn't allowed here
+    ╭─[ reject/ability-past-a-closed-row.sw:14:40 ]
+    │
+ 14 │   let (found, _) := Emit.toList (() => noisy ())
+    │                                        ────┬───  
+    │                                            ╰───── `Ask` isn't in the abilities of this lambda, which may perform only `{Emit a}`
+    │ 
+    │ Note 1: this is inside a lambda passed to a parameter that takes a function in `{Emit a}`: the lambda may perform those and no others, whatever the enclosing function may; perform `Ask` before or after the call, or have the lambda return what to do
+    │ 
+    │ Note 2: `Emit.toListIn` is `Emit.toList` for a function that performs other abilities too, and lets them through: with it, the lambda may perform `Ask`
+────╯
+[E-ABILITY] Error: this may perform `Ask`, which isn't allowed here
+    ╭─[ reject/ability-past-a-closed-row.sw:17:47 ]
+    │
+ 17 │ def part (): {Ask} Nat := (Emit.toList (() => noisy ())).fst.length
+    │                                               ────┬───  
+    │                                                   ╰───── `Ask` isn't in the abilities of this lambda, which may perform only `{Emit a}`
+    │ 
+    │ Note 1: this is inside a lambda passed to a parameter that takes a function in `{Emit a}`: the lambda may perform those and no others, whatever the enclosing function may; perform `Ask` before or after the call, or have the lambda return what to do
+    │ 
+    │ Note 2: `Emit.toListIn` is `Emit.toList` for a function that performs other abilities too, and lets them through: with it, the lambda may perform `Ask`
+────╯
+[E-ABILITY] Error: this lambda may perform `Ask`, but its parameter is a plain function, which can't use an ability
+    ╭─[ reject/ability-past-a-closed-row.sw:23:56 ]
+    │
+ 23 │ def changed (): {Ask, State Nat} () := State.modify (+ ask 1)
+    │                                                        ──┬──  
+    │                                                          ╰──── this is inside a lambda for a plain function, so it can't perform `Ask`
+    │ 
+    │ Note: what performs `Ask` here uses nothing of the lambda's: run it first, `let k := …`, and use `k` in the lambda. Adding `Ask` to the enclosing function's type doesn't help
+────╯
+[E-ABILITY] Error: this lambda may perform `Ask`, but its parameter is a plain function, which can't use an ability
+    ╭─[ reject/ability-past-a-closed-row.sw:25:48 ]
+    │
+ 25 │ def piped (): {Ask, State Nat} () := (n => n + ask 1) |> State.modify
+    │                                                ──┬──  
+    │                                                  ╰──── this is inside a lambda for a plain function, so it can't perform `Ask`
+    │ 
+    │ Note: what performs `Ask` here uses nothing of the lambda's: run it first, `let k := …`, and use `k` in the lambda. Adding `Ask` to the enclosing function's type doesn't help
+────╯
+[E-ABILITY] Error: this lambda may perform `Ask`, but its parameter is a plain function, which can't use an ability
+    ╭─[ reject/ability-past-a-closed-row.sw:27:60 ]
+    │
+ 27 │ def byItself (): {Ask, State Nat} () := State.modify (n => ask n)
+    │                                                            ──┬──  
+    │                                                              ╰──── this is inside a lambda for a plain function, so it can't perform `Ask`
+    │ 
+    │ Note: adding `Ask` to the enclosing function's type doesn't help: call the ability outside the lambda, or pass the lambda to a parameter whose type has a row (`a → {Ask | e} b`)
+────╯

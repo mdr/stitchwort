@@ -6263,7 +6263,43 @@ fn print_tests(results: &[TestResult], grouped: bool) -> ExitCode {
          ({cached} from the cache)",
         results.len(),
     );
+    if let Some(note) = slow_tests_note(results) {
+        println!("{note}");
+    }
     exit(passed == results.len())
+}
+
+/// The evaluation steps, about a second's, from which a test that relies on a
+/// gap is said to have run slowly.
+const SLOW_STEPS: u64 = 10_000_000;
+
+/// Why tests that took long did, if they ran on the reference evaluator for a
+/// gap they rely on (`Session::run_relying`): nothing else about them says so,
+/// and they take many times as long as they will once it is mended.
+fn slow_tests_note(results: &[TestResult]) -> Option<String> {
+    let slow: Vec<&TestResult> = (results.iter())
+        .filter(|r| r.relying_steps >= SLOW_STEPS && !r.assuming.is_empty())
+        .collect();
+    let first = slow.first()?;
+    let (which, rely, run) = match slow.len() {
+        1 => (format!("\"{}\"", first.name), "it relies", "it runs"),
+        n => (
+            format!("\"{}\" and {} more", first.name, n - 1),
+            "they rely",
+            "they run",
+        ),
+    };
+    let mut gaps = Vec::new();
+    for gap in slow.iter().flat_map(|r| &r.assuming) {
+        if !gaps.contains(gap) {
+            gaps.push(gap.clone());
+        }
+    }
+    Some(format!(
+        "note: {which} ran on the slow evaluator, which notices when a run computes with a proof \
+         that may be false: {rely} on {}. Once that is mended, {run} as fast code",
+        stitchwort_driver::reliance::describe_goals(&gaps, true),
+    ))
 }
 
 /// Loads `target` (a file, or the full name of a function in the project)

@@ -946,6 +946,36 @@ fn users_of_an_open_goal_are_checked_and_stay_unfinished() {
     );
 }
 
+/// A test that relies on a gap runs on the reference evaluator, many times
+/// slower than native code. Where it takes long the output says so and why, and
+/// not for the one that is quick (SW-9459).
+#[test]
+fn a_test_slowed_down_by_a_wrong_lemma_says_why() {
+    let dir = project("slow", "check:\n  open-goals: warn\n");
+    std::fs::write(
+        dir.join("src/s.sw"),
+        "namespace Slow\n\n\
+         theorem smaller (n: Nat): n / 2 < n := arithmetic\n\n\
+         def count (n found: Nat): Nat\n    decreasing n\n:=\n  match n with\n    \
+         | 0 => found\n    \
+         | Succ m => count (Succ m / 2) (found + 1) [decreasing := smaller (Succ m)]\n\n\
+         def work (rounds: Nat): Nat := (0 ..< rounds).foldLeft 0 (sum n => sum + count n 0)\n\n\
+         test \"quick\" := count 8 0 == 4\n\n\
+         test \"long\" := work 40000 > 0\n",
+    )
+    .unwrap();
+    let out = stitchwort(&dir, &["test", "Slow"]);
+    let stdout = text(&out.stdout);
+    let note = stdout.lines().find(|l| l.starts_with("note: "));
+    let note = note.unwrap_or_else(|| panic!("{stdout}{}", text(&out.stderr)));
+    assert!(
+        note.starts_with("note: \"long\" ran on the slow evaluator")
+            && note.contains("it relies on `smaller`, which has an error (")
+            && note.contains("src/s.sw:3:"),
+        "{note}"
+    );
+}
+
 /// `check --counterexamples` on a false statement left as `?`: it is
 /// checked only assuming its goal holds, so a counterexample says the goal
 /// is false, not that the checker is wrong (SW-2837).
